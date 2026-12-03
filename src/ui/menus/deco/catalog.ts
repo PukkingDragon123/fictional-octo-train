@@ -7,8 +7,9 @@ import type { DecoModel } from './parts';
 import { buildVinyl, VINYL } from './vinyl';
 import { statueDebtor, statueVoss, statueGuard, statueResearcher, statueLintel, statueDoe } from './statues';
 import { decoRug, decoPlant, decoPoster, decoLava, decoFridge, decoNeon, decoJar, decoBobble, decoMoth } from './decor';
+import { FURNISHINGS } from './furnishings';
 
-export type Series = 'vinyl' | 'stance' | 'decor';
+export type Series = 'vinyl' | 'stance' | 'decor' | 'furnish';
 export interface DecoItem {
   id: string;
   name: string;
@@ -63,6 +64,8 @@ export const CATALOG: DecoItem[] = [
   { id: 'd_jar', name: 'Specimen Jar', series: 'decor', price: 9, blurb: 'E-31, curled up and dreaming. Bubbles rise. Do not shake.', r: 0.14, h: 0.49, place: 'any', shelf: 0.8, build: (m) => decoJar(m) },
   { id: 'd_bobble', name: 'Nodding Grinhound', series: 'decor', price: 7, blurb: 'Yes. Yes. Yes. Good boy. Do not feed.', r: 0.2, h: 0.62, place: 'any', shelf: 0.6, build: (m) => decoBobble(m) },
   { id: 'd_moth', name: 'Pinned Lumenmoth', series: 'decor', price: 9, blurb: 'Its scales still glow, a little, at night.', r: 0.22, h: 0.58, place: 'any', shelf: 0.7, build: (m) => decoMoth(m) },
+  // ---- round 30: furnishings, the world's own furniture (./furnishings.ts)
+  ...FURNISHINGS,
 ];
 
 export const ITEM = new Map(CATALOG.map((i) => [i.id, i]));
@@ -70,6 +73,7 @@ export const SERIES: { key: Series; name: string; short: string; sub: string }[]
   { key: 'vinyl', name: 'Headcases', short: 'Vinyl', sub: 'big-head vinyl' },
   { key: 'stance', name: 'Stance', short: 'Stance', sub: 'dramatic statuettes' },
   { key: 'decor', name: 'Decor', short: 'Decor', sub: 'for the lab' },
+  { key: 'furnish', name: 'Furniture', short: 'Furn', sub: 'from the zones and the Institute' },
 ];
 /** the starter gifts (the researcher hands them over) */
 export const GIFTS = ['v_calder', 'd_plant'];

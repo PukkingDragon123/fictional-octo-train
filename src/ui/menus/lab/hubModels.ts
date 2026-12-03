@@ -154,6 +154,8 @@ const SYNC: Record<string, () => THREE.Object3D> = {
 const SYNC_M: Record<string, (m: FMats) => THREE.Object3D> = { welder: weldcart };
 /** a facility upgrade's model, standing on y = 0, centred, facing +Z */
 export function hubModel(kind: string, mats: FMats, sync = false): THREE.Object3D {
+  // round 30: the Institute's own furniture (src/content/furniture/zr_lab.ts) is the world's model itself
+  if (kind.startsWith('zr_')) return world(kind);
   const own = OWN[kind];
   if (own) return own(mats);
   if (kind === 'cart') return SYNC.cart();

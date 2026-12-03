@@ -41,3 +41,25 @@ N('researcher', 'Field kit', [
 N('combat', 'Grit', [
   ['pf_c_crude', 'Crude Arms', 'Nails through a table leg, a bone ground to an edge: home-made, and you know their weight.', [4], [2], [{ melee: 1.05 }], ['+5% melee damage (the club, the bone knife, the sling hit truer)'], 'spiked_club', ['bat'], ['pf_c_wind']],
 ]);
+
+// ROUND 30: THE SUPPLIES ON THE LATTICE (src/content/items/zr_supply.ts): one node a trade where the new supplies fit.
+// Stats as above, plus the body's talent stats (src/survival/body.ts thirst / bleed, src/actions/transfer.ts loot,
+// src/build/weld.ts build, src/scan/scan.ts scan).
+N('cook', 'Kiosk', [
+  ['pf_ck_barista', 'Barista', 'Night coffee roasted dark, mint tea steeped right: the drinks that keep a shift standing.', [3], [2], [{ thirst: 0.95, preserve: 1.05 }], ['thirst rises 5% slower, food keeps 5% longer'], 'su_canned_coffee', ['coffee_cherries', 'hush_tea'], ['pf_ck_pickle']],
+]);
+N('medic', 'Field dressing', [
+  ['pf_md_hemo', 'Haemostatics', 'Pack it, press it, hold it: a bad wound stops before it empties you.', [4], [2], [{ bleed: 0.85 }], ['wounds bleed 15% less'], 'hemostatic_gauze', ['butterfly_strips', 'burn_gel']],
+]);
+N('engineer', 'Pipework', [
+  ['pf_en_pipe', 'Pipefitter', 'Copper, brass and a Stillson: anything that carries water or holds pressure goes together first time.', [4], [2], [{ build: 0.92 }], ['welding and building 8% quicker'], 'pipe_wrench', ['brass_fittings', 'copper_pipe']],
+]);
+N('scavenger', 'Pickings', [
+  ['pf_sc_appraise', 'Appraiser', 'An eye for what is worth carrying: you go through a drawer for the cufflinks, not the string.', [4], [3], [{ loot: 0.9 }], ['rummaging through containers 10% quicker'], 'opera_glasses', ['su_conductor_watch', 'ht_cufflinks'], ['pf_sc_forage']],
+]);
+N('botanist', 'Grow room', [
+  ['pf_bt_coffee', 'Night Shift Shrubs', 'A coffee shrub flowers under a night tube; a careful hand gets a second flush off it.', [3], [2], [{ yield: 1.1 }], ['+10% from every harvest'], 'coffee_cherries', ['seeds_pepper'], ['pf_bt_hydro']],
+]);
+N('researcher', 'Field kit', [
+  ['pf_rs_valve', 'Valve Bench', 'Old glass valves re-seated in the hand scanner: a warmer signal, a longer reach.', [4], [3], [{ scan: 1.12 }], ['the scanner reaches 12% further and reads faster'], 'vacuum_tube', ['solder_spool'], ['pf_rs_specimen']],
+]);

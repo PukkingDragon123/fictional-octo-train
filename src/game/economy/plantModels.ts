@@ -9,7 +9,9 @@ import { makeRamp, ph, bayer } from '../../gfx/pixel';
 
 export type PlantLook = 'moss' | 'thistle' | 'tuber' | 'ear' | 'morel' | 'humcap' | 'puffball' | 'truffle'
   // round 25: the grow-room crops (bluecap, strip cress, exit-sign pepper, lint cotton, hush mint)
-  | 'bluecap' | 'cress' | 'pepper' | 'cotton' | 'mint';
+  | 'bluecap' | 'cress' | 'pepper' | 'cotton' | 'mint'
+  // round 30: night coffee (src/content/items/zr_supply.ts)
+  | 'coffee';
 /** crop key -> look (filled by src/game/economy/registry.ts) */
 export const CROP_LOOK = new Map<string, PlantLook>();
 export const lookOf = (crop: string | undefined | null) => (crop ? CROP_LOOK.get(crop) : undefined);
@@ -93,7 +95,7 @@ addTextureModule(() => {
 
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const BIG = new Set<PlantLook>(['bluecap', 'cress', 'pepper', 'cotton', 'mint']);
+const BIG = new Set<PlantLook>(['bluecap', 'cress', 'pepper', 'cotton', 'mint', 'coffee']);
 /** a two-sided leaf card lying along +z from the current origin (w across, d along), its tip `off` out from the stem */
 function leaf2(mb: ModelBuilder, w: number, d: number, tex: string, color: number, emissive = 0, off = d / 2) {
   mb.flat(0, 0, off, w, d, tex, { color, emissive, sway: 0.4 });
@@ -313,6 +315,34 @@ export function drawPlant(mb: ModelBuilder, look: PlantLook, x: number, y: numbe
           }
         }
         mb.pop();
+      }
+      break;
+    }
+    case 'coffee': {
+      // night coffee: a woody shrub, tiers of glossy dark leaf pairs, white jasmine-star flowers, then clusters of
+      // cherries along the branches, green turning red
+      if (st <= 0) { mb.sphere(0, 0.004, 0, 0.005, 5, 3, 'plastic_white', { color: 0xd8c8a0, sy: 0.6 }); break; }
+      const h = 0.05 + 0.24 * g;
+      mb.cylinder(0, 0, 0, 0.006 + 0.004 * g, h, 6, 'ec_stalk', { rTop: 0.003, color: rot ? 0x5a4a32 : 0x8a6a4a });
+      const tiers = st <= 1 ? 1 : 2 + Math.min(3, st);
+      for (let k = 0; k < tiers; k++) {
+        const yy = h * (0.3 + 0.7 * (k + 1) / (tiers + 0.4)), a = k * 1.7 + rnd(i, k + 40), arm = (0.03 + 0.04 * g) * (1 - k * 0.12);
+        for (const s2 of [-1, 1]) {
+          mb.push().translate(0, yy, 0).rotateY(a + (s2 > 0 ? 0 : Math.PI));
+          // the branch, and a leaf pair at its tip
+          mb.push().rotateZ(-1.35); mb.cylinder(0, 0, 0, 0.0025, arm, 4, 'ec_stalk', { color: rot ? 0x5a4a32 : 0x7a5a3a }); mb.pop();
+          for (const s3 of [-1, 1]) {
+            mb.push().translate(arm * 0.7, 0.004, 0).rotateY(s3 * 0.9).rotateZ(-(rot ? 1.4 : 0.35));
+            leaf2(mb, 0.016 + 0.012 * g, 0.034 + 0.024 * g, 'ec_pleaf', rot ? 0x8a7a3a : 0x9ac08a, 0, 0.02 + 0.012 * g);
+            mb.pop();
+          }
+          if (st === 3) for (let f = 0; f < 3; f++) mb.sphere(arm * (0.3 + f * 0.2), 0.004, 0.004, 0.0045, 5, 3, 'plastic_white', { color: 0xfffaf2, emissive: 0.25 });
+          if (st >= 4) for (let f = 0; f < 4; f++) {
+            const ripe = rot ? 0x4a2418 : f === 3 ? 0x8ab84a : 0xffffff;
+            mb.sphere(arm * (0.25 + f * 0.16), -0.002 - (f % 2) * 0.003, (f % 2 ? 1 : -1) * 0.004, rot ? 0.005 : 0.0065, 6, 4, 'ec_pepper', { color: ripe, emissive: rot ? 0 : 0.15 });
+          }
+          mb.pop();
+        }
       }
       break;
     }

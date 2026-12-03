@@ -46,6 +46,9 @@ export const RECIPES: DishRecipe[] = [
   { key: 'offal', name: 'Offal Fry-Up', dish: 'dish_offal', vessel: 'pan', needs: [['organ', 1], [['veg', 'fruit'], 1]], node: 'rc_offal', hint: 'heart, liver or coil + a vegetable' },
   { key: 'skewer', name: 'Grill Skewers', dish: 'dish_skewer', vessel: 'pan', needs: [[MEATY, 2]], node: 'rc_skewer', hint: 'two cuts of meat, turned often' },
   { key: 'hash', name: 'Skillet Hash', dish: 'dish_hash', vessel: 'pan', needs: [[MEATY, 1], [['veg', 'fruit', 'grain', 'egg'], 1]], hint: 'meat + a vegetable, fried together' },
+  // round 30: the farm's eggs, noodles and peppers (src/content/items/zr_supply.ts); after the hash so meat still makes a hash
+  { key: 'ramen', name: 'Ramen Bowl', dish: 'dish_ramen', vessel: 'pot', needs: [['grain', 1], ['egg', 1]], node: 'rc_ramen', hint: 'noodles + an egg in the pot, cress if you have it' },
+  { key: 'omelette', name: 'Pepper Omelette', dish: 'dish_pepper_omelette', vessel: 'pan', needs: [['egg', 1], [['veg', 'fruit'], 1]], node: 'rc_omelette', hint: 'an egg + a pepper or greens, folded' },
   { key: 'garden', name: 'Fluorescent Garden Fry', dish: 'dish_garden', vessel: 'pan', needs: [[['veg', 'fruit'], 2]], hint: 'two vegetables, blistered' },
   { key: 'seared', name: 'Seared Cutlet', dish: 'dish_seared', vessel: 'pan', needs: [[MEATY, 1]], hint: 'one cut of meat, both sides' },
 ];
@@ -77,3 +80,5 @@ defNode({ key: 'rc_marrow', branch: 'recipe', title: 'Roast Marrow', desc: 'Spli
 defNode({ key: 'rc_wax', branch: 'recipe', title: 'Tallow Candy', desc: 'Wax-fat from a Still Life fried with sugar until it sets glassy. Strangely comforting.', cost: 4, icon: 'candy' });
 defNode({ key: 'rc_glow', branch: 'recipe', title: 'Glow Broth', desc: 'A glowing gland simmered with a vegetable. Clears the head. Mostly.', cost: 5, requires: ['rc_stew'], icon: 'glow' });
 defNode({ key: 'rc_long', branch: 'recipe', title: 'Long Ration', desc: 'What you do with what came off something shaped like a person. Nobody needs to know.', cost: 1, icon: 'skull' });
+defNode({ key: 'rc_ramen', branch: 'recipe', title: 'Ramen Bowl', desc: 'Noodles and an egg simmered in one pot, cress on top. The best thing the stove makes.', cost: 2, icon: 'pot' });
+defNode({ key: 'rc_omelette', branch: 'recipe', title: 'Pepper Omelette', desc: 'An egg folded over a pepper or greens before it sets.', cost: 1, icon: 'egg' });

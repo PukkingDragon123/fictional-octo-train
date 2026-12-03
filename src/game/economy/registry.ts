@@ -111,6 +111,8 @@ export const PLANTS: PlantDef[] = [
   { crop: 'exit_pepper', name: 'Exit-Sign Pepper', look: 'pepper', days: 5, yield: [3, 6], item: 'exit_pepper', color: 0xff3a2a, seed: 'seeds_pepper', desc: 'A chilli that ripens red under exit signs and keeps a little of their glow. Hot enough to keep mites off a crop.' },
   { crop: 'lint_cotton', name: 'Lint Cotton', look: 'cotton', days: 6, yield: [2, 4], item: 'lint_boll', color: 0xdcd8d0, seed: 'seeds_cotton', desc: 'A shrub from the duct dust whose bolls burst into grey lint. Spun, it is thread; woven, cloth.' },
   { crop: 'hush_mint', name: 'Hush Mint', look: 'mint', days: 3, yield: [2, 5], item: 'hush_mint', color: 0xb88ae8, seed: 'seeds_mint', forage: 'forage_mint', desc: 'Mint from under vent grilles. The leaves are cold; the flowers hum. Calming, chewed or steeped.' },
+  // round 30: night coffee (its cherries are their own seed; roast the stones for ground coffee)
+  { crop: 'night_coffee', name: 'Night Coffee', look: 'coffee', days: 6, yield: [2, 4], item: 'coffee_cherries', color: 0xc8222a, seed: 'coffee_cherries', desc: 'A coffee shrub that only flowers under a night-shift tube. Its cherries are sweet; roasted, the stones are the only coffee down here that is fresh.' },
 ];
 for (const p of PLANTS) CROP_LOOK.set(p.crop, p.look);
 

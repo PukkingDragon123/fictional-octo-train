@@ -5,8 +5,9 @@ import { itemDef } from './item';
 import { DETAIL } from './detailModels';
 import { DETAIL3 } from './detailModels3';
 import { DETAIL4 } from './detailModels4';
+import { DETAIL5 } from './detailModels5';
 // the art pass's models (wave 3) take over from the older entries for the same items; wave 4 is the farm (round 25)
-Object.assign(DETAIL, DETAIL3, DETAIL4);
+Object.assign(DETAIL, DETAIL3, DETAIL4, DETAIL5);
 import { bakeLook } from './itemLook';
 import { isSoftItem } from './softItems';
 

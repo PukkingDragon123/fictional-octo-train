@@ -86,7 +86,9 @@
 .mr-cam .rec::before { content: ''; position: absolute; left: 0; top: 2px; width: 10px; height: 10px; background: #e83a20; box-shadow: 0 0 0 2px #0a0b10; }
 .mr-cam.blink .rec::before { background: #4a0e08; }
 .mr-cam .tc { font-size: 16px; color: #b8e0b0; text-shadow: var(--text-ink); }
-.mr-acts { position: absolute; left: 0; right: 0; bottom: calc(7vh + 96px); display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; pointer-events: none; }
+/* round 30: the room's own keys spaced like the ways round the hub under them, so no two names ever touch (the dock's
+   'Research' and 'Press' over the tray ran together) */
+.mr-acts { position: absolute; left: 0; right: 0; bottom: calc(7vh + 96px); display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 46px; padding: 0 24px; pointer-events: none; }
 .mr-bar { position: absolute; left: 0; right: 0; bottom: calc(7vh + 8px); display: flex; justify-content: center; gap: 46px; pointer-events: none; }
 /* round 21: the room's keys drop into place one after another (a clunk is the key's own sound when pressed) */
 .mr-ik { animation: mr-ik-in 0.34s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--ik-i, 0) * 45ms); }
@@ -119,7 +121,7 @@
   .mr-bar .mr-word { font-size: 16px; }
   .mr-bar .home { font-size: 32px; }
   .mr-word .long { display: none; }
-  .mr-acts { bottom: 150px; gap: 4px 8px; padding: 0 10px; }
+  .mr-acts { bottom: 150px; gap: 6px 30px; padding: 0 14px; }
   .mr-acts .mr-word { font-size: 16px; min-height: 44px; }
   .mr-hotcap b { font-size: 16px; }
   .mr-feed-n { font-size: 16px; top: -20px; }
