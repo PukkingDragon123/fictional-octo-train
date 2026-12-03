@@ -15,7 +15,7 @@ const SUB = 2;
 export const FLOOR_GLOSS: Record<string, number> = {
   water_shallow: 1, water_deep: 1,
   concrete_wet: 0.82, carpet_wet: 0.18,
-  tile_pool: 0.5, tile_pool_blue: 0.55,
+  tile_pool: 0.5, tile_pool_blue: 0.55, tile_pool_dry: 0.14,
   terrazzo: 0.32, checker: 0.26, linoleum: 0.2, linoleum_green: 0.24, linoleum_school: 0.22,
   lab: 0.3, server: 0.18, tile_white: 0.3, tile_kitchen: 0.24, wood_gym: 0.34, wood: 0.14,
   parking: 0.1, concrete: 0.06, glitch: 0.4, void: 0.5, grate: 0.12,

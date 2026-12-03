@@ -51,3 +51,5 @@
   #wprompt .wp-tag.prim.held .wp-head { font-size: 16px; line-height: 18px; letter-spacing: 1px; text-shadow: var(--ink1); }
   #wprompt .wp-tag.prim.held .wp-key { margin-right: 6px; }
 }
+/* round 31: a directed camera shot or the feed desk owns the screen (body.noclip-cine): the prompts step out with the HUD */
+body.noclip-cine #wprompt { visibility: hidden !important; }

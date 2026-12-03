@@ -105,6 +105,8 @@ defFloor({ key: 'gravel', name: 'Gravel', tex: ['gravel'], sound: 'gravel', outd
 defFloor({ key: 'rubber', name: 'Rubber Matting', tex: ['rubber_mat'], sound: 'carpet' });
 defFloor({ key: 'parking', name: 'Garage Concrete', tex: ['concrete_garage'], sound: 'concrete', rotate: true });
 defFloor({ key: 'carpet_kids', name: 'Playroom Carpet', tex: ['carpet_kids'], sound: 'carpet', flammable: 0.6 });
+// round 31 (appended last so every earlier floor keeps its id): a drained pool's basin, sun-faded and dusty
+defFloor({ key: 'tile_pool_dry', name: 'Dry Pool Tiles', tex: ['tile_pool_dry'], sound: 'tile', cold: -2, side: 'wall_pool' });
 
 // ---------------- walls ----------------
 defWall({ key: 'drywall', name: 'Wall', tex: 'wall_yellow', top: 'wall_top', hp: 300, sound: 'drywall' });

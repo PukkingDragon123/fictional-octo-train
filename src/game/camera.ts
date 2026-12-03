@@ -6,6 +6,8 @@ import { clamp, clamp01, damp, lerp } from '../core/math';
 import { PixelRenderer } from '../gfx/renderer';
 import { itemDef } from '../items/item';
 import { PhotoMode } from './photo';
+import { CamDirector } from './camDirector';
+import { punch as juicePunch, kick as juiceKick } from '../gfx/juice';
 
 const DEG = Math.PI / 180;
 /** pitch range: steeper overhead .. lower, more dramatic (walls and cutaways are tuned across it) */
@@ -38,11 +40,17 @@ function wobble(t: number, seed: number) {
  * Public API (G.camera): shake(strength, seconds), punch(zoomAmount, seconds),
  * kick(dirX, dirZ, amount), pushIn(amount, seconds, pitchDeg), orbitBy(dYaw,
  * dPitch), endOrbit(), rotate(dir), setPitch(rad), photo.toggle().
+ *
+ * Round 31: the direction layer (./camDirector.ts, G.camera.dir) frames the play on top of the follow: a lead and
+ * a sprint pull-out, a tightening when an inhabitant spots the unit, a low reveal on big inhabitants, a push at the
+ * ways out, the first-sighting and zone-entry shots, the knockdown camera. It hands this rig eased offsets only.
  */
 export class CameraController {
   readonly g: Game;
   readonly pr: PixelRenderer;
   readonly photo: PhotoMode;
+  /** the direction layer (round 31): framing offsets, shots, letterbox, desaturation, the beat's slow-down */
+  readonly dir = new CamDirector();
   // ---- settings (Options -> PICTURE, GfxSettings in src/ui/menus/common.ts)
   shakeOn = true;
   shakeAmt = 1;
@@ -96,7 +104,8 @@ export class CameraController {
     this.wireEvents();
   }
 
-  applySettings(s: { shake?: boolean; shakeAmt?: number; peek?: boolean; comfort?: boolean; keepOrbit?: boolean }) {
+  applySettings(s: { shake?: boolean; shakeAmt?: number; peek?: boolean; comfort?: boolean; keepOrbit?: boolean; camWork?: string }) {
+    this.dir.applySettings(s);
     if (typeof s.shake === 'boolean') this.shakeOn = s.shake;
     if (typeof s.shakeAmt === 'number') this.shakeAmt = clamp(s.shakeAmt, 0, 1.5);
     if (typeof s.peek === 'boolean') this.peekOn = s.peek;
@@ -230,13 +239,13 @@ export class CameraController {
           if (mine) {
             const it = p.handR; const w = it ? itemDef(it.key).weapon as any : null;
             const heavy = clamp01(((w?.noise ?? 30) - 20) / 40);
-            this.kick(-Math.cos(p.facing), -Math.sin(p.facing), 0.12 + heavy * 0.2);
-            this.punch(0.025 + heavy * 0.03, 0.16);
+            juiceKick(-Math.cos(p.facing), -Math.sin(p.facing), 0.12 + heavy * 0.2);
+            juicePunch(0.025 + heavy * 0.03, 0.16);
             this.shake(0.12 + heavy * 0.18, 0.18, 1.6);
           } else if (d < 25) this.shake(0.12 * (1 - d / 25), 0.2, 1.4);
           break;
         }
-        case 'crash': if (d < 30) { const k = 1 - d / 30; this.shake(0.9 * k, 0.7, 0.9); this.punch(-0.06 * k, 0.5); } break;
+        case 'crash': if (d < 30) { const k = 1 - d / 30; this.shake(0.9 * k, 0.7, 0.9); juicePunch(-0.06 * k, 0.5); } break;
         case 'glass': if (d < 10) this.shake(0.12 * (1 - d / 10), 0.25, 1.5); break;
         case 'node': if (d < 70) { this.shake(0.55 * (1 - d / 70) + 0.15, 1.6, 0.45); this.punch(0.05, 1.2); } break;
         case 'power': case 'machine': if (d < 40 && n.radius >= 30) this.shake(0.25 * (1 - d / 40), 1.2, 0.5); break;
@@ -247,13 +256,13 @@ export class CameraController {
     bus.on('playerHit', (p: any, _part: string, _kind: string, h: any) => {
       if (p !== local()) return;
       const from = h?.from as [number, number] | undefined;
-      if (from) this.kick(p.x - from[0], p.z - from[1], 0.25 + clamp01((h?.dmg ?? 10) / 40) * 0.3);
-      this.punch(0.05, 0.3);
+      if (from) juiceKick(p.x - from[0], p.z - from[1], 0.25 + clamp01((h?.dmg ?? 10) / 40) * 0.3);
+      juicePunch(0.05, 0.3);
     });
     bus.on('creatureKilled', (c: any, killer: any) => {
       const p = local();
       if (!p || (killer !== p.id && killer !== p)) return;
-      this.punch(0.04, 0.35);
+      juicePunch(0.04, 0.35);
       if (c && (c.radius ?? 0) > 0.6) this.shake(0.3, 0.4, 0.8);
     });
     bus.on('death', (p: any) => { if (p === local()) { this.pushManual = false; this.autoPush(0.34, 7, -7); } });
@@ -299,21 +308,30 @@ export class CameraController {
     this.look.x = damp(this.look.x, lx, inVeh ? 1.8 : 2.6, dt);
     this.look.y = damp(this.look.y, lz, inVeh ? 1.8 : 2.6, dt);
     this.updatePeek(dt, scripted || !!inVeh || b.dead);
+    // ---- direction (round 31): framing offsets, the beats' override point
+    const D = this.dir;
+    D.update(dt, p, { scripted, inVeh: !!inVeh });
     // ---- follow
-    const tx = p.x + this.look.x + this.peek.x, tz = p.z + this.look.y + this.peek.y;
+    let tx = p.x + this.look.x + this.peek.x + D.biasX, tz = p.z + this.look.y + this.peek.y + D.biasZ;
+    if (D.ovW > 0) { tx += (D.ovX - tx) * D.ovW; tz += (D.ovZ - tz) * D.ovW; }
+    // the establishing shot starts on its wide view: a cut, not a swoop
+    if (D.snap) { D.snap = false; pr.target.x = tx; pr.target.z = tz; }
     pr.target.x = damp(pr.target.x, tx, 10, dt);
     pr.target.z = damp(pr.target.z, tz, 10, dt);
-    pr.target.y = damp(pr.target.y, p.y, 10, dt);
+    pr.target.y = damp(pr.target.y, p.y + D.liftY, 10, dt);
     // ---- zoom multiplier: driving pulls out, stress tightens, punches and push-ins
     let mul = 1;
     if (inVeh) mul *= 1 + clamp01(Math.abs(inVeh.speed ?? 0) / 14) * (this.comfort ? 0.2 : 0.42);
     mul *= 1 - this.stress * (this.comfort ? 0.03 : 0.1);
     mul *= 1 - this.push;
     mul *= 1 - this.punchAmt * this.punchEnv();
+    mul *= D.zoom;
     this.punchT += dt;
     this.applyRig(dt, mul, false);
     // ---- transient offsets: shake, recoil, breathing sway
     this.updateOffsets(dt);
+    // the knockdown / death camera drains the colour (the survival system sets the floor of it each frame)
+    if (D.desat > 0.002) pr.fx.desat = Math.max(pr.fx.desat, D.desat);
     pr.updateCamera(dt);
   }
 
@@ -360,9 +378,10 @@ export class CameraController {
     // someone set yawTarget directly (gallery, legacy code): follow it
     if (Math.abs(pr.yawTarget - this.yawGoal) > 1e-6) this.yawGoal = pr.yawTarget;
     const yawTime = this.orbiting || free ? 0.08 : this.comfort ? 0.32 : 0.24;
-    pr.yaw = smoothDamp(pr.yaw, this.yawGoal + this.pushYaw, this.yawVel, yawTime, dt);
-    if (Math.abs(pr.yaw - (this.yawGoal + this.pushYaw)) < 1e-4 && Math.abs(this.yawVel.v) < 1e-3) pr.yaw = this.yawGoal + this.pushYaw;
-    const pitchGoal = free ? clamp(this.pitchGoal, 16 * DEG, 78 * DEG) : clamp(this.pitchGoal + this.pushPitch, PITCH_MIN - 6 * DEG, PITCH_MAX);
+    const yawTo = this.yawGoal + this.pushYaw + (free ? 0 : this.dir.yaw);
+    pr.yaw = smoothDamp(pr.yaw, yawTo, this.yawVel, yawTime, dt);
+    if (Math.abs(pr.yaw - yawTo) < 1e-4 && Math.abs(this.yawVel.v) < 1e-3) pr.yaw = yawTo;
+    const pitchGoal = free ? clamp(this.pitchGoal, 16 * DEG, 78 * DEG) : clamp(this.pitchGoal + this.pushPitch + this.dir.pitch, PITCH_MIN - 6 * DEG, PITCH_MAX + 6 * DEG);
     pr.pitch = smoothDamp(pr.pitch, pitchGoal, this.pitchVel, 0.18, dt);
     pr.pitchTarget = pitchGoal;
     this.pxBase = damp(this.pxBase, pr.pxSizeTarget, 12, dt);

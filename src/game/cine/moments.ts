@@ -19,6 +19,7 @@ import { fpOwner } from '../../fp/fp';
 import { playCine, cineRunning, cineEnabled, type Cine, type Script, ease, lerp } from './engine';
 import type { FacInfo, FacKind } from '../../world/gen/facilities';
 import { openFacing } from './travel';
+import { camShotBusy } from '../camDirector';
 
 const flags = () => G.missions?.flags;
 const seen = (k: string) => !!flags()?.has(k);
@@ -221,7 +222,7 @@ export function installMoments() {
       if (pend) {
         pendT += dt;
         if (p.zoneKey !== pend || pendT > 45) pend = null;
-        else if (pendT > 0.7 && !cineRunning() && !G.transitioning && !fpOwner()) { const zk = pend; pend = null; revealLevel(zk); }
+        else if (pendT > 0.7 && !cineRunning() && !G.transitioning && !fpOwner() && !camShotBusy()) { const zk = pend; pend = null; revealLevel(zk); }
         return;
       }
       facT -= dt;

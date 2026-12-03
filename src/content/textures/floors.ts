@@ -159,6 +159,16 @@ function poolTiles(pc: PixelCanvas, rng: Rng, o: PoolOpts) {
   }
 }
 
+/** dust, limescale and dried grime over a drained pool's tiles */
+function dryBasin(pc: PixelCanvas) {
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const n = nz(pc, x, y, 3, 3, 2, 231), m = nz(pc, x, y, 2, 2, 1, 233);
+    if (n > 0.64) pc.blend(x, y, 0xc4bea8, 0.2 + (n - 0.64) * 0.9);
+    else if (n < 0.3) pc.blend(x, y, 0x5c6658, 0.16 + (0.3 - n) * 0.8);
+    if (m > 0.8 && ((x & 3) === 3 || (y & 3) === 3)) pc.blend(x, y, 0x4a524a, 0.3);
+  }
+}
+
 /** Generic square glazed tiles with bevelled faces (alternating A/B faces in a checker). */
 function squareTiles(pc: PixelCanvas, rng: Rng, size: number, faceA: number, faceB: number, grout: number, seed: number, glint = 0) {
   const A = makeRamp(faceA, 5, { spread: 0.26 }), B = makeRamp(faceB, 5, { spread: 0.26 });
@@ -716,6 +726,8 @@ addTextureModule(() => {
   A.add('tile_pool', 32, 32, (pc, r) => poolTiles(pc, r, { face: 0xe3efee, grout: 0xbcd2d3, seed: 221, grime: 1, chips: 1 }));
   A.add('tile_pool_blue', 32, 32, (pc, r) => poolTiles(pc, r, { face: 0x5bb8c4, grout: 0xb6dce0, seed: 222, spread: 0.3, caustic: 0.6 }));
   A.add('tile_pool_deep', 32, 32, (pc, r) => poolTiles(pc, r, { face: 0x2c6f8e, grout: 0x4c8ca6, seed: 223, spread: 0.34, caustic: 0.32, lane: 0x16304c, chips: 2 }));
+  // a drained basin: the blue sun-bleached to a chalky aqua-grey, grout gone dark, dust and limescale in drifts
+  A.add('tile_pool_dry', 32, 32, (pc, r) => { poolTiles(pc, r, { face: 0x8fb8b6, grout: 0x9ca69f, seed: 224, spread: 0.2, grime: 1, chips: 4 }); dryBasin(pc); });
   A.add('linoleum', 32, 32, linoleum);
   A.add('linoleum_green', 32, 32, linoleumGreen);
   A.add('linoleum_school', 32, 32, linoleumSchool);

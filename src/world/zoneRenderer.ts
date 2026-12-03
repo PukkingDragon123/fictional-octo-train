@@ -21,6 +21,8 @@ export class ZoneRenderer {
   dynEdges = new Map<number, DynEdge>();
   dynObjs = new Map<number, THREE.Mesh>();
   radiusChunks = 4;
+  /** round 31: a second place to keep built (a security-camera feed looking at a room off the unit's screen), or null */
+  extraFocus: { x: number; z: number } | null = null;
 
   constructor(zone: Zone) {
     this.zone = zone;
@@ -58,15 +60,29 @@ export class ZoneRenderer {
     want.sort((a, b) => (Math.abs(a[1] - ccx) + Math.abs(a[2] - ccy)) - (Math.abs(b[1] - ccx) + Math.abs(b[2] - ccy)));
     let loads = this.chunks.size === 0 ? 999 : 2;
     for (const [ci] of want) { if (loads-- <= 0) break; this.rebuildChunk(ci); }
+    // the extra focus (a camera feed): the chunks round it, a couple a frame, kept while it is set
+    const ex = this.extraFocus, er = 2;
+    const ecx = ex ? Math.floor(ex.x / CHUNK) : -999, ecy = ex ? Math.floor(ex.z / CHUNK) : -999;
+    if (ex) {
+      let el = 2;
+      for (let y = ecy - er; y <= ecy + er && el > 0; y++) for (let x = ecx - er; x <= ecx + er && el > 0; x++) {
+        if (x < 0 || y < 0 || x >= z.chunksX || y >= z.chunksY) continue;
+        const ci = y * z.chunksX + x;
+        if (!this.chunks.has(ci)) { this.rebuildChunk(ci); el--; }
+      }
+    }
     // unload far chunks
     for (const [ci, c] of this.chunks) {
       const x = ci % z.chunksX, y = Math.floor(ci / z.chunksX);
+      if (ex && Math.abs(x - ecx) <= er + 1 && Math.abs(y - ecy) <= er + 1) continue;
       if (Math.abs(x - ccx) > r + 1 || Math.abs(y - ccy) > r + 1) {
         this.root.remove(c.group); c.dispose(); this.chunks.delete(ci);
       }
     }
-    this.updateDynamicEdges(camX, camZ, viewRadius, dt);
-    this.updateDynamicObjects(camX, camZ, viewRadius);
+    // (a feed's room keeps its doors and moving props too)
+    const dynR = ex ? Math.max(viewRadius, Math.hypot(ex.x - camX, ex.z - camZ) + 10) : viewRadius;
+    this.updateDynamicEdges(camX, camZ, dynR, dt);
+    this.updateDynamicObjects(camX, camZ, dynR);
   }
 
   rebuildChunk(ci: number) {

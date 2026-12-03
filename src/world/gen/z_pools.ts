@@ -204,7 +204,7 @@ export function generatePools(z: Zone, seed: number) {
   // =====================================================================
   shell(b, 88, 94, 124, 124, DECK, WALL);
   b.addRoom('The Dry End', 'drained_pool', 88, 94, 124, 124, { circuit: 4, temp: 24 });
-  b.fillFloor(94, 100, 118, 119, BLUE, -1.2);
+  b.fillFloor(94, 100, 118, 119, 'tile_pool_dry', -1.2);
   for (let x = 102; x <= 110; x++) { setHeight(z, x, 100, x, 100, -0.3); setHeight(z, x, 101, x, 101, -0.6); setHeight(z, x, 102, x, 102, -0.9); }
   b.obj('drain_manhole', 106, 113, 0, { portal: 'p_pools_drain' });
   b.portal({ id: 'p_pools_drain', x: 106, y: 113, kind: 'manhole', to: 'tunnels', tx: 20, ty: 20, label: 'Climb down into the drain' });
@@ -222,7 +222,7 @@ export function generatePools(z: Zone, seed: number) {
   for (const [x, y] of [[90, 96], [91, 96], [122, 96]] as const) put(b, f, 'chair_stack', x, y, 0);
   put(b, f, 'pool_storage_shelf', 89, 122, 3); put(b, f, 'towel_stack', 123, 122, 0);
   for (let x = 92; x <= 120; x += 7) for (const y of [97, 121]) fluoro(x, y, 4, 0, rng.chance(0.4));
-  sky(106, 108, 0.42, 9); sky(98, 116, 0.3, 6);
+  sky(106, 108, 0.3, 10); sky(98, 116, 0.22, 7);
   b.light(106.5, 113.5, 'emergency', { circuit: 0, intensity: 0.35, radius: 4, y: 0.5, flicker: 0.15 });
   scatterLoot(f, rng, 'floor_generic', 89, 95, 123, 123, 6);
 

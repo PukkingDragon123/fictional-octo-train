@@ -21,6 +21,7 @@ import { CameraController } from './camera';
 import { SceneFx } from '../gfx/scenefx';
 import { gfxSettings } from '../ui/menus/common';
 import { timeScale } from '../gfx/juice';
+import { camSimScale } from './camDirector';
 import { fpsCap } from '../gfx/frameCap';
 import { setPadAim, setPadMenuCheck } from '../core/gamepad';
 
@@ -314,6 +315,8 @@ export class Game {
 
   /** rolling per-section timings in ms (debug overlay / perf probes) */
   perf: Record<string, number> = {};
+  /** this frame's simulation dt (dt slowed by a camera beat, src/game/camDirector.ts) */
+  dtSim = 0;
   private perfMark(k: string, t0: number) { const v = performance.now() - t0; this.perf[k] = (this.perf[k] ?? v) * 0.9 + v * 0.1; }
 
   step(dt: number) {
@@ -323,8 +326,11 @@ export class Game {
     this.time += dt;
     U.uTime.value = this.time;
     const sim = !this.paused;
+    // round 31: a camera beat (the first sighting) slows the world, never the camera, the film or the UI
+    const sdt = dt * camSimScale();
+    this.dtSim = sdt;
     let dh = 0;
-    if (sim) dh = this.clock.advance(dt);
+    if (sim) dh = this.clock.advance(sdt);
     // fade transitions
     if (this.fadeTarget > 0 || this.fade > 0) {
       this.fade = damp(this.fade, this.fadeTarget, 9, dt);
@@ -336,11 +342,11 @@ export class Game {
     }
     let t0 = performance.now();
     if (this.attract) this.attract(dt);
-    else if (sim && this.local) this.controlLocal(dt);
+    else if (sim && this.local) this.controlLocal(sdt);
     this.perfMark('control', t0);
     if (sim) for (const s of this.systems) {
       t0 = performance.now();
-      try { s.update(dt, dh); } catch (e) { console.error('system', s.name, e); }
+      try { s.update(sdt, dh); } catch (e) { console.error('system', s.name, e); }
       this.perfMark('sys:' + s.name, t0);
     }
     t0 = performance.now();
@@ -545,7 +551,7 @@ export class Game {
     for (const pl of this.players.values()) {
       const same = pl.zoneKey === p.zoneKey;
       pl.rig.root.visible = same && !pl.inVehicle && (pl === p || v.vis.isVisible(Math.floor(pl.x), Math.floor(pl.z)));
-      if (same) pl.updateVisual(dt);
+      if (same) pl.updateVisual(this.dtSim);
     }
   }
 
