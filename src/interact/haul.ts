@@ -16,6 +16,7 @@ import type { Player } from '../entities/player';
 import { itemDef, itemName, type Item } from '../items/item';
 import { serializeItem } from '../items/factory';
 import { itemGeometry } from '../items/itemMeshes';
+import { objDef, objectGeometry } from '../world/objects';
 import { worldMaterial } from '../gfx/materials';
 import { moveCircle } from '../world/collision';
 import { dampAngle } from '../core/math';
@@ -32,7 +33,8 @@ declare module '../entities/player' {
   }
 }
 
-const BULKY_KEYS = new Set(['plank', 'sheet_metal', 'steel_plate', 'car_battery', 'log', 'door_panel', 'pallet_board', 'lumber']);
+// (round 30: a piece of furniture picked up whole, src/items/worldSystems.ts pickupFurniture)
+const BULKY_KEYS = new Set(['furniture', 'plank', 'sheet_metal', 'steel_plate', 'car_battery', 'log', 'door_panel', 'pallet_board', 'lumber']);
 /** carried in both arms only (never a pocket, the pack or the hotbar) */
 export function isBulky(it: Item | null | undefined): boolean {
   if (!it) return false;
@@ -77,10 +79,13 @@ class Armload {
       if (k) {
         let y = 0;
         for (const it of p.armload!) {
-          // the item's own model (not the in-hand one, which is stood on end for a grip)
-          const g = itemGeometry(it.key);
+          // the item's own model (not the in-hand one, which is stood on end for a grip); round 30: a piece of
+          // furniture is the piece itself, the world's model, cut down to an armful so the unit stays in sight
+          const fk = it.key === 'furniture' ? (it.data as { obj?: string } | undefined)?.obj : undefined, fd = fk ? objDef(fk) : undefined;
+          const g = fd ? objectGeometry(fd, { uid: -1, key: fk!, x: 0, y: 0, rot: 0, state: { ...((it.data as { state?: Record<string, unknown> } | undefined)?.state || {}) } })?.clone() : itemGeometry(it.key);
           if (!g) continue;
-          if (!g.boundingBox) g.computeBoundingBox();
+          g.computeBoundingBox();
+          if (fd) { const sz = g.boundingBox!.getSize(_v), k = Math.min(1, 0.8 / Math.max(sz.x, sz.y, sz.z)); g.scale(k, k, k); g.computeBoundingBox(); }
           const b = g.boundingBox!, s = b.getSize(_v);
           const m = new THREE.Mesh(g, worldMaterial({}));
           m.castShadow = true;
@@ -141,6 +146,9 @@ export function takeIntoArms(p: Player, it: Item) {
 /** set things from the arms down in front of the unit */
 export function setDown(p: Player, items = p.armload ?? []) {
   if (!items.length) return;
+  // round 30: a piece of furniture is not dropped like a plank: it is stood where it goes (the placing ghost)
+  const fu = items.find((it) => it.key === 'furniture' && (it.data as { obj?: string } | undefined)?.obj);
+  if (fu) { (G as { items?: { startPlacing?(p: Player, it: Item): void } }).items?.startPlacing?.(p, fu); return; }
   const z = G.getZone(p.zoneKey);
   const fx = Math.cos(p.facing), fz = Math.sin(p.facing);
   items.forEach((it, i) => {

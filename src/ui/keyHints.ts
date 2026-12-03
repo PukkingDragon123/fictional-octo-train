@@ -15,7 +15,7 @@ import { mxIconAnim, type IconKind } from './machine/decor';
 
 // round 21: no words: each hint is its key caps and a little 3D model of what the key does (a boot to walk, the lens
 // to scan, the lamp...), or for the moves a pixel pictogram (over a bar, under a bar, down), the model swaying
-const HINT_IC: Record<string, IconKind> = { move: 'boot', use: 'gear', scan: 'lens', lamp: 'lamp', build: 'wrench', watch: 'radio', pack: 'crate' };
+const HINT_IC: Record<string, IconKind> = { use: 'gear', scan: 'lens', lamp: 'lamp', build: 'wrench', watch: 'radio', pack: 'crate' };
 const PICTO: Record<string, string[]> = {
   vault: ['....kkkk.....', '..kkyyyykk...', '.kyk....kyk..', 'kyk......kyk.', 'kyk.....kyyyk', '.......kkyyyk', 'kkkkkkkkkyk..', 'kbbbbbbbkk...', 'kkkkkkkkk....'],
   crawl: ['kkkkkkkkkkkk.', 'kbbbbbbbbbbk.', 'kkkkkkkkkkkk.', 'k.........k..', '.........kk..', 'kkkkkkkkkyyk.', 'kyyyyyyyyyyyk', 'kkkkkkkkkyyk.', '.........kk..'],
@@ -41,7 +41,7 @@ let pickedUp = false;
 const dark = () => { const p = G.local, g = G as unknown as { lightLevelAt?: (x: number, z: number) => number }; try { return !!p && !!g.lightLevelAt && g.lightLevelAt(p.x, p.z) < 0.22; } catch { return false; } };
 
 const HINTS: Hint[] = [
-  { id: 'move', keys: ['W', 'A', 'S', 'D'], word: 'move', done: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], when: (t) => t > 3 },
+  // (round 30: no WASD caps: everybody walks first; the hints start with the first thing to use)
   { id: 'use', keys: ['E'], word: 'use', done: ['KeyE'], when: () => !!document.querySelector('#wprompt .wp-tag.prim.vis') },
   { id: 'scan', keys: ['Q'], word: 'hold: scan', done: ['KeyQ'], when: () => /Scan/.test(tagText()) },
   { id: 'lamp', keys: ['F'], word: 'lamp', done: ['KeyF'], when: () => dark() },
@@ -115,8 +115,8 @@ export function installKeyHints() {
     if (gap > 0) { gap -= dt; return; }
     if (blocked()) return;
     const s = seen();
-    // move comes first; the rest wait for it (or a while)
-    const h = HINTS.find((q) => !s.has(q.id) && (q.id === 'move' || s.has('move') || runT > 14) && q.when(runT));
+    // the rest wait a few seconds into the run
+    const h = HINTS.find((q) => !s.has(q.id) && runT > 6 && q.when(runT));
     if (!h) return;
     cur = h; shownT = 0;
     const ib = document.createElement('i'); ib.className = 'kh-i';

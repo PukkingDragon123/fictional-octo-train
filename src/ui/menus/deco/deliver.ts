@@ -8,7 +8,8 @@
 // shows (the console, the filing cabinets, the containment window) and of the other decor, inside the walls and in
 // the camera's sight; the whole piece must sit in the room camera's frame, not against the lens, with the tall ones
 // out of the middle of the picture and the bottom middle (where the room's menu floats) left open. A piece with no
-// such place anywhere waits in the decorator's tray (./blueprint.ts), which moves any of them afterwards.
+// such place stands against a wall of a room the camera sees, its back to it (wallSpot; round 30, so every piece of
+// the deck shows); only a piece with no wall left anywhere waits in the decorator's tray (./blueprint.ts).
 // Nothing here is bought.
 //   installDelivery(furnishers, busy) -> { run, dispose }   run() after a room registers
 import * as THREE from 'three';
@@ -181,8 +182,16 @@ function seen(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: number
   }
   return true;
 }
-/** the room's camera where it rests (taken the first time the room is seen: later it flies to benches and boards) */
-function homeCam(cam: THREE.Camera): THREE.PerspectiveCamera {
+/** the room's camera where it rests (taken the first time the room is seen: later it flies to benches and boards).
+ *  Unit room 4's is the hub's held shot of it (../room3d.ts titleHold, title.ts HUB_HOLD: the push stopped at 0.6), not
+ *  the camera feed: what is set down there is seen round the unit when the operator is in the room */
+function homeCam(cam: THREE.Camera, id: MenuRoomId): THREE.PerspectiveCamera {
+  if (id === 'subject') {
+    const c = new THREE.PerspectiveCamera(35.6, 16 / 9, 0.05, 60);
+    c.position.set(1.26, 1.65, 2.53); c.lookAt(0.06, 1.2, -0.35);
+    c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    return c;
+  }
   const c = (cam as THREE.PerspectiveCamera).clone();
   c.aspect = 16 / 9;
   c.updateProjectionMatrix();
@@ -230,11 +239,39 @@ function findSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8
   return null;
 }
 
+/** round 30: a piece with no floor near its kept place stands against a wall the camera sees (the back wall first,
+ *  then the sides), its back to the wall: anywhere along it the floor is bare, the piece whole in the frame, in sight */
+function wallSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8Array, id: string): { sp: Spot; rot: number } | null {
+  const it = ITEM.get(id), bd = BOUNDS[f.room.id];
+  if (!it || !bd || it.place === 'any' && it.h < 0.7) return null;
+  const o = cells(), y = f.room.floor.y, r = it.r + 0.02, reach = r + 0.3;
+  const c: [Spot, number, number][] = [];
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+    const x = X0 + (i + 0.5) * G, z = Z0 + (k + 0.5) * G;
+    if (x - r < bd[0] || x + r > bd[2] || z - r < bd[1] || z + r > bd[3]) continue;
+    // which wall it backs onto (not the one behind the camera): its inward normal is the way it faces
+    const dB = z - bd[1], dL = x - bd[0], dR = bd[2] - x;
+    const m = Math.min(dB, dL, dR);
+    if (m > reach) continue;
+    const rot = m === dB ? 0 : m === dL ? Math.PI / 2 : -Math.PI / 2;
+    if (!bare(o, x, z, it.under ? 0.15 : r * 0.9)) continue;
+    if (!framed(f.room, cam, x, y, z, Math.max(0.12, it.r * 0.8), it.h)) continue;
+    const sp: Spot = { x, y, z, surf: -1, s: 1 };
+    if (!clear(f, id, sp)) continue;
+    // the back wall first, the snuggest fit to it, then out towards the frame's sides (the middle stays calm)
+    _p.set(x, y, z).applyMatrix4(f.room.deco.matrixWorld).project(cam);
+    c.push([sp, rot, (m === dB ? 0 : 1) + m * 0.8 - Math.abs(_p.x) * 0.4]);
+  }
+  c.sort((a, b) => a[2] - b[2]);
+  for (const [sp, rot] of c.slice(0, 16)) if (seen(f.room, cam, sp.x, y + Math.max(0.05, it.h * 0.9), sp.z)) return { sp, rot };
+  return null;
+}
+
 export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => boolean): { run(): void; dispose(): void } {
   const cams = new WeakMap<Furnisher, THREE.PerspectiveCamera>();
   const run = () => {
     if (busy()) return;
-    for (const f of furn.values()) if (!cams.has(f)) cams.set(f, homeCam(f.room.camera));
+    for (const f of furn.values()) if (!cams.has(f)) cams.set(f, homeCam(f.room.camera, f.room.id));
     const occs = new Map<Furnisher, Uint8Array>();
     const occOf = (f: Furnisher) => { let o = occs.get(f); if (!o) { o = occupancy(f.room); occs.set(f, o); } return o; };
     for (const d of FAC_NODES) {
@@ -245,15 +282,20 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
       if (flag('set:' + d.key, false)) continue;
       // the operator already set it down by hand: nothing to do
       if (spare(id) < 1) { setFlag('set:' + d.key, true); continue; }
-      for (const h of HOME[id] ?? []) {
-        const f = furn.get(h[0]);
-        if (!f || !open(h[0])) continue;
-        const cam = cams.get(f)!;
-        let sp: Spot | null = null;
-        try { sp = findSpot(f, cam, () => occOf(f), id, h); } catch (e) { console.warn('deco delivery', id, e); }
-        if (!sp) continue;
+      // its kept places first; then against a wall of its rooms, then of any room the operator can see
+      const homes = HOME[id] ?? [];
+      const rooms = [...new Set<MenuRoomId>([...homes.map((h) => h[0]), 'research', 'archive', 'subject'])];
+      const tries: (() => { f: Furnisher; sp: Spot; rot?: number } | null)[] = [
+        ...homes.map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const sp = findSpot(f, cams.get(f)!, () => occOf(f), id, h); return sp ? { f, sp } : null; }),
+        ...rooms.map((rm) => () => { const f = furn.get(rm); if (!f || !open(rm)) return null; const w = wallSpot(f, cams.get(f)!, () => occOf(f), id); return w ? { f, sp: w.sp, rot: w.rot } : null; }),
+      ];
+      for (const t of tries) {
+        let got: { f: Furnisher; sp: Spot; rot?: number } | null = null;
+        try { got = t(); } catch (e) { console.warn('deco delivery', id, e); }
+        if (!got) continue;
+        const { f, sp } = got, cam = cams.get(f)!;
         const at = new THREE.Vector3(sp.x, sp.y, sp.z).applyMatrix4(f.room.deco.matrixWorld);
-        f.spawn({ uid: newUid(), item: id, x: sp.x, y: sp.y, z: sp.z, rot: Math.atan2(cam.position.x - at.x, cam.position.z - at.z), surf: sp.surf, s: sp.s });
+        f.spawn({ uid: newUid(), item: id, x: sp.x, y: sp.y, z: sp.z, rot: got.rot ?? Math.atan2(cam.position.x - at.x, cam.position.z - at.z), surf: sp.surf, s: sp.s });
         f.save();
         setFlag('set:' + d.key, true);
         break;

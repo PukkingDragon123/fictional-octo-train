@@ -125,7 +125,8 @@ export class ObjectiveLine {
     // round 17: one line: the beacon, the task, the next step after an arrow; the kind of news is the beacon's
     // colour (and read out to assistive tech), the struck-out step and the full board stay on J
     el.setAttribute('aria-label', `${c.kind}: ${c.title}${c.step ? '. ' + c.step : ''}`);
-    el.innerHTML = `<div class="obj15-k obj15-1"><span></span><b class="obj15-t1">${esc(c.title)}</b>${c.step ? `<em class="obj15-s1">▸ ${esc(c.step)}</em>` : ''}</div>`;
+    // round 30: the beacon and the task's name only: the step is no hint line on screen (it is read out, and on J)
+    el.innerHTML = `<div class="obj15-k obj15-1"><span></span><b class="obj15-t1">${esc(c.title)}</b></div>`;
     // round 16: a little 3D beacon instead of the diamond, turning while the caption is up (green for done work)
     const col = c.tone === 'ok' ? 'green' : 'amber';
     if (c.tone !== 'filed' && mxOk()) {

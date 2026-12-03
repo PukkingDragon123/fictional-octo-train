@@ -31,7 +31,7 @@ import { hasItemDef } from '../../items/item';
 
 type Rot = 0 | 1 | 2 | 3;
 /** [piece, how many, how: against a wall / free-standing / beside the set's first piece, chance each] */
-type Piece = [key: string, n: number, mode?: 'wall' | 'free' | 'near', p?: number];
+type Piece = [key: string, n: number, mode?: 'wall' | 'free' | 'near' | 'row', p?: number];
 /** a set of pieces for every room whose type matches (or the whole zone when `rooms` is '*'), up to `max` rooms */
 interface Dress { rooms: RegExp | '*'; set: Piece[]; max?: number; p?: number; minArea?: number }
 
@@ -45,7 +45,10 @@ const PLANS: Record<string, Dress[]> = {
     { rooms: /^corridor$/, set: [['zr_ht_console_vase', 2, 'wall', 0.8], ['zr_ht_ashtray', 1, 'near', 0.6], ['zr_ht_umbrella_stand', 1, 'wall', 0.3]] },
   ],
   subway: [
-    { rooms: /^platform$/, set: [['zr_su_bench', 3, 'wall'], ['zr_su_clock_post', 1, 'wall'], ['zr_su_signal_post', 1, 'wall', 0.8], ['zr_su_news_rack', 1, 'near', 0.7], ['zr_ht_ashtray', 1, 'near', 0.5]] },
+    // the platform wall, twice over: benches in a run with an ashtray and a bin between them, the news rack and the
+    // clock by them; further along, a second run, the signal post, the snack machine and the kiosk cart
+    { rooms: /^platform$/, set: [['zr_su_bench', 1, 'wall'], ['zr_ht_ashtray', 1, 'row', 0.8], ['zr_su_bench', 1, 'row'], ['trash_can', 1, 'row', 0.7], ['zr_su_news_rack', 1, 'near', 0.8], ['zr_su_clock_post', 1, 'near', 0.8]] },
+    { rooms: /^platform$/, set: [['zr_su_bench', 1, 'wall'], ['zr_su_bench', 1, 'row'], ['vending_snack', 1, 'row', 0.6], ['zr_su_signal_post', 1, 'near', 0.8], ['zr_su_kiosk_cart', 1, 'near', 0.5]] },
     { rooms: /^mezzanine$/, set: [['zr_su_ticket_machine', 2, 'wall'], ['zr_su_kiosk_cart', 1, 'wall'], ['zr_su_news_rack', 1, 'near'], ['zr_su_bench', 1, 'wall'], ['zr_su_clock_post', 1, 'wall', 0.7], ['zr_ml_photo_booth', 1, 'wall', 0.6]] },
     { rooms: /^staff$/, set: [['zr_lab_coffee_station', 1, 'wall'], ['zr_lab_valve_radio', 1, 'near'], ['zr_lb_coat_stand', 1, 'wall', 0.7], ['zr_lab_radiator', 1, 'wall', 0.5]] },
     { rooms: /^signal_room$/, set: [['zr_lab_plan_chest', 1, 'wall'], ['zr_lab_valve_radio', 1, 'near', 0.6], ['zr_lab_scope_cart', 1, 'wall', 0.5]] },
@@ -69,11 +72,17 @@ const PLANS: Record<string, Dress[]> = {
     { rooms: '*', max: 3, set: [['zr_lb_water_cooler', 1, 'wall'], ['zr_lb_planter', 1, 'near', 0.7], ['zr_lb_sofa', 1, 'near', 0.5], ['zr_lb_coat_stand', 1, 'near', 0.4]] },
   ],
   pools: [
-    { rooms: /^(main_pool|waterpark|drained_pool)$/, set: [['zr_pl_lounger', 4, 'wall'], ['zr_pl_lifeguard_chair', 1, 'wall'], ['zr_pl_cooler', 1, 'near'], ['zr_pl_float_rack', 1, 'wall'], ['zr_pl_tile_bench', 1, 'wall', 0.7]] },
-    { rooms: /^(long_hall|columns|tiled_rooms|arrival)$/, max: 4, set: [['zr_pl_tile_bench', 1, 'wall'], ['zr_pl_lounger', 2, 'near', 0.6], ['zr_pl_float_rack', 1, 'wall', 0.4], ['zr_pl_cooler', 1, 'near', 0.4]] },
-    { rooms: /^(changing|showers)$/, set: [['zr_pl_tile_bench', 1, 'wall'], ['zr_pl_towel_cart', 1, 'wall']] },
-    { rooms: /^reception$/, set: [['zr_pl_towel_cart', 1, 'wall'], ['zr_lb_water_cooler', 1, 'wall', 0.7], ['zr_lb_planter', 1, 'near', 0.6]] },
-    { rooms: /^(service|pumps)$/, max: 3, set: [['zr_lab_pipe_manifold', 1, 'wall'], ['zr_pk_oil_drum', 1, 'near', 0.6], ['zr_pl_float_rack', 1, 'wall', 0.3]] },
+    // the deck, art-directed as three corners of each big hall: a sun row (loungers shoulder to shoulder, towels, a
+    // cooler, a palm), the lifeguard's post (the chair, the float rack, a bench along the same wall, rings, a bin) and a
+    // locker bay (a run of lockers, a bench in front, the towel cart, a soda machine at the end of the run)
+    { rooms: /^(main_pool|waterpark|drained_pool)$/, set: [['zr_pl_lounger', 1, 'wall'], ['zr_pl_lounger', 3, 'row'], ['zr_pl_cooler', 1, 'near'], ['towel_stack', 1, 'near', 0.8], ['plant_tall', 1, 'near', 0.7], ['zr_pl_towel_cart', 1, 'near', 0.5]] },
+    { rooms: /^(main_pool|waterpark|drained_pool)$/, set: [['zr_pl_lifeguard_chair', 1, 'wall'], ['zr_pl_float_rack', 1, 'row'], ['zr_pl_tile_bench', 1, 'row'], ['float_ring', 2, 'near', 0.7], ['trash_can', 1, 'near', 0.6]] },
+    { rooms: /^(main_pool|waterpark|drained_pool)$/, set: [['locker', 1, 'wall'], ['locker', 3, 'row'], ['zr_pl_tile_bench', 1, 'near'], ['zr_pl_towel_cart', 1, 'near', 0.7], ['vending_soda', 1, 'row', 0.6]] },
+    { rooms: /^(main_pool|waterpark)$/, set: [['zr_pl_lounger', 1, 'wall'], ['zr_pl_lounger', 2, 'row'], ['zr_pl_cooler', 1, 'near', 0.8], ['chair_plastic', 2, 'near', 0.6], ['plant_tall', 1, 'near', 0.5]] },
+    { rooms: /^(long_hall|columns|tiled_rooms|arrival)$/, max: 4, set: [['zr_pl_tile_bench', 1, 'wall'], ['zr_pl_lounger', 2, 'row', 0.7], ['zr_pl_float_rack', 1, 'near', 0.5], ['zr_pl_cooler', 1, 'near', 0.5], ['towel_stack', 1, 'near', 0.5]] },
+    { rooms: /^(changing|showers)$/, set: [['zr_pl_tile_bench', 1, 'wall'], ['zr_pl_towel_cart', 1, 'near'], ['towel_stack', 1, 'near', 0.6]] },
+    { rooms: /^reception$/, set: [['zr_pl_towel_cart', 1, 'wall'], ['zr_lb_water_cooler', 1, 'row', 0.8], ['zr_lb_planter', 1, 'near', 0.7]] },
+    { rooms: /^(service|pumps)$/, max: 3, set: [['zr_lab_pipe_manifold', 1, 'wall'], ['zr_pk_oil_drum', 2, 'near', 0.7], ['zr_pl_float_rack', 1, 'row', 0.4]] },
   ],
   parking: [
     { rooms: '*', max: 1, set: [['zr_pk_engine_hoist', 1, 'wall'], ['zr_pk_tyre_stack', 2, 'near'], ['zr_pk_oil_drum', 2, 'near'], ['zr_lab_pipe_manifold', 1, 'near', 0.4]] },
@@ -147,9 +156,14 @@ const LEFT: Record<string, [where: 'top' | 'by', p: number, items: string[]]> = 
   zr_lab_plan_chest: ['top', 0.5, ['solder_spool', 'vacuum_tube', 'spirit_level']],
   zr_lab_gurney: ['top', 0.5, ['butterfly_strips', 'elastic_wrap', 'hemostatic_gauze', 'burn_gel']],
   zr_lab_fume_hood: ['top', 0.5, ['epoxy_tin', 'vacuum_tube', 'iron_tonic']],
-  zr_pl_lounger: ['by', 0.35, ['pl_sports_drink', 'pl_lemonade', 'pl_hot_dog']],
+  zr_pl_lounger: ['by', 0.45, ['pl_sports_drink', 'pl_lemonade', 'pl_hot_dog', 'opera_glasses']],
+  zr_pl_tile_bench: ['top', 0.5, ['pl_lemonade', 'cold_pack', 'pl_sports_drink', 'elastic_wrap']],
+  zr_pl_towel_cart: ['top', 0.4, ['smelling_salts', 'cold_pack', 'pool_tiles']],
+  zr_pl_cooler: ['by', 0.5, ['pl_hot_dog', 'pl_lemonade', 'pl_sports_drink']],
+  zr_pl_float_rack: ['by', 0.35, ['rubber_hose', 'pool_tiles']],
   zr_pl_lifeguard_chair: ['by', 0.5, ['cold_pack', 'smelling_salts', 'pl_sports_drink']],
-  zr_su_bench: ['by', 0.3, ['su_canned_coffee', 'su_pretzel', 'su_meat_pie']],
+  zr_su_bench: ['by', 0.5, ['su_canned_coffee', 'su_pretzel', 'su_meat_pie', 'su_conductor_watch']],
+  zr_su_news_rack: ['by', 0.4, ['su_canned_coffee', 'hush_lozenges']],
   zr_lb_sofa: ['by', 0.3, ['lb_snack_cake', 'pk_sunflower_seeds', 'hush_lozenges']],
   zr_pk_engine_hoist: ['by', 0.7, ['spark_plug', 'jumper_cables', 'pipe_wrench', 'hand_drill']],
   zr_pk_tyre_stack: ['by', 0.25, ['rubber_hose', 'spark_plug']],
@@ -286,7 +300,7 @@ export function dressZone(z: Zone, seed: number) {
     if (d.max && d.rooms !== '*') rooms = rooms.slice(0, d.max);
     for (const { rm, id } of rooms) {
       if (d.p !== undefined && !rng.chance(d.p)) continue;
-      let anchor: Spot | null = null;
+      let anchor: Spot | null = null, last: Spot | null = null;
       for (const [key, n, mode = 'wall', p = 1] of d.set) {
         if (!objDef(key)) continue;
         for (let k = 0; k < n; k++) {
@@ -295,7 +309,14 @@ export function dressZone(z: Zone, seed: number) {
           let cand = spots(c, key, rm, id, mode === 'free' ? 'free' : 'wall');
           if (!cand.length) continue;
           let pick: Spot;
-          if (near) {
+          if (mode === 'row' && anchor) {
+            // round 30: shoulder to shoulder with the set's last piece, along the same wall (a row of loungers, lockers)
+            const a = last ?? anchor;
+            cand = cand.filter((q) => q.r === a.r && (a.r % 2 === 0 ? q.y === a.y : q.x === a.x) && Math.abs(q.x - a.x) + Math.abs(q.y - a.y) <= 4);
+            if (!cand.length) continue;
+            cand.sort((p1, p2) => Math.hypot(p1.x - a.x, p1.y - a.y) - Math.hypot(p2.x - a.x, p2.y - a.y));
+            pick = cand[0];
+          } else if (near) {
             // the closest few to the set's first piece, so a set reads as one corner
             const a = anchor!;
             cand = cand.filter((q) => Math.abs(q.x - a.x) + Math.abs(q.y - a.y) <= 5);
@@ -308,7 +329,7 @@ export function dressZone(z: Zone, seed: number) {
             const pool = vis.length && rng.chance(0.7) ? vis : cand;
             pick = pool[rng.int(0, pool.length - 1)];
           }
-          if (place(c, key, pick)) { placed.push(key); if (!anchor) anchor = pick; }
+          if (place(c, key, pick)) { placed.push(key); if (!anchor) anchor = pick; if (mode !== 'near') last = pick; }
         }
       }
     }

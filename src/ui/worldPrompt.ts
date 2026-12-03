@@ -123,13 +123,15 @@ export class WorldPrompt {
 
   // ------------------------------------------------------------------ drawing
   private sigOf(acts: CtxAction[], prim: boolean) {
-    return (this.touch ? 'T' : inputDevice() === 'pad' ? 'P' : 'D') + (prim ? 'p' : 'd') + acts.map((a) => a.id + '|' + a.key + '|' + (a.head ?? a.label) + '|' + (a.name ?? '') + '|' + (a.why ?? '')).join('/');
+    return (this.touch ? 'T' : inputDevice() === 'pad' ? 'P' : 'D') + (prim ? 'p' : 'd') + acts.map((a) => a.id + '|' + a.key + '|' + (a.head ?? a.label) + '|' + (a.name ?? '') + '|' + (a.why ?? '') + '|' + (a.pic ? a.pic.length : 0)).join('/');
   }
   private keyCap(k: string) { return this.touch || !k ? '' : `<b class="wp-key">[${esc(inputDevice() === 'pad' ? padFor(k) : KEYCAP[k] ?? k)}]</b>`; }
   private html(acts: CtxAction[], prim: boolean): string {
     const a = acts[0];
     const verb = a.head ?? a.label, name = a.name ?? '';
-    const words = verb && name ? `<span class="wp-v">${esc(verb)}:</span> <span class="wp-n">${esc(name)}</span>` : `<span class="wp-n">${esc(verb || name)}</span>`;
+    // round 30: a thing with its own icon is its key and its picture (no name, no verb); the rest keep a word or two
+    const words = a.pic ? `<img class="wp-pic" src="${a.pic}" alt="${esc(name)}">`
+      : verb && name ? `<span class="wp-v">${esc(verb)}:</span> <span class="wp-n">${esc(name)}</span>` : `<span class="wp-n">${esc(verb || name)}</span>`;
     let s = `<div class="wp-in"><div class="wp-head${a.why ? ' no' : ''}" data-a="0">${this.keyCap(a.key)}${words}</div>`;
     if (a.why) s += `<div class="wp-why">${esc(a.why)}</div>`;
     if (prim && acts.length > 1) {

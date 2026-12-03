@@ -24,6 +24,7 @@ import { refreshUnpowered } from '../world/power';
 import { queueAt } from '../actions/basic';
 import { UseObjectAction } from '../actions/world';
 import { pick } from '../game/picking';
+import { takeIntoArms } from '../interact/haul';
 import type { GameSystem } from '../game/game';
 import type { Player } from '../entities/player';
 import type { MenuOption } from '../ui/ui';
@@ -697,7 +698,8 @@ export class WorldSystems implements GameSystem {
     it.data = { obj: o.key, state: { ...o.state, pushedBy: null }, weight: d.movable ?? 10, inv: o.inv ? serializeObj(o).inv : null };
     op('objRemove', { z: z.key, uid: o.uid });
     p.inv.add(it);
-    if (!p.handR) p.equip(it, 'R');
+    // round 30: hugged in both arms, its own model in front of the unit (src/interact/haul.ts), not a bundle in one hand
+    takeIntoArms(p, it);
     G.audio?.at?.('thud_soft', o.x + 0.5, o.y + 0.5, 0.6);
     bus.emit('inventoryChanged', p);
   }
@@ -708,16 +710,39 @@ export class WorldSystems implements GameSystem {
     if (!key || !objDef(key)) { bus.emit('think', p, 'I can\'t place that here.'); return; }
     this.cancelPlacing();
     this.placing = { p, it, key, rot: 0, ghost: null, x: -1, y: -1, ok: false };
-    G.ui?.toast?.('PLACE: ' + objDef(key)!.name.toUpperCase(), 'click to place · R rotate · right-click cancel', 3);
+    // (round 30: no toast: the ghost itself says it, green where it fits, red where it does not)
+    G.audio?.ui?.('click');
   }
   cancelPlacing() {
-    if (this.placing?.ghost) { G.pr.scene.remove(this.placing.ghost); this.placing.ghost.geometry.dispose(); }
+    if (this.placing?.ghost) this.dropGhost(this.placing.ghost);
     this.placing = null;
+  }
+  private dropGhost(g: THREE.Mesh) {
+    G.pr.scene.remove(g);
+    (g.userData.foot as THREE.Object3D | undefined)?.removeFromParent();
+    g.geometry.dispose();
+    g.traverse((o) => { if (o !== g && (o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose(); });
+  }
+  /** round 30: the placing ghost: the piece tinted solid green / red, a hard outline round it, its footprint framed on the floor */
+  private makeGhost(g: THREE.BufferGeometry, d: any, rot: number): THREE.Mesh {
+    const m = new THREE.Mesh(g, worldMaterial({ transparent: true, opacity: 0.78, outline: 0, noGrid: true }));
+    m.matrixAutoUpdate = false;
+    m.renderOrder = 5;
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 28), new THREE.LineBasicMaterial({ color: 0x9cff8a, transparent: true, opacity: 0.95, depthTest: false }));
+    edges.renderOrder = 6; edges.name = 'ghostEdge';
+    m.add(edges);
+    // the footprint: four bars round the tiles it takes, lying on the floor
+    const w = d.w ?? 1, dd = d.d ?? 1, rw = rot % 2 === 0 ? w : dd, rd = rot % 2 === 0 ? dd : w, t = 0.06;
+    const fp = new THREE.Group(); fp.name = 'ghostFoot';
+    const bar = (sx: number, sz: number, x: number, z: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.02, sz), new THREE.MeshBasicMaterial({ color: 0x9cff8a, transparent: true, opacity: 0.9, depthTest: false })); b.position.set(x, 0.02, z); b.renderOrder = 6; fp.add(b); };
+    bar(rw, t, rw / 2, t / 2); bar(rw, t, rw / 2, rd - t / 2); bar(t, rd, t / 2, rd / 2); bar(t, rd, rw - t / 2, rd / 2);
+    m.userData.foot = fp;
+    return m;
   }
   private updatePlacing() {
     const pl = this.placing; if (!pl) return;
     const z = G.getZone(pl.p.zoneKey);
-    if (G.input.hit('rotate')) { pl.rot = ((pl.rot + 1) % 4) as 0 | 1 | 2 | 3; if (pl.ghost) { G.pr.scene.remove(pl.ghost); pl.ghost = null; } }
+    if (G.input.hit('rotate')) { pl.rot = ((pl.rot + 1) % 4) as 0 | 1 | 2 | 3; if (pl.ghost) { this.dropGhost(pl.ghost); pl.ghost = null; } }
     if (G.input.hit('pause')) { this.cancelPlacing(); return; }
     const t = pick(G.input.mouseX, G.input.mouseY);
     if (!t) return;
@@ -727,15 +752,23 @@ export class WorldSystems implements GameSystem {
     if (!pl.ghost) {
       const g = objectGeometry(d, fake);
       if (!g) return;
-      pl.ghost = new THREE.Mesh(g, worldMaterial({ transparent: true, opacity: 0.55, outline: 0, noGrid: true }));
-      pl.ghost.matrixAutoUpdate = false;
-      G.pr.scene.add(pl.ghost);
+      pl.ghost = this.makeGhost(g, d, pl.rot);
+      G.pr.scene.add(pl.ghost, pl.ghost.userData.foot as THREE.Object3D);
     }
     pl.x = x; pl.y = y;
     pl.ok = this.canPlace(z, pl.p, d, x, y, pl.rot);
     pl.ghost.matrix.copy(objectMatrix(z, fake, d));
     pl.ghost.matrixWorldNeedsUpdate = true;
-    (pl.ghost.material as THREE.MeshLambertMaterial).color.setHex(pl.ok ? 0x9cff8a : 0xff6a5a);
+    const tint = pl.ok ? 0x7aff6a : 0xff4a3a;
+    (pl.ghost.material as THREE.MeshLambertMaterial).color.setHex(tint);
+    const fp = pl.ghost.userData.foot as THREE.Group | undefined;
+    if (fp) {
+      const gy = pl.ghost.matrix.elements[13];
+      fp.position.set(x, gy, y);
+      for (const c of fp.children) ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(tint);
+    }
+    const eg = pl.ghost.getObjectByName('ghostEdge') as THREE.LineSegments | undefined;
+    if (eg) (eg.material as THREE.LineBasicMaterial).color.setHex(pl.ok ? 0xd8ffc8 : 0xffb0a0);
   }
   private canPlace(z: Zone, p: Player, d: any, x: number, y: number, rot: number, building = false) {
     const w = d.w ?? 1, dd = d.d ?? 1;

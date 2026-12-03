@@ -58,7 +58,7 @@ import { lastPaid, resInfo, isVal, nodeCost, type ResKey } from '../../../game/n
 import { deferInstall, releaseInstall } from '../../bandos/install';
 import { VAL_CLASS, type ValClass } from '../../../game/economy/freight';
 import { MAT, type Mat } from '../../../game/economy/matter';
-import { isFacBranch, FAC_BRANCHES } from '../../../game/facilityTree';
+import { isFacBranch, FAC_BRANCHES, pageOf } from '../../../game/facilityTree';
 import { itemIcon } from '../../icons';
 import { itemModel } from '../front/build/props3d';
 import '../front/build/icons';
@@ -80,6 +80,10 @@ const BAY_W = 1.0;
 const isProf = (k: string) => k.startsWith('p_');
 /** round 27: three decks: the trades (0), the lab's research (1), the facility's upgrades (2) */
 const deckOf = (k: string) => (k.startsWith('p_') ? 0 : isFacBranch(k) ? 2 : 1);
+/** round 30: a paged deck (the lab's decor): its later pages have no key of their own, the first page's key turns them,
+ *  and its sockets show no names (only the costs): the hovered or selected piece is named in full */
+const isPage = (k: string) => pageOf(k) !== k;
+const paged = (k: string) => BRANCHES.some((b) => b.key !== k && pageOf(b.key) === pageOf(k));
 const DECKS = [{ word: 'TRADES', name: 'Trades', icon: 'club' as IconKind, aria: 'The trades' }, { word: 'LAB', name: 'Lab', icon: 'lattice' as IconKind, aria: "The lab's research" }, { word: 'FACILITY', name: 'Facility', icon: 'bunk' as IconKind, aria: "The facility's upgrades" }];
 /** round 27: the hopper on the reader's flank (head-local): where the stores are fed in */
 const HOP = new THREE.Vector3(-0.17, 0.2, 0.0);
@@ -357,7 +361,7 @@ export class TreeLattice {
     this.keys = [];
     this.keySig = this.deck + ':' + BRANCHES.map((b) => b.key).join();
     const OFF = 99, DECK = 98;
-    const mine = BRANCHES.map((b, i) => [b, i] as const).filter(([b]) => deckOf(b.key) === this.deck);
+    const mine = BRANCHES.map((b, i) => [b, i] as const).filter(([b]) => deckOf(b.key) === this.deck && !isPage(b.key));
     const n = mine.length, per = n > 8 ? Math.ceil(n / 2) : 4, step = per > 4 ? Math.max(0.1, 0.448 / (per - 1)) : 0.125;
     const word = (name: string) => { const w = name.split(' '); return (name.length <= 8 ? name : w[w.length - 1]).toUpperCase().slice(0, 8); };
     const labels: [string, number, number][] = [...mine.map(([b, i], j) => [word(b.name), i, j] as [string, number, number]), [DECKS[this.nextDeck()].word.slice(0, 8), DECK, 0], ['LOG OFF', OFF, 0]];
@@ -382,7 +386,7 @@ export class TreeLattice {
       this.group.add(g);
       const k = { g, cap, lit, tex, cv, label, dip: 0, br: i };
       this.keys.push(k);
-      this.hots.push({ key: 'lt:key' + i, objs: [cap], label: '', off: !this.active, press: () => { k.dip = 1; if (i === OFF) this.close(); else if (i === DECK) this.turnDeck(); else this.setBranch(i); } });
+      this.hots.push({ key: 'lt:key' + i, objs: [cap], label: '', off: !this.active, press: () => { k.dip = 1; if (i === OFF) this.close(); else if (i === DECK) this.turnDeck(); else this.pageKey(i); } });
     });
     this.paintKeys();
   }
@@ -401,7 +405,7 @@ export class TreeLattice {
   }
   private paintKeys() {
     for (const k of this.keys) {
-      const c = k.cv.getContext('2d')!, on = k.br === this.bi, off = k.br === 99, dk = k.br === 98;
+      const c = k.cv.getContext('2d')!, on = k.br === this.bi || (k.br < 98 && !!BRANCHES[this.bi] && !!BRANCHES[k.br] && pageOf(BRANCHES[this.bi].key) === BRANCHES[k.br].key), off = k.br === 99, dk = k.br === 98;
       c.fillStyle = off ? '#3a0a08' : dk ? '#2a1e04' : on ? '#ffb030' : '#1a140c'; c.fillRect(0, 0, 96, 24);
       c.fillStyle = off ? '#5a1410' : dk ? '#6a4a10' : on ? '#fff0b0' : '#2a2014'; c.fillRect(0, 0, 96, 2);
       bitText(c, k.label, 48, 4, { color: off ? '#ff9a80' : dk ? '#ffd060' : on ? '#2a1404' : '#b88a40', outline: null, align: 'center' });
@@ -423,7 +427,8 @@ export class TreeLattice {
     const gx = L0 + ((R0 - L0) - colW * nc) / 2, gy = T0 - ((T0 - B1) - rowH * nl) / 2;
     // round 25: the trades' nodes are specimen plinths standing off the glass on bracket arms (no plate, no frame);
     // the lab's sockets sit high in their cells so a name gets two readable lines under each
-    const s = Math.min(colW * 0.6, rowH * (trade ? 0.66 : 0.56), trade ? 0.24 : 0.21);
+    // (round 30: a paged deck has room to spare: bigger plinths, bigger pieces)
+    const big = paged(br), s = Math.min(colW * 0.6, rowH * (trade ? 0.66 : 0.56), trade ? (big ? 0.28 : 0.24) : 0.21);
     const lift = trade ? 0 : rowH * 0.14;
     const root = new THREE.Group(); root.visible = false;
     const Z = this.Z;
@@ -455,7 +460,7 @@ export class TreeLattice {
         emit.rotation.x = -Math.PI / 2; emit.position.set(px, base + 0.0125, z1); emit.userData.noGlow = true;
         cy = base + s * 0.36; pz = z1;
         hold = new THREE.Group(); hold.position.set(px, cy + s * 0.05, pz);
-        ex.root.scale.setScalar(s * 0.8);
+        ex.root.scale.setScalar(s * (big ? 0.95 : 0.8));
         cg = new THREE.Mesh(cageGeo, this.cageMat);
         cg.position.set(px, base + 0.03, z1 + s * 0.34); cg.castShadow = false;
         hit = new THREE.Mesh(new THREE.BoxGeometry(s * 1.05, s * 1.15, depth + 0.3), this.hitMat);
@@ -587,6 +592,7 @@ export class TreeLattice {
       // each socket's name under it, coloured by its state
       const trade = isProf(bv.key) || isFacBranch(bv.key);
       // a trade's names share one size on one line: the largest that fits every name in its column
+      const quiet = paged(bv.key);
       const tk = [2, 1.75, 1.5].find((q) => bv.nodes.every((v) => bitMeasure(v.n.title.toUpperCase()) <= (bv.colW * PPM - 6) / q)) ?? 1.5;
       for (const v of bv.nodes) {
         // round 25: the names readable from the console: the trades' at twice the size on one line, the lab's at one
@@ -594,9 +600,18 @@ export class TreeLattice {
         const k = trade ? tk : 1.5;
         // (a trade's name sits under its plinth's drum, clear of it even seen from above the rig)
         const [x, y] = this.toPx(v.p.x, trade ? v.p.y - v.s * 0.36 - 0.095 : v.p.y - v.s * 0.5 - 0.006);
-        const lines = fitLines(v.n.title.toUpperCase(), (bv.colW * PPM - 6) / k, trade ? 1 : 2);
         const col = v.vis === 'max' || v.vis === 'owned' ? '#7aff9a' : v.vis === 'open' ? '#ffd890' : v.vis === 'poor' ? '#c8a060' : '#8aa894';
-        lines.forEach((ln, i) => { c.save(); c.translate(Math.round(x), Math.round(y + i * 14 * k)); c.scale(k, k); bitText(c, ln, 0, 0, { color: col, outline: '#020403', align: 'center' }); c.restore(); });
+        if (quiet) {
+          // a paged deck names only the piece under the pointer or picked, whole, on one line (kept on the glass)
+          if (v === this.sel || v === this.focused || v.hover) {
+            const t = v.n.title.toUpperCase(), w = bitMeasure(t) * 2, [gl] = this.toPx(this.X0 + LABEL_W, 0), [gr] = this.toPx(this.X1 - BAY_W - 0.05, 0);
+            const cx = Math.max(gl + w / 2 + 4, Math.min(gr - w / 2 - 4, x));
+            c.save(); c.translate(Math.round(cx), Math.round(y)); c.scale(2, 2); bitText(c, t, 0, 0, { color: col, outline: '#020403', align: 'center' }); c.restore();
+          }
+        } else {
+          const lines = fitLines(v.n.title.toUpperCase(), (bv.colW * PPM - 6) / k, trade ? 1 : 2);
+          lines.forEach((ln, i) => { c.save(); c.translate(Math.round(x), Math.round(y + i * 14 * k)); c.scale(k, k); bitText(c, ln, 0, 0, { color: col, outline: '#020403', align: 'center' }); c.restore(); });
+        }
         const rank = v.n.ranks > 1 ? `${rankOf(v.n)}/${v.n.ranks}` : rankOf(v.n) ? 'OWNED' : `${v.n.costs[rankPlanned(v.n)] ?? '-'} RP`;
         // (a trade's beside its plinth on the right, clear of the exhibit; a lab socket's on its plate's corner)
         const rc = v.vis === 'open' ? '#ffb030' : '#7a9a82';
@@ -1025,6 +1040,14 @@ export class TreeLattice {
     sfx('ratchet', 0.7); gameSound('cy_clank', 0.45);
     this.headDirty = true;
   }
+  /** a branch's key: its branch, or on a paged deck already up, the deck's next page */
+  pageKey(i: number) {
+    const b = BRANCHES[i], cur = BRANCHES[this.bi];
+    if (!b || !cur || pageOf(cur.key) !== b.key) { this.setBranch(i); return; }
+    const pages = BRANCHES.map((q, j) => [q, j] as const).filter(([q]) => pageOf(q.key) === b.key);
+    const at = pages.findIndex(([, j]) => j === this.bi);
+    this.setBranch(pages[(at + 1) % pages.length][1]);
+  }
   /** put a branch on the rig (instantly: no plunge) */
   private show(i: number, instant = false) {
     i = Math.max(0, Math.min(BRANCHES.length - 1, i));
@@ -1058,8 +1081,8 @@ export class TreeLattice {
     layer.className = 'lt-tabs';
     const keys = new Map<number, FloatIcon>();
     BRANCHES.forEach((b, i) => {
-      if (deckOf(b.key) !== this.deck) return;
-      const k = floatIcon(BRANCH_ICON[b.key] ?? 'lattice', shortName(b.name), () => this.setBranch(i), { size: 40, aria: b.name });
+      if (deckOf(b.key) !== this.deck || isPage(b.key)) return;
+      const k = floatIcon(BRANCH_ICON[b.key] ?? 'lattice', shortName(b.name), () => this.pageKey(i), { size: 40, aria: b.name });
       keys.set(i, k);
       layer.append(k);
     });
@@ -1071,7 +1094,20 @@ export class TreeLattice {
     this.tabs = { layer, keys, sig };
     this.lightTabs();
   }
-  private lightTabs() { for (const [i, k] of this.tabs?.keys ?? []) k.setOn(i === this.bi); }
+  private lightTabs() {
+    const cur = BRANCHES[this.bi]?.key ?? '';
+    for (const [i, k] of this.tabs?.keys ?? []) k.setOn(i === this.bi || pageOf(cur) === BRANCHES[i]?.key);
+    // a paged deck: a floating arrow after its key, named for the page it turns to
+    this.pager?.remove(); this.pager = null;
+    if (!this.tabs || !paged(cur)) return;
+    const pages = BRANCHES.filter((b) => pageOf(b.key) === pageOf(cur)), at = pages.findIndex((b) => b.key === cur), nx = pages[(at + 1) % pages.length];
+    const home = [...this.tabs.keys].find(([i]) => BRANCHES[i]?.key === pageOf(cur))?.[1];
+    if (!home) return;
+    this.pager = floatIcon('play', cap1(nx.sub), () => { const i = BRANCHES.findIndex((b) => b.key === pageOf(cur)); if (i >= 0) this.pageKey(i); }, { size: 30, aria: 'Next page: ' + nx.sub, cls: 'lt-page' });
+    home.after(this.pager);
+  }
+  private pager: FloatIcon | null = null;
+  private namedSel: NodeV | null = null;
 
   // ================================================================== round 25: the action feed and the 3D mode
   /** the stage's preRender: the feed's scene through the menu's post pass into the monitor's tube */
@@ -1183,6 +1219,7 @@ export class TreeLattice {
   // ================================================================== frame
   update(dt: number, t: number, full: boolean) {
     this.t = t;
+    if (this.cur && this.sel !== this.namedSel && paged(this.cur.key)) { this.namedSel = this.sel; this.dirty = true; }
     if (this.dirty) this.applyState();
     const bv = this.cur;
     // hots: only while the rig is up, not while the rig swaps branches
@@ -1325,6 +1362,7 @@ function brickIcon(c: CanvasRenderingContext2D, hex: string) {
   c.fillStyle = sh(0.4); c.fillRect(4, 21, 17, 1);
 }
 /** a branch's short name for its floating key ('Unit designs' -> 'Designs', 'The Printer' -> 'Printer') */
+const cap1 = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const shortName = (name: string) => { const w = name.split(' '); return w.length > 1 ? w[w.length - 1].charAt(0).toUpperCase() + w[w.length - 1].slice(1) : name; };
 /** amber seven-segment digits (the readout's tubes): lit segments over their dark ghosts */
 const SEG: Record<string, string> = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', ' ': '' };

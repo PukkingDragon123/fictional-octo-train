@@ -46,10 +46,17 @@ export const FAC_BRANCHES = [
   { key: 'f_wing', name: 'The Wing', sub: 'containment · zoo · museum', code: 'WNG', icon: 'vitrine' },
   { key: 'f_freight', name: 'Transport', sub: 'carts · freight lift · drone · van', code: 'FRT', icon: 'crate' },
   // round 30: the lab's decor, researched (no shop): the Institute's furniture, and the collection on its shelves
-  { key: 'f_decor', name: 'Decor', sub: 'bench kit · comforts · homely', code: 'FRN', icon: 'lamp' },
-  { key: 'f_curio', name: 'Curios', sub: 'headcases · statuettes · curios', code: 'COL', icon: 'jar' },
+  // (each is three pages of five to seven pieces behind one key: the key turns the page)
+  { key: 'f_decor', name: 'Decor', sub: 'bench kit', code: 'FRN', icon: 'lamp' },
+  { key: 'f_decor_b', name: 'Decor', sub: 'comforts', code: 'FRN', icon: 'lamp', of: 'f_decor' },
+  { key: 'f_decor_c', name: 'Decor', sub: 'homely', code: 'FRN', icon: 'lamp', of: 'f_decor' },
+  { key: 'f_curio', name: 'Curios', sub: 'headcases', code: 'COL', icon: 'jar' },
+  { key: 'f_curio_b', name: 'Curios', sub: 'figures', code: 'COL', icon: 'jar', of: 'f_curio' },
+  { key: 'f_curio_c', name: 'Curios', sub: 'statuettes', code: 'COL', icon: 'jar', of: 'f_curio' },
 ] as const;
 export const isFacBranch = (b: string) => b.startsWith('f_');
+/** round 30: a branch that is a further page of another (the decor decks): the first page's key, else the branch itself */
+export const pageOf = (b: string): string => (FAC_BRANCHES.find((f) => f.key === b) as { of?: string } | undefined)?.of ?? b;
 
 const c = (o: Partial<Record<CostLine['r'], number>>): CostLine[] => Object.entries(o).map(([r, n]) => ({ r: r as CostLine['r'], n: n as number }));
 
@@ -57,44 +64,52 @@ const c = (o: Partial<Record<CostLine['r'], number>>): CostLine[] => Object.entr
 type DecorRow = [key: string, lane: string, title: string, desc: string, rp: number, cost: Partial<Record<CostLine['r'], number>>, pts: number, stock: string, show: string, req?: string];
 const DECOR_ROWS: [branch: string, rows: DecorRow[]][] = [
   ['f_decor', [
-    ['fd_hood', 'Bench kit', 'Fume Hood', 'An enamel hood with a glass sash and a fan in the duct.', 3, { metal: 2, mineral: 1, chem: 1, v_tech: 1 }, 2, 'f_lab_fume_hood', 'zr_lab_fume_hood'],
-    ['fd_centri', 'Bench kit', 'Centrifuge', 'A benchtop centrifuge on its own cart: samples spun down, not shaken.', 2, { metal: 2, polymer: 1, v_tech: 1 }, 2, 'f_lab_centrifuge', 'zr_lab_centrifuge', 'fd_hood'],
-    ['fd_scope', 'Bench kit', 'Instrument Cart', 'An oscilloscope, a signal generator and a valve meter on a trolley.', 2, { metal: 1, polymer: 1, v_tech: 1 }, 2, 'f_lab_scope_cart', 'zr_lab_scope_cart', 'fd_hood'],
-    ['fd_specfridge', 'Bench kit', 'Specimen Fridge', 'A lit glass-door fridge of labelled jars, one lid unscrewed.', 3, { metal: 2, polymer: 1, chem: 1, v_curio: 1 }, 2, 'f_lab_specimen_fridge', 'zr_lab_specimen_fridge', 'fd_centri'],
-    ['fd_plans', 'Bench kit', 'Plan Chest', 'Shallow steel drawers for the survey sheets, a light table on top.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_plan_chest', 'zr_lab_plan_chest'],
-    ['fd_drafting', 'Bench kit', 'Drafting Table', 'A tilted board, a parallel rule, an anglepoise.', 2, { wood: 2, metal: 1, v_curio: 1 }, 2, 'f_lab_drafting_table', 'zr_lab_drafting_table', 'fd_plans'],
-    ['fd_manifold', 'Bench kit', 'Pipe Manifold', 'Copper risers, red wheel valves and gauges along the wall.', 3, { metal: 3, mineral: 1, v_tech: 1 }, 2, 'f_lab_pipe_manifold', 'zr_lab_pipe_manifold', 'fd_plans'],
-    ['fd_coffee', 'Comforts', 'Coffee Station', 'A percolator on the boil, mugs on hooks.', 2, { metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_coffee_station', 'zr_lab_coffee_station'],
-    ['fd_tea', 'Comforts', 'Tea Trolley', 'A brown pot of hush mint, cups and saucers, biscuits on a plate.', 1, { wood: 1, mineral: 1, organic: 1 }, 2, 'f_lab_tea_trolley', 'zr_lab_tea_trolley'],
-    ['fd_radio', 'Comforts', 'Valve Radio', 'A walnut wireless with an amber dial, humming a station nobody lists.', 2, { wood: 1, metal: 1, v_tech: 1 }, 2, 'f_lab_valve_radio', 'zr_lab_valve_radio', 'fd_coffee'],
-    ['fd_radiator', 'Comforts', 'Radiator', 'Cast-iron columns, ticking as they warm.', 2, { metal: 3 }, 2, 'f_lab_radiator', 'zr_lab_radiator', 'fd_tea'],
-    ['fd_aquarium', 'Comforts', 'Aquarium', 'A long lit tank of weed, gravel and three pale fish that watch the room.', 3, { mineral: 3, metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_aquarium', 'zr_lab_aquarium', 'fd_radio'],
-    ['fd_shower', 'Comforts', 'Safety Shower', 'A yellow emergency shower and eyewash bowl on a galvanised standpipe.', 2, { metal: 1, mineral: 1, chem: 1 }, 2, 'f_lab_safety_shower', 'zr_lab_safety_shower'],
-    ['fd_gurney', 'Comforts', 'Gurney', 'A steel trolley stretcher, the sheet turned down.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_gurney', 'zr_lab_gurney', 'fd_shower'],
+    ['fd_hood', 'Glassware', 'Fume Hood', 'An enamel hood with a glass sash and a fan in the duct.', 3, { metal: 2, mineral: 1, chem: 1, v_tech: 1 }, 2, 'f_lab_fume_hood', 'zr_lab_fume_hood'],
+    ['fd_centri', 'Glassware', 'Centrifuge', 'A benchtop centrifuge on its own cart: samples spun down, not shaken.', 2, { metal: 2, polymer: 1, v_tech: 1 }, 2, 'f_lab_centrifuge', 'zr_lab_centrifuge'],
+    ['fd_specfridge', 'Glassware', 'Specimen Fridge', 'A lit glass-door fridge of labelled jars, one lid unscrewed.', 3, { metal: 2, polymer: 1, chem: 1, v_curio: 1 }, 2, 'f_lab_specimen_fridge', 'zr_lab_specimen_fridge', 'fd_centri'],
+    ['fd_plans', 'Drawing office', 'Plan Chest', 'Shallow steel drawers for the survey sheets, a light table on top.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_plan_chest', 'zr_lab_plan_chest'],
+    ['fd_drafting', 'Drawing office', 'Drafting Table', 'A tilted board, a parallel rule, an anglepoise.', 2, { wood: 2, metal: 1, v_curio: 1 }, 2, 'f_lab_drafting_table', 'zr_lab_drafting_table', 'fd_plans'],
+    ['fd_scope', 'Drawing office', 'Instrument Cart', 'An oscilloscope, a signal generator and a valve meter on a trolley.', 2, { metal: 1, polymer: 1, v_tech: 1 }, 2, 'f_lab_scope_cart', 'zr_lab_scope_cart'],
+  ]],
+  ['f_decor_b', [
+    ['fd_coffee', 'Break room', 'Coffee Station', 'A percolator on the boil, mugs on hooks.', 2, { metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_coffee_station', 'zr_lab_coffee_station'],
+    ['fd_tea', 'Break room', 'Tea Trolley', 'A brown pot of hush mint, cups and saucers, biscuits on a plate.', 1, { wood: 1, mineral: 1, organic: 1 }, 2, 'f_lab_tea_trolley', 'zr_lab_tea_trolley'],
+    ['fd_radio', 'Break room', 'Valve Radio', 'A walnut wireless with an amber dial, humming a station nobody lists.', 2, { wood: 1, metal: 1, v_tech: 1 }, 2, 'f_lab_valve_radio', 'zr_lab_valve_radio', 'fd_tea'],
+    ['fd_radiator', 'Warmth', 'Radiator', 'Cast-iron columns, ticking as they warm.', 2, { metal: 3 }, 2, 'f_lab_radiator', 'zr_lab_radiator'],
+    ['fd_aquarium', 'Warmth', 'Aquarium', 'A long lit tank of weed, gravel and three pale fish that watch the room.', 3, { mineral: 3, metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_aquarium', 'zr_lab_aquarium', 'fd_radiator'],
+    ['fd_lava', 'Warmth', 'Lava Lamp', 'Warm wax rising and sinking.', 1, { polymer: 1, chem: 1 }, 1, 'd_lava', 'deco:d_lava'],
+  ]],
+  ['f_decor_c', [
+    ['fd_manifold', 'Safety', 'Pipe Manifold', 'Copper risers, red wheel valves and gauges along the wall.', 3, { metal: 3, mineral: 1, v_tech: 1 }, 2, 'f_lab_pipe_manifold', 'zr_lab_pipe_manifold'],
+    ['fd_shower', 'Safety', 'Safety Shower', 'A yellow emergency shower and eyewash bowl on a galvanised standpipe.', 2, { metal: 1, mineral: 1, chem: 1 }, 2, 'f_lab_safety_shower', 'zr_lab_safety_shower'],
+    ['fd_gurney', 'Safety', 'Gurney', 'A steel trolley stretcher, the sheet turned down.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_gurney', 'zr_lab_gurney', 'fd_shower'],
     ['fd_rug', 'Homely', 'Kilim Rug', 'Hand-knotted somewhere with windows. Worn where the pacing goes.', 1, { fibre: 2 }, 1, 'd_rug', 'deco:d_rug'],
     ['fd_poster', 'Homely', 'Anatomy Chart', 'Specimen 02, labelled by hand. Coffee ring included.', 1, { fibre: 1, chem: 1 }, 1, 'd_poster', 'deco:d_poster'],
     ['fd_minifridge', 'Homely', 'Mini Fridge', 'Hums. Shudders. Absolutely no samples in the food fridge.', 2, { metal: 1, polymer: 1, v_tech: 1 }, 1, 'd_fridge', 'deco:d_fridge', 'fd_poster'],
-    ['fd_lava', 'Homely', 'Lava Lamp', 'Warm wax rising and sinking.', 1, { polymer: 1, chem: 1 }, 1, 'd_lava', 'deco:d_lava', 'fd_rug'],
   ]],
   ['f_curio', [
-    ['fc_debtor', 'Staff vinyl', 'Debtor Headcase', 'The jumpsuit, the number, the band.', 1, { polymer: 1, chem: 1 }, 1, 'v_debtor', 'deco:v_debtor'],
-    ['fc_hazmat', 'Staff vinyl', 'Hazmat Headcase', 'Sealed for your protection.', 1, { polymer: 1, chem: 1 }, 1, 'v_hazmat', 'deco:v_hazmat', 'fc_debtor'],
-    ['fc_voss', 'Staff vinyl', 'Voss Headcase', 'Arms crossed. Unimpressed.', 2, { polymer: 2, v_gold: 1 }, 1, 'v_voss', 'deco:v_voss', 'fc_debtor'],
-    ['fc_guard', 'Staff vinyl', 'Guard Headcase', 'Visor up, baton ready.', 2, { polymer: 2, metal: 1 }, 1, 'v_guard', 'deco:v_guard', 'fc_hazmat'],
-    ['fc_cowerling', 'Inhabitant vinyl', 'Cowerling Headcase', 'Six eyes, two ears, one bundle of found things.', 1, { polymer: 1, organic: 1 }, 1, 'v_cowerling', 'deco:v_cowerling'],
-    ['fc_hush', 'Inhabitant vinyl', 'Hush Headcase', 'Finger to where its lips would be.', 2, { polymer: 1, chem: 1, v_curio: 1 }, 1, 'v_hush', 'deco:v_hush', 'fc_cowerling'],
-    ['fc_tallyman', 'Inhabitant vinyl', 'Tallyman Headcase', 'Thirteen beads on three wires. It is counting you.', 2, { polymer: 1, metal: 1, v_curio: 1 }, 1, 'v_tallyman', 'deco:v_tallyman', 'fc_cowerling'],
-    ['fc_mirrorling', 'Inhabitant vinyl', 'Mirrorling Headcase', 'Something stands behind you in there.', 2, { polymer: 1, mineral: 1, v_curio: 1 }, 1, 'v_mirrorling', 'deco:v_mirrorling', 'fc_hush'],
-    ['fc_plushkin', 'Inhabitant vinyl', 'Plushkin Headcase', 'It only moves when you blink.', 2, { fibre: 2, v_curio: 1 }, 1, 'v_plushkin', 'deco:v_plushkin', 'fc_tallyman'],
-    ['fc_s_calder', 'Statuettes', 'Eureka', 'Dr. Calder and the first stable sample. The vial really glows.', 2, { mineral: 2, metal: 1 }, 1, 's_calder', 'deco:s_calder'],
-    ['fc_s_debtor', 'Statuettes', 'Breakthrough', 'The moment the wall turned to jelly.', 2, { mineral: 2, chem: 1 }, 1, 's_debtor', 'deco:s_debtor', 'fc_s_calder'],
-    ['fc_s_guard', 'Statuettes', 'Hold the Line', 'Shield up, baton high.', 2, { mineral: 2, metal: 1 }, 1, 's_guard', 'deco:s_guard', 'fc_s_calder'],
-    ['fc_s_voss', 'Statuettes', 'Remit!', 'Staff Sergeant Voss, pointing at you specifically.', 3, { mineral: 2, metal: 1, v_gold: 1 }, 1, 's_voss', 'deco:s_voss', 'fc_s_guard'],
-    ['fc_s_lintel', 'Statuettes', 'The Lintel', 'A doorway that wants you, caught mid-lunge.', 3, { mineral: 3, v_curio: 1 }, 1, 's_lintel', 'deco:s_lintel', 'fc_s_debtor'],
-    ['fc_s_doe', 'Statuettes', 'Stilt Doe', 'Two metres of leg, no eyes, perfect posture.', 3, { mineral: 3, v_curio: 1 }, 1, 's_doe', 'deco:s_doe', 'fc_s_lintel'],
+    ['fc_debtor', 'Staff', 'Debtor Headcase', 'The jumpsuit, the number, the band.', 1, { polymer: 1, chem: 1 }, 1, 'v_debtor', 'deco:v_debtor'],
+    ['fc_hazmat', 'Staff', 'Hazmat Headcase', 'Sealed for your protection.', 1, { polymer: 1, chem: 1 }, 1, 'v_hazmat', 'deco:v_hazmat', 'fc_debtor'],
+    ['fc_voss', 'Staff', 'Voss Headcase', 'Arms crossed. Unimpressed.', 2, { polymer: 2, v_gold: 1 }, 1, 'v_voss', 'deco:v_voss', 'fc_debtor'],
+    ['fc_guard', 'Staff', 'Guard Headcase', 'Visor up, baton ready.', 2, { polymer: 2, metal: 1 }, 1, 'v_guard', 'deco:v_guard', 'fc_hazmat'],
+    ['fc_cowerling', 'Inhabitants', 'Cowerling Headcase', 'Six eyes, two ears, one bundle of found things.', 1, { polymer: 1, organic: 1 }, 1, 'v_cowerling', 'deco:v_cowerling'],
+    ['fc_hush', 'Inhabitants', 'Hush Headcase', 'Finger to where its lips would be.', 2, { polymer: 1, chem: 1, v_curio: 1 }, 1, 'v_hush', 'deco:v_hush', 'fc_cowerling'],
+    ['fc_tallyman', 'Inhabitants', 'Tallyman Headcase', 'Thirteen beads on three wires. It is counting you.', 2, { polymer: 1, metal: 1, v_curio: 1 }, 1, 'v_tallyman', 'deco:v_tallyman', 'fc_cowerling'],
+  ]],
+  ['f_curio_b', [
+    ['fc_plushkin', 'Inhabitants', 'Plushkin Headcase', 'It only moves when you blink.', 2, { fibre: 2, v_curio: 1 }, 1, 'v_plushkin', 'deco:v_plushkin'],
+    ['fc_mirrorling', 'Inhabitants', 'Mirrorling Headcase', 'Something stands behind you in there.', 2, { polymer: 1, mineral: 1, v_curio: 1 }, 1, 'v_mirrorling', 'deco:v_mirrorling', 'fc_plushkin'],
     ['fc_jar', 'Curios', 'Specimen Jar', 'E-31, curled up and dreaming.', 1, { mineral: 1, chem: 1 }, 1, 'd_jar', 'deco:d_jar'],
     ['fc_bobble', 'Curios', 'Nodding Grinhound', 'Yes. Yes. Yes. Good boy.', 1, { polymer: 1, metal: 1 }, 1, 'd_bobble', 'deco:d_bobble', 'fc_jar'],
     ['fc_moth', 'Curios', 'Pinned Lumenmoth', 'Its scales still glow, a little, at night.', 2, { wood: 1, mineral: 1, v_curio: 1 }, 1, 'd_moth', 'deco:d_moth', 'fc_jar'],
+  ]],
+  ['f_curio_c', [
+    ['fc_s_calder', 'Heroes', 'Eureka', 'Dr. Calder and the first stable sample. The vial really glows.', 2, { mineral: 2, metal: 1 }, 1, 's_calder', 'deco:s_calder'],
+    ['fc_s_debtor', 'Heroes', 'Breakthrough', 'The moment the wall turned to jelly.', 2, { mineral: 2, chem: 1 }, 1, 's_debtor', 'deco:s_debtor', 'fc_s_calder'],
+    ['fc_s_guard', 'Heroes', 'Hold the Line', 'Shield up, baton high.', 2, { mineral: 2, metal: 1 }, 1, 's_guard', 'deco:s_guard', 'fc_s_calder'],
+    ['fc_s_voss', 'Legends', 'Remit!', 'Staff Sergeant Voss, pointing at you specifically.', 3, { mineral: 2, metal: 1, v_gold: 1 }, 1, 's_voss', 'deco:s_voss', 'fc_s_guard'],
+    ['fc_s_lintel', 'Legends', 'The Lintel', 'A doorway that wants you, caught mid-lunge.', 3, { mineral: 3, v_curio: 1 }, 1, 's_lintel', 'deco:s_lintel', 'fc_s_debtor'],
+    ['fc_s_doe', 'Legends', 'Stilt Doe', 'Two metres of leg, no eyes, perfect posture.', 3, { mineral: 3, v_curio: 1 }, 1, 's_doe', 'deco:s_doe', 'fc_s_lintel'],
   ]],
 ];
 const DECOR: FacNode[] = DECOR_ROWS.flatMap(([branch, rows]) => rows.map(([key, lane, title, desc, rp, cost, pts, stock, show, req]) => ({

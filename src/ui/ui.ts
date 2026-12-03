@@ -459,9 +459,11 @@ export class UI {
     }
     this.hover = t;
     const interesting = t && t.kind !== 'tile';
+    // round 30: no floating name while the arms are full or a piece is being stood somewhere (the ghost says enough)
+    const busy = !!(g.items as { placing?: unknown } | undefined)?.placing || !!(g.local as { armload?: unknown[] }).armload?.length;
     if (interesting) {
       kind = 'hand';
-      const name = targetName(t!);
+      const name = busy ? '' : targetName(t!);
       this.hoverLabel.textContent = name;
       this.hoverLabel.style.display = name ? 'block' : 'none';
       this.hoverLabel.style.left = (inp.mouseX + 16) + 'px';

@@ -25,6 +25,7 @@ import { objDef } from '../../world/objects';
 import { floorItemsNear } from '../../items/worldItems';
 import { clearReach } from '../../world/collision';
 import { itemDef } from '../../items/item';
+import { itemIcon, objIcon } from '../icons';
 import { LootAction, verbWord } from '../../interact/verbs';
 import { creatureSampleOption } from '../../research/collect';
 import { isDown, isStunned } from '../../combat/creatureState';
@@ -55,6 +56,8 @@ export interface CtxAction {
   name?: string;
   /** the verb in front of the name when this action heads its label ('' = the name alone; default: label) */
   head?: string;
+  /** round 30: the thing's own icon (a data URL): the label is then its key and this picture, no words */
+  pic?: string;
   /** where the label floats (world metres, the top of the thing); live, read every frame */
   anchor?: () => V3 | null;
 }
@@ -203,7 +206,7 @@ export function contextActions(p: Player, touch: boolean): CtxAction[] {
     const d = objDef(f.key)!;
     const t: any = { kind: 'object', obj: f, point: _p.set(f.x + 0.5, 0.5, f.y + 0.5) };
     const top = objTop(p, f);
-    const fo = { tgt: 'o:' + f.uid, name: d.name, anchor: () => top };
+    const fo = { tgt: 'o:' + f.uid, name: d.name, pic: objIcon(f.key, 32), anchor: () => top };
     if (f.inv && !d.tags?.includes('portal')) out.push({ id: 'search', label: 'Search', icon: 'search', key: 'E', run: () => { p.actions.clear(); p.actions.add(new LootAction(p, f.inv, f)); }, head: 'Search', ...fo });
     const kind = grab?.grabbable?.(p, t);
     if (kind === 'carry') out.push({ id: 'carry', label: 'Carry', icon: 'carry', key: 'G', run: () => grab.grab(p, t, 'virtual'), head: '', ...fo });
@@ -230,7 +233,7 @@ export function contextActions(p: Player, touch: boolean): CtxAction[] {
     for (const wi of fl) { const d = Math.hypot(wi.x - p.x, wi.z - p.z); if (d < bdd) { bdd = d; bi = wi; } }
     const nm = (bi.item.name || itemDef(bi.item.key)?.name || 'Something') + (fl.length > 1 ? '  +' + (fl.length - 1) : '');
     const ix = bi.x, iz = bi.z, iy = (bi.y ?? groundAt(p, ix, iz)) + 0.55;
-    out.push({ id: 'pickup', label: 'Pick up', icon: 'pickup', key: 'E', run: () => g.pack?.lootFloor?.(), tgt: 'floor', name: nm, head: '', anchor: () => ({ x: ix, y: iy, z: iz }) });
+    out.push({ id: 'pickup', label: 'Pick up', icon: 'pickup', key: 'E', run: () => g.pack?.lootFloor?.(), tgt: 'floor', name: nm, head: '', pic: itemIcon(bi.item.key, '', 32), anchor: () => ({ x: ix, y: iy, z: iz }) });
   }
   // ---- an anomaly nobody has scanned (a fixture or a thing on the floor)
   if (canScan && !out.some((a) => a.id === 'scan')) {

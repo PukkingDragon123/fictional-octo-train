@@ -41,8 +41,8 @@ Grouped into waves. Wave 1 is what made the game confusing; it goes first.
 - Scanning much easier; tools and QTEs easier.
 
 ### The lab from zero (part of the first-run flow)
-- Start from almost zero: the lab is nearly empty; you fund and build its stations (talent bench, research computer,
-  codex archive, fridge, commissary...) over time.
+- Start from almost zero: the lab is nearly empty; you research its stations, rooms and decor on the lattice (talent
+  bench, research computer, codex archive, fridge...) over time, paid for with what the runs bring home.
 - The codex and the lab's functions unlock by playing.
 - Move between inside (the lab) and outside (the backrooms) freely, unlocking things as you go.
 - The lab itself far more detailed.

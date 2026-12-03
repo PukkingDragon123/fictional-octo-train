@@ -86,10 +86,14 @@
 .mr-cam .rec::before { content: ''; position: absolute; left: 0; top: 2px; width: 10px; height: 10px; background: #e83a20; box-shadow: 0 0 0 2px #0a0b10; }
 .mr-cam.blink .rec::before { background: #4a0e08; }
 .mr-cam .tc { font-size: 16px; color: #b8e0b0; text-shadow: var(--text-ink); }
-/* round 30: the room's own keys spaced like the ways round the hub under them, so no two names ever touch (the dock's
-   'Research' and 'Press' over the tray ran together) */
-.mr-acts { position: absolute; left: 0; right: 0; bottom: calc(7vh + 96px); display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 46px; padding: 0 24px; pointer-events: none; }
-.mr-bar { position: absolute; left: 0; right: 0; bottom: calc(7vh + 8px); display: flex; justify-content: center; gap: 46px; pointer-events: none; }
+/* round 30: the room's keys are ONE row of at most seven (title.ts buildHud): the way home, the rooms either side, the
+   room's own keys; anything more floats up over the row from the camera key while it is open */
+.mr-bar { position: absolute; left: 0; right: 0; bottom: calc(7vh + 8px); display: flex; flex-wrap: nowrap; justify-content: center; gap: clamp(18px, 2.4vw, 46px); pointer-events: none; }
+.mr-cams { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); display: none; grid-template-columns: repeat(6, auto); justify-items: center; gap: 10px clamp(18px, 2.4vw, 40px); padding: 26px 40px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(6, 9, 10, 0.62), rgba(6, 9, 10, 0.34) 62%, transparent); }
+.mr-cams.on { display: grid; }
+.mr-cams .mr-ik { animation-name: mr-cam-in; animation-delay: calc(var(--ik-i, 0) * 25ms); }
+@keyframes mr-cam-in { 0% { opacity: 0; transform: translateY(18px) scale(0.9); } 100% { opacity: 1; transform: none; } }
 /* round 21: the room's keys drop into place one after another (a clunk is the key's own sound when pressed) */
 .mr-ik { animation: mr-ik-in 0.34s cubic-bezier(.2,.9,.3,1.3) both; animation-delay: calc(var(--ik-i, 0) * 45ms); }
 @keyframes mr-ik-in { 0% { opacity: 0; transform: translateY(26px); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
@@ -121,8 +125,6 @@
   .mr-bar .mr-word { font-size: 16px; }
   .mr-bar .home { font-size: 32px; }
   .mr-word .long { display: none; }
-  .mr-acts { bottom: 150px; gap: 6px 30px; padding: 0 14px; }
-  .mr-acts .mr-word { font-size: 16px; min-height: 44px; }
   .mr-hotcap b { font-size: 16px; }
   .mr-feed-n { font-size: 16px; top: -20px; }
 }
@@ -130,7 +132,6 @@
   .mr-cam { top: 10px; font-size: 16px; }
   .mr-cam b, .mr-cam .nm { font-size: 16px; }
   .mr-tip { top: 34px; }
-  .mr-acts { bottom: 96px; }
   .mr-bar { bottom: 8px; }
   .mr-word, .mr-word.act { font-size: 16px; }
   .mr-bar .home { font-size: 32px; }

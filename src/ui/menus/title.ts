@@ -137,6 +137,8 @@ type Acting = { actions: { key: string; label: string; run: () => void }[]; poin
 type RoomCam = { shot?: (k: string, ms?: number) => void; setFraming?: (dx: number | null, dy?: number | null) => void };
 const ORDER: FeedKey[] = ['archive', 'research', 'subject'];
 /** the rooms Q / E run through, in the wing's order: only the open ones */
+/** round 30: the hub's unit room shot stops this far into the push (../deco/deliver.ts SUBJECT_CAM frames for it) */
+export const HUB_HOLD = 0.6;
 const chans = (): (FeedKey | 'monitor')[] => (['subject', 'research', 'archive', 'monitor'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
 const calderNow = (t: string) => { (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t); };
 
@@ -961,6 +963,8 @@ class TitleRoom {
   private onBack() {
     if (this.mode !== 'hub') return;
     if (this.over.classList.contains('on')) { this.closeOver(); return; }
+    const fan = this.hud.querySelector('.mr-cams.on');
+    if (fan) { fan.classList.remove('on'); this.hud.querySelector('.cams')?.classList.remove('on'); sfx('click', 0.5); return; }
     if (this.view === 'archive' && this.archive?.back()) return;
     if (this.view === 'subject' && this.subject.face) { this.subject.faceZoom(false); this.buildHud(); return; }
     if (this.research?.bench) return;
@@ -982,17 +986,18 @@ class TitleRoom {
   private buildHud(fresh?: FacKey) {
     const hud = this.hud;
     hud.innerHTML = '';
+    // round 30: the unit room in the hub is a furnished room: its shot holds at a medium one (Face goes in to his face)
+    (this.room as unknown as { titleHold: number }).titleHold = this.mode === 'hub' ? HUB_HOLD : 1;
     this.hudCam = null;
     this.feedNav.hidden = this.view !== 'monitor';
     if (this.mode !== 'hub') return;
     const k = this.view;
     const pt = this.portrait();
     const KW = pt ? 40 : 50;
-    const acts = h('div', 'mr-acts ikk-row');
     const bar = h('div', 'mr-bar ikk-row');
     const key = (kind: IconKind, label: string, cls: string, fn: () => void, o: { hint?: string; tone?: 'olive' | 'yellow' | 'dark'; id?: string } = {}) => {
       const b = iconKey(kind, label, () => { if (!this.moving && !this.revealing) fn(); }, { model: KW, cls: 'mr-ik ' + cls + (o.tone === 'yellow' ? ' warm' : ''), hint: o.hint });
-      b.style.setProperty('--ik-i', String(acts.childElementCount + bar.childElementCount));
+      b.style.setProperty('--ik-i', String(bar.childElementCount));
       if (o.id) { b.dataset.k = o.id; this.btns.set(o.id, b as unknown as HTMLButtonElement); if (o.id === 'fac:' + fresh) b.classList.add('fresh'); }
       return b;
     };
@@ -1011,29 +1016,63 @@ class TitleRoom {
     const roomActs: { key: string; label: string; run: () => void }[] = k === 'subject'
       ? [{ key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } }]
       : k === 'monitor' || atDoor ? [] : ((this.roomOf(k) as Acting | null)?.actions ?? []);
-    for (const a of roomActs) {
-      const kind = a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear';
-      acts.append(key(kind, a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, 'act', () => { sfx('click', 0.8); a.run(); }, { tone: 'olive' }));
-    }
-    // the ways round the hub: the lab and its door wall, the other open rooms, the facility rooms opened since
-    const nav = (v: FeedKey | 'monitor') => key(facDef(FAC_OF_VIEW[v]).icon, facDef(FAC_OF_VIEW[v]).name, 'nav', () => void this.go(v), { tone: 'dark', id: 'fac:' + FAC_OF_VIEW[v] });
+    // round 30: ONE row of at most seven keys (it fits 960 to 1920 wide): the way home (the lab, or its airlock), the
+    // rooms either side of this one, the room's own keys between them, and when more is open than fits, the camera key:
+    // every other way round the hub floats up over it, by camera, while it is held open
+    type Way = { kind: IconKind; label: string; run: () => void; tone?: 'olive' | 'yellow' | 'dark'; hint?: string; id?: string; cls: string };
+    const facWay = (v: FeedKey | 'monitor'): Way => ({ kind: facDef(FAC_OF_VIEW[v]).icon, label: facDef(FAC_OF_VIEW[v]).name, run: () => void this.go(v), tone: 'dark', id: 'fac:' + FAC_OF_VIEW[v], cls: 'nav' });
+    const home: Way[] = [];
     if (k === HOME) {
       if (atDoor) {
-        bar.append(key('door', 'Go out', 'nav', () => void this.goOut(), { tone: 'yellow', id: 'exit' }));
-        bar.append(key('lattice', 'Lab', 'nav', () => this.section('room'), { tone: 'dark', hint: 'Esc', id: 'sec:room' }));
+        home.push({ kind: 'door', label: 'Go out', run: () => void this.goOut(), tone: 'yellow', id: 'exit', cls: 'nav' });
+        home.push({ kind: 'lattice', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
       } else {
-        bar.append(key('door', 'Airlock', 'nav', () => this.section('door'), { tone: 'dark', id: 'sec:door' }));
-        if (lab?.sectionNow === 'dock') bar.append(key('lattice', 'Lab', 'nav', () => this.section('room'), { tone: 'dark', hint: 'Esc', id: 'sec:room' }));
+        home.push({ kind: 'door', label: 'Airlock', run: () => this.section('door'), tone: 'dark', id: 'sec:door', cls: 'nav' });
+        if (lab?.sectionNow === 'dock') home.push({ kind: 'lattice', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
       }
-    } else bar.append(key('lattice', 'Lab', 'nav', () => void this.go(HOME), { tone: 'dark', hint: 'Esc', id: 'fac:lab' }));
-    for (const v of chans()) if (v !== k && v !== HOME) bar.append(nav(v));
+    } else home.push({ kind: 'lattice', label: 'Lab', run: () => void this.go(HOME), tone: 'dark', hint: 'Esc', id: 'fac:lab', cls: 'nav' });
+    // the rooms either side (the lab itself is the home key)
+    const C = chans(), ci = C.indexOf(k as FeedKey | 'monitor'), near: (FeedKey | 'monitor')[] = [];
+    if (ci >= 0) for (const d of [-1, 1]) { const v = C[(ci + d + C.length) % C.length]; if (v !== k && v !== HOME && !near.includes(v)) near.push(v); }
+    else for (const v of C) if (v !== HOME && near.length < 2) near.push(v);
+    // the room's own keys (a facility room the room's key opens takes that key's place: one key, not two)
+    const viaAct = (a: string) => (Object.keys(VIA_LAB) as FacKey[]).find((f) => VIA_LAB[f] === a && facOpen(f));
+    const acts: Way[] = roomActs.map((a) => {
+      const f = viaAct(a.key);
+      return { kind: a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear', label: a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, run: () => { sfx('click', 0.8); a.run(); }, tone: 'olive', id: f ? 'fac:' + f : undefined, cls: 'act' };
+    });
+    const rest: Way[] = [];
+    for (const v of C) if (v !== k && v !== HOME && !near.includes(v)) rest.push(facWay(v));
     for (const r of openRooms()) {
-      if ((Object.values(FAC_OF_VIEW) as FacKey[]).includes(r)) continue;
+      if ((Object.values(FAC_OF_VIEW) as FacKey[]).includes(r) || acts.some((w) => w.id === 'fac:' + r)) continue;
       const d = facDef(r);
-      bar.append(key(d.icon, d.name, 'nav', () => void this.enterFac(r), { tone: 'dark', id: 'fac:' + r }));
+      rest.push({ kind: d.icon, label: d.name, run: () => void this.enterFac(r), tone: 'dark', id: 'fac:' + r, cls: 'nav' });
     }
-    hud.append(acts, bar);
-    requestAnimationFrame(() => (acts.querySelector('button') as HTMLElement | null ?? bar.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }));
+    const CAP = 7, all = home.length + near.length + acts.length + rest.length;
+    let shown = acts, extra = rest;
+    if (all > CAP) {
+      const room = Math.max(0, CAP - 1 - home.length - near.length);
+      // a key just opened by the lattice or a quest is never hidden behind the camera key
+      const pool = [...acts, ...rest], fr = pool.findIndex((w) => w.id === 'fac:' + fresh);
+      if (fr >= room) pool.unshift(...pool.splice(fr, 1));
+      shown = pool.slice(0, room); extra = pool.slice(room);
+    }
+    const mk = (w: Way) => key(w.kind, w.label, w.cls, w.run, { tone: w.tone, hint: w.hint, id: w.id });
+    for (const w of home) bar.append(mk(w));
+    if (near[0]) bar.append(mk(facWay(near[0])));
+    for (const w of shown) bar.append(mk(w));
+    if (near[1]) bar.append(mk(facWay(near[1])));
+    if (all <= CAP) for (const w of extra) bar.append(mk(w));
+    else {
+      // the camera key and its fan: the other ways, floating up over the row while it is open (Esc or a second press shuts it)
+      const fan = h('div', 'mr-cams');
+      for (const w of extra) fan.append(mk(w));
+      const cams = key('crt', 'Cameras', 'nav cams', () => { const on = !fan.classList.contains('on'); fan.classList.toggle('on', on); cams.classList.toggle('on', on); sfx(on ? 'servo' : 'click', 0.5); if (on) (fan.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }); }, { tone: 'dark' });
+      fan.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) { fan.classList.remove('on'); cams.classList.remove('on'); } });
+      bar.append(cams, fan);
+    }
+    hud.append(bar);
+    requestAnimationFrame(() => (bar.querySelector('.act') as HTMLElement | null ?? bar.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }));
   }
   /** the lattice from a room of the wing: through the lab, up to the rig */
   private async openLattice() {
