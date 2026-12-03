@@ -20,8 +20,9 @@
   short name as floating styled text under them (the map menu has no text at all). Never put menu icons in boxed
   keys, tiles or button frames (the green machine-kit icon keys were rejected); the icon and its text float free.
 - Never use the eye icon anywhere (rejected); monitors use the CRT set, scanning uses the lens.
-- The main menu is the lab hub (lab rooms, the monitors, floating icons, the machine UI); no game title or logo on any
-  menu screen. Facility upgrades are researched on the lattice, not built freely: lattice nodes cost resources and items
+- The main menu is floating styled text choices (no panels, frames or boxes; no game title or logo on any menu screen)
+  over the lab rooms, which are highly detailed eye-level 3D rooms (never an isometric cutaway). Professional, calm,
+  uncluttered: never messy. Facility upgrades are researched on the lattice, not built freely: lattice nodes cost resources and items
   like crafting recipes, and valuables must be transported back to the facility to fund upgrades.
 - Keep it simple at the start: a new game opens with only a small lab, the unit room and the exit door. Every other room
   and facility is hidden until unlocked through the lattice or a quest, and appears as a real room you can see and use.
