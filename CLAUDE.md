@@ -23,6 +23,8 @@
 - The main menu is the lab hub (lab rooms, the monitors, floating icons, the machine UI); no game title or logo on any
   menu screen. Facility upgrades are researched on the lattice, not built freely: lattice nodes cost resources and items
   like crafting recipes, and valuables must be transported back to the facility to fund upgrades.
+- Keep it simple at the start: a new game opens with only a small lab, the unit room and the exit door. Every other room
+  and facility is hidden until unlocked through the lattice or a quest, and appears as a real room you can see and use.
 - Never use a row of progress dots/pips (tutorial or tour step dots, hold-to-skip dots); rejected everywhere.
 - No plain "UI blocks": no flat rectangles of colour holding text or buttons. Every element is a designed object
   (detailed pixel art, a 3D prop, or something in the scene). Choices and prompts float as styled, slightly 3D text.
