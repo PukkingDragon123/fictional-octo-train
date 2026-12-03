@@ -16,14 +16,15 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 44;
+const EXPECT = 45;
 
 async function session() {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
   page.on('console', (m) => { if (m.type() === 'error') console.log('  <error>', m.text().slice(0, 200)); });
-  await page.goto(base + '/?quick');
+  // (?unlockall: every room of the facility is open, src/game/labUnlocks.ts)
+  await page.goto(base + '/?quick&unlockall');
   await page.waitForFunction(() => window.__game?.local && window.__game.view, null, { polling: 1000 });
   await page.evaluate(async () => {
     const ev = await import('/src/core/events.ts');
@@ -492,6 +493,29 @@ if (!mainOnly) {
   await S('stairwell landing 13 → corrupt: root key', async () => { const T = window.T; await T.go('stairwell'); await T.through('p_stair_13', 'corrupt'); const r = T.takeFloor('corrupt', 'root_key') || T.take('corrupt', 'root_key'); if (!r) throw new Error('root_key not found'); await T.sleep(1500); return [r, T.has('got:root_key')]; });
   await S('lab → core: disable SRV-3, the bands go dead', async () => { const T = window.T; await T.go('lab'); await T.through('p_lab_core', 'server'); const o = T.obj('server', (o) => o.state.node === 'SRV-3', 'SRV-3'); await T.use(o, 'Disable node SRV-3'); await T.until(() => T.has('node:SRV-3')); await T.until(() => T.has('band:removed'), 60000, 'band:removed'); return { band: T.g.band.get(T.p.id), cut: T.p.allItems().some((i) => i.key === 'bailiff_band_cut') }; });
   await S('server → exit → the ending (no band, no detonation)', async () => { const T = window.T; await T.through('p_core_exit', 'exit'); const pt = T.portal('p_exit_final'); T.g.usePortal(T.p, pt); await T.sleep(1500); return { escaped: T.has('escaped'), overlay: !!document.querySelector('.k-ending'), band: T.g.band.get(T.p.id) }; });
+  await page.context().close();
+}
+
+// ================================================================ round 28: the small start (src/game/labUnlocks.ts, src/ui/menus/lab/wing.ts)
+if (!mainOnly) {
+  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  page.setDefaultTimeout(900000);
+  page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
+  await page.goto(base + '/?notour&labintro=0');
+  await step(page, 'hub: a new game has only the lab, the unit room and the door; the first quest opens the dock and the press', async () => {
+    const until = async (fn, ms = 300000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    await until(() => window.__title?.wing && window.__title.research, 300000, 'hub');
+    const T = window.__title, W = T.wing;
+    const keys = () => [...document.querySelectorAll('.mr-wkeys [data-k]')].map((b) => b.dataset.k).sort();
+    await until(() => keys().length > 0, 60000, 'keys');
+    const start = W.rooms().join(), keys0 = keys().join(), acts = T.research.actions.map((a) => a.key).join();
+    if (start !== 'unit,lab' || keys0 !== 'exit,fac:lab,fac:unit' || acts !== 'tree') throw new Error(`not the small start: ${start} / ${keys0} / ${acts}`);
+    const R = await import('/src/game/reqQuests.ts'), L = await import('/src/game/labUnlocks.ts');
+    R.roomBump('haul_home');
+    if (!L.facOpen('dock') || !L.facOpen('press')) throw new Error('the quest did not open the rooms');
+    await until(() => W.has('dock') && W.has('press') && !T.revealing && keys().includes('fac:dock'), 300000, 'the reveal');
+    return { start, keys: keys0, after: W.rooms().join(), keysAfter: keys().join(), next: L.nextRoomQuest()?.id };
+  });
   await page.context().close();
 }
 

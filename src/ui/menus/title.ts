@@ -80,13 +80,11 @@ const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
 };
-const ROOM_ICON: Record<FeedKey, IconKind> = { archive: 'cabinet', research: 'crt', subject: 'plug' };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
   tree: 'Research', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
 };
-const ROOM_SHORT: Record<FeedKey, string> = { archive: 'Archive', research: 'Control', subject: 'Unit room' };
 
 export function showTitle() {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -196,7 +194,7 @@ class TitleRoom {
     this.stage.onHot = (hh, x, y) => this.hotCaption(hh, x, y);
     this.stage.onPointer = (x, y) => this.pointer(x, y);
     // a tap on nothing while the research lattice is up steps back out of it
-    this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
+    this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } else if (this.view === 'wing' && this.wing?.focused && !this.wing.busy && !this.revealing) { this.wing.look(null); this.buildHud(); } };
     this.root.dataset.view = 'wing';
     listSaves().then((s) => { this.saves = s; this.build(); }).catch(() => this.build());
     this.build();
@@ -224,6 +222,7 @@ class TitleRoom {
       this.wing = wing;
       this.stage.add(wing); this.stage.show('wing');
       this.hookWing(wing);
+      this.buildHud();
       await this.stage.warm(breath);
       await breath();
       this.readyRes();
@@ -322,13 +321,19 @@ class TitleRoom {
     try {
       if (this.view !== 'wing') await this.back();
       this.root.classList.add('revealing');
+      this.menu.style.visibility = 'hidden'; this.hud.hidden = true;
       for (const k of pend) {
         await w.reveal(k, (line) => calderNow(line));
         markShown(k);
-        this.buildHud(k);
       }
+      // back to the overview: the new rooms' keys drop in over them
+      w.look(null);
+      this.revealing = false; this.root.classList.remove('revealing');
+      this.menu.style.visibility = ''; this.hud.hidden = false;
+      this.buildHud(pend[pend.length - 1]);
+      for (const k of pend.slice(0, -1)) this.wkeyMap.get(k)?.classList.add('fresh');
     } catch (e) { console.warn('wing reveal', e); }
-    finally { this.revealing = false; this.root.classList.remove('revealing'); this.buildHud(); }
+    finally { if (this.revealing) { this.revealing = false; this.root.classList.remove('revealing'); this.menu.style.visibility = ''; this.hud.hidden = false; this.buildHud(); } }
   }
   /** the control room and the archive are built (they come after the title is up) */
   private labRes: () => void = () => {};
@@ -882,13 +887,19 @@ class TitleRoom {
   /** round 28: the wing's keys float over their rooms (and the exit); each follows its room as the camera walks */
   private placeWingKeys() {
     const w = this.wing;
-    if (!w || this.view !== 'wing' || !this.wkeys.isConnected || w.focused) return;
+    if (!w || this.view !== 'wing' || !this.wkeys.isConnected) return;
+    // (a close look at one room hides the corridor's keys; they come back with the overview)
+    this.wkeys.style.visibility = w.focused ? 'hidden' : '';
+    if (w.focused) return;
     const r = this.root.getBoundingClientRect();
+    // (a key that would float over the console stands down until the corridor walks it clear)
+    const m = this.menu.getBoundingClientRect();
     for (const [k, el] of this.wkeyMap) {
       const p = this.stage.project(w.anchor(k as FacKey | 'exit'));
       if (!p) { el.style.visibility = 'hidden'; continue; }
       const x = Math.round(p.x - r.left - el.offsetWidth / 2), y = Math.round(p.y - r.top - el.offsetHeight / 2);
-      const off = x < -el.offsetWidth || x > r.width;
+      const over = m.width > 0 && p.x > m.left - 30 && p.x < m.right + 30 && p.y > m.top - 60 && p.y < m.bottom;
+      const off = over || x < -el.offsetWidth || x > r.width;
       el.style.visibility = off ? 'hidden' : '';
       const tr = `translate(${x}px, ${y}px)`;
       el.style.setProperty('--wk-at', tr);
@@ -928,9 +939,12 @@ class TitleRoom {
       const mk = (id: string, kind: IconKind, name: string, fn: () => void) => {
         const b = key(kind, name, 'wk', fn);
         b.dataset.k = id;
-        if (id === 'fac:' + fresh) b.classList.add('fresh');
-        this.wkeys.append(b);
-        this.wkeyMap.set(id.replace(/^fac:/, ''), b);
+        // (the key keeps its own drop-in; the holder carries the place over its room)
+        const holder = h('div', 'wk-at');
+        if (id === 'fac:' + fresh) holder.classList.add('fresh');
+        holder.append(b);
+        this.wkeys.append(holder);
+        this.wkeyMap.set(id.replace(/^fac:/, ''), holder);
         this.btns.set(id, b as unknown as HTMLButtonElement);
       };
       for (const r of w.rooms()) { const d = facDef(r); mk('fac:' + r, d.icon, d.name, () => void this.enterFac(r)); }
@@ -1070,7 +1084,8 @@ class TitleRoom {
   }
   /** a new unit's last stop: the control room's talent bench (scripted browsers skip it unless ?talent) */
   private async talentStep(): Promise<string[] | null> {
-    if (!this.research || (navigator.webdriver && !/[?&]talent/.test(location.search))) return talentLoadout();
+    // (round 28: no talent bench until its room is open, src/game/labUnlocks.ts)
+    if (!this.research || !facOpen('talents') || (navigator.webdriver && !/[?&]talent/.test(location.search))) return talentLoadout();
     await this.go('research');
     return this.research.talent.open({ intake: true });
   }

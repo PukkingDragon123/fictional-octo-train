@@ -29,7 +29,7 @@ export interface FacDef {
 export const FAC: FacDef[] = [
   { key: 'unit', name: 'Unit room', icon: 'plug', room: 'unit', line: '' },
   { key: 'lab', name: 'Lab', icon: 'lattice', room: 'lattice', furniture: [['labbench', 1.15, 1.05, -Math.PI / 2]], line: '' },
-  { key: 'dock', name: 'Dock', icon: 'crate', room: 'annex1', furniture: [['lift', -0.9, -0.9, 0], ['cart', 0.9, 0.5, 0.4], ['shelves', 1.45, -1.5, 0]], quest: 'haul_home', line: 'The loading dock. Whatever you freight home comes up the seam to here.' },
+  { key: 'dock', name: 'Dock', icon: 'crate', room: 'annex1', furniture: [['lift', -0.9, -0.9, 0], ['shelves', 1.45, -1.5, 0], ['cart', -1.3, 1.1, 0.3]], quest: 'haul_home', line: 'The loading dock. Whatever you freight home comes up the seam to here.' },
   { key: 'press', name: 'Press', icon: 'credit', room: 'control', quest: 'haul_home', line: "And the press office. Bank what you haul, watch the debt come down." },
   { key: 'samples', name: 'Samples', icon: 'flask', room: 'clone', furniture: [['fridge', 1.5, -1.55, 0]], quest: 'census', line: 'Specimen lab. Bring samples back and we turn them into research.' },
   { key: 'archive', name: 'Archive', icon: 'cabinet', room: 'archive', quest: 'census', line: 'The archive. Every scan you make gets a file in here.' },
@@ -74,6 +74,7 @@ export function roomQuestLive(id: string): boolean {
 }
 /** the quest the tracker shows when nothing else is tracked (null: the chain is done) */
 export function nextRoomQuest(): RoomQuestView | null {
+  if (ALL) return null;
   for (const q of ROOM_QUESTS) { const v = roomQuest(q.id)!; if (!v.done) return v; }
   return null;
 }

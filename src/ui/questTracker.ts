@@ -10,6 +10,8 @@ import { G } from '../game/G';
 import type { QuestRuntime } from '../missions/questRuntime';
 import { mxIconAnim, type IconKind } from './machine/decor';
 import { creditSlot } from './creditIcon';
+import { bus } from '../core/events';
+import { nextRoomQuest, facDef, type FacKey } from '../game/labUnlocks';
 
 // round 21: the icons lead: a little 3D model of what the step asks for (a crate to carry, a lens to search, the press,
 // a boot to go somewhere...) turns in front of the line, and sways when the step changes
@@ -82,14 +84,19 @@ export function installQuestTracker() {
 @media (max-width: 560px) { .qtk { font-size: 15px; top: 6px; } .qtk em { max-width: 52vw; } }`;
   document.head.append(st);
   let sig = '', acc = 0, last = performance.now();
-  G.addSystem({ name: 'questTracker', update: () => {
+  // round 28: a room of the facility opened (src/game/labUnlocks.ts): its name flashes on the line
+  bus.on('facOpened', (keys: FacKey[]) => { if (keys?.length) trackerFlash({ title: keys.map((k) => facDef(k).name).join(' · '), step: 'open', tone: 'ok' }, 4); });
+  tickFn = () => {
     const now = performance.now(); acc += now - last; last = now;
     if (acc < 250) return;
     acc = 0;
-    const q = (G.missions as unknown as { quests?: QuestRuntime } | undefined)?.quests;
+    const q = (G?.missions as unknown as { quests?: QuestRuntime } | undefined)?.quests;
     const k = q?.focus?.() ?? null;
-    const v = k ? q!.view(k) : null;
-    const busy = document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
+    let v = k ? q!.view(k) : null;
+    // nothing tracked: the room quest chain (the next room of the facility to open)
+    if (!v || v.status === 'done') { const r = nextRoomQuest(); if (r) v = { title: r.title, status: 'active', objectives: [{ text: r.goal > 1 ? `${r.text} ${r.progress}/${r.goal}` : r.text, done: false }] } as unknown as typeof v; }
+    const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
+    const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
     if (flash && now > flash.until) { flash = null; sig = ''; }
     if (flash) {
@@ -103,7 +110,7 @@ export function installQuestTracker() {
       return;
     }
     if (el!.classList.contains('flash')) el!.className = 'qtk lp-track' + (el!.classList.contains('on') ? ' on' : '');
-    const hide = !v || v.status === 'done' || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
+    const hide = !v || v.status === 'done' || busy || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
     el!.classList.toggle('on', !hide);
     if (!v) return;
@@ -115,8 +122,12 @@ export function installQuestTracker() {
     sig = s;
     el!.innerHTML = `<span class="qtk-i"></span><b>${esc(v.title)}</b>${step ? `<em>${coins(esc(clean(step.text)))}</em>` : ''}${mm ? `<span class="qtk-t${left! < 120 ? ' late' : ''}"><img src="${WATCH}" alt="">${mm}</span>` : ''}`;
     lead(stepIcon(step?.text ?? v.title));
-  } });
+  };
+  G?.addSystem?.({ name: 'questTracker', update: () => tickFn?.() });
 }
+let tickFn: (() => void) | null = null;
+/** round 28: the title has no game loop running its systems: it ticks the line itself */
+export function trackerTick() { tickFn?.(); }
 /** put the step's model in front of the line; a new step makes it sway a moment */
 let leadK = '';
 function lead(k: IconKind) {

@@ -63,6 +63,8 @@ export class Wing implements StageRoom {
   private camP = new THREE.Vector3(); private camL = new THREE.Vector3();
   private aimX = 2; private vw = 15; private focusK: FacKey | 'exit' | 'sealed' | null = null;
   private aspect = 16 / 9; private portrait = false;
+  /** the hub's console stands over the left third (landscape): the picture is framed off-centre to the right of it */
+  private frX = 0.28;
   private snapped = false;
   private busyN = 0;
   private t = 0;
@@ -84,7 +86,8 @@ export class Wing implements StageRoom {
     const pend = new Set(pendingReveal());
     for (const k of openRooms()) if (!pend.has(k)) this.addSlot(k);
     this.layout();
-    this.aimX = this.homeX();
+    // the overview opens on the left end: the door, the unit room, the lab
+    this.aimX = this.clampX(-1e3);
   }
 
   // ================================================================== layout
@@ -119,7 +122,7 @@ export class Wing implements StageRoom {
   /** the corridor, the foundation, the mass behind, the sealed bay at the end */
   private layout() {
     this.base.clear();
-    const n = this.slots.length, xR = n * SP + HALF + WT + (nextSealed() ? 0 : -SP);
+    const n = this.slots.length, xR = n * SP + HALF + WT + (this.more() ? 0 : -SP);
     const x0 = XE0 - 0.25, x1 = xR + 0.25;
     const b = new FacetBuilder();
     const L = x1 - x0, cx = (x0 + x1) / 2;
@@ -138,13 +141,11 @@ export class Wing implements StageRoom {
     }
     b.add('metal', cbox(L - 0.4, 0.05, 0.16, 0.006), 0x8a8e86, at(cx, 0.44, CZ0 - 0.02));
     for (const [c, dz] of [[0x1a1a1a, -0.05], [0x2a4a8a, 0], [0xc8a028, 0.05]] as [number, number][]) b.add('rubber', cbox(L - 0.5, 0.025, 0.025, 0.006), c, at(cx, 0.48, CZ0 - 0.02 + dz));
-    // pendant lamps down the corridor, cables up into the dark
-    const pend: THREE.Vector3[] = [];
-    for (let x = XE + EW * 0.9; x < x1 - 1; x += SP) pend.push(new THREE.Vector3(x, WALL_H - 0.1, CZ0 + CW * 0.55));
-    for (const p of pend) {
-      b.add('rubber', prism(0.008, 1.6, 4), 0x1a1a1a, at(p.x, p.y + 0.95, p.z));
-      b.add('enamel', lathe([[0, 0], [0.05, 0], [0.26, -0.16], [0.27, -0.19], [0, -0.13]], 12), 0x3e5a3a, at(p.x, p.y + 0.12, p.z));
-      b.add('lamp', lathe([[0, 0], [0.07, 0], [0.06, -0.09], [0, -0.1]], 8), 0xfff0c8, at(p.x, p.y - 0.02, p.z));
+    // bulkhead lamps on the rooms' sills, caged, throwing light down the corridor
+    for (let x = XE0 + 1.0; x < x1 - 0.6; x += SP / 2) {
+      b.add('metal', cbox(0.2, 0.12, 0.08, 0.02), 0x3a4a34, at(x, 0.3, CZ0 + 0.06));
+      b.add('lamp', cbox(0.14, 0.07, 0.03, 0.01), 0xfff0c8, at(x, 0.3, CZ0 + 0.11));
+      for (let k = 0; k < 3; k++) b.add('metal', cbox(0.16, 0.008, 0.008, 0.002), 0x2a2c2a, at(x, 0.27 + k * 0.03, CZ0 + 0.13));
     }
     // the corridor's far end: a wall across it with a boarded doorway into the dark
     const ex = xR;
@@ -153,8 +154,6 @@ export class Wing implements StageRoom {
     for (let i = 0; i < 4; i++) b.add('wood', cbox(0.05, 0.13, 1.35, 0.01), [0x9a7a4a, 0x8a6a3e, 0xa88a5a][i % 3], at(ex - 0.04, 0.45 + i * 0.46, (CZ0 + CZ1) / 2, (i % 2 ? 0.14 : -0.1), 0, 0), { grain: 'z' });
     b.add('hazard', cbox(0.01, 0.12, 1.6, 0.001), 0xffffff, at(ex - 0.08, 1.2, (CZ0 + CZ1) / 2, 0.62, 0, 0), { rep: 0.25 });
     this.base.add(b.build(this.mats));
-    // the pendants' light: two warm pools that walk with the camera are enough (lights are dear)
-    for (const p of pend.slice(0, 1)) void p;
     this.floor.maxX = xR; this.floor.minX = XE0;
     // the shadow box follows the hall
     const sc = this.sun.shadow.camera as THREE.OrthographicCamera;
@@ -243,7 +242,7 @@ export class Wing implements StageRoom {
     if (this.bay) { this.bay.removeFromParent(); this.bay = null; this.bayParts = null; }
     const i = this.hots.findIndex((h) => h.key === 'sealed');
     if (i >= 0) this.hots.splice(i, 1);
-    if (!nextSealed()) return;
+    if (!this.more()) return;
     const x = this.slots.length * SP, g = new THREE.Group();
     g.position.set(x, 0, 0);
     const R = HALF + WT, b = new FacetBuilder(), sb = new FacetBuilder();
@@ -321,9 +320,10 @@ export class Wing implements StageRoom {
 
   // ================================================================== the camera
   /** the overview's centre with everything from the exit to the sealed door in view where it fits */
-  private homeX() { const lo = XE0 + 0.2, hi = this.xOf('sealed') + (nextSealed() ? 1.6 : -SP + 2.2); return (lo + hi) / 2; }
+  /** a room still to come (sealed, or open and waiting for its cinematic) */
+  private more() { return !!nextSealed() || openRooms().some((k) => !this.has(k)); }
   private clampX(x: number) {
-    const lo = XE0 + 0.2 + this.vw / 2, hi = this.xOf('sealed') + (nextSealed() ? 1.6 : -SP + 2.2) - this.vw / 2;
+    const lo = XE0 + 0.2 + this.vw / 2, hi = this.xOf('sealed') + (this.more() ? 1.6 : -SP + 3.2) - this.vw / 2;
     return lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, x));
   }
   /** walk the camera to a room (null: back to the overview) */
@@ -339,38 +339,45 @@ export class Wing implements StageRoom {
   private pose(out: { p: THREE.Vector3; l: THREE.Vector3 }) {
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * this.aspect);
     let x: number, w: number, y = 0.55, z = 0.7;
-    if (this.focusK) { x = this.xOf(this.focusK); w = this.portrait ? 5.2 : 6.6; y = 0.85; z = this.focusK === 'exit' ? -0.2 : 0.35; }
+    if (this.focusK) { x = this.xOf(this.focusK); w = this.portrait ? 5.2 : this.focusK === 'sealed' ? 8.2 : 6.8; y = 0.85; z = this.focusK === 'exit' ? -0.2 : 0.35; }
     else { x = this.aimX; w = this.vw; }
-    const dist = (w / 2) / Math.tan(hf / 2) * 1.04;
+    const dist = (w / (1 - this.frX) / 2) / Math.tan(hf / 2) * 1.04;
     out.l.set(x, y, z);
     out.p.copy(DIR).multiplyScalar(dist).add(out.l);
   }
   frame(aspect: number, portrait: boolean) {
     this.aspect = aspect; this.portrait = portrait;
     this.vw = portrait ? 7.5 : Math.min(16, Math.max(11.5, 15 * Math.min(1, aspect / 1.6)));
-    this.cam.aspect = aspect;
-    this.cam.updateProjectionMatrix();
+    this.frX = portrait ? 0 : 0.28;
+    const c = this.cam;
+    c.aspect = aspect;
+    c.updateProjectionMatrix();
+    c.projectionMatrix.elements[8] = -this.frX;
+    c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
   }
 
   // ================================================================== frame
   private P = { p: new THREE.Vector3(), l: new THREE.Vector3() };
+  private lastNow = 0;
   update(dt: number, t: number, full: boolean) {
     this.t = t;
+    // the cinematic keeps the wall clock (a slow machine sees fewer frames of it, not a longer one)
+    const now = performance.now(), rdt = this.lastNow ? Math.min(0.25, (now - this.lastNow) / 1000) : dt;
+    this.lastNow = now;
     for (let i = this.tweens.length - 1; i >= 0; i--) {
       const w = this.tweens[i];
-      w.t = Math.min(w.dur, w.t + dt);
+      w.t = Math.min(w.dur, w.t + rdt);
       w.f(w.t / w.dur);
       if (w.t >= w.dur) { this.tweens.splice(i, 1); w.res(); }
     }
     for (const s of this.slots) {
       s.d.tick(t, dt);
-      s.hover = Math.max(0, s.hover - dt * 0.0);
       s.light.intensity = s.base * s.lit * (1 + 0.45 * s.hover);
     }
-    if (this.bayParts) for (const q of this.bayParts.boards) this.fall(q, dt);
+    if (this.bayParts) for (const q of this.bayParts.boards) this.fall(q, Math.min(rdt, 0.06));
     this.exitLamp.color.setRGB(0.25 + 0.35 * (Math.sin(t * 2.4) * 0.5 + 0.5), 2.2, 0.6);
     this.vestLight.intensity = 9 * (0.97 + Math.random() * 0.03);
-    this.puffs.update(dt, this.cam, () => 1);
+    this.puffs.update(dt, this.cam, () => 0.42);
     if (!full) return;
     this.pose(this.P);
     if (!this.snapped) { this.camP.copy(this.P.p); this.camL.copy(this.P.l); this.snapped = true; }
@@ -394,8 +401,8 @@ export class Wing implements StageRoom {
         q.v.y *= -0.28; q.v.x *= 0.5; q.v.z *= 0.5; q.w.multiplyScalar(0.4);
         gameSound('metal_clank', 0.25); uiSound('slam', 0.25);
         const p = q.o.getWorldPosition(new THREE.Vector3());
-        for (let i = 0; i < 4; i++) this.puffs.emit(p, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.6), { life: 1.2, s0: 0.15, s1: 0.5, color: 0xb8b0a0, rise: 0.2 });
-      } else { q.rest = true; q.o.rotation.x = 0; q.o.rotation.z = Math.PI / 2 * Math.sign(q.o.rotation.z || 1) * 0.0; }
+        for (let i = 0; i < 3; i++) this.puffs.emit(p, new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.25, (Math.random() - 0.5) * 0.6), { life: 1.0, s0: 0.08, s1: 0.28, color: 0x8a8274, rise: 0.15 });
+      } else { q.rest = true; q.o.rotation.set(Math.PI / 2, q.o.rotation.y, 0); q.o.position.y = 0.035; }
     }
   }
   private tween(ms: number, f: (k: number) => void): Promise<void> { return new Promise((res) => this.tweens.push({ t: 0, dur: Math.max(0.001, ms / 1000), f, res })); }
@@ -469,7 +476,7 @@ export class Wing implements StageRoom {
           for (const o of parts.shell) o.position.y = -q * (WALL_H + 0.1);
           parts.roof.position.z = z0 - q * (HALF * 2 + 1.2); parts.roof.position.y = -q * 0.2;
           parts.glow.intensity = 6 * (1 - q);
-          if (Math.random() < 0.5) this.puffs.emit(p.clone().setX(s.x + (Math.random() - 0.5) * 4), new THREE.Vector3(0, 0.4, 0.3), { life: 1.4, s0: 0.2, s1: 0.7, color: 0xa8a8a0, rise: 0.3 });
+          if (Math.random() < 0.5) this.puffs.emit(p.clone().setX(s.x + (Math.random() - 0.5) * 4), new THREE.Vector3(0, 0.4, 0.3), { life: 1.2, s0: 0.12, s1: 0.4, color: 0x8a8a84, rise: 0.25 });
         });
       }
       // the room is the hall's now; the next sealed bay closes the corridor further on
