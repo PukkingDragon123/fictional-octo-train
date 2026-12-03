@@ -975,6 +975,9 @@ export class UnitMotion {
     }
   }
 
+  /** round 30: put down somewhere (a teleport, src/game/game.ts placePlayer): the new floor height is no fall to land from */
+  placed() { this.lastGround = NaN; }
+
   /** drop everything (death, respawn, zone change) */
   reset(p: Player) {
     if ((this.st === 'fallen' || this.st === 'getup') && !p.body.dead && !p.body.downed) p.rig.stopRagdoll();

@@ -27,6 +27,9 @@
 #wprompt .wp-sub { font-size: 16px; line-height: 18px; letter-spacing: 1px; color: #d9cba2; text-shadow: var(--ink1); }
 #wprompt .wp-sub .wp-key { margin-right: 4px; color: #e8c25a; }
 #wprompt .wp-sub.no { color: #8d8676; }
+#wprompt .wp-sub:has(.wp-sic) { display: inline-flex; align-items: center; }
+#wprompt .wp-sic { width: 27px; height: 27px; image-rendering: pixelated; filter: drop-shadow(0 2px 1px rgba(0,0,0,.45)); }
+#wprompt .wp-sub.no .wp-sic { filter: grayscale(1) brightness(.6); }
 #wprompt .wp-tag.dim .wp-key { color: #cfb15a; }
 
 /* the bright one: twice the size where the screen has room */

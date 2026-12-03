@@ -17,6 +17,7 @@ import { G } from '../game/G';
 import type { CtxAction, V3 } from './hotbar/context';
 import { inputDevice, padGlyph } from '../core/gamepad';
 import { keyLabel, type Action } from '../core/input';
+import { CTX_ART, ctxIconUrl } from './hotbar/icons';
 
 /** a printed key cap ("E", "G") as the controller button bound to the same action, while the pad is in use */
 function padFor(k: string): string {
@@ -77,6 +78,8 @@ export class WorldPrompt {
     if (touch !== this.touch) { this.touch = touch; this.el.classList.toggle('touch', touch); for (const t of this.tags.values()) t.sig = ''; }
     // the labels: one per target, the best first
     const groups: Group[] = [];
+    // (round 30: while a piece of furniture is being set down its ghost is the only thing that speaks)
+    if (on && (G as unknown as { items?: { placing?: unknown } }).items?.placing) on = false;
     if (on) {
       for (const a of list) {
         if (!a.tgt || !a.anchor) continue;
@@ -135,7 +138,9 @@ export class WorldPrompt {
     let s = `<div class="wp-in"><div class="wp-head${a.why ? ' no' : ''}" data-a="0">${this.keyCap(a.key)}${words}</div>`;
     if (a.why) s += `<div class="wp-why">${esc(a.why)}</div>`;
     if (prim && acts.length > 1) {
-      s += '<div class="wp-subs">' + acts.slice(1).map((q, i) => `<span class="wp-sub${q.why ? ' no' : ''}" data-a="${i + 1}">${this.keyCap(q.key)}${esc(q.label)}</span>`).join('') + '</div>';
+      // (round 30: the other verbs are their key and the verb's own pixel icon, where it has one: no words)
+      const verb = (q: CtxAction) => CTX_ART[q.icon] ? `<img class="wp-sic" src="${ctxIconUrl(q.icon, 1.5)}" alt="${esc(q.label)}">` : esc(q.label);
+      s += '<div class="wp-subs">' + acts.slice(1).map((q, i) => `<span class="wp-sub${q.why ? ' no' : ''}" data-a="${i + 1}">${this.keyCap(q.key)}${verb(q)}</span>`).join('') + '</div>';
     }
     return s + '</div>';
   }

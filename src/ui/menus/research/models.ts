@@ -48,7 +48,9 @@ const BASE = worldLook('lit');
 const variants = new Map<string, THREE.Material>();
 /** the look of a model's material (the world material by table, others by clone) */
 export function matFor(base: THREE.Material, l: Look): THREE.Material {
-  if (base === BASE || WORLD.get('lit') === base) return worldLook(l);
+  // (round 30: the facility's furniture is built on the menus' world material: a clone would lose the world shader and
+  // go black, so it takes the atlas material's looks too)
+  if (base === BASE || WORLD.get('lit') === base || base === worldMaterial({ noVis: true, noFog: true, noGrid: true })) return worldLook(l);
   if (l === 'lit') return base;
   const k = base.uuid + l;
   let m = variants.get(k);

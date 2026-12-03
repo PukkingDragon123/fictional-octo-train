@@ -88,8 +88,9 @@
 .mr-cam .tc { font-size: 16px; color: #b8e0b0; text-shadow: var(--text-ink); }
 /* round 30: the room's keys are ONE row of at most seven (title.ts buildHud): the way home, the rooms either side, the
    room's own keys; anything more floats up over the row from the camera key while it is open */
-.mr-bar { position: absolute; left: 0; right: 0; bottom: calc(7vh + 8px); display: flex; flex-wrap: nowrap; justify-content: center; gap: clamp(18px, 2.4vw, 46px); pointer-events: none; }
-.mr-cams { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); display: none; grid-template-columns: repeat(6, auto); justify-items: center; gap: 10px clamp(18px, 2.4vw, 40px); padding: 26px 40px; pointer-events: none;
+.mr-bar { position: absolute; left: 0; right: 0; bottom: calc(7vh + 8px); display: flex; flex-wrap: nowrap; justify-content: center; pointer-events: none; }
+.mr-bar.ikk-row { gap: clamp(26px, 3vw, 52px); }
+.mr-cams { position: absolute; left: 50%; bottom: calc(100% + 18px); transform: translateX(-50%); display: none; grid-template-columns: repeat(6, auto); justify-items: center; gap: 12px clamp(26px, 3vw, 46px); padding: 26px 40px; pointer-events: none;
   background: radial-gradient(closest-side, rgba(6, 9, 10, 0.62), rgba(6, 9, 10, 0.34) 62%, transparent); }
 .mr-cams.on { display: grid; }
 .mr-cams .mr-ik { animation-name: mr-cam-in; animation-delay: calc(var(--ik-i, 0) * 25ms); }
@@ -121,7 +122,8 @@
   .mr-cam b, .mr-cam .nm { font-size: 32px; }
   .mr-tip { display: none; }
   /* above the decorator's keys (bottom right) */
-  .mr-bar { bottom: 78px; gap: 34px; }
+  .mr-bar { bottom: 78px; }
+  .mr-bar.ikk-row { gap: 34px; }
   .mr-bar .mr-word { font-size: 16px; }
   .mr-bar .home { font-size: 32px; }
   .mr-word .long { display: none; }

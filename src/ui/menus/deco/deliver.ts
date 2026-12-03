@@ -70,8 +70,9 @@ const STANDS: Partial<Record<MenuRoomId, [number, number][]>> = {
 };
 /** what each room shows and must keep in sight: nothing is set down in front of it */
 const KEEP: Partial<Record<MenuRoomId, [x0: number, z0: number, x1: number, z1: number][]>> = {
-  // the console and the dissection table's aisle; the containment window and its cupboard
-  research: [[-1.4, -2.9, 1.4, -0.4], [1.6, -2.6, 3.5, 0.3]],
+  // the console and the dissection table's aisle; the containment window and its cupboard; the airlock and the sealed
+  // bulkhead in the front wall (the door wall's view) and the walk to them
+  research: [[-1.4, -2.9, 1.4, -0.4], [1.6, -2.6, 3.5, 0.3], [-1.0, 2.0, 1.6, 3.3], [2.1, 1.8, 3.5, 3.3]],
   // the chair, the unit in it and the floor before it
   subject: [[-1.0, -2.3, 1.0, 1.4]],
   // the five filing cabinets and the walk to them; the display case beside them
@@ -149,21 +150,37 @@ function bare(cells: Uint8Array, x: number, z: number, r: number): boolean {
   }
   return true;
 }
+/** is the rectangle of half extents hx, hz round x, z bare? (a long piece against a wall) */
+function bareRect(cells: Uint8Array, x: number, z: number, hx: number, hz: number): boolean {
+  const i0 = Math.floor((x - hx - X0) / G), i1 = Math.floor((x + hx - X0) / G), k0 = Math.floor((z - hz - Z0) / G), k1 = Math.floor((z + hz - Z0) / G);
+  if (i0 < 0 || k0 < 0 || i1 >= NX || k1 >= NZ) return false;
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (cells[k * NX + i]) return false;
+  return true;
+}
 /** the whole piece in the camera's frame, not against the lens; a tall one out of the picture's middle, the bottom middle open */
 const _p = new THREE.Vector3();
-function framed(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: number, z: number, r: number, h: number): boolean {
+function framed(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: number, z: number, r: number, h: number, loose = false, rz = r): boolean {
   const W = room.deco.matrixWorld;
   _p.set(x, y, z).applyMatrix4(W);
   if (Math.hypot(cam.position.x - _p.x, cam.position.z - _p.z) < 2.0) return false;
-  for (const dx of [-r, r]) for (const dz of [-r, r]) for (const dy of [0, h]) {
+  for (const dx of [-r, r]) for (const dz of [-rz, rz]) for (const dy of [0, h]) {
     _p.set(x + dx, y + dy, z + dz).applyMatrix4(W).project(cam);
-    if (_p.z > 1 || _p.z < -1 || Math.abs(_p.x) > 0.96 || _p.y > 0.94 || _p.y < -0.98) return false;
+    if (_p.z > 1 || _p.z < -1 || Math.abs(_p.x) > (loose ? 0.99 : 0.96) || _p.y > (loose ? 0.98 : 0.94) || _p.y < -0.98) return false;
   }
   _p.set(x, y + h, z).applyMatrix4(W).project(cam);
   if (_p.y < -0.5) return false;
   _p.set(x, y, z).applyMatrix4(W).project(cam);
-  if (h > 1.05 && Math.abs(_p.x) < 0.36) return false;
+  if (!loose && h > 1.05 && Math.abs(_p.x) < 0.36) return false;
   return !(_p.y < -0.15 && Math.abs(_p.x) < 0.42);
+}
+/** is the piece cut by the edge of this camera's picture (some of it in, some out)? */
+function cut(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: number, z: number, rx: number, rz: number, h: number): boolean {
+  let n = 0;
+  for (const dx of [-rx, rx]) for (const dz of [-rz, rz]) for (const dy of [0, h]) {
+    _p.set(x + dx, y + dy, z + dz).applyMatrix4(room.deco.matrixWorld).project(cam);
+    if (_p.z < 1 && _p.z > -1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1) n++;
+  }
+  return n > 0 && n < 8;
 }
 /** nothing solid between the camera and the piece's top (a wall, a cabinet, another piece) */
 const _ray = new THREE.Raycaster(), _t = new THREE.Vector3();
@@ -182,16 +199,32 @@ function seen(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: number
   }
   return true;
 }
-/** the room's camera where it rests (taken the first time the room is seen: later it flies to benches and boards).
- *  Unit room 4's is the hub's held shot of it (../room3d.ts titleHold, title.ts HUB_HOLD: the push stopped at 0.6), not
- *  the camera feed: what is set down there is seen round the unit when the operator is in the room */
+/** each room's camera at rest (../rooms/research.ts and archive.ts POSES.room; unit room 4: the hub's held shot) */
+const REST: Partial<Record<MenuRoomId, [pos: [number, number, number], look: [number, number, number], fov: number]>> = {
+  research: [[0.05, 1.72, 3.05], [0.4, 1.2, -1.2], 56],
+  archive: [[0.35, 2.05, 3.25], [0, 1.15, -1.9], 58],
+  subject: [[1.26, 1.65, 2.53], [0.06, 1.2, -0.35], 35.6],
+};
+/** a room's other views the operator rests on (the control room turned round to its door wall, ../rooms/research.ts
+ *  POSES.door; unit room 4's opening wide shot): what the first cannot fit is set down where these see it whole */
+const ALSO: Partial<Record<MenuRoomId, [pos: [number, number, number], look: [number, number, number], fov: number][]>> = {
+  // (and the views at its stations: the clone vat by the right wall, the talent bench by the door: POSES.clone / talent)
+  research: [[[0.27, 1.8, -0.7], [0.27, 1.2, 3.2], 64], [[0.25, 1.62, -0.05], [2.88, 1.3, 0.48], 56], [[-1.3, 1.6, 0.5], [-3.3, 0.95, 2.3], 52]],
+  // unit room 4 from where every visit starts, the wide end of its shot (../room3d.ts shotTarget 'title' at k = 0)
+  subject: [[[2.87, 2.68, 5.39], [0.15, 1.05, -0.05], 44]],
+};
+function poseCam(r: [pos: [number, number, number], look: [number, number, number], fov: number]): THREE.PerspectiveCamera {
+  const c = new THREE.PerspectiveCamera(r[2], 16 / 9, 0.05, 60);
+  c.position.set(...r[0]); c.lookAt(...r[1]);
+  c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+  return c;
+}
+/** the room's camera where it rests (the room's own rest pose: the live camera flies to benches and boards). Unit room
+ *  4's is the hub's held shot of it (../room3d.ts titleHold / prisonerK, title.ts HUB_HOLD), not the camera feed: what
+ *  is set down there is seen round the unit when the operator is in the room */
 function homeCam(cam: THREE.Camera, id: MenuRoomId): THREE.PerspectiveCamera {
-  if (id === 'subject') {
-    const c = new THREE.PerspectiveCamera(35.6, 16 / 9, 0.05, 60);
-    c.position.set(1.26, 1.65, 2.53); c.lookAt(0.06, 1.2, -0.35);
-    c.updateProjectionMatrix(); c.updateMatrixWorld(true);
-    return c;
-  }
+  const r = REST[id];
+  if (r) return poseCam(r);
   const c = (cam as THREE.PerspectiveCamera).clone();
   c.aspect = 16 / 9;
   c.updateProjectionMatrix();
@@ -200,12 +233,14 @@ function homeCam(cam: THREE.Camera, id: MenuRoomId): THREE.PerspectiveCamera {
 }
 // ---------------------------------------------------------------- finding the place
 /** clear of every piece already standing on that floor or shelf */
-function clear(f: Furnisher, id: string, sp: Spot): boolean {
+function clear(f: Furnisher, id: string, sp: Spot, rect?: number[] | null): boolean {
   const it = ITEM.get(id)!;
   for (const p of f.list()) {
     if (p.surf !== sp.surf) continue;
     const o = ITEM.get(p.item);
     if (!o || o.under || it.under) continue;
+    // (a long piece by its rectangle: the gap from the neighbour's centre to the box's edge)
+    if (rect) { if (Math.hypot(Math.max(0, Math.abs(p.x - sp.x) - rect[0]), Math.max(0, Math.abs(p.z - sp.z) - rect[1])) < o.r * p.s * 0.85) return false; continue; }
     if (Math.hypot(p.x - sp.x, p.z - sp.z) < (o.r * p.s + it.r * sp.s) * 0.85) return false;
   }
   return true;
@@ -239,31 +274,46 @@ function findSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8
   return null;
 }
 
-/** round 30: a piece with no floor near its kept place stands against a wall the camera sees (the back wall first,
- *  then the sides), its back to the wall: anywhere along it the floor is bare, the piece whole in the frame, in sight */
-function wallSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8Array, id: string): { sp: Spot; rot: number } | null {
+/** round 30: a piece with no floor near its kept place stands anywhere else in the room the camera sees whole: against
+ *  a wall first (the back wall, then the sides; its back to the wall), else out on the floor towards the frame's sides
+ *  (the middle stays calm), turned to the camera */
+function wallSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8Array, id: string, loose = false, main?: THREE.PerspectiveCamera): { sp: Spot; rot: number } | null {
   const it = ITEM.get(id), bd = BOUNDS[f.room.id];
   if (!it || !bd || it.place === 'any' && it.h < 0.7) return null;
-  const o = cells(), y = f.room.floor.y, r = it.r + 0.02, reach = r + 0.3;
+  const o = cells(), y = f.room.floor.y, r = it.r + 0.02, reach = r + 0.3, fwd = cam.getWorldDirection(new THREE.Vector3()).z > 0;
   const c: [Spot, number, number][] = [];
   for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
     const x = X0 + (i + 0.5) * G, z = Z0 + (k + 0.5) * G;
-    if (x - r < bd[0] || x + r > bd[2] || z - r < bd[1] || z + r > bd[3]) continue;
+    if (x < bd[0] || x > bd[2] || z < bd[1] || z > bd[3]) continue;
     // which wall it backs onto (not the one behind the camera): its inward normal is the way it faces
-    const dB = z - bd[1], dL = x - bd[0], dR = bd[2] - x;
-    const m = Math.min(dB, dL, dR);
-    if (m > reach) continue;
-    const rot = m === dB ? 0 : m === dL ? Math.PI / 2 : -Math.PI / 2;
-    if (!bare(o, x, z, it.under ? 0.15 : r * 0.9)) continue;
-    if (!framed(f.room, cam, x, y, z, Math.max(0.12, it.r * 0.8), it.h)) continue;
+    // (the far wall is the one the camera faces: the back wall from the room's view, the front from the door wall's)
+    const dB = fwd ? bd[3] - z : z - bd[1], dL = x - bd[0], dR = bd[2] - x;
+    const m = Math.min(dB, dL, dR), wall = m <= reach;
+    _p.set(x, y, z).applyMatrix4(f.room.deco.matrixWorld);
+    const rot = !wall ? Math.atan2(cam.position.x - _p.x, cam.position.z - _p.z) : m === dB ? (fwd ? Math.PI : 0) : m === dL ? Math.PI / 2 : -Math.PI / 2;
+    // a long piece against a wall: its own rectangle, the long side along the wall (else the disc round it)
+    const rect = wall && it.w && it.d ? (m === dB ? [it.w / 2, it.d / 2] : [it.d / 2, it.w / 2]) : null;
+    const ex = rect ? rect[0] : r, ez = rect ? rect[1] : r;
+    if (x - ex < bd[0] || x + ex > bd[2] || z - ez < bd[1] || z + ez > bd[3]) continue;
+    if (rect ? !bareRect(o, x, z, rect[0] * 0.92, rect[1] * 0.92) : !bare(o, x, z, it.under ? 0.15 : r * (loose ? 0.8 : 0.9))) continue;
+    if (!framed(f.room, cam, x, y, z, rect ? rect[0] : Math.max(0.12, it.r * 0.8), it.h, loose, rect ? rect[1] : Math.max(0.12, it.r * 0.8))) continue;
+    // (set down for another of the room's views: not half in the corner of its main picture)
+    if (main && cut(f.room, main, x, y, z, ex, ez, it.h)) continue;
     const sp: Spot = { x, y, z, surf: -1, s: 1 };
-    if (!clear(f, id, sp)) continue;
+    if (!clear(f, id, sp, rect)) continue;
     // the back wall first, the snuggest fit to it, then out towards the frame's sides (the middle stays calm)
     _p.set(x, y, z).applyMatrix4(f.room.deco.matrixWorld).project(cam);
-    c.push([sp, rot, (m === dB ? 0 : 1) + m * 0.8 - Math.abs(_p.x) * 0.4]);
+    c.push([sp, rot, (wall ? (m === dB ? 0 : 0.5) : 2) + m * 0.3 - Math.abs(_p.x) * 0.8]);
   }
   c.sort((a, b) => a[2] - b[2]);
-  for (const [sp, rot] of c.slice(0, 16)) if (seen(f.room, cam, sp.x, y + Math.max(0.05, it.h * 0.9), sp.z)) return { sp, rot };
+  // (in sight: a spot hidden behind something rules out its neighbours too, so the test walks the whole room)
+  const hid: Spot[] = [];
+  for (const [sp, rot] of c) {
+    if (hid.length >= 40) break;
+    if (hid.some((q) => Math.hypot(q.x - sp.x, q.z - sp.z) < 0.35)) continue;
+    if (seen(f.room, cam, sp.x, y + Math.max(0.05, it.h * 0.9), sp.z)) return { sp, rot };
+    hid.push(sp);
+  }
   return null;
 }
 
@@ -282,18 +332,25 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
       if (flag('set:' + d.key, false)) continue;
       // the operator already set it down by hand: nothing to do
       if (spare(id) < 1) { setFlag('set:' + d.key, true); continue; }
-      // its kept places first; then against a wall of its rooms, then of any room the operator can see
+      // its kept places first; then anywhere else in its rooms a camera sees it whole (against a wall first)
       const homes = HOME[id] ?? [];
-      const rooms = [...new Set<MenuRoomId>([...homes.map((h) => h[0]), 'research', 'archive', 'subject'])];
-      const tries: (() => { f: Furnisher; sp: Spot; rot?: number } | null)[] = [
-        ...homes.map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const sp = findSpot(f, cams.get(f)!, () => occOf(f), id, h); return sp ? { f, sp } : null; }),
-        ...rooms.map((rm) => () => { const f = furn.get(rm); if (!f || !open(rm)) return null; const w = wallSpot(f, cams.get(f)!, () => occOf(f), id); return w ? { f, sp: w.sp, rot: w.rot } : null; }),
+      // (the fallback spreads them: the room with the fewest pieces on its floor first)
+      const floorN = (rm: MenuRoomId) => furn.get(rm)?.list().filter((q) => q.surf < 0).length ?? 99;
+      const rooms = (['research', 'archive', 'subject'] as MenuRoomId[]).sort((a, b) => floorN(a) - floorN(b));
+      type Got = { f: Furnisher; sp: Spot; rot?: number; cam: THREE.PerspectiveCamera } | null;
+      const tries: (() => Got)[] = [
+        ...homes.map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const cam = cams.get(f)!, sp = findSpot(f, cam, () => occOf(f), id, h); return sp ? { f, sp, cam } : null; }),
+        ...rooms.flatMap((rm) => [null, ...(ALSO[rm] ?? [])].map((pose) => () => {
+          const f = furn.get(rm); if (!f || !open(rm)) return null;
+          const cam = pose ? poseCam(pose) : cams.get(f)!, w = wallSpot(f, cam, () => occOf(f), id, !!pose, pose ? cams.get(f) : undefined);
+          return w ? { f, sp: w.sp, rot: w.rot, cam } : null;
+        })),
       ];
       for (const t of tries) {
-        let got: { f: Furnisher; sp: Spot; rot?: number } | null = null;
+        let got: Got = null;
         try { got = t(); } catch (e) { console.warn('deco delivery', id, e); }
         if (!got) continue;
-        const { f, sp } = got, cam = cams.get(f)!;
+        const { f, sp, cam } = got;
         const at = new THREE.Vector3(sp.x, sp.y, sp.z).applyMatrix4(f.room.deco.matrixWorld);
         f.spawn({ uid: newUid(), item: id, x: sp.x, y: sp.y, z: sp.z, rot: got.rot ?? Math.atan2(cam.position.x - at.x, cam.position.z - at.z), surf: sp.surf, s: sp.s });
         f.save();

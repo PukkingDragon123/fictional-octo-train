@@ -24,6 +24,8 @@ export interface DecoItem {
   r: number;
   /** model height (m) at scale 1 */
   h: number;
+  /** round 30: the model's footprint (m: width along x, depth along z), where it is not round (the furniture) */
+  w?: number; d?: number;
   /** where it may go: the floor only, or shelves and tables too */
   place: 'floor' | 'any';
   /** lies flat under other things (rugs) */
@@ -41,12 +43,12 @@ const V = (id: string, key: string, blurb: string): DecoItem => ({
 });
 
 // ---- the Institute's furniture: footprint and height measured off the world's model the first time they are asked
-const size = new Map<string, { r: number; h: number }>();
+const size = new Map<string, { r: number; h: number; w: number; d: number }>();
 function measure(key: string) {
   let s = size.get(key);
   if (!s) {
     const b = new THREE.Box3().setFromObject(world(key)), v = b.getSize(new THREE.Vector3());
-    s = b.isEmpty() ? { r: 0.4, h: 1 } : { r: Math.max(0.15, Math.max(v.x, v.z) / 2), h: Math.max(0.1, v.y) };
+    s = b.isEmpty() ? { r: 0.4, h: 1, w: 0.8, d: 0.8 } : { r: Math.max(0.15, Math.max(v.x, v.z) / 2), h: Math.max(0.1, v.y), w: v.x, d: v.z };
     size.set(key, s);
   }
   return s;
@@ -58,6 +60,8 @@ const F = (key: string): DecoItem => ({
   get blurb() { return firstLine(objDef(key)?.desc ?? ''); },
   get r() { return measure(key).r; },
   get h() { return measure(key).h; },
+  get w() { return measure(key).w; },
+  get d() { return measure(key).d; },
   build: () => ({ obj: world(key) as THREE.Group }),
 });
 /** the Institute's furniture (src/content/furniture/zr_lab.ts): world keys */

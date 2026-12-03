@@ -25,3 +25,13 @@ body:has(.lt3d) .lt-tabs { visibility: hidden; }
    top row is the nodes'), and the room hub's keys step out of the picture */
 body:has(.lt-tabs) .dk-ui > .gd-sub { top: auto !important; bottom: 96px !important; }
 body:has(.lt-tabs) .dk-ui .dk-keys-top { visibility: hidden; }
+/* round 30: a paged deck's page turn: a cast brass chevron beside its key (the same chevron as the room bar's) */
+.lt-tabs { gap: 14px; }
+.lt-tabs .lt-pager { pointer-events: auto; position: relative; align-self: flex-start; width: 22px; height: 44px; margin: 2px 2px 0 -10px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; cursor: var(--cur-hand, pointer); }
+.lt-tabs .lt-pager::before { content: ''; position: absolute; left: 3px; top: 11px; width: 16px; height: 22px;
+  background: linear-gradient(180deg, #f4d47a 0 30%, #c89a3a 30% 62%, #7a5a1a 62% 100%);
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 45% 50%);
+  filter: drop-shadow(1px 0 0 #120c04) drop-shadow(-1px 0 0 #120c04) drop-shadow(0 1px 0 #120c04) drop-shadow(0 -1px 0 #120c04) drop-shadow(2px 3px 0 rgba(0,0,0,.4));
+  transition: transform 0.18s cubic-bezier(.2,.9,.3,1.35); }
+.lt-tabs .lt-pager:hover::before, .lt-tabs .lt-pager:focus-visible::before { transform: translateX(5px); }
+.lt-tabs .lt-pager:active::before { transform: translateX(8px); transition-duration: 0.05s; }

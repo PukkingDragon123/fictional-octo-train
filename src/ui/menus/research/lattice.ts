@@ -552,7 +552,8 @@ export class TreeLattice {
     this.drawBoard();
   }
   private setLook(v: NodeV) {
-    const look: Look = v.hover || v === this.sel || v === this.focused ? 'hot' : v.vis === 'locked' ? 'dark' : v.vis === 'poor' ? 'dim' : 'lit';
+    // (round 30: a paged deck's furniture is dark enamel and steel: locked, it stands lit behind its cage, not blacked out)
+    const look: Look = v.hover || v === this.sel || v === this.focused ? 'hot' : v.vis === 'locked' ? (paged(v.br) ? 'lit' : 'dark') : v.vis === 'poor' ? 'dim' : 'lit';
     if (look === v.look) return;
     v.look = look;
     for (const m of v.ex.meshes) m.material = matFor(m.userData.base as THREE.Material, look);
@@ -1097,16 +1098,19 @@ export class TreeLattice {
   private lightTabs() {
     const cur = BRANCHES[this.bi]?.key ?? '';
     for (const [i, k] of this.tabs?.keys ?? []) k.setOn(i === this.bi || pageOf(cur) === BRANCHES[i]?.key);
-    // a paged deck: a floating arrow after its key, named for the page it turns to
+    // a paged deck: a cast brass chevron beside its key turns the page (the key itself turns it too); no words
     this.pager?.remove(); this.pager = null;
     if (!this.tabs || !paged(cur)) return;
     const pages = BRANCHES.filter((b) => pageOf(b.key) === pageOf(cur)), at = pages.findIndex((b) => b.key === cur), nx = pages[(at + 1) % pages.length];
     const home = [...this.tabs.keys].find(([i]) => BRANCHES[i]?.key === pageOf(cur))?.[1];
     if (!home) return;
-    this.pager = floatIcon('play', cap1(nx.sub), () => { const i = BRANCHES.findIndex((b) => b.key === pageOf(cur)); if (i >= 0) this.pageKey(i); }, { size: 30, aria: 'Next page: ' + nx.sub, cls: 'lt-page' });
-    home.after(this.pager);
+    const pg = document.createElement('button');
+    pg.type = 'button'; pg.className = 'lt-pager'; pg.setAttribute('aria-label', 'Next page: ' + nx.sub);
+    pg.addEventListener('click', () => { const i = BRANCHES.findIndex((b) => b.key === pageOf(cur)); if (i >= 0) this.pageKey(i); });
+    this.pager = pg;
+    home.after(pg);
   }
-  private pager: FloatIcon | null = null;
+  private pager: HTMLButtonElement | null = null;
   private namedSel: NodeV | null = null;
 
   // ================================================================== round 25: the action feed and the 3D mode
@@ -1235,7 +1239,8 @@ export class TreeLattice {
     // keep keyboard and pad focus on the focus key; the pad's X researches
     if (this.active && this.btn && document.activeElement !== this.btn && !(document.activeElement instanceof HTMLInputElement)) this.btn.focus({ preventScroll: true });
     if (this.active) { try { const p = navigator.getGamepads?.()[0]; const x = !!p?.buttons[2]?.pressed, y = !!p?.buttons[3]?.pressed; if (x && !this.padX) this.pull(); if (y && !this.padY) this.toggle3d(); this.padX = x; this.padY = y; } catch { /* no pads */ } }
-    this.light.intensity = damp(this.light.intensity, this.active ? 1.8 : 0.5, 3, dt);
+    // (round 30: the paged decks' furniture is painted steel and enamel, darker than the trades' exhibits: more light on it)
+    this.light.intensity = damp(this.light.intensity, this.active ? (this.cur && paged(this.cur.key) ? 2.6 : 1.8) : 0.5, 3, dt);
     if (!full && !this.active) return;
     const cur = this.cur;
     if (cur) {
@@ -1362,7 +1367,6 @@ function brickIcon(c: CanvasRenderingContext2D, hex: string) {
   c.fillStyle = sh(0.4); c.fillRect(4, 21, 17, 1);
 }
 /** a branch's short name for its floating key ('Unit designs' -> 'Designs', 'The Printer' -> 'Printer') */
-const cap1 = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 const shortName = (name: string) => { const w = name.split(' '); return w.length > 1 ? w[w.length - 1].charAt(0).toUpperCase() + w[w.length - 1].slice(1) : name; };
 /** amber seven-segment digits (the readout's tubes): lit segments over their dark ghosts */
 const SEG: Record<string, string> = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', ' ': '' };

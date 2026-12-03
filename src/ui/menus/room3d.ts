@@ -252,6 +252,8 @@ export class SubjectRoom {
   private titleT0 = 0;
   /** round 30: how far the title shot pushes in (1: to his face; the hub holds a medium shot, ../deco/deliver.ts frames for it) */
   titleHold = 1;
+  /** round 30: how far the 'prisoner' close-up goes in (1: his face; the hub's own move in after a breath stops at its held shot) */
+  prisonerK = 1;
   private camPos = new THREE.Vector3(0.25, 1.25, 0.9); private camLook = new THREE.Vector3(0, 1.3, -0.55); private camFov = 32;
   private frX = 0; private frY = 0; private frXSet: number | null = null; private frYSet: number | null = null;
   private orbit = 0; private orbitT = 0; private zoom = 1; private punch = 0;
@@ -1867,7 +1869,7 @@ export class SubjectRoom {
     if (name === 'title' || name === 'prisoner') {
       // the whole room from the front corner, the crew at work, pushing in over forty seconds to his face
       // (round 30: in the hub the push stops at a medium shot, the room and its furnishings round him: titleHold)
-      const k = name === 'prisoner' ? 1 : Math.min(this.titleHold, easeIO(Math.min(1, Math.max(0, (this.t - this.titleT0) / 42))));
+      const k = name === 'prisoner' ? this.prisonerK : Math.min(this.titleHold, easeIO(Math.min(1, Math.max(0, (this.t - this.titleT0) / 42))));
       const wideLook = this.v3.set(0.15, portrait ? 1.25 : 1.05, -0.05);
       const face = rig ? rig.bones.head.localToWorld(this.v4.set(0, 0.07 * s, 0.04 * s)) : this.v4.set(0, 1.3, -0.55);
       look.lerpVectors(wideLook, face, k);

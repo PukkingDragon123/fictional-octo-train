@@ -931,8 +931,9 @@ class TitleRoom {
       this.room.paused = false;
       this.room.setFraming(0, this.portrait() ? 0.18 : 0.02);
       this.room.shot('title', 0);
-      // after a breath on the room, the camera goes in to his face
-      setTimeout(() => { if (this.view === 'subject' && !this.root.classList.contains('lit') && !this.subject.face) { this.subject.faceZoom(true, 2200); this.buildHud(); } }, 1400);
+      // after a breath on the room, the camera goes in on him (round 30: to the held close-up, his furnished room round
+      // him; the Face key goes all the way in)
+      setTimeout(() => { if (this.view === 'subject' && !this.root.classList.contains('lit') && !this.subject.face) { this.roomK(HUB_HOLD); this.subject.faceZoom(true, 2200); this.buildHud(); } }, 1400);
     } else {
       this.subject.setMode('feed');
       this.stage.paused = false;
@@ -983,6 +984,7 @@ class TitleRoom {
 
   // ================================================================== the room HUD
   /** round 29: the hub's floating keys: the room's own actions over it, the ways to the other sections under it */
+  private roomK(k: number) { (this.room as unknown as { prisonerK: number }).prisonerK = k; }
   private buildHud(fresh?: FacKey) {
     const hud = this.hud;
     hud.innerHTML = '';
@@ -1014,7 +1016,7 @@ class TitleRoom {
     const atDoor = k === HOME && (lab?.sectionNow === 'door' || lab?.sectionNow === 'sealed');
     // the room's own words (none at the door wall: the doors themselves are pressed)
     const roomActs: { key: string; label: string; run: () => void }[] = k === 'subject'
-      ? [{ key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } }]
+      ? [{ key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.roomK(1); this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } }]
       : k === 'monitor' || atDoor ? [] : ((this.roomOf(k) as Acting | null)?.actions ?? []);
     // round 30: ONE row of at most seven keys (it fits 960 to 1920 wide): the way home (the lab, or its airlock), the
     // rooms either side of this one, the room's own keys between them, and when more is open than fits, the camera key:

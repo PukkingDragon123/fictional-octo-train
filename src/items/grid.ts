@@ -208,7 +208,8 @@ export function canStack(a: Item, b: Item): boolean {
 export function isEquipped(it: Item): boolean {
   const p = G?.local;
   if (!p) return false;
-  return p.handR === it || p.handL === it || p.isWorn(it);
+  // (round 30: and what is hugged in the arms, a piece of furniture or a plank: it takes no pocket cell)
+  return p.handR === it || p.handL === it || p.isWorn(it) || !!p.armload?.includes(it);
 }
 
 // ================================================================ grid specs

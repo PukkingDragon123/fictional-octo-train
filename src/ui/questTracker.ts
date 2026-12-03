@@ -1,5 +1,6 @@
 // THE QUEST TRACKER (round 19): a small line at the top of the screen for the tracked job: a little pixel lamp, the
-// job's name in amber, the step to do now, and, when the job has a time limit, a pixel stopwatch and the minutes left
+// job's name in amber, the step's count (round 30: its words only for assistive tech), and, when the job has a time
+// limit, a pixel stopwatch and the minutes left
 // (red in the last two). Floating type in the game's ink outline, nothing behind it (no plate, no box). It hides while
 // a close-up, the band, a menu or a cinematic has the screen. The full board stays on J.
 // It is the one line at the top: the old objective caption's news (a new job, a step done, a job complete) flashes on
@@ -28,6 +29,8 @@ function leadIcon(k: IconKind) { if (!icCache.has(k)) icCache.set(k, mxIconAnim(
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 const clean = (s: string) => s.replace(/\s*\([^)]*\)/g, '').split(/\s*[:;]\s*/)[0].trim();
+/** round 30: no hint line on screen: of the step only its count (3/5) or its credits stay, the words go to assistive tech */
+const tally = (s: string) => { const t = clean(s); return (t.match(/\b\d+\s*\/\s*\d+\b/)?.[0] ?? t.match(/[\d][\d,]*\s*(?:credits|cr)\b/i)?.[0] ?? '').replace(/\s+/g, ''); };
 /** round 21: an amount of credits in a line becomes the spinning credit coin and the number */
 const coins = (html: string) => html.replace(/([\d][\d,]*)\s*(?:credits|cr)\b/gi, (_m, n: string) => creditSlot(Number(n.replace(/,/g, '')), 14));
 let deadline: number | null = null;
@@ -105,7 +108,9 @@ export function installQuestTracker() {
       if (s === sig) return;
       sig = s;
       el!.className = 'qtk lp-track flash t-' + (flash.tone ?? 'up') + (busy ? '' : ' on');
-      el!.innerHTML = `<span class="qtk-i"></span><img class="qtk-l" src="${flash.tone === 'ok' ? LAMP_G : LAMP}" alt=""><b>${esc(flash.title)}</b>${flash.step ? `<em>${coins(esc(clean(flash.step)))}</em>` : ''}`;
+      const ft = flash.step ? tally(flash.step) : '';
+      el!.setAttribute('aria-label', flash.title + (flash.step ? '. ' + clean(flash.step) : ''));
+      el!.innerHTML = `<span class="qtk-i"></span><img class="qtk-l" src="${flash.tone === 'ok' ? LAMP_G : LAMP}" alt=""><b>${esc(flash.title)}</b>${ft ? `<em>${coins(esc(ft))}</em>` : ''}`;
       lead(flash.step ? stepIcon(flash.step) : flash.tone === 'ok' ? 'key' : 'clipboard');
       return;
     }
@@ -120,7 +125,10 @@ export function installQuestTracker() {
     const s = [v.title, step?.text ?? '', mm, left !== null && left < 120 ? 1 : 0].join('|');
     if (s === sig) return;
     sig = s;
-    el!.innerHTML = `<span class="qtk-i"></span><b>${esc(v.title)}</b>${step ? `<em>${coins(esc(clean(step.text)))}</em>` : ''}${mm ? `<span class="qtk-t${left! < 120 ? ' late' : ''}"><img src="${WATCH}" alt="">${mm}</span>` : ''}`;
+    // (round 30: the step's model leads the line, then the job's name and only the step's count: no hint words)
+    const tl = step ? tally(step.text) : '';
+    el!.setAttribute('aria-label', v.title + (step ? '. ' + clean(step.text) : ''));
+    el!.innerHTML = `<span class="qtk-i"></span><b>${esc(v.title)}</b>${tl ? `<em>${coins(esc(tl))}</em>` : ''}${mm ? `<span class="qtk-t${left! < 120 ? ' late' : ''}"><img src="${WATCH}" alt="">${mm}</span>` : ''}`;
     lead(stepIcon(step?.text ?? v.title));
   };
   G?.addSystem?.({ name: 'questTracker', update: () => tickFn?.() });

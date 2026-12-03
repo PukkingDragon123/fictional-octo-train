@@ -265,6 +265,8 @@ export class Game {
     p.zoneKey = zoneKey;
     p.x = tx + 0.5; p.z = ty + 0.5;
     p.y = z.heightAt(tx, ty);
+    // (round 30: a teleport, not a step off a ledge: no landing crumple, which would also drop the queued work)
+    p.motion?.placed();
     if (facing !== undefined) { p.facing = p.targetFacing = facing; }
     if (p === this.local) {
       this.setView(z);
