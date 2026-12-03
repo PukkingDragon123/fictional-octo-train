@@ -102,7 +102,8 @@ export class DeliveryDock {
       b.add('hazard', cbox(w + 0.006, 0.04, d + 0.006, 0.003), 0xffffff, at(0, y + 0.03, 0), { rep: 0.16 });
     } else {
       for (const [x, z, sx, sz] of [[0, -d / 2, w, 0.025], [0, d / 2, w, 0.025], [-w / 2, 0, 0.025, d], [w / 2, 0, 0.025, d]] as [number, number, number, number][]) b.add('wood', cbox(sx, 0.08, sz, 0.004), 0xb08a52, at(x, y + 0.04, z));
-      b.add('paint', cbox(w + 0.004, 0.025, d + 0.004, 0.003), 0x3a5a3a, at(0, y + 0.05, 0));
+      // a painted band round the slats (a band, not a lid: the goods sit inside on the pallet boards)
+      for (const [x, z, sx, sz] of [[0, -d / 2, w + 0.01, 0.031], [0, d / 2, w + 0.01, 0.031], [-w / 2, 0, 0.031, d + 0.01], [w / 2, 0, 0.031, d + 0.01]] as [number, number, number, number][]) b.add('paint', cbox(sx, 0.025, sz, 0.003), 0x3a5a3a, at(x, y + 0.05, z));
     }
     return b.build(this.mats);
   }
