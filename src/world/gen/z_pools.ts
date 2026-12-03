@@ -344,9 +344,10 @@ export function generatePools(z: Zone, seed: number) {
   z.power.set(4, false);
   z.env = {
     ...z.env,
-    ambient: 0xb0c8d0, ambientI: 0.6, fog: 0xcfe4ea, fogNear: 14, fogFar: 38, void: 0x9fb9c1, temp: 27,
+    ambient: 0xb0c8d0, ambientI: 0.55, fog: 0xc4dce4, fogNear: 20, fogFar: 48, void: 0x86a0aa, temp: 27,
     sky: false, grade: 'pool', reverb: 'pool', ambience: 'pool', music: 'pads',
   };
+  z.meta.voidFill = { tex: 'tile_pool_dry', tint: 0xb4bcbc };
   z.spawnTable = [['lifeguard', 2], ['lumenmoth', 1], ['hollow', 0.5]];
   z.creatureCap = 6;
   z.meta.terminalLore = ['terminal_generic', 'terminal'];

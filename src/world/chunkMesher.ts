@@ -55,6 +55,9 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
   // building fabric stays square so walls, tiles and frames butt cleanly (furniture brings its own facets)
   for (const mb of [floors, walls, decals, glass, alphaWalls, foliage, ceil, wear, wearFloor]) mb.setFacets(false);
   const ceilH = ceilingHeight(zone), flav = ceilingFlavour(zone);
+  // zones with a pale void (the Poolrooms) fill the dead gaps between their shells with a shaded,
+  // never-lit tile slab, so a gap reads as tiled masonry instead of a flat block of background colour
+  const voidFill = zone.meta.voidFill as { tex: string; tint: number } | undefined;
   const x0 = cx * CHUNK, y0 = cy * CHUNK;
   const x1 = Math.min(zone.W, x0 + CHUNK), y1 = Math.min(zone.H, y0 + CHUNK);
 
@@ -91,6 +94,8 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
         ceil.quadRaw([[x, cy, y], [x + 1, cy, y], [x + 1, cy, y + 1], [x, cy, y + 1]],
           [[x / r, y / r], [(x + 1) / r, y / r], [(x + 1) / r, (y + 1) / r], [x / r, (y + 1) / r]], t, flav.tint, 1, 0, 0, [0, -1, 0]);
       }
+    } else if (voidFill) {
+      floors.quadRaw([[x, h, y + 1], [x + 1, h, y + 1], [x + 1, h, y], [x, h, y]], [[0, 0], [1, 0], [1, 1], [0, 1]], voidFill.tex, voidFill.tint, 1, 0, 0, [0, 1, 0]);
     }
     // ---- edge walls: north edge (between y-1 and y) and west edge (between x-1 and x)
     for (const side of [0, 1] as const) {

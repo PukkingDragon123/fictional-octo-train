@@ -134,8 +134,9 @@ export const ZONEFX: Record<string, Partial<ZoneFx>> = {
     // bright and cartoony, never olive: more light into the tonemap, shade split toward violet (cool on a
     // yellow wall reads as khaki murk), only a whisper of the sick-olive cast in the darks
     exposure: 1.9, actorShadow: 0.95, keyShadow: 0.85, pool: 0.85, glow: 2.6, contrast: 0.18, splitLo: [0.98, 0.95, 1.05], splitHi: [1.05, 1.0, 0.92], vib: 1.18, bounce: [1.08, 0.94, 0.58] },
-  // humid tiled halls: blue haze, caustic webs, strong reflections
-  pool: { rim: 0.6, haze: [0.78, 0.95, 1.05], hazeDens: 0.012, hazeFall: 0.12, volTop: 3.5, gridMul: 0.8, mist: [0.62, 0.78, 0.84], mistDens: 0.03, mistFall: 0.9, mistLit: 0.6, mistMax: 0.2, bloom: 0.7, bloomTh: 0.9, reflect: 1.0, sheen: 0.8, caustics: 0.85, motes: 0.5, ao: 1.0 },
+  // humid tiled halls: a thin blue haze, caustic webs, strong reflections; bright, with real contrast (round 31:
+  // the old milky mist and lifted blacks washed the white tile out to one flat pale blue)
+  pool: { rim: 0.6, haze: [0.78, 0.95, 1.05], hazeDens: 0.006, hazeFall: 0.12, volTop: 3.5, gridMul: 0.8, mist: [0.5, 0.66, 0.74], mistDens: 0.012, mistFall: 0.9, mistLit: 0.5, mistMax: 0.07, bloom: 0.55, bloomTh: 1.0, reflect: 1.0, sheen: 0.8, caustics: 0.85, motes: 0.5, ao: 1.15, contrast: 0.3 },
   // sodium haze hanging under the slabs
   parking: { rim: 0.95, blob: 0.55, rimTint: [0.03, 0.05, 0.09], haze: [1.15, 0.72, 0.32], hazeDens: 0.024, hazeFall: 0.05, volTop: 3.2, gridMul: 1.1, mist: [0.36, 0.22, 0.09], mistDens: 0.07, mistFall: 0.6, mistLit: 1.0, mistMax: 0.3, bloom: 0.95, bloomTh: 0.65, reflect: 0.7, sheen: 0.8, motes: 0.9, dirt: 0.8, ao: 1.0 },
   // late afternoon: warm shafts, pollen, a soft lilac ground haze

@@ -15,7 +15,7 @@ import { metalEnv } from './metal';
 export type TexKind =
   | 'bench' | 'plank' | 'crate' | 'pegboard' | 'masonite' | 'endgrain' | 'handle'
   | 'castIron' | 'rust' | 'steel' | 'stainless' | 'galv' | 'brass' | 'chrome'
-  | 'enamelGreen' | 'enamelCream' | 'enamelRed' | 'paintOlive' | 'paintYellow'
+  | 'enamelGreen' | 'enamelCream' | 'enamelRed' | 'paintOlive' | 'paintYellow' | 'enamelYellow'
   | 'bakelite' | 'bakeliteCream' | 'rubber' | 'leather'
   | 'canvas' | 'burlap' | 'tarp' | 'rag' | 'felt'
   | 'stone' | 'firebrick' | 'embers' | 'ash' | 'charLog' | 'soot'
@@ -211,6 +211,22 @@ const R: Record<TexKind, Recipe> = {
   enamelRed: { w: 64, h: 64, rough: 0.35, metal: 0.05, env: 0.5, draw: (p, r) => enamel(p, r, 0xa8281c, 105) },
   paintOlive: { w: 64, h: 64, rough: 0.6, metal: 0.2, draw: (p, r) => enamel(p, r, 0x5a6248, 107, 10) },
   paintYellow: { w: 64, h: 64, rough: 0.55, metal: 0.1, draw: (p, r) => enamel(p, r, 0xd8a420, 109, 12) },
+  // worn machine-kit enamel for a broad face seen up close: soft mottling, no per-pixel grain, the coat rubbed
+  // thin to a darker undercoat along the edges and round a few hand-worn patches, the odd chip and hairline scratch
+  enamelYellow: { w: 64, h: 64, rough: 0.42, metal: 0.05, env: 0.45, draw: (p, r) => {
+    const ramp = makeRamp(0xd8a420, 6, { hueShift: 0.025, spread: 0.26 });
+    p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.56 + (fbm(p, x, y, 2, 131, 2) - 0.5) * 0.2 + (fbm(p, x, y, 4, 133, 2) - 0.5) * 0.08)));
+    for (let i = 0; i < 4; i++) p.ellipseBlend(r.float(0, 64), r.float(0, 64), r.float(6, 12), r.float(4, 8), 0x9a6a18, 0.28);
+    p.grime(0x7a5414, 0.42, 4, 135, 0.58);
+    // worn through to the olive undercoat in a couple of spots (never black holes)
+    for (let i = 0; i < 2; i++) {
+      const cx = r.float(8, 56), cy = r.float(8, 56), rr = r.float(1.2, 2.0);
+      blob(p, cx, cy, rr, i * 17 + 137, (x, y, d) => p.set(x, y, d < 0.55 ? 0x5a5030 : d < 0.85 ? 0x8a6a24 : ramp[1]));
+      p.blend(cx - rr * 0.6, cy - rr - 1, ramp[5], 0.5);
+    }
+    scratch(p, r, ramp[5], 6, 9, 0.2, 0.3);
+    scratch(p, r, 0x5a4012, 4, 6, -1, 0.25);
+  } },
 
   bakelite: { w: 64, h: 64, rough: 0.38, metal: 0, env: 0.6, draw: (p, r) => {
     const ramp = makeRamp(0x4a2a18, 6, { spread: 0.45 });

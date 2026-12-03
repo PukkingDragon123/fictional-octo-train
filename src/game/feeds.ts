@@ -20,6 +20,7 @@ import { FS_VERT } from '../gfx/postfx';
 import { U } from '../gfx/materials';
 import { bitText } from '../gfx/bitfont';
 import { lineOfSight } from '../world/collision';
+import { LWIN } from '../world/lighting';
 import { queueAt } from '../actions/basic';
 import { UseObjectAction } from '../actions/world';
 import { camPose, type SecCam, type SecCams } from '../world/secCams';
@@ -29,8 +30,8 @@ import type { Player } from '../entities/player';
 import type { TileObject } from '../world/zone';
 import type { MenuOption } from '../ui/ui';
 
-/** how far from the survivor a camera still carries a picture (the light grid and loaded ground end not far past) */
-const RANGE = 58;
+/** how far from the light grid's window edge a lens may look before its feed is lit from a window of its own */
+const LIT_MARGIN = 20;
 
 // ---------------------------------------------------------------- one feed: lens -> render target -> tube picture
 const POST_FRAG = /* glsl */`
@@ -48,6 +49,16 @@ vec3 toneMap(vec3 c) {
   if (m > 1.0) c = Lt + (c - Lt) * ((1.0 - Lt) / max(m - Lt, 1e-4));
   return c;
 }
+// the tube camera's iris: a 5 x 5 look over the frame pulls a white-tiled, brightly lit room back from clipping
+// (it never opens past the set exposure, so dim rooms keep their look)
+float iris() {
+  float s = 0.0;
+  for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) {
+    vec3 t = texture2D(tColor, (vec2(float(i), float(j)) + 0.5) / 5.0).rgb * uExp;
+    s += dot(t, vec3(0.2126, 0.7152, 0.0722));
+  }
+  return clamp(0.5 / max(s / 25.0, 1e-3), 0.5, 1.0);
+}
 float bayer(vec2 p) {
   vec2 q = mod(floor(p), 4.0);
   float i = q.x + q.y * 4.0;
@@ -60,7 +71,7 @@ void main() {
   float frame = floor(uTime * 15.0);
   // the odd line slips sideways (the cable is long)
   uv.x += (h(vec2(px.y, frame)) - 0.5) * 0.003 + step(0.985, h(vec2(floor(px.y / 6.0), frame))) * 0.012;
-  vec3 c = toneMap(texture2D(tColor, uv).rgb * uExp);
+  vec3 c = toneMap(texture2D(tColor, uv).rgb * uExp * iris());
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   // a cheap tube camera: lifted blacks, a bit of contrast, almost no colour, a cold green-white cast
   l = pow(clamp(0.04 + (l - 0.02) * 1.12, 0.0, 1.0), 0.84);
@@ -81,7 +92,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _pp = new THREE.Vector3();
+const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _pp = new THREE.Vector3(), _li = new THREE.Vector4();
 
 class FeedRender {
   readonly rtScene: THREE.WebGLRenderTarget;
@@ -141,6 +152,17 @@ class FeedRender {
       _pp.copy(U.uPlayerPos.value);
       U.uCutOn.value = 0; U.uVisOn.value = 0;
       U.uPlayerPos.value.set(c.x, _v.y - 2, c.z);
+      // a lens looking at a room past the edge of the survivor's light window gets a window of its own
+      const lg = G.view?.lg;
+      const lx = c.x + c.dx * 8, lz = c.z + c.dz * 8;
+      let lit: [THREE.Texture, THREE.Texture] | null = null;
+      if (lg && (lx - lg.winX < LIT_MARGIN || lz - lg.winY < LIT_MARGIN || lx - lg.winX > LWIN - LIT_MARGIN || lz - lg.winY > LWIN - LIT_MARGIN)) {
+        const w = lg.feedWindow(this.small ? 1 : 0, lx, lz);
+        lit = [U.uLightTex.value, U.uDomTex.value];
+        _li.copy(U.uLightInfo.value);
+        U.uLightTex.value = w.tex; U.uDomTex.value = w.domTex;
+        U.uLightInfo.value.set(w.winX, w.winY, 1 / LWIN, 1 / LWIN);
+      }
       const shown: [THREE.Object3D, boolean][] = [];
       const cr = G.creatures?.list?.() ?? [];
       for (const k of cr) {
@@ -156,6 +178,7 @@ class FeedRender {
         r.shadowMap.autoUpdate = smAuto;
         for (const [o, v] of shown) o.visible = v;
         U.uCutOn.value = cut; U.uVisOn.value = vis; U.uPlayerPos.value.copy(_pp);
+        if (lit) { U.uLightTex.value = lit[0]; U.uDomTex.value = lit[1]; U.uLightInfo.value.copy(_li); }
       }
       const post = (pr as unknown as { postMat?: THREE.ShaderMaterial }).postMat;
       u.uExp.value = (post?.uniforms.uExposure?.value ?? 1.75) * 1.3;
@@ -355,13 +378,13 @@ export class FeedDesk {
     const deck = new THREE.Group();
     deck.position.set(-0.02, -0.168, -0.8);
     deck.rotation.x = 1.0;
-    const olive = new Shape(26), cream = new Shape(64), chrome = new Shape(24), rub = new Shape(26);
+    const olive = new Shape(26), cream = new Shape(14), chrome = new Shape(24), rub = new Shape(26);
     olive.jbox(0, -0.02, 0, 0.6, 0.02, 0.17, 0xffffff, 0.002, 11);
     cream.box(0, 0, 0.0, 0.54, 0.003, 0.13, 0xffffff, 0.001);
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) chrome.dome(x * 0.285, 0.0, z * 0.07, 0.003, 0xffffff, [0, 0, 0]);
     rub.box(0, -0.024, 0.088, 0.6, 0.014, 0.012, 0xffffff, 0.003);
     deck.add(new THREE.Mesh(olive.build(), pixMat('paintOlive')));
-    deck.add(new THREE.Mesh(cream.build(), pixMat('paintYellow')));
+    deck.add(new THREE.Mesh(cream.build(), pixMat('enamelYellow')));
     deck.add(new THREE.Mesh(chrome.build(), pixMat('chrome')));
     deck.add(new THREE.Mesh(rub.build(), pixMat('rubber')));
     // prev / next: two square bakelite keys with cream triangles
@@ -401,18 +424,14 @@ export class FeedDesk {
   }
 
   // ---------------------------------------------------------------- open / close
-  /** the cameras this desk can reach, nearest first */
+  /** every camera in the level, nearest first (the lamp row reads the same way); it opens on the nearest that is
+   *  not the one over the desk */
   private gather() {
     const p = G.local;
-    const all = this.sys.list();
-    this.cams = p ? all.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) <= RANGE).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)) : [];
-    // the row of lamps reads in camera-number order
-    this.cams.sort((a, b) => a.num - b.num);
-    if (p && this.cams.length) {
-      let best = 0, bd = Infinity;
-      this.cams.forEach((c, i) => { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd && d > 4) { bd = d; best = i; } });
-      this.idx = best;
-    } else this.idx = 0;
+    if (!p) { this.cams = []; this.idx = 0; return; }
+    const d = (c: SecCam) => Math.hypot(c.x - p.x, c.z - p.z);
+    this.cams = [...this.sys.list()].sort((a, b) => d(a) - d(b));
+    this.idx = Math.max(0, this.cams.findIndex((c) => d(c) > 4));
   }
 
   show() {
@@ -450,8 +469,7 @@ export class FeedDesk {
     this.sys.watched.clear();
     G.hudBody?.setHidden?.('feeds', false);
     if (!camShotBusy()) document.body.classList.remove('noclip-cine');
-    const zr = G.view?.zr as unknown as { extraFocus: { x: number; z: number } | null } | undefined;
-    if (zr) zr.extraFocus = null;
+    if (G.view?.zr) G.view.zr.extraFoci = [];
     if (!lost) fpRelease('feeds');
     bus.emit('feedsOpen', false);
   }
@@ -463,8 +481,8 @@ export class FeedDesk {
     this.sys.watched.clear();
     const c = this.cur;
     if (c) this.sys.watched.add(c.num);
-    const zr = G.view?.zr as unknown as { extraFocus: { x: number; z: number } | null } | undefined;
-    if (zr) zr.extraFocus = c ? { x: c.x + c.dx * 6, z: c.z + c.dz * 6 } : null;
+    // keep the ground built round both pictures on the desk (the lens and the room it looks into)
+    if (G.view?.zr) G.view.zr.extraFoci = [c, this.next].filter((k): k is SecCam => !!k).map((k) => ({ x: k.x + k.dx * 6, z: k.z + k.dz * 6 }));
   }
 
   /** change camera (+1 / -1, or straight to i) */

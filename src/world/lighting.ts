@@ -31,6 +31,9 @@ export function lightRGB(l: LightSource): [number, number, number] {
   return c;
 }
 
+/** a lit window of the grid: its corner in tiles and the textures the world shaders sample */
+export interface LightWindow { winX: number; winY: number; data: Uint8Array; tex: THREE.DataTexture; domData: Uint8Array; domTex: THREE.DataTexture }
+
 /**
  * Static light accumulation grid. Every fixture (fluorescent panels, bulbs,
  * sodium lamps, glowing screens) stamps a precomputed, wall-occluded
@@ -56,7 +59,7 @@ export class LightGrid {
    * Rebuilt only when lights switch on or off, walls change or the window moves (never on flicker).
    */
   domTex: THREE.DataTexture;
-  private domData: Uint8Array;
+  domData: Uint8Array;
   private domDirty = true;
   private domBest: Float32Array | null = null;
   private domTot: Float32Array | null = null;
@@ -261,14 +264,14 @@ export class LightGrid {
   }
 
   /** the key-light map (see domTex): every lit texel learns which fixture dominates it */
-  private buildDom() {
-    this.domDirty = false;
+  private buildDom(win: LightWindow = this) {
+    if (win === this) this.domDirty = false;
     const N = LWIN * LSUB, NN = N * N;
     const best = this.domBest ??= new Float32Array(NN), tot = this.domTot ??= new Float32Array(NN), bi = this.domIdx ??= new Int32Array(NN);
     best.fill(0); tot.fill(0); bi.fill(-1);
-    const ox = this.winX * LSUB, oy = this.winY * LSUB, W = this.W;
+    const ox = win.winX * LSUB, oy = win.winY * LSUB, W = this.W;
     const m = 12;
-    const ls = this.lightsIn(this.winX - m, this.winY - m, this.winX + LWIN + m, this.winY + LWIN + m);
+    const ls = this.lightsIn(win.winX - m, win.winY - m, win.winX + LWIN + m, win.winY + LWIN + m);
     for (let li = 0; li < ls.length; li++) {
       const l = ls[li];
       if (!l.fp || !((l.level ?? 0) > 0.01) || l.kind === 'sky') continue;
@@ -282,7 +285,7 @@ export class LightGrid {
         if (v > best[t]) { best[t] = v; bi[t] = li; }
       }
     }
-    const d = this.domData;
+    const d = win.domData;
     for (let t = 0; t < NN; t++) {
       const o = t * 4, li = bi[t];
       if (li < 0 || tot[t] < 1e-4) { d[o] = d[o + 1] = 128; d[o + 2] = 0; d[o + 3] = 0; continue; }
@@ -293,8 +296,48 @@ export class LightGrid {
       d[o + 2] = Math.max(0, Math.min(255, Math.round(l.y / DOM_H * 255)));
       d[o + 3] = Math.min(255, Math.round(best[t] / tot[t] * 255));
     }
-    this.domTex.needsUpdate = true;
+    win.domTex.needsUpdate = true;
   }
+
+  /**
+   * Round 31: a second lit window over the same zone-wide buffer, for a security-camera feed looking at a
+   * room far from the survivor (outside the main window). Slot 0 / 1 = the desk's two monitors. The fixtures
+   * there are stamped (steady, no flicker), the window uploads to its own textures when something changed or
+   * once a second; swap them into U while the feed renders.
+   */
+  feedWindow(slot: number, cx: number, cz: number): LightWindow {
+    const N = LWIN * LSUB;
+    let w = this.alt[slot];
+    if (!w) {
+      const mk = (d: Uint8Array, lin: boolean) => {
+        const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+        t.magFilter = t.minFilter = lin ? THREE.LinearFilter : THREE.NearestFilter;
+        t.generateMipmaps = false;
+        return t;
+      };
+      const data = new Uint8Array(N * N * 4), domData = new Uint8Array(N * N * 4);
+      w = this.alt[slot] = { winX: -9999, winY: -9999, data, tex: mk(data, true), domData, domTex: mk(domData, false), at: -1e9 };
+    }
+    const half = LWIN / 2;
+    let dirty = false;
+    if (Math.abs(cx - (w.winX + half)) > LWIN / 4 || Math.abs(cz - (w.winY + half)) > LWIN / 4) {
+      w.winX = Math.floor(cx - half); w.winY = Math.floor(cz - half);
+      dirty = true;
+    }
+    const m = 10;
+    for (const l of this.lightsIn(w.winX - m, w.winY - m, w.winX + LWIN + m, w.winY + LWIN + m)) {
+      const want = this.effective(l), cur = l.level || 0;
+      if ((want > 0.01) !== (cur > 0.01)) { this.setLevel(l, want); dirty = true; }
+    }
+    const now = performance.now();
+    if (dirty || now - w.at > 1000) {
+      w.at = now;
+      this.upload(w);
+      this.buildDom(w);
+    }
+    return w;
+  }
+  private alt: (LightWindow & { at: number })[] = [];
 
   /**
    * The active fixtures nearest a point, for the haze glow (src/gfx/scenefx.ts): fills pos (x, y, z, radius)
@@ -366,11 +409,11 @@ export class LightGrid {
   private lum: Float32Array | null = null;
   private lumB: Float32Array | null = null;
 
-  private upload() {
+  private upload(win: LightWindow = this) {
     const N = LWIN * LSUB;
-    const ox = this.winX * LSUB, oy = this.winY * LSUB;
+    const ox = win.winX * LSUB, oy = win.winY * LSUB;
     const inv = 1 / 4; // uGridScale
-    const data = this.data, buf = this.buf, W = this.W, H = this.H;
+    const data = win.data, buf = this.buf, W = this.W, H = this.H;
     const lum = this.lum ??= new Float32Array(N * N), tmp = this.lumB ??= new Float32Array(N * N);
     for (let y = 0; y < N; y++) {
       const gy = oy + y;
@@ -400,7 +443,8 @@ export class LightGrid {
         data[k * 4 + 3] = Math.min(255, Math.sqrt(bnc * inv) * 255);
       }
     }
-    this.tex.needsUpdate = true;
+    win.tex.needsUpdate = true;
+    if (win !== this) return;
     this.texDirty = false;
     this.lastUpload = performance.now();
   }
