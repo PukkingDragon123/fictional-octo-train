@@ -97,7 +97,7 @@ export class MenuStage {
   private rt: THREE.WebGLRenderTarget | null = null;
   private post = makePost();
   /** the cutscenes' bloom (scene/post.ts) */
-  private bloom = Object.assign(new Bloom(), { thr: 1.7, knee: 0.5 }); // only true emitters (lamps, tubes, screens) bloom, not white coats
+  private bloom = Object.assign(new Bloom(), { thr: 2.1, knee: 0.45 }); // only true emitters (lamps, tubes, screens) bloom, not white coats
   /** the whole lit room blurred wide: bounce light and the light shafts' source (scene/post.ts tFill) */
   private fill = Object.assign(new Bloom(), { thr: 0.06, knee: 0.05 });
   private shaftV = new THREE.Vector3();
@@ -397,18 +397,19 @@ export function applyGrade(u: PostUniforms, g: Grade, cam: THREE.PerspectiveCame
   u.uVig.value = Math.min(g.vig ?? W.vig, W.vig);
   u.uSat.value = Math.max(1, g.sat ?? 1);
   u.uContrast.value = Math.max(W.contrast, g.contrast ?? W.contrast);
-  u.uBloom.value = 0.95;
+  // round 28: the glare was blowing out the lab's lamps and screens: a tighter, gentler bloom and halation
+  u.uBloom.value = 0.55;
   // the air in the room (dust far off), crisp pixels, saturated emitters
   const hc = g.hazeColor ?? 0x6a7a98;
   u.uHaze.value.set(((hc >> 16) & 255) / 255, ((hc >> 8) & 255) / 255, (hc & 255) / 255, g.haze ?? 0.35);
-  u.uSharp.value = 0.08; u.uKeepSat.value = 0.5; u.uHalation.value = 0.4;
+  u.uSharp.value = 0.08; u.uKeepSat.value = 0.5; u.uHalation.value = 0.22;
   u.uOutline.value = 0.28; u.uAA.value = 1; u.uLevels.value = 255;
   u.uSide.value.set(...(g.side ?? [1, 0, 0, 0.4]));
   u.uNear.value = cam.near; u.uFar.value = cam.far;
   // shading: contact occlusion from depth, the lamps' glow in the air (the rooms' own cones and dust carry the shafts), the lens
   u.uAO.value = low ? 0 : g.ao ?? 0.8; u.uAORad.value = g.aoRad ?? 0.3;
   u.uFocal.value = h / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
-  u.uScatter.value = g.scatter ?? 0.35;
+  u.uScatter.value = Math.min(0.26, g.scatter ?? 0.26);
   u.uCA.value = 0.9;
   u.uBounce.value = g.bounce ?? 0.22;
   const sc = g.shaftColor ?? 0xfff0d8;
@@ -438,7 +439,7 @@ export class PostView {
   readonly out: THREE.WebGLRenderTarget;
   private rt: THREE.WebGLRenderTarget;
   private post = makePost();
-  private bloom = Object.assign(new Bloom(), { thr: 1.7, knee: 0.5 });
+  private bloom = Object.assign(new Bloom(), { thr: 2.1, knee: 0.45 });
   private fill = Object.assign(new Bloom(), { thr: 0.06, knee: 0.05 });
   private tmp = new THREE.Vector3();
   constructor(readonly w: number, readonly h: number) {

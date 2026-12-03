@@ -8,7 +8,7 @@
 import type * as THREE from 'three';
 
 /** 'research' is the control room and 'subject' the unit room (their decorations are saved under these keys) */
-export type MenuRoomId = 'monitor' | 'archive' | 'research' | 'subject';
+export type MenuRoomId = 'monitor' | 'archive' | 'research' | 'subject' | 'wing';
 
 export interface MenuRoom {
   id: MenuRoomId;

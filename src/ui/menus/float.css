@@ -46,9 +46,15 @@
 /* the CRT cut between rooms */
 .mr-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 9; image-rendering: pixelated; pointer-events: none; display: none; }
 .mr-fx.on { display: block; }
-/* the menu only in the booth; the HUD only in a room */
-.nx-title.mr:not([data-view="monitor"]) .tt3-menu, .nx-title.mr:not([data-view="monitor"]) .tt3-foot, .nx-title.mr:not([data-view="monitor"]) .tt3-cap { display: none; }
+/* round 28: the menu only in the wing (the hub); the HUD everywhere (in the wing: the rooms' floating keys) */
+.nx-title.mr:not([data-view="wing"]) .tt3-menu, .nx-title.mr:not([data-view="wing"]) .tt3-foot, .nx-title.mr:not([data-view="wing"]) .tt3-cap { display: none; }
 .nx-title.mr:not([data-view="monitor"]) .nx-stage::after { opacity: 0; }
+.nx-title.mr.revealing .tt3-menu, .nx-title.mr.revealing .mr-hud { opacity: 0; pointer-events: none; transition: opacity .3s steps(4); }
+/* the wing's keys float over their rooms (title.ts places them every frame); a new room's key drops in */
+.mr-wkeys { position: absolute; inset: 0; pointer-events: none; }
+.mr-wkeys > * { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
+.mr-wkeys > .fresh { animation: mr-wk-new 0.9s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes mr-wk-new { 0% { opacity: 0; transform: var(--wk-at) translateY(-40px) scale(1.6); } 55% { opacity: 1; transform: var(--wk-at) translateY(4px) scale(.94); } 100% { opacity: 1; transform: var(--wk-at); } }
 .nx-title.mr.diving .tt3-menu, .nx-title.mr.diving .tt3-foot, .nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
 .nx-title.mr.lit .mr-hud, .nx-title.mr.lit .mr-feeds, .nx-title.mr.lit .mr-hotcap { display: none; }
 /* the tubes' DOM twins: invisible until focused, then four pixel corner ticks round the glass */
@@ -73,7 +79,6 @@
 .mr-hotcap small { font-size: 16px; line-height: 1.1; color: #d8ccb0; text-shadow: var(--text-ink); }
 /* the room view: camera caption top left, actions and channel words at the bottom */
 .mr-hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-.nx-title.mr[data-view="monitor"] .mr-hud { display: none; }
 .mr-cam { position: absolute; left: max(4vw, 20px); top: calc(7vh + 14px); display: flex; align-items: baseline; gap: 14px; color: #d8ffd0; text-shadow: var(--text-ink-2); font-size: 32px; line-height: 1; }
 .mr-cam b { font-weight: normal; color: #f4ecd2; }
 .mr-cam .nm { color: #c8f0c0; }

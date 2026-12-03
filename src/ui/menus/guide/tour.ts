@@ -14,7 +14,7 @@ import { cornerSheet, CORNER, CORNER_F, capEl, pipSheet, arrowSheet } from './to
 import { LAB_INTRO_KEY, labIntroDone } from '../../../game/tutorial/state';
 import { calderHas, calderSay, calderStop } from '../../../audio/calderVoice';
 
-export type TourRoom = 'monitor' | 'archive' | 'research' | 'subject';
+export type TourRoom = 'monitor' | 'archive' | 'research' | 'subject' | 'wing';
 /** round 22: the lab introduction moves her arm and mouth through the host (the lab guide's HumanRig) */
 export interface IntroHost extends TourHost {
   /** she is speaking (her mouth moves) */
@@ -38,15 +38,13 @@ export interface TourHost {
 }
 interface Stop { room: TourRoom; hot?: string; pose?: string; el?: string; act?: string; line: string }
 
+// round 28: a new game has three places (src/game/labUnlocks.ts): the small lab, unit room 4 and the exit door
 const STOPS: Stop[] = [
-  { room: 'monitor', line: 'Three rooms on these monitors. Click one, or press 1, 2, 3.' },
-  { room: 'archive', hot: 'table', line: 'The codex. Everything you scan or sample is filed here.' },
-  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'The research lattice: spend research points on new kit.' },
-  { room: 'research', hot: 'fridge', pose: 'fridge', act: 'fridge', line: 'Samples you bring back. Process them for research points.' },
-  { room: 'research', hot: 'tb:bench', pose: 'talent', act: 'bench', line: 'The talent bench: gifts against flaws for the next unit.' },
-  { room: 'research', pose: 'room', el: '.dk-icon[aria-label^="Commissary"], .dk-icon[aria-label^="Emote"]', line: 'Up there: spend your dollars on this room and emotes.' },
+  { room: 'wing', hot: 'sealed', line: 'The wing. A small lab, the unit room and the door out. The rest is sealed, for now.' },
+  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'Your lab. The research lattice: spend research points on new kit.' },
   { room: 'subject', line: 'Shape the next unit here. New unit sends them in.' },
-];
+  { room: 'wing', hot: 'exit', pose: 'exit', line: 'And the door. Through there, the run starts.' },
+]
 // round 19, the lab from zero (../lab/stations.ts): a station not built yet is a taped build site; she names what
 // goes there instead, the archive stop waits until it is built, the hub keys stop waits until one of them shows
 const EMPTY: Partial<Record<StationKey, string>> = {
@@ -237,20 +235,10 @@ function introStops(met: boolean): IStop[] {
   S.push({ room: 'subject', pose: 'prisoner', poses: [undefined, 'title'], lines: met
     ? ["There. It's awake. Before it goes down, let me show you the place properly.", 'Unit room four. Your unit sits in that chair, and you ride along from up here.']
     : ["Oh, good, you're awake. Hi! I'm Iris. Dr. Calder.", 'Welcome to the Meridian Institute of Liminality. This is unit room four: your unit sits in that chair, you ride along from up here.'] });
-  S.push({ room: 'research', pose: 'room', lines: ['The control room. Where the actual science happens. Eventually.'] });
-  S.push(built('lattice')
-    ? { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ['The research lattice. Research points go in, new kit comes out.'] }
-    : { room: 'research', hot: 'site:lattice', pose: 'room', lines: ["The lattice goes there. Right now it's crates and tape. Your runs pay for it."] });
-  S.push(built('archive')
-    ? { room: 'archive', hot: 'table', lines: ['The archive. Anything you scan or sample down there gets filed in here.'] }
-    : { room: 'monitor', hot: 'feed:archive', act: 'lean:archive', lines: ["The archive's on that feed. Well, it will be. Scan something and we'll buy the cabinets."] });
-  S.push({ room: 'research', pose: 'fab', hot: built('filament') ? undefined : 'site:filament', lines: [built('filament')
-    ? 'The fab bay. Banked matter becomes filament, filament becomes kit.'
-    : "The fab bay. A filament maker and a printer, both taped off for now. You'll fund them as you go."] });
-  S.push({ room: 'research', pose: 'clone', hot: built('clone') ? undefined : 'site:clone', lines: [built('clone')
-    ? 'The clone vat. A spare body, for when things go badly. They will.'
-    : 'And the clone vat goes there. A spare body, for when things go wrong. Not cheap.'] });
-  S.push({ room: 'monitor', lines: ['And the monitors. Every camera in the building ends up on these tubes. Yours too.', "Right. That's the tour. Your unit's waiting. Let's get you linked."] });
+  // round 28: the small start (src/game/labUnlocks.ts): the lab, the unit room, the door; the rest is sealed
+  S.push({ room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ["This is the lab. Small, I know. The lattice reader is what we could afford.", 'Research points go in, new kit comes out.'] });
+  S.push({ room: 'wing', hot: 'sealed', pose: 'sealed', lines: ['Everything past here is sealed. Your runs open it, one room at a time.'] });
+  S.push({ room: 'wing', hot: 'exit', pose: 'exit', lines: ['And that is the door out.', "Right. That's the tour. Your unit's waiting. Let's get you linked."] });
   return S;
 }
 

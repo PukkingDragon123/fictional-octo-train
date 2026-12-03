@@ -47,7 +47,8 @@ import { Dresser } from './dress';
 import { Vault, blob, frostCard } from './vault';
 import { Pokes } from './pokes';
 import { TalentBench } from './talentBench';
-import { built, can, station, onLab, STATIONS, type StationKey } from '../lab/stations';
+import { built, can, station, onLab, STATIONS, roomStation, type StationKey } from '../lab/stations';
+import { facOpen, onFac, type FacKey } from '../../../game/labUnlocks';
 import { buildSite, buildDressing, startRise, stepRise, type Rise } from '../lab/site';
 import { FabBay } from '../fab/bay';
 import { CloneStation } from '../../../game/clone/station';
@@ -229,6 +230,7 @@ export class ResearchLab implements StageRoom {
     this.refresh();
     this.applyLab();
     onLab(() => this.applyLab());
+    onFac(() => { this.applyLab(); this.refresh(); });
     // round 20: Dr. Calder's one line for each fab machine, once it is up
     onLab((k) => {
       const line = k === 'filament' ? 'The press only takes now. This spins what it keeps into filament: shred it, melt it, draw it, cool it, wind it.'
@@ -245,9 +247,10 @@ export class ResearchLab implements StageRoom {
   private allActions: { key: string; label: string; run: () => void }[] = [];
   /** a build site was pressed (the title room shows the fund tag) */
   onSite?: (k: StationKey, at: THREE.Vector3) => void;
-  private static ACT: Record<string, StationKey> = { tree: 'lattice', talent: 'talent', process: 'fridge', req: 'req' };
-  /** the room's words: only the stations that are built */
-  get actions() { return this.allActions.filter((a) => { if (a.key === 'fab') return built('filament') || station('filament').ready(); const k = ResearchLab.ACT[a.key]; return !k || built(k); }); }
+  /** round 28: each word belongs to a room of the facility (src/game/labUnlocks.ts); the small lab has the lattice only */
+  private static FAC: Record<string, FacKey> = { talent: 'talents', process: 'samples', req: 'stores', press: 'press', fab: 'fab', file: 'archive' };
+  /** the room's words: only the rooms that are open */
+  get actions() { return this.allActions.filter((a) => { const f = ResearchLab.FAC[a.key]; return !f || facOpen(f); }); }
   set actions(v) { this.allActions = v; }
   /** where a station stands (its footprint on the floor), measured from its own model */
   private siteOf(groups: THREE.Object3D[]): { x: number; z: number; w: number; d: number } {
@@ -272,6 +275,9 @@ export class ResearchLab implements StageRoom {
       for (const o of gs) o.visible = on;
       for (const h of this.hots) if (h.objs.some((o) => gs.some((g) => isUnder(o, g)))) h.off = !on;
       if (on) { this.dropSite(k); return; }
+      // round 28: a station that comes with a room is simply not there yet (no crates, no tape); the clone vat's site
+      // stands only once its research is done
+      if (roomStation(k) || !station(k).ready()) { this.dropSite(k); return; }
       if (this.sites.has(k)) return;
       const f = this.siteOf(gs);
       const g = buildSite(this.mats, f.x, f.z, f.w, f.d, i + 1);

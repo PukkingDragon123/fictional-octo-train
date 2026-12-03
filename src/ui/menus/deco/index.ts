@@ -25,7 +25,8 @@ import { Shop } from './shop';
 import { Preview } from './preview';
 import { pixSheet, PIX_N } from './pixIcons';
 import { hubIcon, type HubKind } from './hubModels';
-import { built, station, onLab, type StationKey } from '../lab/stations';
+import { built, station, onLab, roomStation, type StationKey } from '../lab/stations';
+import { onFac } from '../../../game/labUnlocks';
 import { bus } from '../../../core/events';
 import { fundTag } from '../lab/fund';
 import { creditAmount } from '../../creditIcon';
@@ -185,13 +186,15 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   const syncLab = () => {
     for (const [b, k] of STATION_OF) {
       const on = built(k), ready = station(k).ready();
-      b.hidden = !on && !ready;
+      // round 28: a key whose room is still sealed is not there at all (no dim keys)
+      b.hidden = !on && (roomStation(k) || !ready);
       b.classList.toggle('unbuilt', !on);
       const cap = b.querySelector('.dk-icap');
       if (cap) { cap.textContent = on ? (b.dataset.k ?? '') : `${b.dataset.k} · `; if (!on) cap.append(creditAmount(station(k).cost, 14)); }
     }
   };
   onLab(() => syncLab());
+  onFac(() => syncLab());
   bus.on('money', () => syncLab());
   if (!J.codex) codexKey.remove();
   if (!J.tree) treeKey.remove();

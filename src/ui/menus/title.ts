@@ -42,7 +42,7 @@ import { bitReady } from '../../gfx/bitfont';
 import { MenuStage, type Hot } from './monitor/stage';
 import { MonitorRoom, FEEDS, type FeedKey } from './monitor/monitorRoom';
 import { CrtFx } from './monitor/crtfx';
-import { setRoomAudio } from './monitor/props';
+import { setRoomAudio, gameSound } from './monitor/props';
 import { ResearchLab } from './rooms/research';
 import { CodexArchive } from './rooms/archive';
 import { openTree, treeOpen, closeTree } from './research/tree';
@@ -68,6 +68,10 @@ import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
 import { DeliveryDock } from './lab/dock';
 import { pixSprite } from '../floatIcon';
+import { Wing } from './lab/wing';
+import { FAC, facDef, facOpen, onFac, pendingReveal, markShown, nextSealed, nextRoomQuest, type FacKey } from '../../game/labUnlocks';
+import { syncRoomQuests } from '../../game/reqQuests';
+import { installQuestTracker, trackerTick } from '../questTracker';
 
 // round 18: the keys' icons are detailed 2D pixel art (deco/pixIcons.ts), bigger, the hot frame lit under the pointer
 const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', free: 'reel', coop: 'radio', load: 'clipboard', controls: 'joystick', about: 'dossier' };
@@ -113,12 +117,19 @@ const idleSlice = () => new Promise<void>((res) => {
 });
 
 interface Item { key: string; label: string; sub: string; act: () => void; size?: 'lg' | 'md' | 'sm' }
-type View = 'monitor' | FeedKey;
+type View = 'wing' | 'monitor' | FeedKey;
+/** round 28: the full rooms and the facility room each one is (src/game/labUnlocks.ts) */
+const FAC_OF_VIEW: Record<FeedKey | 'monitor', FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors' };
+/** the facility rooms whose screen is a station in the lab (the lab's own word for it) */
+const VIA_LAB: Partial<Record<FacKey, string>> = { samples: 'process', stores: 'req', fab: 'fab', talents: 'talent', press: 'press' };
 type Acting = { actions: { key: string; label: string; run: () => void }[]; pointer(nx: number, ny: number): void };
 
 /** the room's camera hooks */
 type RoomCam = { shot?: (k: string, ms?: number) => void; setFraming?: (dx: number | null, dy?: number | null) => void };
 const ORDER: FeedKey[] = ['archive', 'research', 'subject'];
+/** the rooms Q / E run through, in the wing's order: only the open ones */
+const chans = (): (FeedKey | 'monitor')[] => (['subject', 'research', 'archive', 'monitor'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
+const calderNow = (t: string) => { (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t); };
 
 class TitleRoom {
   root = h('div', 'nx nx-title mr');
@@ -137,10 +148,13 @@ class TitleRoom {
   stage: MenuStage;
   fx: CrtFx;
   monitor: MonitorRoom | null = null;
+  wing: Wing | null = null;
+  private wkeys = h('div', 'mr-wkeys');
+  private wkeyMap = new Map<string, HTMLElement>();
   research: ResearchLab | null = null;
   archive: CodexArchive | null = null;
   subject: SubjectView;
-  view: View = 'monitor';
+  view: View = 'wing';
   saves: SaveMeta[] = [];
   nav: FocusNav | null = null;
   overNav: FocusNav | null = null;
@@ -183,7 +197,7 @@ class TitleRoom {
     this.stage.onPointer = (x, y) => this.pointer(x, y);
     // a tap on nothing while the research lattice is up steps back out of it
     this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
-    this.root.dataset.view = 'monitor';
+    this.root.dataset.view = 'wing';
     listSaves().then((s) => { this.saves = s; this.build(); }).catch(() => this.build());
     this.build();
     window.addEventListener('keydown', this.onKey, true);
@@ -205,36 +219,132 @@ class TitleRoom {
       // comes up on it, and the control room and the archive follow one idle slice at a time (their tubes show
       // snow until their feeds are live). A dive into one before it is up waits for it (go()).
       const mats = facetMats(this.stage.low);
-      const mon0 = new MonitorRoom(mats); await breath();
-      this.monitor = mon0;
-      this.stage.add(mon0); this.stage.show('monitor');
-      mon0.setFeedTexture('subject', this.subject.tex, false);
-      mon0.onFeed = (k) => { void this.go(k); };
+      // round 28: the hub is the wing (lab/wing.ts); the booth, the lab and the archive come after it
+      const wing = new Wing(mats); await breath();
+      this.wing = wing;
+      this.stage.add(wing); this.stage.show('wing');
+      this.hookWing(wing);
       await this.stage.warm(breath);
       await breath();
       this.readyRes();
       // (not while the loading screen is still playing out: it gets every frame until it is gone)
       for (let k = 0; k < 200 && isLoading(); k++) await new Promise((r) => setTimeout(r, 100));
       await idleSlice();
+      const mon0 = new MonitorRoom(mats); await idleSlice();
       lab0 = new ResearchLab(mats); await idleSlice();
       arc0 = new CodexArchive(mats); await idleSlice();
       this.buildRoomsNow(mon0, lab0, arc0);
       // shaders: the rooms off screen are compiled (one per idle slice) before their feeds first draw them
       await this.stage.warm(idleSlice);
-      mon0.setFeedTexture('archive', this.stage.feed('archive', 160, 120, 8), true);
-      mon0.setFeedTexture('research', this.stage.feed('research', 160, 120, 10), true);
+      this.liveFeeds();
     } catch (e) { console.warn('title rooms', e); }
     this.building = false;
     this.readyRes();
     this.labRes();
+    // a run may have finished a room quest (veteran counts runs): open what is due and play it in
+    syncRoomQuests();
+    void this.playReveals();
+  }
+  /** the booth's tubes carry a feed only for rooms that are open (a sealed room's tube is snow) */
+  private liveFeeds() {
+    const mon = this.monitor;
+    if (!mon) return;
+    if (facOpen('archive')) mon.setFeedTexture('archive', this.stage.feed('archive', 160, 120, 8), true);
+    mon.setFeedTexture('research', this.stage.feed('research', 160, 120, 10), true);
+  }
+  // ================================================================== round 28: the wing (lab/wing.ts)
+  private hookWing(w: Wing) {
+    w.onRoom = (k) => void this.enterFac(k);
+    w.onExit = () => void this.goOut();
+    // the sealed door: Dr. Calder says what opens the next room (a quest, or the lattice)
+    w.onSealed = () => {
+      if (w.busy || this.moving) return;
+      const n = nextSealed(), q = nextRoomQuest();
+      sfx('error', 0.35); gameSound('metal_clank', 0.4);
+      if (n?.quest && q) calderNow(`Sealed. ${q.text}${q.goal > 1 ? ` (${q.progress} of ${q.goal})` : ''}, and I can get it opened.`);
+      else if (n?.node) calderNow('Sealed. That one opens from the facility deck on the lattice. It costs stores.');
+      else calderNow('Sealed. Not yet.');
+    };
+    this.wkeys.dataset.decoHide = '';
+    this.hud.append(this.wkeys);
+    onFac(() => { void this.playReveals(); if (this.view === 'monitor') this.buildFeedButtons(); });
+    // keep trying while something is in the way (a panel, the lattice, the creator)
+    setInterval(() => { if (pendingReveal().some((k) => !this.wing?.has(k))) void this.playReveals(); }, 2000);
+    installQuestTracker();
+    setInterval(() => { try { trackerTick(); } catch { /* not up yet */ } }, 250);
+    const cv = this.stage.canvas;
+    let dx0: number | null = null, dragging = false;
+    cv.addEventListener('pointerdown', (e) => { if (this.view === 'wing') { dx0 = e.clientX; dragging = false; } });
+    window.addEventListener('pointermove', (e) => {
+      if (dx0 === null || this.view !== 'wing') return;
+      const d = e.clientX - dx0;
+      if (!dragging && Math.abs(d) < 10) return;
+      dragging = true; dx0 = e.clientX; w.pan(d);
+    });
+    window.addEventListener('pointerup', () => { dx0 = null; });
+    this.stageHost.addEventListener('wheel', (e) => { if (this.view === 'wing' && !w.focused) { e.preventDefault(); w.pan(-(e.deltaY + e.deltaX) * 0.8); } }, { passive: false });
+  }
+  /** a press on a room in the wing: walk to it; its screen opens (a full room, a station in the lab, or the room itself) */
+  private async enterFac(k: FacKey) {
+    const w = this.wing;
+    if (!w || w.busy || this.moving || this.root.classList.contains('revealing')) return;
+    const full = (Object.keys(FAC_OF_VIEW) as (FeedKey | 'monitor')[]).find((v) => FAC_OF_VIEW[v] === k);
+    if (full) { await this.go(full); return; }
+    sfx('click', 0.6);
+    w.look(k);
+    const act = VIA_LAB[k];
+    if (!act) { this.buildHud(); return; }
+    await new Promise((r) => setTimeout(r, 650));
+    if (act === 'press') { void import('../../game/economy/terminal').then((m) => m.openPressTerminal({ from: 'lab' })); return; }
+    await this.go('research');
+    if (this.view === 'research') this.research?.actions.find((a) => a.key === act)?.run();
+  }
+  /** the exit door: the wheel turns, the door rises, and the run starts (back in on the last unit, or a new one) */
+  private async goOut() {
+    const w = this.wing;
+    if (!w || w.busy || this.moving || this.busy) return;
+    sfx('confirm');
+    await w.openExit();
+    const last = this.saves[0];
+    if (last) { this.play(last); return; }
+    setTimeout(() => w.closeExit(), 2500);
+    await this.newGame(true);
+  }
+  /** rooms opened since the wing last looked: each one is played in (the camera, the boards, the lights, her line) */
+  private revealing = false;
+  private async playReveals() {
+    const w = this.wing;
+    if (this.revealing || !w || !this.live) return;
+    const pend = pendingReveal().filter((k) => !w.has(k));
+    if (!pend.length) return;
+    if (isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
+    this.revealing = true;
+    try {
+      if (this.view !== 'wing') await this.back();
+      this.root.classList.add('revealing');
+      for (const k of pend) {
+        await w.reveal(k, (line) => calderNow(line));
+        markShown(k);
+        this.buildHud(k);
+      }
+    } catch (e) { console.warn('wing reveal', e); }
+    finally { this.revealing = false; this.root.classList.remove('revealing'); this.buildHud(); }
   }
   /** the control room and the archive are built (they come after the title is up) */
   private labRes: () => void = () => {};
   readonly labReady = new Promise<void>((r) => { this.labRes = r; });
   /** round 27: the facility upgrades standing in the rooms (lab/upgrades.ts) and the delivery dock (lab/dock.ts) */
   private hub: HubUpgrades[] = [];
-  private dockView: (on: boolean) => void = () => {};
   dock: DeliveryDock | null = null;
+  /** round 28: the delivery dock stands in the wing's dock room; a press on it walks the camera up to it */
+  private mountDock() {
+    const w = this.wing;
+    if (this.dock || !w || !w.has('dock')) return;
+    const x = w.anchor('dock').x;
+    this.dock = new DeliveryDock(facetMats(this.stage.low), w.hots, { x: x + 0.75, z: 0.55, ry: -0.45 });
+    w.scene.add(this.dock.group);
+    this.dock.onPress = () => { if (this.view === 'wing' && w.focused !== 'dock') { w.look('dock'); this.buildHud(); } };
+  }
   private buildRoomsNow(mon: MonitorRoom, lab: ResearchLab, arc: CodexArchive) {
     this.monitor = mon; this.research = lab; this.archive = arc;
     this.stage.add(mon); this.stage.add(lab); this.stage.add(arc);
@@ -246,16 +356,10 @@ class TitleRoom {
         new HubUpgrades({ room: 'monitor', floor: { x0: -2.6, x1: 2.6, z0: -2.0, z1: 2.7 }, ceil: 2.75, troughs: [[-1.4, -0.4], [1.4, -0.4]] }, mon.scene, mats),
         new HubUpgrades({ room: 'subject', floor: { x0: -3.3, x1: 3.3, z0: -2.3, z1: 4.0 }, ceil: 3.6, troughs: [[-1.5, -1.2], [1.5, -1.2]] }, this.room.scene, mats),
       ];
-      this.dock = new DeliveryDock(mats, arc.hots, { x: 2.25, z: -0.35, ry: -0.55 });
-      arc.scene.add(this.dock.group);
-      // a press on the dock steps the archive's camera up to it (and back)
-      const A = arc as unknown as { pose: unknown; state: string };
-      const roomPose = A.pose, dockPose = { pos: new THREE.Vector3(1.15, 2.6, 0.6), look: new THREE.Vector3(2.1, 0.45, -0.3), fov: 48 };
-      this.dock.onPress = () => { if (A.state === 'room') this.dockView(A.pose !== dockPose); };
-      // the dock close-up: the archive's floating icons stand down while the camera looks at the goods
-      this.dockView = (on: boolean) => { if ((A.pose === dockPose) === on) return; A.pose = on ? dockPose : roomPose; this.hud.hidden = on; this.hotcap.classList.remove('on'); if (!on) this.buildHud(); };
+      // round 28: the delivery dock stands in the wing's dock room (once it is open)
+      this.mountDock();
     } catch (e) { console.warn('hub upgrades', e); }
-    this.stage.show('monitor');
+    this.stage.show(this.view === 'subject' ? 'wing' : this.view);
     mon.setFeedTexture('subject', this.subject.tex, false);
     mon.onFeed = (k) => { void this.go(k); };
     // round 19: the lab from zero (src/ui/menus/lab): a build site in the control room funds its station
@@ -292,7 +396,8 @@ class TitleRoom {
       registerMenuRoom({ id, scene: r.scene, camera: r.cam, deco: r.deco, floor: r.floor, surfaces: r.surfaces, guideSpot: r.guideSpot, host: this.stageHost, pick: (x, y) => this.pickFloor(x, y, r.floor.y, r.surfaces) });
     installLabProps();
     reg('monitor', mon); reg('research', lab); reg('archive', arc);
-    setActiveMenuRoom('monitor');
+    if (this.wing) reg('wing', this.wing);
+    setActiveMenuRoom(this.view);
     this.buildFeedButtons();
     // the decorator (blueprint mode, collectibles) and the researcher guide; build mode gets a shot of the floor
     // round 18: the corner keys jump straight to the codex, the lattice and the guided tour
@@ -308,7 +413,7 @@ class TitleRoom {
     const first = setInterval(() => {
       // (round 22: a browser that has not had the lab introduction gets it on its first New unit instead)
       if (tourSeen() || labIntroWanted()) { clearInterval(first); return; }
-      if (this.live && this.view === 'monitor' && this.tourReady()) { clearInterval(first); void this.startTour(); }
+      if (this.live && this.view === 'wing' && !this.revealing && this.tourReady()) { clearInterval(first); void this.startTour(); }
     }, 1500);
     onBuildMode((id) => { mon.setBuild(id === 'monitor'); lab.setBuild(id === 'research'); arc.setBuild(id === 'archive'); });
   }
@@ -319,12 +424,12 @@ class TitleRoom {
     const box = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3(), boxes = new Map<string, THREE.Box3>();
     return {
       go: async (r) => {
-        if (r === 'monitor') await this.back(); else await this.go(r);
+        if (r === 'wing') { await this.back(); this.wing?.look(null); } else await this.go(r);
         // the tube's warm-up (crtfx) runs past the cut: wait for the picture to settle before she speaks
         const fx = this.fx as unknown as { runs?: unknown[] };
         for (let k = 0; k < 40 && (fx.runs?.length ?? 0) > 0; k++) await new Promise((res) => setTimeout(res, 100));
       },
-      aim: (r, pose) => { if (r === 'research' && this.research) (this.research as unknown as { pose: string }).pose = pose; else if (r === 'monitor') this.monitor?.leanTo(null); else if (r === 'subject' && (pose === 'prisoner' || pose === 'title')) void this.room.shot(pose, pose === 'title' ? 2200 : 900); },
+      aim: (r, pose) => { if (r === 'wing') { this.wing?.look(pose === 'exit' || pose === 'sealed' ? pose : null); return; } if (r === 'research' && this.research) (this.research as unknown as { pose: string }).pose = pose; else if (r === 'monitor') this.monitor?.leanTo(null); else if (r === 'subject' && (pose === 'prisoner' || pose === 'title')) void this.room.shot(pose, pose === 'title' ? 2200 : 900); },
       spot: (r, key) => {
         // round 22: a monitor's tube (the lab introduction shows an unbuilt archive on its feed)
         if (r === 'monitor' && key.startsWith('feed:') && this.monitor && this.view === 'monitor') {
@@ -333,7 +438,7 @@ class TitleRoom {
           const xs = cs.map((p) => p.x), ys = cs.map((p) => p.y);
           return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, r: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 0.55 };
         }
-        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : null;
+        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : r === 'wing' ? this.wing : null;
         const hot = (room as unknown as { hots?: { key: string; objs: THREE.Object3D[] }[] } | null)?.hots?.find((x) => x.key === key);
         if (!hot || this.view !== r) return null;
         // measured once per stop, before the station moves (a door swinging open must not drag the brackets off)
@@ -376,14 +481,15 @@ class TitleRoom {
     // the room's own words step back while she talks (her line sits where they do)
     this.root.classList.add('touring'); document.body.classList.add('touring');
     await runTour(this.tourHost()).finally(() => { this.root.classList.remove('touring'); document.body.classList.remove('touring'); });
-    if (this.view !== 'monitor') void this.back();
+    if (this.view !== 'wing') void this.back();
+    this.wing?.look(null);
   }
   /** round 22: THE LAB INTRODUCTION (guide/tour.ts runLabIntro): a new game's first unit wakes in unit room 4 and
    *  Dr. Calder walks the operator round the lab, room by room, before the first link. Resolves with the black lift. */
   private async labIntro(): Promise<() => void> {
     if (tourRunning()) return () => {};
     await this.labReady;
-    if (this.view !== 'monitor' && this.view !== 'subject') await this.back();
+    if (this.view !== 'wing' && this.view !== 'subject') await this.back();
     const g = currentGuide();
     const met = flag('guide.met', false);
     const pt = new THREE.Vector3();
@@ -394,7 +500,7 @@ class TitleRoom {
       point: (r, hot) => {
         if (!g) return;
         if (!hot || r === 'monitor') { g.pointAt = null; return; }
-        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : null;
+        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : r === 'wing' ? this.wing : null;
         const hh = (room as unknown as { hots?: { key: string; objs: THREE.Object3D[] }[] } | null)?.hots?.find((x) => x.key === hot);
         const bx = new THREE.Box3();
         for (const o of hh?.objs ?? []) if (!(o as THREE.InstancedMesh).isInstancedMesh) bx.expandByObject(o);
@@ -517,7 +623,7 @@ class TitleRoom {
     this.btns.set('options', gb);
     this.gear = gb;
     if (mxOk()) this.machine(pt);
-    if (this.live) { this.menu.classList.add('in'); if (this.view === 'monitor') this.focusKey(this.btns.has(this.lastKey) ? this.lastKey : 'new'); }
+    if (this.live) { this.menu.classList.add('in'); if (this.view === 'wing') this.focusKey(this.btns.has(this.lastKey) ? this.lastKey : 'new'); }
   }
   private beacon: MxDecor | null = null;
   private mxf: MxFrame | null = null;
@@ -575,6 +681,7 @@ class TitleRoom {
   private buildFeedButtons() {
     this.feedNav.innerHTML = '';
     FEEDS.forEach((f, i) => {
+      if (!facOpen(FAC_OF_VIEW[f.key])) return;
       const b = h('button', 'mr-feed', `<i></i><i></i><i></i><i></i><span class="mr-feed-n">${i + 1}</span>`) as HTMLButtonElement;
       b.type = 'button';
       b.dataset.k = f.key;
@@ -594,7 +701,7 @@ class TitleRoom {
     const r = this.root.getBoundingClientRect();
     for (const f of FEEDS) {
       const b = this.feedBtns.get(f.key);
-      if (!b) continue;
+      if (!b || !b.isConnected) continue;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const c of mon.feedCorners(f.key)) { const p = this.stage.project(c); if (!p) continue; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
       if (!isFinite(x0)) continue;
@@ -634,16 +741,18 @@ class TitleRoom {
     const nx = (x / window.innerWidth) * 2 - 1, ny = (y / window.innerHeight) * 2 - 1;
     const r = this.roomOf(this.view);
     if (this.view === 'monitor') this.monitor?.pointer(nx, ny);
-    else (r as Acting | null)?.pointer(nx, ny);
+    else if (this.view !== 'wing') (r as Acting | null)?.pointer(nx, ny);
   }
-  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : null; }
+  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : v === 'wing' ? this.wing : null; }
 
   // ================================================================== frame hook
   private tick(dt: number) {
     this.subject.tick(dt);
     for (const u of this.hub) u.update(dt);
-    if (this.dock) { if (this.view !== 'archive') this.dockView(false); this.dock.update(dt, performance.now() / 1000); if (this.view === 'archive' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
+    if (this.dock) { this.dock.update(dt, performance.now() / 1000); if (this.view === 'wing' && this.wing?.focused === 'dock' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
+    else if (this.wing?.has('dock')) this.mountDock();
     this.placeFeedButtons();
+    this.placeWingKeys();
     if (this.hotT > 0) { this.hotT -= dt; if (this.hotT <= 0 && !this.stage.hovered && !(document.activeElement as HTMLElement)?.classList?.contains('mr-feed')) this.hotcap.classList.remove('on'); }
     this.tcT -= dt;
     if (this.tcT <= 0 && this.hudCam) {
@@ -656,24 +765,19 @@ class TitleRoom {
   }
 
   // ================================================================== moving between rooms
-  /** into a room: dive into its tube from the monitors, or switch channel from another room */
-  async go(k: FeedKey) {
-    if (this.moving || this.view === k || !this.monitor) return;
+  /** into a room: walk in from the wing, dive into its tube from the monitors, or switch channel from another room */
+  async go(k: FeedKey | 'monitor') {
+    if (this.moving || this.view === k || !this.wing) return;
     // round 22: the control room and the archive are built after the title is up; a dive waits for them
     if (k !== 'subject' && !this.research) { this.moving = true; try { await this.labReady; } finally { this.moving = false; } if (this.view === k) return; }
-    // round 19: the codex archive has to be built (funded) first; its monitor shows the tag
-    if (k === 'archive' && !built('archive')) {
-      const calder = (t: string) => { (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t); };
-      const r = this.stage.canvas.getBoundingClientRect();
-      fundTag('archive', () => ({ x: r.left + r.width * 0.3, y: r.top + r.height * 0.42 }), () => { sfx('confirm'); }, calder);
-      return;
-    }
+    // round 28: a sealed room has no way in (src/game/labUnlocks.ts)
+    if (!facOpen(FAC_OF_VIEW[k]) || (k === 'monitor' && !this.monitor)) { sfx('error', 0.4); return; }
     if (this.over.classList.contains('on')) this.closeOver();
     this.moving = true;
     this.hotcap.classList.remove('on');
     const mon = this.monitor;
     try {
-      if (this.view === 'monitor') {
+      if (this.view === 'monitor' && mon && k !== 'monitor') {
         sfx('confirm');
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.root.classList.add('diving');
@@ -685,12 +789,22 @@ class TitleRoom {
         sfx('shutter', 0.6);
         await this.fx.play('snow', 240);
         tube.snow = 0;
+      } else if (this.view === 'wing') {
+        // walking in: the camera goes down the corridor to the room, then the cut
+        sfx('confirm');
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        this.root.classList.add('diving');
+        this.wing.look(FAC_OF_VIEW[k]);
+        await new Promise((r) => setTimeout(r, 620));
+        sfx('shutter', 0.5);
+        await this.fx.play('snow', 260);
       } else {
         sfx('relay', 0.8);
-        const i = ORDER.indexOf(k);
+        const i = chans().indexOf(k);
         await this.fx.play('snow', 420, `CH ${i + 1}`);
       }
       this.enter(k);
+      if (k === 'monitor' && mon) void mon.back('research', 800);
       sfx('hum', 0.5);
       await this.fx.play('on', 520);
     } finally {
@@ -716,91 +830,149 @@ class TitleRoom {
       this.stage.paused = false;
       this.stage.show(k);
     }
+    if (k === 'monitor') this.buildFeedButtons();
+    if (k === 'wing') { this.wing?.closeExit(); this.menu.classList.add('in'); }
     setActiveMenuRoom(k);
     this.buildHud();
   }
-  /** back to the monitor room: the picture collapses, the camera pulls out of the tube */
+  /** back to the wing: the picture collapses, the camera stands in the room's doorway and steps back into the corridor */
   async back() {
-    if (this.moving || this.view === 'monitor' || !this.monitor) return;
+    if (this.moving || this.view === 'wing' || !this.wing) return;
     this.moving = true;
-    const from = this.view as FeedKey;
+    const from = this.view as FeedKey | 'monitor';
     try {
       sfx('back');
-      await this.fx.play('off', 420);
-      this.enter('monitor');
-      const p = this.monitor.back(from);
-      void this.fx.play('on', 320);
-      await p;
-      this.focusKey(from);
+      await this.fx.play('off', 380);
+      this.enter('wing');
+      this.wing.snap(FAC_OF_VIEW[from]);
+      setTimeout(() => { if (this.view === 'wing' && !this.revealing) this.wing?.look(null); }, 380);
+      await this.fx.play('on', 320);
+      this.focusKey('fac:' + FAC_OF_VIEW[from]);
     } finally { this.moving = false; }
   }
-  /** Q / E in a room: the next channel */
+  /** Q / E: the next room (in the wing: walk along the corridor) */
   private channel(d: -1 | 1) {
-    if (this.view === 'monitor' || this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || treeOpen()) return;
+    if (this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || treeOpen()) return;
+    if (this.view === 'wing') { this.wing?.step(d); return; }
     // in the archive Q / E run along the drawers, or along the files in the projection
     const A = this.archive;
     if (this.view === 'archive' && A && A.state !== 'room') { if (A.state === 'holo') A.nextFile(d); else A.nextDrawer(d); return; }
-    const i = ORDER.indexOf(this.view as FeedKey);
-    void this.go(ORDER[(i + d + ORDER.length) % ORDER.length]);
+    const C = chans(), i = C.indexOf(this.view as FeedKey);
+    if (C.length > 1) void this.go(C[(i + d + C.length) % C.length]);
   }
   private onBack() {
     if (this.over.classList.contains('on')) { this.closeOver(); return; }
+    if (this.view === 'wing') { if (this.wing?.focused && !this.wing.busy) { this.wing.look(null); this.buildHud(); } return; }
     if (this.view === 'archive' && this.archive?.back()) return;
     if (this.view === 'subject' && this.subject.face) { this.subject.faceZoom(false); this.buildHud(); return; }
     if (this.research?.bench) return;
-    if (this.view !== 'monitor') void this.back();
+    void this.back();
   }
   private onKey = (e: KeyboardEvent) => {
-    if (!this.live || tourRunning() || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || treeOpen() || this.research?.bench || this.research?.talent.active) return;
+    if (!this.live || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || treeOpen() || this.research?.bench || this.research?.talent.active) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
-    if (e.key >= '1' && e.key <= String(ORDER.length)) { e.preventDefault(); void this.go(ORDER[Number(e.key) - 1]); }
-    else if (e.key === '0' && this.view !== 'monitor') { e.preventDefault(); void this.back(); }
+    const C = chans();
+    if (e.key >= '1' && e.key <= String(C.length)) { e.preventDefault(); void this.go(C[Number(e.key) - 1]); }
+    else if (e.key === '0' && this.view !== 'wing') { e.preventDefault(); void this.back(); }
   };
 
   // ================================================================== the room HUD
-  private buildHud() {
+  /** round 28: the wing's keys float over their rooms (and the exit); each follows its room as the camera walks */
+  private placeWingKeys() {
+    const w = this.wing;
+    if (!w || this.view !== 'wing' || !this.wkeys.isConnected || w.focused) return;
+    const r = this.root.getBoundingClientRect();
+    for (const [k, el] of this.wkeyMap) {
+      const p = this.stage.project(w.anchor(k as FacKey | 'exit'));
+      if (!p) { el.style.visibility = 'hidden'; continue; }
+      const x = Math.round(p.x - r.left - el.offsetWidth / 2), y = Math.round(p.y - r.top - el.offsetHeight / 2);
+      const off = x < -el.offsetWidth || x > r.width;
+      el.style.visibility = off ? 'hidden' : '';
+      const tr = `translate(${x}px, ${y}px)`;
+      el.style.setProperty('--wk-at', tr);
+      if (!el.classList.contains('fresh')) el.style.transform = tr;
+    }
+  }
+  private buildHud(fresh?: FacKey) {
     const hud = this.hud;
     hud.innerHTML = '';
     this.hudCam = null;
-    if (this.view === 'monitor') { this.feedNav.hidden = false; return; }
-    this.feedNav.hidden = true;
-    const k = this.view, i = ORDER.indexOf(k), f = FEEDS[i];
-    // the camera's own overlay: its number, the record lamp, the clock (the room's name is on the hover of its key)
-    const cam = h('div', 'mr-cam', `<b>${esc(f.cam)}</b><span class="rec" aria-label="recording"></span><span class="tc"></span>`);
-    cam.setAttribute('aria-label', f.name);
-    hud.append(cam);
-    this.hudCam = cam;
-    this.tcT = 0;
-    // round 22: the room's words are floating icons, each with its short name under it
-    const acts = h('div', 'mr-acts ikk-row');
-    const bar = h('div', 'mr-bar ikk-row');
+    this.wkeys.innerHTML = '';
+    this.wkeyMap.clear();
+    this.feedNav.hidden = this.view !== 'monitor';
+    const k = this.view;
     const pt = this.portrait();
     const KW = pt ? 40 : 50;
+    const acts = h('div', 'mr-acts ikk-row');
+    const bar = h('div', 'mr-bar ikk-row');
     const key = (kind: IconKind, label: string, cls: string, fn: () => void, o: { hint?: string; tone?: 'olive' | 'yellow' | 'dark'; at?: 'top' | 'bottom' } = {}) => {
-      const b = iconKey(kind, label, () => { if (!this.moving) fn(); }, { model: KW, cls: 'mr-ik ' + cls + (o.tone === 'yellow' ? ' warm' : ''), hint: o.hint });
+      const b = iconKey(kind, label, () => { if (!this.moving && !this.revealing) fn(); }, { model: KW, cls: 'mr-ik ' + cls + (o.tone === 'yellow' ? ' warm' : ''), hint: o.hint });
       b.style.setProperty('--ik-i', String(acts.childElementCount + bar.childElementCount));
       return b;
     };
+    const home = () => key('map', 'Wing', 'home', () => void this.back(), { hint: 'Esc', tone: 'yellow', at: 'bottom' });
+    if (k === 'wing') {
+      const w = this.wing;
+      if (!w) return;
+      const f = w.focused;
+      if (f && f !== 'exit' && f !== 'sealed') {
+        // a room of the wing seen close: its upgrades are researched on the lattice's facility deck
+        if (!VIA_LAB[f] && f !== 'dock') acts.append(key('lattice', 'Research', 'act', () => { sfx('click', 0.8); void this.openLattice(); }));
+        bar.append(key('map', 'Wing', 'home', () => { w.look(null); this.buildHud(); }, { hint: 'Esc', tone: 'yellow' }));
+        hud.append(acts, bar);
+        return;
+      }
+      // the rooms' floating keys, and the way out
+      const mk = (id: string, kind: IconKind, name: string, fn: () => void) => {
+        const b = key(kind, name, 'wk', fn);
+        b.dataset.k = id;
+        if (id === 'fac:' + fresh) b.classList.add('fresh');
+        this.wkeys.append(b);
+        this.wkeyMap.set(id.replace(/^fac:/, ''), b);
+        this.btns.set(id, b as unknown as HTMLButtonElement);
+      };
+      for (const r of w.rooms()) { const d = facDef(r); mk('fac:' + r, d.icon, d.name, () => void this.enterFac(r)); }
+      mk('exit', 'door', 'Go out', () => void this.goOut());
+      hud.append(this.wkeys);
+      this.placeWingKeys();
+      return;
+    }
+    if (k !== 'monitor') {
+      const f = FEEDS.find((q) => q.key === k)!;
+      // the camera's own overlay: its number, the record lamp, the clock (the room's name is on the hover of its key)
+      const cam = h('div', 'mr-cam', `<b>${esc(f.cam)}</b><span class="rec" aria-label="recording"></span><span class="tc"></span>`);
+      cam.setAttribute('aria-label', f.name);
+      hud.append(cam);
+      this.hudCam = cam;
+      this.tcT = 0;
+    }
+    // round 22: the room's words are floating icons, each with its short name under it
     const roomActs: { key: string; label: string; run: () => void }[] = k === 'subject'
       ? [
         { key: 'new', label: 'New unit', run: () => this.newGame(true) },
         { key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } },
       ]
-      : ((this.roomOf(k) as Acting | null)?.actions ?? []);
+      : k === 'monitor' ? [] : ((this.roomOf(k) as Acting | null)?.actions ?? []);
     for (const a of roomActs) {
       const kind = a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear';
       acts.append(key(kind, a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, 'act', () => { sfx('click', 0.8); a.run(); }, { tone: a.key === 'new' ? 'yellow' : 'olive' }));
     }
-    const prev = ORDER[(i + ORDER.length - 1) % ORDER.length], next = ORDER[(i + 1) % ORDER.length];
-    const pf = FEEDS.find((q) => q.key === prev)!, nf = FEEDS.find((q) => q.key === next)!;
+    const C = chans(), i = C.indexOf(k as FeedKey);
+    const ic = (v: FeedKey | 'monitor') => facDef(FAC_OF_VIEW[v]).icon, nm = (v: FeedKey | 'monitor') => facDef(FAC_OF_VIEW[v]).name;
     const arrow = (b: HTMLElement, d: 'l' | 'r') => { b.append(h('span', 'ikk-arr ' + d)); return b; };
-    if (prev !== next) bar.append(arrow(key(ROOM_ICON[prev], ROOM_SHORT[prev], 'prev', () => void this.go(prev), { hint: 'Q', tone: 'dark', at: 'bottom' }), 'l'));
-    bar.append(key('crt', 'Monitors', 'home', () => void this.back(), { hint: 'Esc', tone: 'yellow', at: 'bottom' }));
-    bar.append(arrow(key(ROOM_ICON[next], ROOM_SHORT[next], 'next', () => void this.go(next), { hint: 'E', tone: 'dark', at: 'bottom' }), 'r'));
+    const prev = C[(i + C.length - 1) % C.length], next = C[(i + 1) % C.length];
+    if (C.length > 2) bar.append(arrow(key(ic(prev), nm(prev), 'prev', () => void this.go(prev), { hint: 'Q', tone: 'dark', at: 'bottom' }), 'l'));
+    bar.append(home());
+    if (C.length > 1) bar.append(arrow(key(ic(next), nm(next), 'next', () => void this.go(next), { hint: 'E', tone: 'dark', at: 'bottom' }), 'r'));
     hud.append(acts, bar);
     requestAnimationFrame(() => (acts.querySelector('button') as HTMLElement | null ?? bar.querySelector('.home') as HTMLElement | null)?.focus({ preventScroll: true }));
+  }
+  /** the lattice from a room of the wing: through the lab, up to the rig */
+  private async openLattice() {
+    await this.go('research');
+    if (this.view === 'research' && !treeOpen()) (this.research as unknown as { focus(k: string, cb?: () => void): void }).focus('codex', () => this.research?.onPanel?.('tree'));
   }
   /** a tap on a part of the unit: the lights come on and the creator starts at that part */
   private subjectTap(e: PointerEvent) {

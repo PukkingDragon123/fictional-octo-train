@@ -12,6 +12,12 @@ import { file } from '../../../game/meridian';
 import { bankTotal } from '../../../game/economy/matter';
 import type { IconKind } from '../../machine/decor';
 import { hasUnlock } from '../../../game/research';
+import { facOpen, type FacKey } from '../../../game/labUnlocks';
+
+/** round 28: the stations that came with a room of the facility open with it (src/game/labUnlocks.ts), never bought */
+const FAC_OF: Partial<Record<StationKey, FacKey>> = { archive: 'archive', fridge: 'samples', talent: 'talents', req: 'stores', filament: 'fab', printer: 'fab' };
+/** a station that opens with its room (no build site, no fund tag) */
+export const roomStation = (k: StationKey) => k === 'lattice' || !!FAC_OF[k];
 
 export type StationKey = 'archive' | 'lattice' | 'fridge' | 'talent' | 'req' | 'commissary' | 'jukebox' | 'decorate' | 'filament' | 'printer' | 'clone';
 export interface StationDef {
@@ -50,10 +56,17 @@ function migrate() {
   const old = runs() > 0 || stat('rp_total') > 0 || unlockedIds('scan:').length > 0 || stat('dollars_total') > 150;
   if (old) for (const s of STATIONS) if (!NEW_IN_20.has(s.key)) unlock('lab:' + s.key);
 }
-export function built(k: StationKey): boolean { migrate(); return isUnlocked('lab:' + k); }
+export function built(k: StationKey): boolean {
+  // the small lab has its lattice reader from the first day
+  if (k === 'lattice') return true;
+  const f = FAC_OF[k];
+  if (f) return facOpen(f);
+  migrate(); return isUnlocked('lab:' + k);
+}
 /** '' when it can be built now; otherwise what is missing ('built' when it is already up) */
 export function can(k: StationKey): string {
   if (built(k)) return 'built';
+  if (roomStation(k)) return 'sealed';
   const s = station(k);
   if (!s.ready()) return s.need;
   if (dollars() < s.cost) return `$${s.cost}`;
