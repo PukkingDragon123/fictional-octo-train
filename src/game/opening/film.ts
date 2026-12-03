@@ -28,6 +28,7 @@ import type { Researcher } from '../../entities/researcher';
 import { Screen, type TapeState } from './screen';
 import { prep, prepNow, pump, show, tick, layer, disposeAll, panel, slab, waterSheet, openSeam, closeSeam, STORE, ENV, SLAB_D, type LayerKey, type Panel, type Slab } from './world';
 import { pollPadSkip } from '../introKit/skip';
+import { actor, summon, hideCast, disposeCast, castList, type Actor, type CastKey } from './cast';
 
 type V3 = [number, number, number];
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -46,7 +47,6 @@ export const T = {
 };
 export const LENGTH = T.end;
 
-interface Actor { root: THREE.Object3D; pose: (t: number, dt: number) => void }
 
 export interface OpeningOpts {
   /** called once it is over (played out or skipped); the caller puts its own screen back */
@@ -70,8 +70,6 @@ export class Opening {
   private unit: HumanRig;
   private calder: Researcher;
   private water: THREE.Mesh | null = null;
-  private actors = new Map<string, Actor>();
-  private building = new Set<string>();
   // sound
   private beds = new Map<string, { lv: unknown; vol: number }>();
   private cues: { at: number; fn: () => void; done: boolean }[] = [];
@@ -83,6 +81,7 @@ export class Opening {
   private seamOpen = false;
   private keepCanvas = { z: '', filter: '' };
   private preWait = 0;
+  private inAt = 0;
 
   constructor(private o: OpeningOpts = {}) {
     this.finished = new Promise((r) => { this.resolve = r; });
@@ -152,7 +151,7 @@ export class Opening {
     s.setLids(0);
     this.pr.renderer.domElement.style.filter = '';
     this.slab.group.visible = false;
-    for (const [k, a] of this.actors) a.root.visible = false;
+    hideCast();
     this.unit.root.visible = false;
     this.calder.root.visible = false;
     if (t < T.cut) {
@@ -481,51 +480,8 @@ export class Opening {
   }
 
   // ================================================================== inhabitants (built while the shot before plays)
-  private actor(k: string): Actor | null { return this.actors.get(k) ?? null; }
-  private async build(k: string) {
-    if (this.actors.has(k) || this.building.has(k)) return;
-    this.building.add(k);
-    try {
-      let a: Actor | null = null;
-      if (k === 'stalker') {
-        const m = await import('../../creatures/species/stalker');
-        const r = m.buildStalker();
-        a = { root: r.root, pose: ((t: number, dt: number, p = 'still', sp = 0) => m.poseStalker(r, t, dt, p as never, { speed: sp })) as Actor['pose'] };
-      } else if (k === 'unclaimed') {
-        const m = await import('../../creatures/species/unclaimed');
-        const r = m.buildUnclaimed();
-        // (its gallery poser walks a circle round where it first stood: it stands still inside a holder the film moves)
-        const hold = new THREE.Group(); hold.add(r.root);
-        a = { root: hold, pose: ((t: number, dt: number, p = 'idle') => m.poseUnclaimed(r, t, dt, p as never)) as Actor['pose'] };
-      } else if (k === 'worm') {
-        const m = await import('../../creatures/species/worm_train');
-        const r = m.buildWormTrain(false);
-        // the head's path is the film's: x along the track, running east
-        a = { root: r.root, pose: ((t: number, dt: number, x = 0, z = 0, sp = 0) => m.poseWormTrainAt(r, t, dt, x, z, 0, sp)) as Actor['pose'] };
-      } else if (k === 'wolf') {
-        const m = await import('../../creatures/species/gaunt_wolf');
-        const r = m.buildGauntWolf();
-        a = { root: r.root, pose: ((t: number, dt: number, p = 'idle', sp = 0) => m.poseGauntWolf(r, t, dt, p as never, { speed: sp })) as Actor['pose'] };
-      } else if (k === 'lifeguard') {
-        await import('../../creatures/species/lifeguard');
-        const R = await import('../../creatures/registry');
-        const s = R.species('lifeguard') as { build: () => { root: THREE.Object3D }; animateGallery?: (r: unknown, t: number) => void } | undefined;
-        if (s) { const r = s.build(); const hold = new THREE.Group(); hold.add(r.root); a = { root: hold, pose: (t) => s.animateGallery?.(r, t) }; }
-      }
-      if (a) {
-        // skinned and posed far from their bind pose: never culled on a stale bound
-        a.root.traverse((o) => { o.frustumCulled = false; });
-        a.root.visible = false;
-        this.pr.scene.add(a.root);
-        // its shaders now, not on the frame it first shows
-        a.root.visible = true;
-        try { a.pose(0, 0.016); this.pr.renderer.compile(a.root, this.cam); } catch { /* compiled when it draws */ }
-        a.root.visible = false;
-        this.actors.set(k, a);
-      }
-    } catch (e) { console.warn('opening: inhabitant', k, e); }
-    this.building.delete(k);
-  }
+  private actor(k: string): Actor | null { return actor(k as CastKey); }
+  private build(k: string) { void summon(k as CastKey, this.cam); }
 
   /** what the next shots need, a little at a time while this one plays */
   private preload(t: number, dt: number) {
@@ -629,20 +585,28 @@ export class Opening {
   private say(line: string) { this.scr.subs.show('Dr. Calder', line, { voice: CALDER_VOICE, style: 'guard' }); try { this.calder.talk(2.2); } catch { /* */ } }
 
   // ================================================================== hold to skip
+  /** when the current hold began (a release after a full hold skips, however few frames a slow machine drew meanwhile) */
+  private holdT0 = 0;
+  private press(k: string) { if (!this.holdSrc.size) this.holdT0 = performance.now(); this.holdSrc.add(k); }
+  private release(k: string) {
+    this.holdSrc.delete(k);
+    if (!this.holdSrc.size && this.holdT0 && performance.now() - this.holdT0 >= 1100) this.finish(true);
+    if (!this.holdSrc.size) this.holdT0 = 0;
+  }
   private keyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.holdSrc.add('k:' + e.key); this.wake(e.key === ' ' ? 'Space' : e.key === 'Enter' ? 'Enter' : 'Esc'); }
+    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.press('k:' + e.key); this.wake(e.key === ' ' ? 'Space' : e.key === 'Enter' ? 'Enter' : 'Esc'); }
     else this.wake('Esc');
   };
-  private keyUp = (e: KeyboardEvent) => { this.holdSrc.delete('k:' + e.key); };
-  private ptrDown = (e: PointerEvent) => { this.holdSrc.add('p:' + e.pointerId); this.wake(matchMedia('(pointer: coarse)').matches ? '' : 'Esc'); };
-  private ptrUp = (e: PointerEvent) => { this.holdSrc.delete('p:' + e.pointerId); };
+  private keyUp = (e: KeyboardEvent) => { this.release('k:' + e.key); };
+  private ptrDown = (e: PointerEvent) => { this.press('p:' + e.pointerId); this.wake(matchMedia('(pointer: coarse)').matches ? '' : 'Esc'); };
+  private ptrUp = (e: PointerEvent) => { this.release('p:' + e.pointerId); };
   private bindInput() {
     addEventListener('keydown', this.keyDown, true);
     addEventListener('keyup', this.keyUp, true);
     addEventListener('pointerdown', this.ptrDown, true);
     addEventListener('pointerup', this.ptrUp, true);
     addEventListener('pointercancel', this.ptrUp, true);
-    addEventListener('blur', () => this.holdSrc.clear());
+    addEventListener('blur', () => { this.holdSrc.clear(); this.holdT0 = 0; });
   }
   private wake(key: string) { this.wakeAt = performance.now(); this.scr.setHoldKey(key); this.scr.showHold(true); }
   private input(dt: number) {
@@ -651,7 +615,10 @@ export class Opening {
     let pads = false;
     try { const p = [...(navigator.getGamepads?.() || [])].find(Boolean); pads = !!p && (!!p.buttons[9]?.pressed || !!p.buttons[8]?.pressed); } catch { /* none */ }
     const holding = this.holdSrc.size > 0 || pads;
-    this.held = holding ? this.held + dt / 1.1 : Math.max(0, this.held - dt * 2.5);
+    // (real time, not the film's capped step: a slow machine still skips after the same hold)
+    const now = performance.now(), rdt = Math.min(1, (now - (this.inAt || now)) / 1000);
+    this.inAt = now;
+    this.held = holding ? this.held + rdt / 1.1 : Math.max(0, this.held - rdt * 2.5);
     if (holding) this.wakeAt = performance.now();
     this.scr.drawRing(this.held);
     if (performance.now() - this.wakeAt > 2600 && this.held <= 0) this.scr.showHold(false);
@@ -687,7 +654,7 @@ export class Opening {
     pr.eyeCamera = null;
     const cv = pr.renderer.domElement;
     cv.style.zIndex = this.keepCanvas.z; cv.style.filter = this.keepCanvas.filter;
-    for (const a of this.actors.values()) pr.scene.remove(a.root);
+    disposeCast();
     pr.scene.remove(this.unit.root); pr.scene.remove(this.calder.root); pr.scene.remove(this.slab.group);
     try { this.unit.dispose(); this.calder.dispose(); } catch { /* */ }
     disposeAll();

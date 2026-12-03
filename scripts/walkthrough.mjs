@@ -16,7 +16,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 45;
+const EXPECT = 46;
 
 async function session() {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -496,26 +496,49 @@ if (!mainOnly) {
   await page.context().close();
 }
 
-// ================================================================ round 28: the small start (src/game/labUnlocks.ts, src/ui/menus/lab/wing.ts)
+// ================================================================ round 29: the hub (src/game/labUnlocks.ts, src/ui/menus/lab/doors.ts, title.ts)
 if (!mainOnly) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
-  await page.goto(base + '/?notour&labintro=0');
-  await step(page, 'hub: a new game has only the lab, the unit room and the door; the first quest opens the dock and the press', async () => {
+  await page.goto(base + '/?notour&labintro=0&hub');
+  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; the first quest opens the dock and the press', async () => {
     const until = async (fn, ms = 300000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
-    await until(() => window.__title?.wing && window.__title.research, 300000, 'hub');
-    const T = window.__title, W = T.wing;
-    const keys = () => [...document.querySelectorAll('.mr-wkeys [data-k]')].map((b) => b.dataset.k).sort();
+    await until(() => window.__title?.mode === 'hub' && window.__title.research && window.__title.doors, 300000, 'hub');
+    const T = window.__title;
+    const keys = () => [...document.querySelectorAll('.mr-hud .mr-bar [data-k]')].map((b) => b.dataset.k).sort();
     await until(() => keys().length > 0, 60000, 'keys');
-    const start = W.rooms().join(), keys0 = keys().join(), acts = T.research.actions.map((a) => a.key).join();
-    if (start !== 'unit,lab' || keys0 !== 'exit,fac:lab,fac:unit' || acts !== 'tree') throw new Error(`not the small start: ${start} / ${keys0} / ${acts}`);
-    const R = await import('/src/game/reqQuests.ts'), L = await import('/src/game/labUnlocks.ts');
+    const L = await import('/src/game/labUnlocks.ts');
+    const start = L.openRooms().join(), keys0 = keys().join(), acts = T.research.actions.map((a) => a.key).join();
+    if (start !== 'unit,lab' || keys0 !== 'fac:unit,sec:door' || acts !== 'tree' || T.view !== 'research') throw new Error(`not the small start: ${start} / ${keys0} / ${acts} / ${T.view}`);
+    // the door wall: the camera turns to it
+    T.section('door');
+    await until(() => keys().join() === 'exit,fac:unit,sec:room', 20000, 'the door wall');
+    T.section('room');
+    const R = await import('/src/game/reqQuests.ts');
     R.roomBump('haul_home');
     if (!L.facOpen('dock') || !L.facOpen('press')) throw new Error('the quest did not open the rooms');
-    await until(() => W.has('dock') && W.has('press') && !T.revealing && keys().includes('fac:dock'), 300000, 'the reveal');
-    return { start, keys: keys0, after: W.rooms().join(), keysAfter: keys().join(), next: L.nextRoomQuest()?.id };
+    await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:dock') && keys().includes('fac:press'), 300000, 'the reveal');
+    return { start, keys: keys0, after: L.openRooms().join(), keysAfter: keys().join(), next: L.nextRoomQuest()?.id };
   });
+  await page.context().close();
+}
+
+// ================================================================ round 29: the opening film starts, and a held key skips it
+if (!mainOnly) {
+  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  page.setDefaultTimeout(900000);
+  page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
+  await page.goto(base + '/?notour&labintro=0&opening=1');
+  await page.waitForFunction(() => window.__opening && window.__opening.time > -0.06 && document.body.classList.contains('op-on'), null, { polling: 250, timeout: 300000 });
+  const before = await page.evaluate(() => window.__opening.time);
+  await page.keyboard.down('Escape'); await page.waitForTimeout(1600); await page.keyboard.up('Escape');
+  await step(page, 'opening: it plays over the title and a held Esc skips it into the lab', async (t0) => {
+    const until = async (fn, ms = 60000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    await until(() => !window.__opening && !document.body.classList.contains('op-on'), 60000, 'the skip');
+    await until(() => window.__title?.mode === 'hub' && window.__title.view === 'research', 60000, 'the lab');
+    return { started: t0, seen: localStorage.getItem('lp.opening.seen') };
+  }, before);
   await page.context().close();
 }
 

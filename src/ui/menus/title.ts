@@ -68,8 +68,10 @@ import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
 import { DeliveryDock } from './lab/dock';
 import { pixSprite } from '../floatIcon';
-import { Wing } from './lab/wing';
-import { FAC, facDef, facOpen, onFac, pendingReveal, markShown, nextSealed, nextRoomQuest, type FacKey } from '../../game/labUnlocks';
+import { LabDoors } from './lab/doors';
+import { FrontEnd } from './front/front';
+import type { Reel } from '../../game/opening/reel';
+import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, nextRoomQuest, type FacKey } from '../../game/labUnlocks';
 import { syncRoomQuests } from '../../game/reqQuests';
 import { installQuestTracker, trackerTick } from '../questTracker';
 
@@ -104,8 +106,13 @@ export function showTitle() {
   // compiled, so the title never comes up frozen; a cap in case something stalls
   const gone = () => document.getElementById('boot')?.classList.add('gone');
   Promise.race([t.ready, new Promise((r) => setTimeout(r, 15000))]).then(gone, gone);
-  // round 29: ?opening (the Options replay, the tests) plays the opening film as soon as the rooms are up
-  void import('../../game/opening').then((O) => { if (O.openingForced()) t.ready.then(() => t.runOpening()); });
+  // round 29: the main menu (the reel behind the floating words) once the rooms are up; ?opening (the Options replay,
+  // the tests) plays the opening film first and comes in to the lab after it; ?hub goes straight in
+  void import('../../game/opening').then((O) => t.ready.then(async () => {
+    if (O.openingForced()) { await t.runOpening(); t.arrive('new'); }
+    else if (/[?&]hub\b/.test(location.search)) t.arrive('continue');
+    else void t.showMenu();
+  }));
 }
 
 /** one breath for the page: the next frame and a task after it (or a short timer when hidden) */
@@ -117,7 +124,9 @@ const idleSlice = () => new Promise<void>((res) => {
 });
 
 interface Item { key: string; label: string; sub: string; act: () => void; size?: 'lg' | 'md' | 'sm' }
-type View = 'wing' | 'monitor' | FeedKey;
+type View = 'monitor' | FeedKey;
+/** round 29: the hub's home: the control room (its sections: the room, the door wall) */
+const HOME: View = 'research';
 /** round 28: the full rooms and the facility room each one is (src/game/labUnlocks.ts) */
 const FAC_OF_VIEW: Record<FeedKey | 'monitor', FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors' };
 /** the facility rooms whose screen is a station in the lab (the lab's own word for it) */
@@ -148,13 +157,19 @@ class TitleRoom {
   stage: MenuStage;
   fx: CrtFx;
   monitor: MonitorRoom | null = null;
-  wing: Wing | null = null;
+  /** round 29: the main menu (floating words over the reel) and the hub's door wall */
+  front: FrontEnd;
+  reel: Reel | null = null;
+  doors: LabDoors | null = null;
+  /** 'menu': the reel and the words; 'hub': the Institute's rooms */
+  mode: 'menu' | 'hub' = 'menu';
+  private goal: 'continue' | 'new' = 'continue';
   private wkeys = h('div', 'mr-wkeys');
   private wkeyMap = new Map<string, HTMLElement>();
   research: ResearchLab | null = null;
   archive: CodexArchive | null = null;
   subject: SubjectView;
-  view: View = 'wing';
+  view: View = HOME;
   saves: SaveMeta[] = [];
   nav: FocusNav | null = null;
   overNav: FocusNav | null = null;
@@ -196,8 +211,10 @@ class TitleRoom {
     this.stage.onHot = (hh, x, y) => this.hotCaption(hh, x, y);
     this.stage.onPointer = (x, y) => this.pointer(x, y);
     // a tap on nothing while the research lattice is up steps back out of it
-    this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } else if (this.view === 'wing' && this.wing?.focused && !this.wing.busy && !this.revealing) { this.wing.look(null); this.buildHud(); } };
-    this.root.dataset.view = 'wing';
+    this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
+    this.root.dataset.view = HOME;
+    this.root.classList.add('reel');
+    this.front = new FrontEnd(this.root);
     listSaves().then((s) => { this.saves = s; this.build(); }).catch(() => this.build());
     this.build();
     window.addEventListener('keydown', this.onKey, true);
@@ -219,11 +236,11 @@ class TitleRoom {
       // comes up on it, and the control room and the archive follow one idle slice at a time (their tubes show
       // snow until their feeds are live). A dive into one before it is up waits for it (go()).
       const mats = facetMats(this.stage.low);
-      // round 28: the hub is the wing (lab/wing.ts); the booth, the lab and the archive come after it
-      const wing = new Wing(mats); await breath();
-      this.wing = wing;
-      this.stage.add(wing); this.stage.show('wing');
-      this.hookWing(wing);
+      // round 29: the hub is the control room (eye-level, its sections); the booth and the archive come after it
+      lab0 = new ResearchLab(mats); await breath();
+      this.research = lab0;
+      this.stage.add(lab0); this.stage.show(HOME);
+      this.hookHub(lab0, mats);
       this.buildHud();
       await this.stage.warm(breath);
       await breath();
@@ -232,7 +249,6 @@ class TitleRoom {
       for (let k = 0; k < 200 && isLoading(); k++) await new Promise((r) => setTimeout(r, 100));
       await idleSlice();
       const mon0 = new MonitorRoom(mats); await idleSlice();
-      lab0 = new ResearchLab(mats); await idleSlice();
       arc0 = new CodexArchive(mats); await idleSlice();
       this.buildRoomsNow(mon0, lab0, arc0);
       // shaders: the rooms off screen are compiled (one per idle slice) before their feeds first draw them
@@ -253,13 +269,17 @@ class TitleRoom {
     if (facOpen('archive')) mon.setFeedTexture('archive', this.stage.feed('archive', 160, 120, 8), true);
     mon.setFeedTexture('research', this.stage.feed('research', 160, 120, 10), true);
   }
-  // ================================================================== round 28: the wing (lab/wing.ts)
-  private hookWing(w: Wing) {
-    w.onRoom = (k) => void this.enterFac(k);
-    w.onExit = () => void this.goOut();
+  // ================================================================== round 29: the hub (the control room's sections)
+  private hookHub(lab: ResearchLab, mats: ReturnType<typeof facetMats>) {
+    // the door wall: the airlock out and the sealed bulkhead (lab/doors.ts)
+    const doors = new LabDoors(mats, 2.45, -3.0, !!nextSealed());
+    this.doors = doors;
+    lab.mountDoors(doors.group, doors.hots);
+    if (!nextSealed()) doors.setSealed(false);
+    doors.onExit = () => void this.goOut();
     // the sealed door: Dr. Calder says what opens the next room (a quest, or the lattice)
-    w.onSealed = () => {
-      if (w.busy || this.moving) return;
+    doors.onSealed = () => {
+      if (doors.busy || this.moving) return;
       const n = nextSealed(), q = nextRoomQuest();
       sfx('error', 0.35); gameSound('metal_clank', 0.4);
       if (n?.quest && q) calderNow(`Sealed. ${q.text}${q.goal > 1 ? ` (${q.progress} of ${q.goal})` : ''}, and I can get it opened.`);
@@ -267,75 +287,160 @@ class TitleRoom {
       else calderNow('Sealed. Not yet.');
     };
     this.wkeys.dataset.decoHide = '';
-    this.hud.append(this.wkeys);
     onFac(() => { void this.playReveals(); if (this.view === 'monitor') this.buildFeedButtons(); });
-    // keep trying while something is in the way (a panel, the lattice, the creator)
-    setInterval(() => { if (pendingReveal().some((k) => !this.wing?.has(k))) void this.playReveals(); }, 2000);
+    // keep trying while something is in the way (a panel, the lattice, the creator, the menu)
+    setInterval(() => { if (pendingReveal().length) void this.playReveals(); }, 2000);
     installQuestTracker();
     setInterval(() => { try { trackerTick(); } catch { /* not up yet */ } }, 250);
-    const cv = this.stage.canvas;
-    let dx0: number | null = null, dragging = false;
-    cv.addEventListener('pointerdown', (e) => { if (this.view === 'wing') { dx0 = e.clientX; dragging = false; } });
-    window.addEventListener('pointermove', (e) => {
-      if (dx0 === null || this.view !== 'wing') return;
-      const d = e.clientX - dx0;
-      if (!dragging && Math.abs(d) < 10) return;
-      dragging = true; dx0 = e.clientX; w.pan(d);
-    });
-    window.addEventListener('pointerup', () => { dx0 = null; });
-    this.stageHost.addEventListener('wheel', (e) => { if (this.view === 'wing' && !w.focused) { e.preventDefault(); w.pan(-(e.deltaY + e.deltaX) * 0.8); } }, { passive: false });
   }
-  /** a press on a room in the wing: walk to it; its screen opens (a full room, a station in the lab, or the room itself) */
+  /** a facility room's key: its full room, its station in the lab, or a look at the door it opened behind */
   private async enterFac(k: FacKey) {
-    const w = this.wing;
-    if (!w || w.busy || this.moving || this.root.classList.contains('revealing')) return;
+    if (this.moving || this.revealing) return;
     const full = (Object.keys(FAC_OF_VIEW) as (FeedKey | 'monitor')[]).find((v) => FAC_OF_VIEW[v] === k);
     if (full) { await this.go(full); return; }
     sfx('click', 0.6);
-    w.look(k);
     const act = VIA_LAB[k];
-    if (!act) { this.buildHud(); return; }
-    await new Promise((r) => setTimeout(r, 650));
     if (act === 'press') { void import('../../game/economy/terminal').then((m) => m.openPressTerminal({ from: 'lab' })); return; }
-    await this.go('research');
-    if (this.view === 'research') this.research?.actions.find((a) => a.key === act)?.run();
+    if (this.view !== HOME) await this.go(HOME);
+    if (act) { this.section('room'); this.research?.actions.find((a) => a.key === act)?.run(); return; }
+    this.section(k === 'dock' && this.dock ? 'dock' : 'door');
   }
-  /** the exit door: the wheel turns, the door rises, and the run starts (back in on the last unit, or a new one) */
+  /** the control room's sections: the camera turns between the room and the door wall */
+  section(k: 'room' | 'door' | 'sealed' | 'dock') {
+    const lab = this.research;
+    if (!lab || this.view !== HOME) return;
+    if (lab.sectionNow === k) return;
+    sfx('servo', 0.4);
+    lab.section(k);
+    this.buildHud();
+  }
+  /** the airlock: the wheel turns, the door rises, and the run starts (the menu's choice: the last unit, or a new one) */
   private async goOut() {
-    const w = this.wing;
-    if (!w || w.busy || this.moving || this.busy) return;
+    const d = this.doors;
+    if (!d || d.busy || this.moving || this.busy) return;
+    if (this.view !== HOME) await this.go(HOME);
+    this.section('door');
     sfx('confirm');
-    await w.openExit();
+    await d.openExit();
     const last = this.saves[0];
-    if (last) { this.play(last); return; }
-    setTimeout(() => w.closeExit(), 2500);
+    if (last && this.goal === 'continue') { this.play(last); return; }
+    setTimeout(() => d.closeExit(), 2500);
     await this.newGame(true);
   }
-  /** rooms opened since the wing last looked: each one is played in (the camera, the boards, the lights, her line) */
+  /** rooms opened since the hub last looked: each one is played in at the sealed door (the boards, the lights, her line) */
   private revealing = false;
   private async playReveals() {
-    const w = this.wing;
-    if (this.revealing || !w || !this.live) return;
-    const pend = pendingReveal().filter((k) => !w.has(k));
+    const d = this.doors;
+    if (this.revealing || !d || !this.live || this.mode !== 'hub') return;
+    const pend = pendingReveal();
     if (!pend.length) return;
     if (isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
     this.revealing = true;
     try {
-      if (this.view !== 'wing') await this.back();
+      if (this.view !== HOME) await this.go(HOME);
       this.root.classList.add('revealing');
-      this.menu.style.visibility = 'hidden'; this.hud.hidden = true;
+      this.hud.hidden = true;
+      this.research?.section('sealed');
       for (const k of pend) {
-        await w.reveal(k, (line) => calderNow(line));
+        const more = !!FAC.find((f) => !facOpen(f.key));
+        await d.reveal(facDef(k).line, (line) => calderNow(line), more);
         markShown(k);
       }
-      // back to the overview: the new rooms' keys drop in over them
-      w.look(null);
+      // back to the room: the new rooms' keys drop in
+      this.research?.section('room');
       this.revealing = false; this.root.classList.remove('revealing');
-      this.menu.style.visibility = ''; this.hud.hidden = false;
+      this.hud.hidden = false;
       this.buildHud(pend[pend.length - 1]);
-      for (const k of pend.slice(0, -1)) this.wkeyMap.get(k)?.classList.add('fresh');
-    } catch (e) { console.warn('wing reveal', e); }
-    finally { if (this.revealing) { this.revealing = false; this.root.classList.remove('revealing'); this.menu.style.visibility = ''; this.hud.hidden = false; this.buildHud(); } }
+    } catch (e) { console.warn('hub reveal', e); }
+    finally { if (this.revealing) { this.revealing = false; this.root.classList.remove('revealing'); this.hud.hidden = false; this.buildHud(); } }
+  }
+
+  // ================================================================== round 29: the menu and the way in
+  /** the main menu: the reel behind the floating words */
+  private menuItems() {
+    const last = this.saves[0];
+    const items: { key: string; label: string; act: () => void }[] = [];
+    if (last) items.push({ key: 'continue', label: 'Continue', act: () => void this.enterHub('continue') });
+    items.push({ key: 'new', label: 'New Game', act: () => void this.newFromMenu() });
+    if (this.saves.length > 1) items.push({ key: 'load', label: 'Load', act: () => this.loads() });
+    items.push({ key: 'coop', label: 'Co-op', act: () => this.coop() });
+    items.push({ key: 'options', label: 'Options', act: () => this.options() });
+    items.push({ key: 'quit', label: 'Quit', act: () => { if (isDesktop()) desktopQuit(); else this.front.powerDown(() => this.front.show(true)); } });
+    this.front.setItems(items);
+  }
+  async showMenu(quick = false) {
+    this.mode = 'menu';
+    this.root.classList.add('reel');
+    this.stage.paused = true; this.room.paused = true;
+    this.hud.hidden = true;
+    if (!this.reel) {
+      const { Reel } = await import('../../game/opening/reel');
+      if (this.mode !== 'menu') return;
+      this.reel = new Reel();
+    } else this.reel.pause(false);
+    this.menuItems();
+    this.front.show(quick);
+  }
+  /** the way in: the reel pushes forward into black, and the camera comes in through the airlock into the lab */
+  async enterHub(goal: 'continue' | 'new' = 'continue') {
+    if (this.mode === 'hub' || this.moving) return;
+    this.goal = goal;
+    this.moving = true;
+    try {
+      await this.front.leave();
+      await this.reel?.push();
+    } finally { this.moving = false; }
+    // black held over the swap (the reel off, the lab's first frames in), let go as the camera comes through the airlock
+    const veil = document.createElement('div');
+    veil.style.cssText = 'position:fixed;inset:0;background:#000;z-index:60;pointer-events:none;transition:opacity .9s ease';
+    document.body.append(veil);
+    this.reel?.pause(true);
+    try { await this.arrive(goal); } finally {
+      const raf = () => new Promise((r) => requestAnimationFrame(r));
+      await raf(); await raf(); await raf();
+      veil.style.opacity = '0';
+      setTimeout(() => veil.remove(), 1000);
+    }
+  }
+  /** in: the hub up on the control room, the camera coming in from the airlock to the room */
+  async arrive(goal: 'continue' | 'new') {
+    await this.labReady;
+    this.goal = goal;
+    this.mode = 'hub';
+    this.front.hide();
+    this.reel?.pause(true);
+    this.root.classList.remove('reel');
+    this.hud.hidden = false;
+    this.enter(HOME);
+    this.research?.section('room');
+    this.research?.arriveIn();
+    void this.doors?.admit();
+    sfx('hum', 0.5);
+    this.buildHud();
+    void this.playReveals();
+  }
+  /** New Game: the opening (the first time), then in */
+  private async newFromMenu() {
+    const O = await import('../../game/opening');
+    if (O.openingWanted()) {
+      await this.front.leave();
+      this.reel?.pause(true);
+      await this.runOpening();
+      await this.arrive('new');
+      return;
+    }
+    await this.enterHub('new');
+  }
+  /** back out of the hub to the menu */
+  private async toMenu() {
+    if (this.mode === 'menu' || this.moving || this.revealing) return;
+    this.moving = true;
+    try {
+      sfx('back');
+      await this.fx.play('off', 380);
+      closePanel(true);
+      await this.showMenu(true);
+    } finally { this.moving = false; }
   }
   /** the control room and the archive are built (they come after the title is up) */
   private labRes: () => void = () => {};
@@ -343,14 +448,13 @@ class TitleRoom {
   /** round 27: the facility upgrades standing in the rooms (lab/upgrades.ts) and the delivery dock (lab/dock.ts) */
   private hub: HubUpgrades[] = [];
   dock: DeliveryDock | null = null;
-  /** round 28: the delivery dock stands in the wing's dock room; a press on it walks the camera up to it */
+  /** round 29: the delivery dock (once it is open) stands in the lab by the door wall; a press on it turns the camera to it */
   private mountDock() {
-    const w = this.wing;
-    if (this.dock || !w || !w.has('dock')) return;
-    const x = w.anchor('dock').x;
-    this.dock = new DeliveryDock(facetMats(this.stage.low), w.hots, { x: x + 0.75, z: 0.55, ry: -0.45 });
-    w.scene.add(this.dock.group);
-    this.dock.onPress = () => { if (this.view === 'wing' && w.focused !== 'dock') { w.look('dock'); this.buildHud(); } };
+    const lab = this.research;
+    if (this.dock || !lab || !facOpen('dock')) return;
+    this.dock = new DeliveryDock(facetMats(this.stage.low), lab.hots, { x: -2.75, z: -0.2, ry: -Math.PI / 2 }); // along the left wall, in the room's shot
+    lab.scene.add(this.dock.group);
+    this.dock.onPress = () => { if (this.view === HOME) this.section('door'); };
   }
   private buildRoomsNow(mon: MonitorRoom, lab: ResearchLab, arc: CodexArchive) {
     this.monitor = mon; this.research = lab; this.archive = arc;
@@ -403,7 +507,6 @@ class TitleRoom {
       registerMenuRoom({ id, scene: r.scene, camera: r.cam, deco: r.deco, floor: r.floor, surfaces: r.surfaces, guideSpot: r.guideSpot, host: this.stageHost, pick: (x, y) => this.pickFloor(x, y, r.floor.y, r.surfaces) });
     installLabProps();
     reg('monitor', mon); reg('research', lab); reg('archive', arc);
-    if (this.wing) reg('wing', this.wing);
     setActiveMenuRoom(this.view);
     this.buildFeedButtons();
     // the decorator (blueprint mode, collectibles) and the researcher guide; build mode gets a shot of the floor
@@ -420,7 +523,7 @@ class TitleRoom {
     const first = setInterval(() => {
       // (round 22: a browser that has not had the lab introduction gets it on its first New unit instead)
       if (tourSeen() || labIntroWanted()) { clearInterval(first); return; }
-      if (this.live && this.view === 'wing' && !this.revealing && this.tourReady()) { clearInterval(first); void this.startTour(); }
+      if (this.live && this.mode === 'hub' && this.view === HOME && !this.revealing && this.tourReady()) { clearInterval(first); void this.startTour(); }
     }, 1500);
     onBuildMode((id) => { mon.setBuild(id === 'monitor'); lab.setBuild(id === 'research'); arc.setBuild(id === 'archive'); });
   }
@@ -431,12 +534,12 @@ class TitleRoom {
     const box = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3(), boxes = new Map<string, THREE.Box3>();
     return {
       go: async (r) => {
-        if (r === 'wing') { await this.back(); this.wing?.look(null); } else await this.go(r);
+        if (r === 'wing') { await this.go(HOME); this.research?.section('door'); } else await this.go(r);
         // the tube's warm-up (crtfx) runs past the cut: wait for the picture to settle before she speaks
         const fx = this.fx as unknown as { runs?: unknown[] };
         for (let k = 0; k < 40 && (fx.runs?.length ?? 0) > 0; k++) await new Promise((res) => setTimeout(res, 100));
       },
-      aim: (r, pose) => { if (r === 'wing') { this.wing?.look(pose === 'exit' || pose === 'sealed' ? pose : null); return; } if (r === 'research' && this.research) (this.research as unknown as { pose: string }).pose = pose; else if (r === 'monitor') this.monitor?.leanTo(null); else if (r === 'subject' && (pose === 'prisoner' || pose === 'title')) void this.room.shot(pose, pose === 'title' ? 2200 : 900); },
+      aim: (r, pose) => { if (r === 'wing') { this.research?.section('door'); return; } if (r === 'research' && this.research) (this.research as unknown as { pose: string }).pose = pose; else if (r === 'monitor') this.monitor?.leanTo(null); else if (r === 'subject' && (pose === 'prisoner' || pose === 'title')) void this.room.shot(pose, pose === 'title' ? 2200 : 900); },
       spot: (r, key) => {
         // round 22: a monitor's tube (the lab introduction shows an unbuilt archive on its feed)
         if (r === 'monitor' && key.startsWith('feed:') && this.monitor && this.view === 'monitor') {
@@ -445,7 +548,7 @@ class TitleRoom {
           const xs = cs.map((p) => p.x), ys = cs.map((p) => p.y);
           return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, r: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 0.55 };
         }
-        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : r === 'wing' ? this.wing : null;
+        const room = r === 'research' || r === 'wing' ? this.research : r === 'archive' ? this.archive : null;
         const hot = (room as unknown as { hots?: { key: string; objs: THREE.Object3D[] }[] } | null)?.hots?.find((x) => x.key === key);
         if (!hot || this.view !== r) return null;
         // measured once per stop, before the station moves (a door swinging open must not drag the brackets off)
@@ -488,15 +591,15 @@ class TitleRoom {
     // the room's own words step back while she talks (her line sits where they do)
     this.root.classList.add('touring'); document.body.classList.add('touring');
     await runTour(this.tourHost()).finally(() => { this.root.classList.remove('touring'); document.body.classList.remove('touring'); });
-    if (this.view !== 'wing') void this.back();
-    this.wing?.look(null);
+    if (this.view !== HOME) void this.go(HOME);
+    this.research?.section('room');
   }
   /** round 22: THE LAB INTRODUCTION (guide/tour.ts runLabIntro): a new game's first unit wakes in unit room 4 and
    *  Dr. Calder walks the operator round the lab, room by room, before the first link. Resolves with the black lift. */
   private async labIntro(): Promise<() => void> {
     if (tourRunning()) return () => {};
     await this.labReady;
-    if (this.view !== 'wing' && this.view !== 'subject') await this.back();
+    if (this.view !== HOME && this.view !== 'subject') await this.go(HOME);
     const g = currentGuide();
     const met = flag('guide.met', false);
     const pt = new THREE.Vector3();
@@ -507,7 +610,7 @@ class TitleRoom {
       point: (r, hot) => {
         if (!g) return;
         if (!hot || r === 'monitor') { g.pointAt = null; return; }
-        const room = r === 'research' ? this.research : r === 'archive' ? this.archive : r === 'wing' ? this.wing : null;
+        const room = r === 'research' || r === 'wing' ? this.research : r === 'archive' ? this.archive : null;
         const hh = (room as unknown as { hots?: { key: string; objs: THREE.Object3D[] }[] } | null)?.hots?.find((x) => x.key === hot);
         const bx = new THREE.Box3();
         for (const o of hh?.objs ?? []) if (!(o as THREE.InstancedMesh).isInstancedMesh) bx.expandByObject(o);
@@ -630,7 +733,7 @@ class TitleRoom {
     this.btns.set('options', gb);
     this.gear = gb;
     if (mxOk()) this.machine(pt);
-    if (this.live) { this.menu.classList.add('in'); if (this.view === 'wing') this.focusKey(this.btns.has(this.lastKey) ? this.lastKey : 'new'); }
+    if (this.live) { this.menu.classList.add('in'); if (this.mode === 'menu') this.menuItems(); }
   }
   private beacon: MxDecor | null = null;
   private mxf: MxFrame | null = null;
@@ -748,18 +851,18 @@ class TitleRoom {
     const nx = (x / window.innerWidth) * 2 - 1, ny = (y / window.innerHeight) * 2 - 1;
     const r = this.roomOf(this.view);
     if (this.view === 'monitor') this.monitor?.pointer(nx, ny);
-    else if (this.view !== 'wing') (r as Acting | null)?.pointer(nx, ny);
+    else (r as Acting | null)?.pointer(nx, ny);
   }
-  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : v === 'wing' ? this.wing : null; }
+  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : null; }
 
   // ================================================================== frame hook
   private tick(dt: number) {
     this.subject.tick(dt);
     for (const u of this.hub) u.update(dt);
-    if (this.dock) { this.dock.update(dt, performance.now() / 1000); if (this.view === 'wing' && this.wing?.focused === 'dock' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
-    else if (this.wing?.has('dock')) this.mountDock();
+    this.doors?.update(dt);
+    if (this.dock) { this.dock.update(dt, performance.now() / 1000); if (this.view === HOME && this.research?.sectionNow === 'door' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
+    else if (facOpen('dock')) this.mountDock();
     this.placeFeedButtons();
-    this.placeWingKeys();
     if (this.hotT > 0) { this.hotT -= dt; if (this.hotT <= 0 && !this.stage.hovered && !(document.activeElement as HTMLElement)?.classList?.contains('mr-feed')) this.hotcap.classList.remove('on'); }
     this.tcT -= dt;
     if (this.tcT <= 0 && this.hudCam) {
@@ -772,9 +875,22 @@ class TitleRoom {
   }
 
   // ================================================================== moving between rooms
-  /** into a room: walk in from the wing, dive into its tube from the monitors, or switch channel from another room */
+  /** a whip of the camera: the picture slides off one way smeared, the next room slides in from the other */
+  private async whip(d: 1 | -1, swap: () => void) {
+    this.root.style.setProperty('--whip', String(d));
+    this.root.classList.add('whip-out');
+    gameSound('whoosh', 0.35);
+    await new Promise((r) => setTimeout(r, 300));
+    this.root.classList.remove('whip-out');
+    this.root.classList.add('whip-in');
+    swap();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    this.root.classList.remove('whip-in');
+    await new Promise((r) => setTimeout(r, 340));
+  }
+  /** into a room: the camera whips across to it (or dives into its tube from the monitors) */
   async go(k: FeedKey | 'monitor') {
-    if (this.moving || this.view === k || !this.wing) return;
+    if (this.moving || this.view === k) return;
     // round 22: the control room and the archive are built after the title is up; a dive waits for them
     if (k !== 'subject' && !this.research) { this.moving = true; try { await this.labReady; } finally { this.moving = false; } if (this.view === k) return; }
     // round 28: a sealed room has no way in (src/game/labUnlocks.ts)
@@ -788,32 +904,14 @@ class TitleRoom {
         sfx('confirm');
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.root.classList.add('diving');
-        const tube = mon.tube(k);
-        const t0 = performance.now();
-        const snow = () => { const e = (performance.now() - t0) / 720; tube.snow = Math.max(0, Math.min(1, (e - 0.55) / 0.45)); if (e < 1.2 && this.moving) requestAnimationFrame(snow); };
-        requestAnimationFrame(snow);
         await mon.dive(k);
-        sfx('shutter', 0.6);
-        await this.fx.play('snow', 240);
-        tube.snow = 0;
-      } else if (this.view === 'wing') {
-        // walking in: the camera goes down the corridor to the room, then the cut
-        sfx('confirm');
-        (document.activeElement as HTMLElement | null)?.blur?.();
-        this.root.classList.add('diving');
-        this.wing.look(FAC_OF_VIEW[k]);
-        await new Promise((r) => setTimeout(r, 620));
-        sfx('shutter', 0.5);
-        await this.fx.play('snow', 260);
+        await this.whip(1, () => this.enter(k));
       } else {
-        sfx('relay', 0.8);
-        const i = chans().indexOf(k);
-        await this.fx.play('snow', 420, `CH ${i + 1}`);
+        sfx('relay', 0.6);
+        const C = chans(), d = C.indexOf(k as FeedKey) >= C.indexOf(this.view as FeedKey) ? 1 : -1;
+        await this.whip(d as 1 | -1, () => this.enter(k));
       }
-      this.enter(k);
       if (k === 'monitor' && mon) void mon.back('research', 800);
-      sfx('hum', 0.5);
-      await this.fx.play('on', 520);
     } finally {
       this.moving = false;
       this.root.classList.remove('diving');
@@ -828,6 +926,7 @@ class TitleRoom {
     if (k === 'subject') {
       this.subject.setMode('full');
       this.stage.paused = true;
+      this.room.paused = false;
       this.room.setFraming(0, this.portrait() ? 0.18 : 0.02);
       this.room.shot('title', 0);
       // after a breath on the room, the camera goes in to his face
@@ -835,32 +934,24 @@ class TitleRoom {
     } else {
       this.subject.setMode('feed');
       this.stage.paused = false;
+      this.room.paused = false;
       this.stage.show(k);
     }
     if (k === 'monitor') this.buildFeedButtons();
-    if (k === 'wing') { this.wing?.closeExit(); this.menu.classList.add('in'); }
+    if (k === HOME) this.doors?.closeExit();
     setActiveMenuRoom(k);
     this.buildHud();
   }
-  /** back to the wing: the picture collapses, the camera stands in the room's doorway and steps back into the corridor */
+  /** back toward the hub's home: from a room to the control room, from the door wall to the room, from there to the menu */
   async back() {
-    if (this.moving || this.view === 'wing' || !this.wing) return;
-    this.moving = true;
-    const from = this.view as FeedKey | 'monitor';
-    try {
-      sfx('back');
-      await this.fx.play('off', 380);
-      this.enter('wing');
-      this.wing.snap(FAC_OF_VIEW[from]);
-      setTimeout(() => { if (this.view === 'wing' && !this.revealing) this.wing?.look(null); }, 380);
-      await this.fx.play('on', 320);
-      this.focusKey('fac:' + FAC_OF_VIEW[from]);
-    } finally { this.moving = false; }
+    if (this.moving) return;
+    if (this.view !== HOME) { await this.go(HOME); return; }
+    if (this.research?.sectionNow === 'door') { this.section('room'); return; }
+    await this.toMenu();
   }
-  /** Q / E: the next room (in the wing: walk along the corridor) */
+  /** Q / E: the next room */
   private channel(d: -1 | 1) {
-    if (this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || treeOpen()) return;
-    if (this.view === 'wing') { this.wing?.step(d); return; }
+    if (this.mode !== 'hub' || this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || treeOpen()) return;
     // in the archive Q / E run along the drawers, or along the files in the projection
     const A = this.archive;
     if (this.view === 'archive' && A && A.state !== 'room') { if (A.state === 'holo') A.nextFile(d); else A.nextDrawer(d); return; }
@@ -868,93 +959,43 @@ class TitleRoom {
     if (C.length > 1) void this.go(C[(i + d + C.length) % C.length]);
   }
   private onBack() {
+    if (this.mode !== 'hub') return;
     if (this.over.classList.contains('on')) { this.closeOver(); return; }
-    if (this.view === 'wing') { if (this.wing?.focused && !this.wing.busy) { this.wing.look(null); this.buildHud(); } return; }
     if (this.view === 'archive' && this.archive?.back()) return;
     if (this.view === 'subject' && this.subject.face) { this.subject.faceZoom(false); this.buildHud(); return; }
     if (this.research?.bench) return;
+    if (this.view === HOME && this.research && this.research.sectionNow !== 'room' && this.research.sectionNow !== 'door') { this.research.unfocus(); this.buildHud(); return; }
     void this.back();
   }
   private onKey = (e: KeyboardEvent) => {
-    if (!this.live || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || treeOpen() || this.research?.bench || this.research?.talent.active) return;
+    if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || treeOpen() || this.research?.bench || this.research?.talent.active) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
     const C = chans();
     if (e.key >= '1' && e.key <= String(C.length)) { e.preventDefault(); void this.go(C[Number(e.key) - 1]); }
-    else if (e.key === '0' && this.view !== 'wing') { e.preventDefault(); void this.back(); }
+    else if (e.key === '0' && this.view !== HOME) { e.preventDefault(); void this.go(HOME); }
   };
 
   // ================================================================== the room HUD
-  /** round 28: the wing's keys float over their rooms (and the exit); each follows its room as the camera walks */
-  private placeWingKeys() {
-    const w = this.wing;
-    if (!w || this.view !== 'wing' || !this.wkeys.isConnected) return;
-    // (a close look at one room hides the corridor's keys; they come back with the overview)
-    this.wkeys.style.visibility = w.focused ? 'hidden' : '';
-    if (w.focused) return;
-    const r = this.root.getBoundingClientRect();
-    // (a key that would float over the console stands down until the corridor walks it clear)
-    const m = this.menu.getBoundingClientRect();
-    for (const [k, el] of this.wkeyMap) {
-      const p = this.stage.project(w.anchor(k as FacKey | 'exit'));
-      if (!p) { el.style.visibility = 'hidden'; continue; }
-      const x = Math.round(p.x - r.left - el.offsetWidth / 2), y = Math.round(p.y - r.top - el.offsetHeight / 2);
-      const over = m.width > 0 && p.x > m.left - 30 && p.x < m.right + 30 && p.y > m.top - 60 && p.y < m.bottom;
-      const off = over || x < -el.offsetWidth || x > r.width;
-      el.style.visibility = off ? 'hidden' : '';
-      const tr = `translate(${x}px, ${y}px)`;
-      el.style.setProperty('--wk-at', tr);
-      if (!el.classList.contains('fresh')) el.style.transform = tr;
-    }
-  }
+  /** round 29: the hub's floating keys: the room's own actions over it, the ways to the other sections under it */
   private buildHud(fresh?: FacKey) {
     const hud = this.hud;
     hud.innerHTML = '';
     this.hudCam = null;
-    this.wkeys.innerHTML = '';
-    this.wkeyMap.clear();
     this.feedNav.hidden = this.view !== 'monitor';
+    if (this.mode !== 'hub') return;
     const k = this.view;
     const pt = this.portrait();
     const KW = pt ? 40 : 50;
     const acts = h('div', 'mr-acts ikk-row');
     const bar = h('div', 'mr-bar ikk-row');
-    const key = (kind: IconKind, label: string, cls: string, fn: () => void, o: { hint?: string; tone?: 'olive' | 'yellow' | 'dark'; at?: 'top' | 'bottom' } = {}) => {
+    const key = (kind: IconKind, label: string, cls: string, fn: () => void, o: { hint?: string; tone?: 'olive' | 'yellow' | 'dark'; id?: string } = {}) => {
       const b = iconKey(kind, label, () => { if (!this.moving && !this.revealing) fn(); }, { model: KW, cls: 'mr-ik ' + cls + (o.tone === 'yellow' ? ' warm' : ''), hint: o.hint });
       b.style.setProperty('--ik-i', String(acts.childElementCount + bar.childElementCount));
+      if (o.id) { b.dataset.k = o.id; this.btns.set(o.id, b as unknown as HTMLButtonElement); if (o.id === 'fac:' + fresh) b.classList.add('fresh'); }
       return b;
     };
-    const home = () => key('map', 'Wing', 'home', () => void this.back(), { hint: 'Esc', tone: 'yellow', at: 'bottom' });
-    if (k === 'wing') {
-      const w = this.wing;
-      if (!w) return;
-      const f = w.focused;
-      if (f && f !== 'exit' && f !== 'sealed') {
-        // a room of the wing seen close: its upgrades are researched on the lattice's facility deck
-        if (!VIA_LAB[f] && f !== 'dock') acts.append(key('lattice', 'Research', 'act', () => { sfx('click', 0.8); void this.openLattice(); }));
-        bar.append(key('map', 'Wing', 'home', () => { w.look(null); this.buildHud(); }, { hint: 'Esc', tone: 'yellow' }));
-        hud.append(acts, bar);
-        return;
-      }
-      // the rooms' floating keys, and the way out
-      const mk = (id: string, kind: IconKind, name: string, fn: () => void) => {
-        const b = key(kind, name, 'wk', fn);
-        b.dataset.k = id;
-        // (the key keeps its own drop-in; the holder carries the place over its room)
-        const holder = h('div', 'wk-at');
-        if (id === 'fac:' + fresh) holder.classList.add('fresh');
-        holder.append(b);
-        this.wkeys.append(holder);
-        this.wkeyMap.set(id.replace(/^fac:/, ''), holder);
-        this.btns.set(id, b as unknown as HTMLButtonElement);
-      };
-      for (const r of w.rooms()) { const d = facDef(r); mk('fac:' + r, d.icon, d.name, () => void this.enterFac(r)); }
-      mk('exit', 'door', 'Go out', () => void this.goOut());
-      hud.append(this.wkeys);
-      this.placeWingKeys();
-      return;
-    }
     if (k !== 'monitor') {
       const f = FEEDS.find((q) => q.key === k)!;
       // the camera's own overlay: its number, the record lamp, the clock (the room's name is on the hover of its key)
@@ -964,26 +1005,35 @@ class TitleRoom {
       this.hudCam = cam;
       this.tcT = 0;
     }
-    // round 22: the room's words are floating icons, each with its short name under it
+    const lab = this.research;
+    const atDoor = k === HOME && (lab?.sectionNow === 'door' || lab?.sectionNow === 'sealed');
+    // the room's own words (none at the door wall: the doors themselves are pressed)
     const roomActs: { key: string; label: string; run: () => void }[] = k === 'subject'
-      ? [
-        { key: 'new', label: 'New unit', run: () => this.newGame(true) },
-        { key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } },
-      ]
-      : k === 'monitor' ? [] : ((this.roomOf(k) as Acting | null)?.actions ?? []);
+      ? [{ key: 'face', label: this.subject.face ? 'Whole room' : 'The face', run: () => { this.subject.faceZoom(!this.subject.face); sfx('servo', 0.5); this.buildHud(); } }]
+      : k === 'monitor' || atDoor ? [] : ((this.roomOf(k) as Acting | null)?.actions ?? []);
     for (const a of roomActs) {
       const kind = a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear';
-      acts.append(key(kind, a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, 'act', () => { sfx('click', 0.8); a.run(); }, { tone: a.key === 'new' ? 'yellow' : 'olive' }));
+      acts.append(key(kind, a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, 'act', () => { sfx('click', 0.8); a.run(); }, { tone: 'olive' }));
     }
-    const C = chans(), i = C.indexOf(k as FeedKey);
-    const ic = (v: FeedKey | 'monitor') => facDef(FAC_OF_VIEW[v]).icon, nm = (v: FeedKey | 'monitor') => facDef(FAC_OF_VIEW[v]).name;
-    const arrow = (b: HTMLElement, d: 'l' | 'r') => { b.append(h('span', 'ikk-arr ' + d)); return b; };
-    const prev = C[(i + C.length - 1) % C.length], next = C[(i + 1) % C.length];
-    if (C.length > 2) bar.append(arrow(key(ic(prev), nm(prev), 'prev', () => void this.go(prev), { hint: 'Q', tone: 'dark', at: 'bottom' }), 'l'));
-    bar.append(home());
-    if (C.length > 1) bar.append(arrow(key(ic(next), nm(next), 'next', () => void this.go(next), { hint: 'E', tone: 'dark', at: 'bottom' }), 'r'));
+    // the ways round the hub: the lab and its door wall, the other open rooms, the facility rooms opened since
+    const nav = (v: FeedKey | 'monitor') => key(facDef(FAC_OF_VIEW[v]).icon, facDef(FAC_OF_VIEW[v]).name, 'nav', () => void this.go(v), { tone: 'dark', id: 'fac:' + FAC_OF_VIEW[v] });
+    if (k === HOME) {
+      if (atDoor) {
+        bar.append(key('door', 'Go out', 'nav', () => void this.goOut(), { tone: 'yellow', id: 'exit' }));
+        bar.append(key('lattice', 'Lab', 'nav', () => this.section('room'), { tone: 'dark', hint: 'Esc', id: 'sec:room' }));
+      } else {
+        bar.append(key('door', 'Airlock', 'nav', () => this.section('door'), { tone: 'dark', id: 'sec:door' }));
+        if (lab?.sectionNow === 'dock') bar.append(key('lattice', 'Lab', 'nav', () => this.section('room'), { tone: 'dark', hint: 'Esc', id: 'sec:room' }));
+      }
+    } else bar.append(key('lattice', 'Lab', 'nav', () => void this.go(HOME), { tone: 'dark', hint: 'Esc', id: 'fac:lab' }));
+    for (const v of chans()) if (v !== k && v !== HOME) bar.append(nav(v));
+    for (const r of openRooms()) {
+      if ((Object.values(FAC_OF_VIEW) as FacKey[]).includes(r)) continue;
+      const d = facDef(r);
+      bar.append(key(d.icon, d.name, 'nav', () => void this.enterFac(r), { tone: 'dark', id: 'fac:' + r }));
+    }
     hud.append(acts, bar);
-    requestAnimationFrame(() => (acts.querySelector('button') as HTMLElement | null ?? bar.querySelector('.home') as HTMLElement | null)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => (acts.querySelector('button') as HTMLElement | null ?? bar.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }));
   }
   /** the lattice from a room of the wing: through the lab, up to the rig */
   private async openLattice() {
@@ -1038,6 +1088,17 @@ class TitleRoom {
     a?.onChange((i) => { if (cl.index !== i) cl.select(i, true); });
     const side = document.createElement('div'); side.className = 'tt4-gears';
     side.append(cl.el);
+    // round 29: the opening film, again: the cassette under the gears
+    const tape = pixSprite('tape', 30);
+    if (tape) {
+      const ob = h('button', 'tt-op', '<span>Opening</span>') as HTMLButtonElement;
+      ob.type = 'button';
+      ob.prepend(tape.cv);
+      for (const ev of ['focus', 'pointerenter']) ob.addEventListener(ev, () => tape.hot(true));
+      for (const ev of ['blur', 'pointerleave']) ob.addEventListener(ev, () => tape.hot(false));
+      ob.addEventListener('click', () => { sfx('key', 0.7); import('../../game/opening').then((m) => m.replayOpening()).catch((e) => console.warn('opening', e)); });
+      side.append(ob);
+    }
     this.openOver(panel, 'Settings', '', (d) => cl.turn(d), side);
     this.cluster = cl;
     requestAnimationFrame(() => cl.layout(this.portrait() ? 'h' : 'v'));
@@ -1078,7 +1139,6 @@ class TitleRoom {
       this.root.classList.remove('playing');
       this.stage.paused = keep[0]; this.room.paused = keep[1];
     }
-    if (facOpen('lab')) await this.go('research');
   }
   private async newGame(directives: boolean, part?: string) {
     // round 29: the first New Game on this browser opens with the film (src/game/opening)

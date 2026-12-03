@@ -1,0 +1,74 @@
+/* THE FRONT (src/ui/menus/front/front.ts): the main menu's floating choices over the menu reel, and the grain.
+   Alagard sits on a 16px grid, so every size here is a multiple of 16 (crisp strokes). No boxes, no frames, no logo:
+   letters with depth, light and a fringe. */
+.fr { position: absolute; inset: 0; z-index: 6; pointer-events: none; font-family: var(--font-title); color: #e9e3d2; opacity: 0; transition: opacity 1.2s ease; }
+.fr.on { opacity: 1; }
+.fr.gone { opacity: 0; transition: opacity .7s ease; }
+.fr.gone .fr-item { pointer-events: none; }
+/* ---- the four choices: big floating words at their own depths, raised, leaning out and lit under the pointer */
+.fr-menu { position: absolute; left: clamp(40px, 9vw, 170px); bottom: calc(14vh + clamp(18px, 4vh, 48px)); display: flex; flex-direction: column; gap: clamp(6px, 1.6vh, 18px); pointer-events: auto; perspective: 900px; }
+.fr-item { position: relative; display: block; padding: 2px 40px 8px 0; margin: 0; border: 0; background: none; cursor: pointer; text-align: left; outline: none;
+  font: inherit; font-size: 48px; line-height: 1.05; letter-spacing: .05em; color: #d6cfbc; opacity: 0; transform: translateX(-36px); -webkit-tap-highlight-color: transparent;
+  transition: opacity 1.2s ease calc(var(--n) * 170ms), transform 1.8s cubic-bezier(.2, .8, .2, 1) calc(var(--n) * 170ms), color .35s ease; }
+.fr.menu .fr-item { opacity: .9; transform: none; transition-delay: calc(.9s + var(--n) * 170ms), calc(.9s + var(--n) * 170ms), 0s; }
+.fr.menu.quick .fr-item { transition-delay: calc(var(--n) * 120ms), calc(var(--n) * 120ms), 0s; }
+/* round 26 part B: no logo on the menu screen: the crest and the title reveal at boot, then go before the choices */
+/* the depth each word floats at: nearer words drift further against the hall */
+.fr-p { display: inline-block; transform: translate3d(calc(var(--px, 0) * (-10px - var(--n) * 4px)), calc(var(--py, 0) * (-6px - var(--n) * 2px)), 0) rotateY(calc(var(--px, 0) * 4deg)) rotateX(calc(var(--py, 0) * -3deg)); transform-style: preserve-3d; }
+.fr-t { position: relative; display: inline-block; transform-origin: 0 60%; transition: transform .8s cubic-bezier(.2, .8, .2, 1), text-shadow .5s ease, color .4s, filter .5s;
+  /* the relief: a stepped extrusion down and right, a soft cast shadow on the scene behind */
+  text-shadow: 1px 1px 0 #3a3326, 2px 2px 0 #2a251c, 3px 3px 0 #1d1a13, 4px 4px 0 #13110c, 5px 5px 0 #0c0a07, 0 0 2px #000, 8px 16px 18px rgba(0, 0, 0, .75); }
+/* the lit word: a pool of warm light behind it (no box: a soft glow), a line of light drawn under it */
+.fr-t::before { content: ''; position: absolute; left: -24px; right: -40px; top: -10px; bottom: -14px; z-index: -1; opacity: 0; transform: scaleX(.6); transform-origin: left center;
+  background: radial-gradient(ellipse 62% 60% at 32% 55%, rgba(255, 186, 104, .5), rgba(255, 170, 90, .16) 55%, transparent 76%); filter: blur(5px); transition: opacity .6s ease, transform .9s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.fr-t::after { content: ''; position: absolute; left: 4px; right: -16px; bottom: -8px; height: 3px; transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, rgba(255, 214, 150, 1), rgba(255, 214, 150, 0)); box-shadow: 0 0 12px rgba(255, 200, 120, .7); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+.fr-item:hover, .fr-item:focus-visible, .fr-item:focus { color: #fff6e2; opacity: 1 !important; }
+.fr-item:hover .fr-t, .fr-item:focus .fr-t { transform: translate3d(22px, -7px, 40px) scale(1.1);
+  text-shadow: 1px 1px 0 #4a3a22, 2px 2px 0 #3a2d1a, 3px 3px 0 #2c2213, 4px 4px 0 #20180d, 5px 5px 0 #161009, 6px 6px 0 #0e0a05, 7px 7px 0 #080603, 0 0 22px rgba(255, 190, 110, .6), 12px 24px 22px rgba(0, 0, 0, .8); }
+.fr-item:hover .fr-t::before, .fr-item:focus .fr-t::before { opacity: 1; transform: none; }
+.fr-item:hover .fr-t::after, .fr-item:focus .fr-t::after { transform: scaleX(1); }
+.fr.menu .fr-item:not(:focus):not(:hover) { color: #bdb5a2; }
+.fr-item.hit .fr-t { animation: fr-hit .5s ease-out; }
+@keyframes fr-hit { 0% { filter: brightness(2.2); } 100% { filter: none; } }
+.fr.picked .fr-item:not(.hit) { opacity: 0 !important; transform: translateX(-18px); transition-delay: 0s; transition-duration: .6s; }
+.fr.picked .fr-item.hit { opacity: 0 !important; transition: opacity .8s ease .35s; }
+/* the logo floats at the back */
+
+/* ---- the film: grain, vignette, a thin letterbox */
+.fr-film { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: overlay; opacity: .055; pointer-events: none; }
+.fr::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 75% at 55% 50%, transparent 55%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, rgba(0, 0, 0, .42), transparent 46%); }
+
+
+/* ---- the grain */
+.fr-film { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: overlay; opacity: .05; pointer-events: none; }
+
+/* ---- QUIT on the web: the screen goes dark */
+.fr-off { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.8s ease; z-index: 3; }
+.fr.dark .fr-off { opacity: 1; pointer-events: auto; cursor: pointer; }
+
+@media (max-width: 760px), (max-height: 560px) {
+  .fr-menu { bottom: calc(12vh + 16px); left: clamp(24px, 7vw, 80px); }
+  .fr-item { font-size: 32px; padding-right: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .fr-item { transition-duration: .3s !important; transition-delay: 0s !important; animation: none !important; } }
+.fr:not(.menu) .fr-item, .fr.picked .fr-item { pointer-events: none; }
+
+/* ---- round 29: the title while the menu is up: the reel shows through (src/game/opening/reel.ts); the rooms, their
+   words and the old console stand down */
+.nx-title.mr .tt3-menu, .nx-title.mr .tt3-cap { display: none !important; }
+.nx-title.mr.reel { background: transparent !important; }
+.nx-title.mr.reel :is(.mr-stage, .mr-subj, .mr-hud, .mr-hotcap, .mr-feeds, .crt-fx, .nx-over:not(.on)) { visibility: hidden !important; }
+.nx-title.mr:not(.reel) .fr { display: none; }
+/* the way between sections: a whip of the camera (the picture slides and smears) */
+.nx-title.mr .mr-stage, .nx-title.mr .mr-subj { transition: transform .32s cubic-bezier(.6, 0, .9, .4), filter .32s ease; }
+.nx-title.mr.whip-out .mr-stage, .nx-title.mr.whip-out .mr-subj { transform: translateX(calc(var(--whip, 1) * -18%)) scale(1.04); filter: blur(10px) brightness(1.1); }
+.nx-title.mr.whip-in .mr-stage, .nx-title.mr.whip-in .mr-subj { transform: translateX(calc(var(--whip, 1) * 18%)) scale(1.04); filter: blur(10px) brightness(1.1); transition: none; }
+/* the opening's cassette in Settings (title.ts options): the tape and its name, floating */
+.tt-op { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 18px; padding: 0; border: 0; background: none; cursor: pointer; color: #d6cfbc;
+  font-family: var(--font-title); font-size: 16px; letter-spacing: .08em; text-shadow: 1px 1px 0 #2a251d, 2px 2px 0 #14110c, 0 3px 8px rgba(0, 0, 0, .8); outline: none; }
+.tt-op canvas { image-rendering: pixelated; width: 60px; height: auto; filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, .6)); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.tt-op:hover canvas, .tt-op:focus canvas { transform: translateY(-4px) scale(1.08); }
+.tt-op:hover, .tt-op:focus { color: #fff6e2; }
+/* the corner keys (the codex, the lattice, the tour) are the hub's, not the menu's */
+body:has(.nx-title.mr.reel) .dk-keys-top { visibility: hidden !important; }

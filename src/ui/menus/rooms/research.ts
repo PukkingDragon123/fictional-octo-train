@@ -57,6 +57,8 @@ const isUnder = (o: THREE.Object3D, g: THREE.Object3D) => { for (let x: THREE.Ob
 import type { Sample } from '../../../game/codex';
 
 const W = 3.6, BACK = -3.0, FRONT = 3.3, H = 3.05;
+/** round 29: the front wall's openings (x, width, height): the airlock out and the sealed bulkhead (title.ts mounts lab/doors.ts on them) */
+const DOOR_GAPS: [number, number, number][] = [[-2.45, 1.5, 2.15], [3.0, 0.9, 2.05]];
 /** what the staff wrote about tapping on HOLDING 2's glass */
 const BEAR_NOTES = [
   { head: 'Holding 2 · gummy bear (Ledge)', lines: ['It heard that. It always hears that.', 'Fur still rooted in candy flesh. Old limbs, new hunger.'], stamp: 'DO NOT TAP', tone: 'red' as const },
@@ -97,6 +99,14 @@ const POSES: Record<string, Pose> = {
   fab: P([0.85, 1.95, 0.4], [0.85, 0.6, 3.2], 62),
   // round 21: the clone vat against the right wall
   clone: P([0.25, 1.62, -0.05], [W - 0.72, 1.3, 0.48], 56),
+  // round 29: turned round to the front wall: the airlock out and the sealed bulkhead (lab/doors.ts)
+  door: P([0.27, 1.8, -0.7], [0.27, 1.2, FRONT], 64),
+  sealed: P([2.75, 1.6, 0.75], [3.0, 1.15, FRONT], 58),
+  // round 29: the way in, from the hub's menu: from the airlock, looking into the room
+  arrive: P([-2.45, 1.7, FRONT + 1.5], [-2.3, 1.45, 0.0], 64),
+  // the delivery dock's lift along the left wall (title.ts mounts it once the dock is open)
+  dock: P([-0.75, 1.75, 1.6], [-2.75, 0.45, -0.3], 58),
+  inward: P([-2.25, 1.7, 2.3], [-0.6, 1.35, -1.6], 64),
 };
 
 interface Readout { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; draw: (c: CanvasRenderingContext2D, t: number) => void; every: number; acc: number }
@@ -335,7 +345,11 @@ export class ResearchLab implements StageRoom {
     slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0x9aa49c, 0.004, 0.6);
     slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x5a5c58);
     const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 0, 1.3, z0, z1, TILE); slab(b, 'concrete', x0, x1, 1.3, H, z0, z1, CONC); };
-    wall(-W, W, BACK - 0.2, BACK); wall(-W - 0.2, -W, BACK, FRONT); wall(-W, W, FRONT, FRONT + 0.2);
+    wall(-W, W, BACK - 0.2, BACK); wall(-W - 0.2, -W, BACK, FRONT);
+    // the front wall stands open where the airlock and the sealed bulkhead are (lab/doors.ts: what is behind them is built there)
+    let fx = -W;
+    for (const [ox, ow, oh] of DOOR_GAPS) { wall(fx, ox - ow / 2, FRONT, FRONT + 0.2); slab(b, 'concrete', ox - ow / 2, ox + ow / 2, oh, H, FRONT, FRONT + 0.2, CONC); fx = ox + ow / 2; }
+    wall(fx, W, FRONT, FRONT + 0.2);
     // the right wall runs round the observation window
     const oz0 = OBS.z - OBS.w / 2, oz1 = OBS.z + OBS.w / 2, oy0 = OBS.y - OBS.h / 2, oy1 = OBS.y + OBS.h / 2;
     wall(W, W + 0.2, BACK, oz0); wall(W, W + 0.2, oz1, FRONT);
@@ -349,10 +363,7 @@ export class ResearchLab implements StageRoom {
     b.add('rust', extrude([[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]], 0.015, 0.004, [[[-0.16, -0.16], [0.16, -0.16], [0.16, 0.16], [-0.16, 0.16]]]), 0xb0a090, at(TABLE.x + 0.9, 0.004, TABLE.z + 0.7, Math.PI / 2));
     for (let i = 0; i < 5; i++) b.add('rust', cbox(0.32, 0.01, 0.018, 0.003), 0x8a7a6a, at(TABLE.x + 0.9, 0.004, TABLE.z + 0.56 + i * 0.07));
     for (const [x0, z0, x1, z1] of [[TABLE.x - 0.9, TABLE.z - 1.35, TABLE.x + 0.9, TABLE.z - 1.29], [TABLE.x - 0.9, TABLE.z + 1.29, TABLE.x + 0.9, TABLE.z + 1.35], [TABLE.x - 0.9, TABLE.z - 1.35, TABLE.x - 0.84, TABLE.z + 1.35], [TABLE.x + 0.84, TABLE.z - 1.35, TABLE.x + 0.9, TABLE.z + 1.35]] as [number, number, number, number][]) b.add('hazard', cbox(x1 - x0, 0.004, z1 - z0, 0.001), 0xffffff, at((x0 + x1) / 2, 0.002, (z0 + z1) / 2), { rep: 0.25 });
-    // a door (front left) with a wired window, its push plate
-    b.add('paint', cbox(1.0, 2.15, 0.06, 0.01), 0x4a6a62, at(-1.9, 1.075, FRONT - 0.03));
-    b.add('metal', cbox(0.3, 0.4, 0.02, 0.005), 0x22282a, at(-1.9, 1.6, FRONT - 0.065));
-    b.add('chrome', cbox(0.08, 0.3, 0.02, 0.004), 0xffffff, at(-1.55, 1.05, FRONT - 0.07));
+    // (round 29: the front wall's ways out are the airlock and the sealed bulkhead, lab/doors.ts)
     // the ceiling services: two pipes (one lagged), a cable tray, conduit drops, a duct
     b.add('paint', prism(0.07, FRONT - BACK, 8), 0x4a6a8a, at(-W + 0.32, H - 0.24, (FRONT + BACK) / 2, Math.PI / 2), { rep: 0.4 });
     b.add('sponge', prism(0.09, 2.2, 8), 0xd8d0b8, at(-W + 0.32, H - 0.24, -0.4, Math.PI / 2));
@@ -369,7 +380,6 @@ export class ResearchLab implements StageRoom {
     const lw = grime(4.5, 1.0, 37, 0.4); lw.rotation.y = Math.PI / 2; lw.position.set(-W + 0.012, 0.6, 0.0); g.add(lw);
     // labels
     const sign = (lines: string[], w: number, h: number, x: number, y: number, z: number, ry = 0, bg = 0xc8c0a0, ink?: number) => { const s = plate(this.mats, lines, w, h, { bg, ink }); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
-    sign(['CONTROL ROOM C-1', 'M.I. OF LIMINALITY'], 0.86, 0.2, -1.9, 2.4, FRONT - 0.01, Math.PI);
     sign(['BIOHAZARD', 'LEVEL 2'], 0.4, 0.15, -2.05, 1.78, BACK + 0.012, 0, 0xd8a030, 0x1a1208);
     sign(['NO FOOD', 'IN THE STORE'], 0.3, 0.11, FRIDGE.x + 0.28, 1.8, FRIDGE.z + 0.36, 0, 0xe8e2d0);
     sign(['WASH HANDS'], 0.32, 0.08, W - 0.012, 1.55, 2.7, -Math.PI / 2, 0x7ab8a0, 0x0a1a12);
@@ -1016,6 +1026,15 @@ export class ResearchLab implements StageRoom {
   /** fly to a pose, then run cb */
   private focus(k: string, cb?: () => void) { this.pose = k; if (cb) setTimeout(cb, 520); }
   /** back to the room view (a panel closed) */
+  /** round 29: the hub's sections (title.ts): the room, the door wall; the camera moves between them */
+  section(k: 'room' | 'door' | 'sealed' | 'dock') { if (this.bench || this.fab.active) return; this.pose = k; }
+  get sectionNow() { return this.pose; }
+  /** round 29: the way in: the camera starts at a pose and moves from it to the room's */
+  enterFrom(k: string) { const g = POSES[k]; if (!g) return; this.camP.copy(g.pos); this.camL.copy(g.look); this.camF = g.fov; }
+  /** round 29: the way in: from inside the airlock chamber, straight through its door, then round to the room */
+  arriveIn(ms = 1600) { this.enterFrom('arrive'); this.pose = 'inward'; setTimeout(() => { if (this.pose === 'inward') this.pose = 'room'; }, ms); }
+  /** round 29: the door wall's props (lab/doors.ts, built facing +z) stand on the front wall, facing in */
+  mountDoors(g: THREE.Object3D, hots: Hot[]) { g.rotation.y = Math.PI; g.position.set(0, 0, FRONT - 0.01); this.scene.add(g); this.hots.push(...hots); }
   unfocus() { if (this.fab.active) return; if (!this.bench) this.pose = 'room'; this.pokes.hideNote(); }
   /** the stage switched away: come back to the room view next time */
   leave() { if (this.lattice.active) this.lattice.close(); this.talent.close(true); this.fab.close(); this.unfocus(); }
