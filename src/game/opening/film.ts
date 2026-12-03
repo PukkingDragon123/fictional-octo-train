@@ -161,7 +161,7 @@ export class Opening {
       this.layer('store', ENV.store);
       s.setBars(0);
       tape.tape = 1; tape.osd = true;
-      this.pr.renderer.domElement.style.filter = 'saturate(.8) contrast(1.06) sepia(.1) brightness(1.06)';
+      this.pr.renderer.domElement.style.filter = 'saturate(.82) contrast(1.04) sepia(.1) brightness(1.14)';
       if (t < 0) { fadeK = 1; tape.glitch = 0.4; }
       else if (t < 0.5) { fadeK = 1 - t / 0.5; tape.roll = (0.5 - t) * 1.6; tape.glitch = 0.5 * (1 - t / 0.5); }
       this.storeShot(t, dt, tape);
@@ -190,7 +190,7 @@ export class Opening {
     show(k, env as never);
     // a little more light than the game's own grade: the film must read
     const pr = this.pr;
-    pr.zoneFxTarget = { ...pr.zoneFxTarget, exposure: pr.zoneFxTarget.exposure * (k === 'store' && !env ? 1.22 : 1.18), dirt: 0.2 };
+    pr.zoneFxTarget = { ...pr.zoneFxTarget, exposure: pr.zoneFxTarget.exposure * (k === 'store' && !env ? 1.42 : 1.18), dirt: 0.2 };
     pr.zoneFx = { ...pr.zoneFxTarget };
   }
 
@@ -225,7 +225,7 @@ export class Opening {
     leaf.visible = open;
     const st = layer('store')!;
     if (open !== this.seamOpen) { this.seamOpen = open; if (open) openSeam(st.z); else closeSeam(st.z); }
-    this.panel.seam.uniforms.uK.value = open ? 0 : 1.25 + Math.sin(t * 9) * 0.18 + (t > T.pull + 2.4 ? 0.8 : 0);
+    this.panel.seam.uniforms.uK.value = open ? 0 : 0.55 + Math.sin(t * 9) * 0.1 + (t > T.pull + 2.4 ? 0.5 : 0);
     this.panel.spill.uniforms.uK.value = open ? 0.55 * (1 - fall * 0.4) : 0.18;
     // ---- the people
     if (t < T.set) {
@@ -400,8 +400,8 @@ export class Opening {
     const cross = seg(lt, 2.0, 7.0);
     if (wolf) {
       wolf.root.visible = true;
-      wolf.root.position.set(lerp(103, 116, cross), 0, lerp(111, 105.5, cross));
-      wolf.root.rotation.y = cross < 1 ? Math.atan2(13, -5.5) : Math.atan2(13, -5.5) - sm(seg(lt, 7.0, 7.6)) * 1.9;
+      wolf.root.position.set(lerp(99.5, 106.5, cross), 0, lerp(111, 104.5, cross));
+      wolf.root.rotation.y = Math.atan2(7, -6.5) - sm(seg(lt, 7.0, 7.6)) * 2.2;
       (wolf as Actor & { pose: (t: number, dt: number, p?: string, sp?: number) => void }).pose(lt, dt, cross > 0 && cross < 1 ? 'walk' : lt > 7.0 ? 'idle' : 'idle', cross > 0 && cross < 1 ? 2.2 : 0);
     }
     const wx = wolf ? wolf.root.position.x : 108, wz = wolf ? wolf.root.position.z : 108;
