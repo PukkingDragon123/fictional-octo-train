@@ -31,7 +31,7 @@ export interface GuideHost {
 const ROOM_INTRO: Record<MenuRoomId, string[]> = {
   monitor: ['The monitor room. Every camera in the building ends up on these tubes.', 'Three feeds, three rooms. Pick one and go look. I will come with you.'],
   archive: ['The codex archive. Everything we know about this place is in those cabinets.', 'Pull a file and put it on the table. The projector does the rest.'],
-  research: ['The control room. The main computer keeps the research tree.', 'Spend your points on designs, recipes, chips and limbs. The benches are for your samples.'],
+  research: ['This is the lab. The main computer keeps the research lattice.', 'The airlock is behind you. The sealed door opens when your runs pay for it.'],
   subject: ['Unit room four. The next unit waits in that chair.', 'Tap a part of the unit and we will work on it. Chips and limbs go in here too.'],
   wing: ['This is the wing. A lab, the unit room and the door out. That is all we have, for now.', 'The rest of the building is sealed. Your runs open it, one room at a time.'],
 };
@@ -76,7 +76,8 @@ export class Guide {
   private gone = false; // muted and stepped out
   muted = flag<boolean>('guide.muted', false);
   private idleT = 0; private pokeN = 0; private checkT = 0;
-  private fill = new THREE.PointLight(0xffd8b0, 0.9, 2.4, 2);
+  private gsLast = new THREE.Vector3(NaN, 0, 0);
+  private fill = new THREE.PointLight(0xffd8b0, 0.2, 1.8, 2);
   private chars = 0;
   private v = new THREE.Vector3(); private w = new THREE.Vector3();
   onMute?: (m: boolean) => void;
@@ -126,7 +127,7 @@ export class Guide {
     const F = room.floor;
     const gs = room.guideSpot;
     const p = gs ? gs.pos.clone() : new THREE.Vector3(F.minX + (F.maxX - F.minX) * 0.22, F.y, F.minZ + (F.maxZ - F.minZ) * 0.7);
-    return this.seen(room, p) ? p : this.viewSpot(room) ?? p;
+    return this.seen(room, p) || gs?.offscreen ? p : this.viewSpot(room) ?? p;
   }
   /** her chest and head both on screen if she stood at p (room space) */
   private seen(room: MenuRoom, p: THREE.Vector3): boolean {
@@ -134,15 +135,15 @@ export class Guide {
     cam.updateMatrixWorld();
     const q = (y: number) => room.deco.localToWorld(this.w.set(p.x, p.y + y, p.z)).project(cam);
     const c = q(1.2);
-    if (c.z > 1 || Math.abs(c.x) > 0.92 || c.y < -0.95 || c.y > 0.9) return false;
+    if (c.z > 1 || Math.abs(c.x) > 0.78 || c.y < -0.95 || c.y > 0.9) return false;
     const h = q(1.75);
-    return h.z <= 1 && Math.abs(h.x) < 0.95 && h.y < 0.95 && h.y > -0.9;
+    return h.z <= 1 && Math.abs(h.x) < 0.8 && h.y < 0.92 && h.y > -0.9;
   }
   private viewSpot(room: MenuRoom): THREE.Vector3 | null {
     const cam = room.camera;
     const F = room.floor;
     const o = cam.getWorldPosition(new THREE.Vector3());
-    for (const D of [2.3, 1.9, 2.8, 1.6, 1.35]) for (const nx of [0.62, 0.52, 0.7, -0.6]) {
+    for (const D of [2.3, 1.9, 2.8, 1.6, 1.35]) for (const nx of [0.55, 0.45, 0.62, -0.55]) {
       const dir = new THREE.Vector3(nx, 0.1, 0.5).unproject(cam).sub(o).normalize();
       const pt = room.deco.worldToLocal(o.clone().addScaledVector(dir, D));
       const feet = new THREE.Vector3(pt.x, F.y, pt.z);
@@ -190,13 +191,8 @@ export class Guide {
     const r = this.room!;
     this.say([
       { text: 'Oh, you are up. Dr. Iris Calder, Meridian research.', emote: 'wave' },
-      { text: 'I will show you around. Click me if you need anything.' },
-      { text: 'Your options float over there. New unit starts the contract.', point: { el: () => this.host.anchor('menu') } },
       ...ROOM_INTRO[r.id].map((text, i) => ({ text, look: i === 0 ? { at: this.roomPoint(r) } : undefined } as Line)),
-      { text: 'See the little blueprint? Build mode. Make these rooms yours.', point: { el: () => this.host.anchor('blueprint') } },
-      { text: 'The commissary sells figures and lab decor, for dollars: the Institute pays you for every load your units remit.', point: { el: () => this.host.anchor('shop') } },
-      { text: 'I left two things in your tray. A plant. And a figure of me. For morale.', emote: 'shrug', then: () => this.onGift?.() },
-      { text: 'The telephone up there puts me on hold if you want me quiet.', point: { el: () => this.host.anchor('guide') } },
+      { text: 'A plant and a figure of me are in your tray. For morale.', emote: 'shrug', then: () => this.onGift?.() },
     ]);
   }
   onGift?: () => void;
@@ -359,11 +355,18 @@ export class Guide {
     }
     rig.root.position.set(this.pos.x, this.pos.y, this.pos.z);
     rig.root.rotation.y = this.yaw;
+    // the room moved her mark (a new camera: the door wall, the dock): walk to it
+    const gs = room.guideSpot;
+    if (gs && !this.gone && !this.close && !gs.pos.equals(this.gsLast)) {
+      const first = Number.isNaN(this.gsLast.x);
+      this.gsLast.copy(gs.pos);
+      if (!first && gs.pos.distanceTo(this.pos) > 0.2) { this.goal.copy(gs.pos); this.walking = true; this.checkT = -1.5; }
+    }
     // the camera moved (a dive, a reframe): step back into the picture
     this.checkT += dt;
     if (this.checkT > 1.2 && !this.walking && !this.gone && !this.close) {
       this.checkT = 0;
-      if (!this.seen(room, this.pos)) { const s = this.viewSpot(room); if (s && s.distanceTo(this.pos) > 0.2) { this.goal.copy(s); this.walking = true; } }
+      if (!this.seen(room, this.pos) && !room.guideSpot?.offscreen) { const s = this.viewSpot(room); if (s && s.distanceTo(this.pos) > 0.2) { this.goal.copy(s); this.walking = true; } }
     }
     // the line being said; the next one when it is done
     if (this.cur) {

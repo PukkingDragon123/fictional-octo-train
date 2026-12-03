@@ -132,6 +132,8 @@ function fallbackRig(): GuideRig {
   let outfit = outfitOf(['shirt_office', 'lab_coat', 'slacks', 'dress_shoes']);
   if (outfit.torso) outfit.torso = { ...outfit.torso, color: 0x2a7a7a };
   if (!outfit.torsoOuter) outfit = { ...outfit, torsoOuter: { tex: 'c_labcoat', color: 0xeceae2, sleeve: 'long' } };
+  // (a worn, slightly grey white: under the lab's lamps a pure white coat blooms out)
+  outfit = { ...outfit, torsoOuter: { ...outfit.torsoOuter!, color: 0xa6aaa4 } };
   const rig: HumanRig = createPreviewRig(CALDER, outfit, { outline: false });
   rig.skin.castShadow = true;
   const root = new THREE.Group();

@@ -105,7 +105,7 @@ const POSES: Record<string, Pose> = {
   // round 29: the way in, from the hub's menu: from the airlock, looking into the room
   arrive: P([-2.45, 1.7, FRONT + 1.5], [-2.3, 1.45, 0.0], 64),
   // the delivery dock's lift along the left wall (title.ts mounts it once the dock is open)
-  dock: P([-0.75, 1.75, 1.6], [-2.75, 0.45, -0.3], 58),
+  dock: P([-0.2, 1.75, 1.55], [-2.05, 0.45, -0.25], 58),
   inward: P([-2.25, 1.7, 2.3], [-0.6, 1.35, -1.6], 64),
 };
 
@@ -122,7 +122,12 @@ export class ResearchLab implements StageRoom {
   deco = new THREE.Group();
   floor = { minX: -W + 1.2, maxX: W - 1.0, minZ: 0.4, maxZ: 2.4, y: 0 };
   surfaces = [{ minX: SCOPE.x - 0.25, maxX: SCOPE.x + 0.25, minZ: SCOPE.z - 0.75, maxZ: SCOPE.z + 0.75, y: 0.92 }, { minX: CENTRI.x - 0.3, maxX: CENTRI.x + 0.3, minZ: CENTRI.z - 0.8, maxZ: CENTRI.z + 0.8, y: 0.92 }];
-  guideSpot = { pos: new THREE.Vector3(-1.75, 0, 1.45), look: new THREE.Vector3(0.15, 1.6, BACK) };
+  guideSpot = { pos: new THREE.Vector3(-1.75, 0, 1.45), look: new THREE.Vector3(0.15, 1.6, BACK), offscreen: false };
+  /** round 29: where Dr. Calder stands for each camera (clear of the doors, the dock, the frame's edges) */
+  private static MARKS: Record<string, THREE.Vector3> = {
+    room: new THREE.Vector3(1.35, 0, 0.95), door: new THREE.Vector3(-0.95, 0, 2.75), sealed: new THREE.Vector3(1.2, 0, 0.6),
+    dock: new THREE.Vector3(-1.0, 0, -0.6), inward: new THREE.Vector3(1.35, 0, 0.95),
+  };
   /** the room wants a panel (title.ts opens research/panel.ts) */
   onPanel?: (w: 'tree' | 'codex' | 'fridge' | 'req' | 'file' | 'entry', key?: string) => void;
   /** the benches started / finished (title.ts hides its HUD while the hands are up) */
@@ -144,7 +149,7 @@ export class ResearchLab implements StageRoom {
   private held = new THREE.Group();
   private heldTick: ((t: number, dt: number) => void) | null = null;
   private puffs = new Puffs(80);
-  private hemi = new THREE.HemisphereLight(0xb0c4dc, 0x3a3230, 0.62);
+  private hemi = new THREE.HemisphereLight(0xb0c4dc, 0x8e8272, 0.76);
   private tubes: { light: THREE.SpotLight; mat: THREE.MeshBasicMaterial; base: number; seed: number; flick: number; shaft?: ReturnType<typeof shaftMesh> }[] = [];
   private dust = new Dust(220, new THREE.Box3(new THREE.Vector3(-W + 0.5, 0.2, BACK + 0.5), new THREE.Vector3(W - 0.5, H - 0.4, FRONT - 0.8)));
   private surg = new THREE.SpotLight(0xfff0dc, 0, 4.2, 0.55, 0.6, 1.6);
@@ -343,7 +348,7 @@ export class ResearchLab implements StageRoom {
     const b = new FacetBuilder();
     const TILE = 0xd8e2dc, CONC = 0xa8aaa4;
     slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0x9aa49c, 0.004, 0.6);
-    slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x5a5c58);
+    slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x9a9c94);
     const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 0, 1.3, z0, z1, TILE); slab(b, 'concrete', x0, x1, 1.3, H, z0, z1, CONC); };
     wall(-W, W, BACK - 0.2, BACK); wall(-W - 0.2, -W, BACK, FRONT);
     // the front wall stands open where the airlock and the sealed bulkhead are (lab/doors.ts: what is behind them is built there)
@@ -411,9 +416,17 @@ export class ResearchLab implements StageRoom {
       const tb = { light: L, mat, base: shadow ? 25 : 15, seed: i * 3.1, flick: 0, shaft: sh };
       this.tubes.push(tb);
       this.pokes.add({ key: 'trough' + i, label: 'Fluorescent trough', sub: 'it hums · it stutters', m: at(x, y, z), box: [0.42, 0.18, 1.6], c: [0, 0.05, 0], notes: [{ head: 'Facilities', lines: ['Tube 3 flickers whenever HOLDING 2 is awake.', 'HOLDING 2 is always awake.'], tone: 'memo' }], sounds: [{ g: 'fluoro_tick', v: 0.6 }, { g: 'flicker_buzz', v: 0.5, d: 100 }], act: () => { tb.flick = 1.1; } });
+      // the open top of the trough throws light up across the ceiling (its pipes, its ducts read); short throws, so
+      // nobody standing below is lit by them
+      for (const dz of [-0.55, 0.55]) { const up = new THREE.PointLight(0xe8eeff, 2.4, 1.15, 1.2); up.position.set(x, H - 0.16, z + dz); g.add(up); }
+      const cw = glowCard(3.2, 4.0, 0xe4ecf4, 0.09); cw.rotation.x = Math.PI / 2; cw.position.set(x, H - 0.006, z); g.add(cw);
       // the light pool each casts on the floor (a soft bounce card)
       const pool = glowCard(2.6, 3.2, 0xdfe8ff, 0.05); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.005, z); g.add(pool);
     });
+    // the bounce off the floor and the walls, washing the ceiling into its corners (cheap additive cards, no lights)
+    for (const [cx, cz] of [[-2.5, -2.0], [2.5, -2.0], [-2.5, 1.9], [2.5, 1.9], [0, -2.3]] as [number, number][]) {
+      const cc = glowCard(2.8, 2.8, 0xe8e4dc, 0.06); cc.rotation.x = Math.PI / 2; cc.position.set(cx, H - 0.008, cz); g.add(cc);
+    }
     g.add(b.build(this.mats, { cast: false }));
     this.wallGlow.position.set(0, 1.7, BACK + 0.9); g.add(this.wallGlow);
     return g;
@@ -1031,6 +1044,12 @@ export class ResearchLab implements StageRoom {
   get sectionNow() { return this.pose; }
   /** round 29: the way in: the camera starts at a pose and moves from it to the room's */
   enterFrom(k: string) { const g = POSES[k]; if (!g) return; this.camP.copy(g.pos); this.camL.copy(g.look); this.camF = g.fov; }
+  /** round 29: the opening film's wake on this table drives the camera (null gives it back) */
+  filmCam: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; roll: number } | null = null;
+  /** the dissection table's top, at its centre (it runs along z) */
+  get tableTop() { return new THREE.Vector3(TABLE.x, TABLE.y + 0.07, TABLE.z); }
+  /** the specimen and its pins (put away while a unit lies on the table) */
+  setTrayProps(on: boolean) { for (const o of this.trayProps) o.visible = on; }
   /** round 29: the way in: from inside the airlock chamber, straight through its door, then round to the room */
   arriveIn(ms = 1600) { this.enterFrom('arrive'); this.pose = 'inward'; setTimeout(() => { if (this.pose === 'inward') this.pose = 'room'; }, ms); }
   /** round 29: the door wall's props (lab/doors.ts, built facing +z) stand on the front wall, facing in */
@@ -1056,6 +1075,10 @@ export class ResearchLab implements StageRoom {
   }
 
   update(dt: number, t: number, full: boolean) {
+    const mark = ResearchLab.MARKS[this.pose] ?? new THREE.Vector3(-1.75, 0, 1.45);
+    if (!this.guideSpot.pos.equals(mark)) this.guideSpot.pos.copy(mark);
+    // (the sealed door's close-up is the door's alone: she steps back out of it, behind the camera)
+    this.guideSpot.offscreen = this.pose === 'sealed';
     this.t = t;
     for (const x of [...this.rises]) if (!stepRise(x.r, dt)) { this.rises.splice(this.rises.indexOf(x), 1); this.applyLab(); }
     if (this.dirty) this.refresh();
@@ -1128,6 +1151,8 @@ export class ResearchLab implements StageRoom {
     const par = lg ? (this.lattice.inspecting ? 0.1 : 0.45) : this.talent.active || this.fab.active ? 0.06 : this.pose === 'room' ? 1 : this.pose === 'obs' ? 0.45 : 0.25;
     this.cam.position.set(this.camP.x - this.ptrS.x * 0.18 * par + Math.sin(t * 0.27) * 0.01, this.camP.y + this.ptrS.y * 0.06 * par + Math.sin(t * 0.39) * 0.006, this.camP.z);
     this.cam.lookAt(this.v.set(this.camL.x + this.ptrS.x * 0.3 * par, this.camL.y - this.ptrS.y * 0.12 * par, this.camL.z));
+    const fc = this.filmCam;
+    if (fc) { this.camP.copy(fc.pos); this.camL.copy(fc.look); this.camF = fc.fov; this.cam.position.copy(fc.pos); this.cam.lookAt(fc.look); if (fc.roll) this.cam.rotateZ(fc.roll); }
   }
 }
 

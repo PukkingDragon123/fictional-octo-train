@@ -51,6 +51,20 @@ export const LENGTH = T.end;
 export interface OpeningOpts {
   /** called once it is over (played out or skipped); the caller puts its own screen back */
   onEnd?: (skipped: boolean) => void;
+  /** the hub's own lab, for the wake (the unit comes to on Dr. Calder's table); without it, the recovery bay */
+  lab?: WakeLab;
+}
+/** what the title lends the film for its last act: the control room, its table and its camera */
+export interface WakeLab {
+  /** bring the lab up behind the film (false: it cannot, and the film keeps its own recovery bay) */
+  enter(): boolean;
+  scene: THREE.Scene;
+  /** the table top's centre: the table runs along z, the head end toward -z */
+  table: THREE.Vector3;
+  /** the lab's canvas (the waking blur goes on it) */
+  canvas: HTMLCanvasElement;
+  cam(pos: THREE.Vector3, look: THREE.Vector3, fov: number, roll: number): void;
+  leave(): void;
 }
 
 export class Opening {
@@ -129,13 +143,16 @@ export class Opening {
     this.input(dt);
     this.preload(t, dt);
     this.fire(t);
+    if (t < T.wake - 0.6 && this.labTried) this.dropLab();
     const st = this.frame(t, dt);
-    const L = layer(st.layer);
-    if (L) { tick(dt, this.cam.position, t); }
-    this.pr.target.copy(this.cam.position);
-    this.pr.updatePlayerView(st.focus ?? this.cam.position);
-    this.pr.eyeCamera = this.cam;
-    this.pr.render(dt);
+    if (!this.labOn) {
+      const L = layer(st.layer);
+      if (L) { tick(dt, this.cam.position, t); }
+      this.pr.target.copy(this.cam.position);
+      this.pr.updatePlayerView(st.focus ?? this.cam.position);
+      this.pr.eyeCamera = this.cam;
+      this.pr.render(dt);
+    }
     this.scr.tape(this.pr.renderer.domElement, st.tape, t);
     this.scr.subs.update(dt);
     if (t >= T.end && !this.done) this.finish(false);
@@ -194,6 +211,7 @@ export class Opening {
   }
 
   private place(p: V3, l: V3, fov: number, roll = 0) {
+    if (this.labOn && this.o.lab) { this.o.lab.cam(new THREE.Vector3(...p), new THREE.Vector3(...l), fov, roll); return; }
     const c = this.cam;
     c.position.set(p[0], p[1], p[2]);
     c.up.set(0, 1, 0);
@@ -290,28 +308,28 @@ export class Opening {
       this.layer('lobby');
       const lt = t - T.lobby;
       const k = io(seg(lt, 0, 9.5));
-      const p: V3 = [lerp(23.2, 27.5, k), lerp(2.55, 1.45, k), lerp(11.4, 12.3, k)];
-      let l: V3 = [lerp(40, 60, k), lerp(0.4, 1.35, k), 12.2];
+      const p: V3 = [lerp(23.2, 27.5, k), lerp(2.55, 1.45, k), 11.5];
+      let l: V3 = [lerp(40, 60, k), lerp(0.4, 1.35, k), 11.5];
       // the stalker steps into the hall and stands; the camera leans in, then tilts down to the carpet and sinks
       const st = this.actor('stalker');
       if (st) {
         st.root.visible = true;
         const wk = seg(lt, 3.2, 6.8);
-        st.root.position.set(lerp(41.5, 41.0, wk), 0, lerp(10.4, 12.2, io(wk)));
+        st.root.position.set(lerp(41.5, 41.0, wk), 0, lerp(10.4, 11.5, io(wk)));
         st.root.rotation.y = wk < 1 ? Math.atan2(-0.2, 1.8) : -Math.PI / 2;
         (st as Actor & { pose: (t: number, dt: number, p?: string, sp?: number) => void }).pose(lt, dt, wk > 0 && wk < 1 ? 'walk' : lt > 8.5 ? 'watch' : 'still', wk > 0 && wk < 1 ? 0.6 : 0);
       }
       const push = io(seg(lt, 8.5, 11.2));
       p[0] += push * 3.2;
       const down = io(seg(lt, 11.0, 13.6));
-      if (down > 0) { p[1] = lerp(1.45, -0.35, down); l = lv(l, [p[0] + 2.2, -6, 12.3], sm(down)); }
+      if (down > 0) { p[1] = lerp(1.45, -0.35, down); l = lv(l, [p[0] + 2.2, -6, 11.5], sm(down)); }
       const h = this.hand(t, 0.25);
       this.place([p[0] + h.p[0], p[1] + h.p[1], p[2] + h.p[2]], l, lerp(46, 34, push) + down * 16, h.r * 0.5);
       return { layer: 'lobby', fade: Math.max(1 - seg(lt, 0, 0.35), 0) };
     }
     if (t < T.hotel) {
       // THE SLAB: down through the dark between the levels
-      return this.slabShot(t, T.slab1, T.hotel, 'lobby', 'hotel', [27.5 + 3.2 + 2.2, 12.3], [8.6, 9.5], 2.7);
+      return this.slabShot(t, T.slab1, T.hotel, 'lobby', 'hotel', [27.5 + 3.2 + 2.2, 11.5], [8.6, 9.5], 2.7);
     }
     if (t < T.pools) {
       // THE HALCYON: out of the ceiling at the end of the north corridor; the long push; the Unclaimed; a whip pan
@@ -430,27 +448,59 @@ export class Opening {
   }
 
   // ------------------------------------------------------------------ III
+  /** the lab up behind the film (once, at the wake); null when the film keeps its own recovery bay */
+  private labOn = false; private labTried = false;
+  private useLab(): WakeLab | null {
+    const lab = this.o.lab;
+    if (!lab) return null;
+    if (!this.labTried) {
+      this.labTried = true;
+      try { this.labOn = lab.enter(); } catch (e) { console.warn('opening: the lab wake', e); this.labOn = false; }
+      if (this.labOn) lab.scene.add(this.unit.root, this.calder.root);
+    }
+    return this.labOn ? lab : null;
+  }
+  /** the lab back to the title (the end, or a dev seek back past the wake) */
+  private dropLab() {
+    if (!this.labTried) return;
+    const on = this.labOn;
+    this.labTried = false; this.labOn = false;
+    if (!on) return;
+    this.o.lab!.canvas.style.filter = '';
+    this.pr.scene.add(this.unit.root, this.calder.root);
+    try { this.o.lab!.leave(); } catch (e) { console.warn('opening: the lab wake', e); }
+  }
+
   private bottom(t: number, dt: number): { fade: number; white?: boolean } {
     const s = this.scr, u = this.unit, c = this.calder;
-    const gx = STORE.gurney.x + 1.0, gz = STORE.gurney.y + 0.5;
+    if (t < T.wake - 0.6) { this.dropLab(); s.setLids(1); return { fade: 1 }; }
+    // the bed: Dr. Calder's own table in the control room (the hub's lab) when it is lent, else the recovery bay's gurney.
+    // W(a, sd, y): a along the bed (+ toward the feet), sd across it (+ the side she stands on), y as on the gurney
+    const lab = this.useLab();
     if (t < T.wake) { s.setLids(1); return { fade: 1 }; }
-    // the unit on its back on the gurney (the rig lies from its feet: the head at the pillow end, x - 1.55), Calder at
-    // its side by the head; in the POV shots the camera is the unit's eyes, so the body is not drawn
+    const gx = STORE.gurney.x + 1.0, gz = STORE.gurney.y + 0.5;
+    const B = lab?.table, dy = B ? B.y - 0.84 : 0;
+    const W = (a: number, sd: number, y: number): V3 => (B ? [B.x - sd, y + dy, B.z + a] : [gx + a, y, gz + sd]);
+    const wv = (a: number, sd: number, y: number) => new THREE.Vector3(...W(a, sd, y));
+    const blurOn = lab ? lab.canvas : this.pr.renderer.domElement;
+    // the unit on its back (the rig lies from its feet: the head at the pillow end, a - 1.55), Calder at its side by the
+    // head; in the POV shots the camera is the unit's eyes, so the body is not drawn
     u.root.visible = t >= T.wide;
-    u.root.position.set(gx + 0.85, 0.84, gz);
-    u.root.rotation.y = Math.PI / 2;
+    u.root.position.copy(wv(0.85, 0, 0.84));
+    u.root.rotation.y = B ? 0 : Math.PI / 2;
     u.update(dt, { full: 'lie', speed: 0, fidget: false, hasPack: false, hasWatch: false } as never);
     c.root.visible = true;
+    // she comes to the bedside and stands back a little (a mid-shot: the room behind her reads), then, in the wide, her clipboard
     const lean = sm(seg(t, T.wake + 3.6, T.wake + 5.2)) * (1 - sm(seg(t, T.wide + 0.2, T.wide + 1.4)));
-    let cx = lerp(gx + 0.1, gx - 0.55, lean), cz = lerp(gz + 1.9, gz + 0.98, lean);
-    if (t >= T.wide) { cx = gx - 1.45; cz = gz - 0.75; }
-    c.root.position.set(cx, 0, cz);
-    c.root.rotation.y = Math.atan2(gx - 0.7 - cx, gz - cz);
-    c.lookAt(new THREE.Vector3(gx - 0.68, 1.12, gz));
+    let at = wv(lerp(0.2, -0.25, lean), lerp(2.1, 1.3, lean), 0);
+    if (t >= T.wide) at = B ? wv(-0.3, 0.85, 0) : wv(-1.45, -0.75, 0);
+    const head = wv(-0.7, 0, 1.12);
+    c.root.position.set(at.x, 0, at.z);
+    c.root.rotation.y = Math.atan2(head.x - at.x, head.z - at.z);
+    c.lookAt(wv(-0.68, 0, 1.12));
     if (t >= T.wide && !c.root.userData.clip) { c.root.userData.clip = 1; try { c.gesture('clipboard'); } catch { /* */ } }
     c.update(dt);
-    // the lean over the gurney
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.26 * lean, 0, 0));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12 * lean, 0, 0));
     (c.j.spine as THREE.Object3D).quaternion.multiply(q);
     if (t < T.wide) {
       // POV: eyes opening on the lamp, the blur clearing, her face coming in over us
@@ -463,19 +513,25 @@ export class Opening {
       if (lt >= 3.3) lid = 0;
       s.setLids(lid);
       const blur = Math.max(0, 6 * (1 - seg(lt, 0.6, 4.6)));
-      this.pr.renderer.domElement.style.filter = blur > 0.1 ? `blur(${blur.toFixed(1)}px) brightness(${(1.15 - blur * 0.02).toFixed(2)})` : '';
-      const head: V3 = [gx - 0.68, 1.1, gz];
+      blurOn.style.filter = blur > 0.1 ? `blur(${blur.toFixed(1)}px) brightness(${(1.15 - blur * 0.02).toFixed(2)})` : '';
+      const eye = W(-0.68, 0, 1.1);
       const hp = new THREE.Vector3(); (c.j.head as THREE.Object3D).getWorldPosition(hp);
-      const look = lv([gx - 0.4, 3.4, gz + 0.1], [hp.x, hp.y - 0.06, hp.z], sm(seg(lt, 3.8, 5.6)));
+      const look = lv(W(-0.4, -0.1, 3.4), [hp.x, hp.y - 0.12, hp.z], sm(seg(lt, 3.8, 5.6)));
       const h = this.hand(t, 0.35);
-      this.place([head[0], head[1] + h.p[1] * 0.4, head[2]], look, 58, h.r * 0.6 + 0.04);
+      this.place([eye[0], eye[1] + h.p[1] * 0.4, eye[2]], look, 64, h.r * 0.6 + 0.04);
       return { fade: 1 - seg(lt, 0, 0.6) };
     }
-    // the wide: the bay from the corner, a slow pull back; then the fade into the lab
+    blurOn.style.filter = '';
     const lt = t - T.wide;
     const k = io(seg(lt, 0, 6));
     const h = this.hand(t, 0.12);
-    this.place([lerp(gx - 3.4, gx - 4.0, k) + h.p[0], lerp(1.7, 1.95, k), lerp(gz + 3.1, gz + 3.9, k) + h.p[2]], [gx - 0.2, 0.95, gz - 0.1], lerp(44, 50, k), h.r * 0.3);
+    if (B) {
+      // the wide: the control room round the table, a slow crane up and back toward the airlock; then the fade into the hub
+      this.place([lerp(B.x + 0.3, B.x - 0.25, k) + h.p[0], lerp(1.5, 1.85, k), lerp(2.2, 2.95, k) + h.p[2]], [B.x - 0.05, 1.05, B.z - 0.15], lerp(52, 56, k), h.r * 0.3);
+    } else {
+      // the wide: the bay from the corner, a slow pull back; then the fade into the lab
+      this.place([lerp(gx - 3.4, gx - 4.0, k) + h.p[0], lerp(1.7, 1.95, k), lerp(gz + 3.1, gz + 3.9, k) + h.p[2]], [gx - 0.2, 0.95, gz - 0.1], lerp(44, 50, k), h.r * 0.3);
+    }
     return { fade: seg(lt, 4.6, 6.0) };
   }
 
@@ -654,8 +710,9 @@ export class Opening {
     pr.eyeCamera = null;
     const cv = pr.renderer.domElement;
     cv.style.zIndex = this.keepCanvas.z; cv.style.filter = this.keepCanvas.filter;
+    this.dropLab();
     disposeCast();
-    pr.scene.remove(this.unit.root); pr.scene.remove(this.calder.root); pr.scene.remove(this.slab.group);
+    this.unit.root.removeFromParent(); this.calder.root.removeFromParent(); pr.scene.remove(this.slab.group);
     try { this.unit.dispose(); this.calder.dispose(); } catch { /* */ }
     disposeAll();
     // one black frame so nothing of the film is left on the canvas

@@ -23,7 +23,7 @@ export interface MenuRoom {
   /** shelves / surfaces items may be placed on (top faces, room space) */
   surfaces?: { minX: number; maxX: number; minZ: number; maxZ: number; y: number }[];
   /** a point the guide likes to stand at, and where she should look */
-  guideSpot?: { pos: THREE.Vector3; look: THREE.Vector3 };
+  guideSpot?: { pos: THREE.Vector3; look: THREE.Vector3; /** she may stand out of the shot here */ offscreen?: boolean };
   /** the DOM element the room renders into (for overlays and pointer events) */
   host: HTMLElement;
   /** convert a pointer event to a world ray hit on the floor/surfaces (null = none) */

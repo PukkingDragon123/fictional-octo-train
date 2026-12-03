@@ -29,6 +29,10 @@ const CSS = `
 .op-root .ix-subs { z-index: 5; }
 body.op-on canvas#view { z-index: 175 !important; position: fixed; }
 body.op-on .nx-title, body.op-on .nx, body.op-on #boot { visibility: hidden !important; }
+body.op-on.op-lab canvas#view { visibility: hidden !important; }
+body.op-on.op-lab .nx-title.opwake, body.op-on.op-lab .nx-title.opwake > .mr-stage { visibility: visible !important; opacity: 1 !important; }
+body.op-on.op-lab .nx-title.opwake > :not(.mr-stage) { visibility: hidden !important; }
+body.op-on.op-lab .nx-title.opwake .mr-stage::after { display: none !important; }
 `;
 
 export interface TapeState {

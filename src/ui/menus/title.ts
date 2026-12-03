@@ -452,7 +452,7 @@ class TitleRoom {
   private mountDock() {
     const lab = this.research;
     if (this.dock || !lab || !facOpen('dock')) return;
-    this.dock = new DeliveryDock(facetMats(this.stage.low), lab.hots, { x: -2.75, z: -0.2, ry: -Math.PI / 2 }); // along the left wall, in the room's shot
+    this.dock = new DeliveryDock(facetMats(this.stage.low), lab.hots, { x: -2.05, z: -0.2, ry: -Math.PI / 2 }); // by the left wall's benches, in the room's shot
     lab.scene.add(this.dock.group);
     this.dock.onPress = () => { if (this.view === HOME) this.section('door'); };
   }
@@ -1135,7 +1135,29 @@ class TitleRoom {
     this.root.classList.add('playing');
     const keep = [this.stage.paused, this.room.paused];
     this.stage.paused = true; this.room.paused = true;
-    try { await O.playOpening(); } finally {
+    // the film's last act wakes the unit on Dr. Calder's table: the control room is lent to it, nothing else of the hub shows
+    const lab = this.research, hadReel = this.root.classList.contains('reel');
+    const wake: import('../../game/opening/film').WakeLab | undefined = lab ? {
+      scene: lab.scene, table: lab.tableTop, canvas: this.stage.canvas,
+      enter: () => {
+        if (this.view !== HOME) return false;
+        this.stage.paused = false;
+        this.root.classList.remove('playing', 'reel'); this.root.classList.add('opwake');
+        document.body.classList.add('op-lab');
+        lab.setTrayProps(false); lab.section('room');
+        currentGuide()?.aside(new THREE.Vector3(0, 0, 12));
+        return true;
+      },
+      cam: (pos, look, fov, roll) => { lab.filmCam = { pos, look, fov, roll }; },
+      leave: () => {
+        lab.filmCam = null; lab.setTrayProps(true);
+        this.root.classList.remove('opwake'); this.root.classList.add('playing'); if (hadReel) this.root.classList.add('reel');
+        document.body.classList.remove('op-lab');
+        this.stage.paused = true;
+        const g = currentGuide(); if (g) { g.aside(lab.guideSpot.pos.clone()); g.aside(null); }
+      },
+    } : undefined;
+    try { await O.playOpening(wake); } finally {
       this.root.classList.remove('playing');
       this.stage.paused = keep[0]; this.room.paused = keep[1];
     }

@@ -19,12 +19,12 @@ export const openingForced = () => q().has('opening') && q().get('opening') !== 
 
 let playing: Promise<boolean> | null = null;
 /** resolves true when it was skipped */
-export function playOpening(): Promise<boolean> {
+export function playOpening(lab?: import('./film').WakeLab): Promise<boolean> {
   if (playing) return playing;
   playing = (async () => {
     const { Opening } = await import('./film');
     let skipped = false;
-    const o = new Opening({ onEnd: (s) => { skipped = s; } });
+    const o = new Opening({ onEnd: (s) => { skipped = s; }, lab });
     await o.finished;
     markOpeningSeen();
     playing = null;

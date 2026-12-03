@@ -29,11 +29,9 @@ interface Shot {
 const XF = 1.1;
 
 const SHOTS: Shot[] = [
-  { layer: 'store', env: 'bay', dur: 6.5,
-    cam: (k) => ({ p: lv([3.0, 1.55, 25.4], [4.3, 1.8, 26.2], sm(k)), l: lv([7.4, 0.9, 22.2], [7.0, 1.0, 22.5], k), fov: lerp(48, 44, k) }) },
   { layer: 'lobby', dur: 7, cast: 'stalker',
-    cam: (k) => ({ p: [lerp(23.4, 28.2, sm(k)), lerp(1.62, 1.45, k), 12.25], l: [60, 1.3, 12.3], fov: lerp(46, 38, k) }),
-    act: (t, dt) => { const a = actor('stalker'); if (!a) return; a.root.visible = true; a.root.position.set(41, 0, 12.3); a.root.rotation.y = -Math.PI / 2; a.pose(t, dt, 'watch', 0); } },
+    cam: (k) => ({ p: [lerp(23.4, 28.2, sm(k)), lerp(1.62, 1.45, k), 11.5], l: [60, 1.3, 11.5], fov: lerp(46, 38, k) }),
+    act: (t, dt) => { const a = actor('stalker'); if (!a) return; a.root.visible = true; a.root.position.set(41, 0, 11.5); a.root.rotation.y = -Math.PI / 2; a.pose(t, dt, 'watch', 0); } },
   { layer: 'hotel', dur: 7, cast: 'unclaimed',
     cam: (k) => ({ p: [lerp(9.0, 15.5, sm(k)), 1.55, 9.5], l: [40, 1.25, 9.5], fov: lerp(46, 36, k) }),
     act: (t, dt) => { const a = actor('unclaimed'); if (!a) return; a.root.visible = true; a.root.position.set(27.5, 0, 9.6); a.root.rotation.y = -Math.PI / 2; a.pose(t, dt, 'ring'); } },

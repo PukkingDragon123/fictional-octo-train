@@ -115,6 +115,10 @@ export class FabBay {
   update(dt: number, t: number, cam: THREE.Camera, built: { filament: boolean; printer: boolean }, blocked: boolean) {
     this.fm.update(dt, t, cam);
     this.pr.update(dt, t);
+    // round 29: with neither machine built the bay's work lights stand at half (nothing to light but the wall; a full
+    // key over an empty bay blew out whoever stood at the door wall)
+    const lit = built.filament || built.printer || this.active ? 1 : 0.55;
+    this.key.intensity = 16 * lit; this.lamp.intensity = 10 * lit; this.fill.intensity = 1.6 * lit;
     // an unbuilt machine (hidden behind its build site) takes no pointer; nor does any while the lattice or bench is up
     const fOn = built.filament && !blocked && !this.pr.active, pOn = built.printer && !blocked && !this.fm.active;
     for (const h of this.hots) {
