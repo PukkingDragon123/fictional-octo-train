@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { FMats } from '../scene/pixtex';
 import type { Hot } from '../monitor/stage';
 import { FacetBuilder, at, cbox, prism, lathe, bolt, C, gameSound } from '../monitor/props';
-import { dock, dockUnseen, markDockSeen, onFreight, VAL_CLASS, VAL_KEYS, dockCount } from '../../../game/economy/freight';
+import { dock, dockUnseen, markDockSeen, onFreight, VAL_CLASS, VAL_KEYS, dockCount, valClassOf } from '../../../game/economy/freight';
 import { facRank } from '../../../game/facilityTree';
 import { bus } from '../../../core/events';
 import { itemModel } from '../front/build/props3d';
@@ -129,8 +129,9 @@ export class DeliveryDock {
       const shown = items.slice(-SHOW);
       const cols = 4, rows = 2;
       shown.forEach((d, i) => {
-        const m = itemModel(d.k);
-        if (!m) return;
+        // (a find with no model of its own comes up as its class's stand-in: a watch, a board, a figurine)
+        const vc = valClassOf(d.k), real = (o: THREE.Object3D | null) => (o && !new THREE.Box3().setFromObject(o).isEmpty() ? o : null);
+        const m: THREE.Object3D = real(itemModel(d.k)) ?? real(itemModel(VAL_CLASS[vc].icon)) ?? this.caseFor(vc);
         const g = new THREE.Group(); g.add(m);
         const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3()), c0 = box.getCenter(new THREE.Vector3());
         m.position.set(-c0.x, -box.min.y, -c0.z);
@@ -144,6 +145,16 @@ export class DeliveryDock {
       });
     }
     this.drawBoard();
+  }
+  /** a find too small to stand on its own (a ring, a watch): its leather case with the lid up and the find's colour inside */
+  private caseFor(vc: string): THREE.Object3D {
+    const fb = new FacetBuilder(), tint = vc === 'v_gold' ? 0xe8b840 : vc === 'v_tech' ? 0x48c070 : 0xc8a0e0;
+    fb.add('leather', cbox(0.2, 0.07, 0.14, 0.012), 0x5a1a22, at(0, 0.035, 0));
+    fb.add('leather', cbox(0.17, 0.012, 0.11, 0.004), 0x2a0a10, at(0, 0.071, 0));
+    fb.add('brass', cbox(0.03, 0.02, 0.012, 0.003), 0xd8a848, at(0, 0.05, 0.072));
+    fb.add('leather', cbox(0.2, 0.012, 0.14, 0.006), 0x5a1a22, at(0, 0.12, -0.08, -1.2));
+    fb.add('brass', prism(0.03, 0.012, 10), tint, at(0, 0.08, 0));
+    return fb.build(this.mats);
   }
   private drawBoard() {
     const { cv, tex, icons } = this.board, c = cv.getContext('2d')!;

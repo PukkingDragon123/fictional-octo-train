@@ -150,8 +150,10 @@ function run(o: InstallOpts) {
 }
 
 // round 27: the lattice's hopper takes a node's stores before it lights: the next install waits until it has
-let holdUntil = 0;
-export function deferInstall(ms: number) { holdUntil = performance.now() + ms; }
+let held = false, queued: (() => void) | null = null, cap = 0;
+/** hold the next install until releaseInstall() (the node has landed), or a safety cap in ms */
+export function deferInstall(ms: number) { held = true; clearTimeout(cap); cap = window.setTimeout(releaseInstall, ms); }
+export function releaseInstall() { clearTimeout(cap); held = false; const q = queued; queued = null; q?.(); }
 // any research unlock plays it: the skill tree hands over its socket and icon first (installFor)
 bus.on('researchUnlocked', (key: string) => {
   const n = researchNode(key);
@@ -159,6 +161,5 @@ bus.on('researchUnlocked', (key: string) => {
   if (G.local && (G.local.body?.dead || document.body.classList.contains('noclip-cine'))) return;
   const p = pending; pending = null;
   const go = () => playInstall({ title: n.title.charAt(0) + n.title.slice(1).toLowerCase(), icon: p?.icon ?? 'gear', gives: n.desc, from: p?.from ?? null, onDone: p?.onDone, key });
-  const wait = holdUntil - performance.now();
-  if (wait > 0) setTimeout(go, wait); else go();
+  if (held) queued = go; else go();
 });

@@ -45,6 +45,8 @@ export interface HubSpec {
   troughs: [number, number][];
 }
 
+const TONE: Record<string, number> = { fq_hospbed: 0.58, fq_cot: 0.8, fq_bunk: 0.8 };
+
 export class HubUpgrades {
   group = new THREE.Group();
   private props = new Map<string, THREE.Object3D[]>();
@@ -96,8 +98,8 @@ export class HubUpgrades {
         const t = hubModel('trough', this.mats);
         t.position.set(x, S.ceil - 2.06, z);
         this.fittings.add(t);
-        const l = new THREE.PointLight(lv > 1 ? 0xf4f8ff : 0xfff4e4, lv > 1 ? 1.7 : 1.0, 5.5, 1.6);
-        l.position.set(x, S.ceil - 0.75, z);
+        const l = new THREE.PointLight(lv > 1 ? 0xf4f8ff : 0xfff4e4, lv > 1 ? 0.95 : 0.6, 4.8, 2);
+        l.position.set(x, S.ceil - 0.45, z);
         this.fittings.add(l);
         this.lights.push(l);
       }
@@ -116,5 +118,14 @@ export class HubUpgrades {
   }
   update(dt: number) {
     for (let i = this.rises.length - 1; i >= 0; i--) if (!stepRise(this.rises[i], dt)) this.rises.splice(i, 1);
+    // white linen under the room's own key light blooms out: its materials are toned down once the model has loaded
+    for (const [key, k] of Object.entries(TONE)) for (const g of this.props.get(key) ?? []) g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.toned || Array.isArray(m.material)) return;
+      m.userData.toned = true;
+      const t = (m.material as THREE.MeshStandardMaterial).clone();
+      if (t.color) t.color.multiplyScalar(k);
+      m.material = t;
+    });
   }
 }

@@ -233,6 +233,7 @@ class TitleRoom {
   readonly labReady = new Promise<void>((r) => { this.labRes = r; });
   /** round 27: the facility upgrades standing in the rooms (lab/upgrades.ts) and the delivery dock (lab/dock.ts) */
   private hub: HubUpgrades[] = [];
+  private dockView: (on: boolean) => void = () => {};
   dock: DeliveryDock | null = null;
   private buildRoomsNow(mon: MonitorRoom, lab: ResearchLab, arc: CodexArchive) {
     this.monitor = mon; this.research = lab; this.archive = arc;
@@ -240,7 +241,7 @@ class TitleRoom {
     try {
       const mats = facetMats(this.stage.low);
       this.hub = [
-        new HubUpgrades({ room: 'research', floor: { x0: -3.5, x1: 3.5, z0: -2.9, z1: 3.2 }, ceil: 3.05, troughs: [[-1.6, -0.5], [1.8, -0.5]] }, lab.scene, mats),
+        new HubUpgrades({ room: 'research', floor: { x0: -3.5, x1: 3.5, z0: -2.9, z1: 3.2 }, ceil: 3.05, troughs: [[-1.6, -1.2], [1.2, -1.9]] }, lab.scene, mats),
         new HubUpgrades({ room: 'archive', floor: { x0: -3.8, x1: 3.8, z0: -3.5, z1: 3.3 }, ceil: 3.5, troughs: [[-2.2, -0.6], [2.2, -0.6]] }, arc.scene, mats),
         new HubUpgrades({ room: 'monitor', floor: { x0: -2.6, x1: 2.6, z0: -2.0, z1: 2.7 }, ceil: 2.75, troughs: [[-1.4, -0.4], [1.4, -0.4]] }, mon.scene, mats),
         new HubUpgrades({ room: 'subject', floor: { x0: -3.3, x1: 3.3, z0: -2.3, z1: 4.0 }, ceil: 3.6, troughs: [[-1.5, -1.2], [1.5, -1.2]] }, this.room.scene, mats),
@@ -249,8 +250,10 @@ class TitleRoom {
       arc.scene.add(this.dock.group);
       // a press on the dock steps the archive's camera up to it (and back)
       const A = arc as unknown as { pose: unknown; state: string };
-      const roomPose = A.pose, dockPose = { pos: new THREE.Vector3(0.95, 2.2, 1.05), look: new THREE.Vector3(2.25, 0.6, -0.35), fov: 44 };
-      this.dock.onPress = () => { if (A.state === 'room') A.pose = A.pose === dockPose ? roomPose : dockPose; };
+      const roomPose = A.pose, dockPose = { pos: new THREE.Vector3(1.15, 2.6, 0.6), look: new THREE.Vector3(2.1, 0.45, -0.3), fov: 48 };
+      this.dock.onPress = () => { if (A.state === 'room') this.dockView(A.pose !== dockPose); };
+      // the dock close-up: the archive's floating icons stand down while the camera looks at the goods
+      this.dockView = (on: boolean) => { if ((A.pose === dockPose) === on) return; A.pose = on ? dockPose : roomPose; this.hud.hidden = on; this.hotcap.classList.remove('on'); if (!on) this.buildHud(); };
     } catch (e) { console.warn('hub upgrades', e); }
     this.stage.show('monitor');
     mon.setFeedTexture('subject', this.subject.tex, false);
@@ -639,7 +642,7 @@ class TitleRoom {
   private tick(dt: number) {
     this.subject.tick(dt);
     for (const u of this.hub) u.update(dt);
-    if (this.dock) { this.dock.update(dt, performance.now() / 1000); if (this.view === 'archive' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
+    if (this.dock) { if (this.view !== 'archive') this.dockView(false); this.dock.update(dt, performance.now() / 1000); if (this.view === 'archive' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
     this.placeFeedButtons();
     if (this.hotT > 0) { this.hotT -= dt; if (this.hotT <= 0 && !this.stage.hovered && !(document.activeElement as HTMLElement)?.classList?.contains('mr-feed')) this.hotcap.classList.remove('on'); }
     this.tcT -= dt;

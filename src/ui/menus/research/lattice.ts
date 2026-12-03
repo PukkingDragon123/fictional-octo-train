@@ -55,7 +55,7 @@ import type { FMats } from '../scene/pixtex';
 import { nodeModel, matFor, setExhibitMats, type Look, type Exhibit } from './models';
 import { nextCost } from '../../../game/unitTree';
 import { lastPaid, resInfo, isVal, nodeCost, type ResKey } from '../../../game/nodeCost';
-import { deferInstall } from '../../bandos/install';
+import { deferInstall, releaseInstall } from '../../bandos/install';
 import { VAL_CLASS, type ValClass } from '../../../game/economy/freight';
 import { MAT, type Mat } from '../../../game/economy/matter';
 import { isFacBranch, FAC_BRANCHES } from '../../../game/facilityTree';
@@ -82,7 +82,7 @@ const isProf = (k: string) => k.startsWith('p_');
 const deckOf = (k: string) => (k.startsWith('p_') ? 0 : isFacBranch(k) ? 2 : 1);
 const DECKS = [{ word: 'TRADES', name: 'Trades', icon: 'club' as IconKind, aria: 'The trades' }, { word: 'LAB', name: 'Lab', icon: 'lattice' as IconKind, aria: "The lab's research" }, { word: 'FACILITY', name: 'Facility', icon: 'bunk' as IconKind, aria: "The facility's upgrades" }];
 /** round 27: the hopper on the reader's flank (head-local): where the stores are fed in */
-const HOP = new THREE.Vector3(-0.3, 0.13, 0.0);
+const HOP = new THREE.Vector3(-0.17, 0.2, 0.0);
 const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 type Vis = 'max' | 'owned' | 'open' | 'poor' | 'locked';
@@ -321,7 +321,7 @@ export class TreeLattice {
     this.lever.add(arm, grip, hub);
     this.lever.position.set(0.25, 0.02, 0.05);
     this.head.add(this.lever);
-    // round 27: the hopper on the left flank: a steel funnel with a hazard band, its throat into the housing, a lamp
+    // round 27: the hopper on the housing's roof, beside the hanger: a steel funnel with a hazard band, its throat into the housing, a lamp
     {
       const fb = new FacetBuilder();
       fb.add('metal', lathe([[0.016, 0], [0.022, 0], [0.072, 0.085], [0.078, 0.095], [0.07, 0.095], [0.016, 0.012]], 12), 0x8a9094, at(0, -0.06, 0));
@@ -809,6 +809,7 @@ export class TreeLattice {
     if (this.full) this.toggle3d(false);
     this.active = false;
     clearPlan();
+    releaseInstall();
     this.feedMat.crt.target = 0;
     this.feedMat.uniforms.uTex.value = BLACK_TEX;
     this.preview?.dispose(); this.preview = null; this.shown = null;
@@ -903,9 +904,9 @@ export class TreeLattice {
     }
     clearPlan();
     // round 27: the install sequence (ui/bandos/install.ts) waits for the hopper to take the stores
-    { const lines = nodeCost(v.n.rn[rankOf(v.n)] ?? ''); const n = lines.reduce((a, l) => a + (isVal(l.r) ? l.n : Math.min(4, Math.ceil(l.n))), 0); if (n) deferInstall(n * 170 + 1100); }
+    { const lines = nodeCost(v.n.rn[rankOf(v.n)] ?? ''); const n = lines.reduce((a, l) => a + (isVal(l.r) ? l.n : Math.min(4, Math.ceil(l.n))), 0); if (n) deferInstall(20000); }
     const ok = stage(v.n.key) && confirmPlan().includes(v.n.key);
-    if (!ok) { sfx('error', 0.6); return; }
+    if (!ok) { releaseInstall(); sfx('error', 0.6); return; }
     // round 27: the stores go into the hopper on the reader's flank one by one, and only then the node lights
     const paid = lastPaid && v.n.rn.includes(lastPaid.key) ? lastPaid : null;
     if (paid && this.startFeed(v, paid)) { this.announce(true); return; }
@@ -921,23 +922,24 @@ export class TreeLattice {
       else if (L.from === v) { L.charge = -0.55; L.ping = true; }
     }
     this.headMsg = { text: 'RESEARCHED', col: '#7aff9a', t: 1.6 };
+    setTimeout(releaseInstall, 700);
     setTimeout(() => { sfx('stamp'); gameSound('cy_thunk', 0.6); }, 120);
     setTimeout(() => { sfx('relay', 0.7); gameSound('cy_powerup', 0.5); }, 320);
     this.refresh();
   }
   // ---- the hopper: bricks of matter (one per kilo, a few at most per material) and the valuables themselves
   private feed: { v: NodeV; parts: { o: THREE.Object3D; t0: number; x: number; z: number; spin: THREE.Vector3; val: boolean; done: boolean }[]; t: number; end: number } | null = null;
-  private brickGeo = new THREE.BoxGeometry(0.05, 0.026, 0.034);
+  private brickGeo = new THREE.BoxGeometry(0.07, 0.036, 0.048);
   private startFeed(v: NodeV, paid: { kg: Partial<Record<Mat, number>>; vals: string[] }): boolean {
     const parts: NonNullable<TreeLattice['feed']>['parts'] = [];
     let k = 0;
     const add = (o: THREE.Object3D, val: boolean) => {
       o.visible = false;
       this.head.add(o);
-      parts.push({ o, t0: k++ * 0.17, x: (Math.random() - 0.5) * 0.04, z: (Math.random() - 0.5) * 0.03, spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 4 - 2), val, done: false });
+      parts.push({ o, t0: k++ * 0.22, x: (Math.random() - 0.5) * 0.04, z: (Math.random() - 0.5) * 0.03, spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 4 - 2), val, done: false });
     };
     for (const [m, kg] of Object.entries(paid.kg) as [Mat, number][]) {
-      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(MAT[m].color), roughness: m === 'metal' ? 0.32 : 0.6, metalness: m === 'metal' ? 0.8 : 0.1, flatShading: true });
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(MAT[m].color), roughness: m === 'metal' ? 0.5 : 0.65, metalness: m === 'metal' ? 0.55 : 0.1, flatShading: true });
       for (let i = 0; i < Math.min(4, Math.ceil(kg)); i++) { const b = new THREE.Mesh(this.brickGeo, mat); b.castShadow = true; add(b, false); }
     }
     for (const key of paid.vals) {
@@ -946,11 +948,11 @@ export class TreeLattice {
       const g = new THREE.Group(); g.add(m);
       const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3()), c0 = box.getCenter(new THREE.Vector3());
       m.position.sub(c0);
-      g.scale.setScalar(0.085 / Math.max(1e-3, sz.x, sz.y, sz.z));
+      g.scale.setScalar(0.11 / Math.max(1e-3, sz.x, sz.y, sz.z));
       add(g, true);
     }
     if (!parts.length) return false;
-    this.feed = { v, parts, t: 0, end: k * 0.17 + 0.75 };
+    this.feed = { v, parts, t: 0, end: k * 0.22 + 0.9 };
     this.hopLamp.color.setHex(0xffb030);
     gameSound('cy_servo', 0.45);
     return true;
@@ -963,15 +965,16 @@ export class TreeLattice {
       const u = f.t - p.t0;
       if (u < 0 || p.done) continue;
       p.o.visible = true;
-      const fall = 0.42, y0 = HOP.y + 0.42;
-      if (u < fall) {
-        const k = u / fall;
-        p.o.position.set(HOP.x + p.x * (1 - k), y0 - (y0 - HOP.y - 0.03) * k * k, HOP.z + 0.02 + p.z * (1 - k));
+      // tossed up from the stores below the reader (the node's side) in an arc over the rim, then down the throat
+      const T = 0.42;
+      if (u < T) {
+        const k = u / T, sx = 0.4 + p.x * 2, sy = -0.24, sz = 0.12 + p.z;
+        p.o.position.set(HOP.x + sx * (1 - k), HOP.y + sy + (0.03 - sy) * k + 0.66 * k * (1 - k), HOP.z + 0.02 + sz * (1 - k));
         p.o.rotation.set(p.spin.x * u, p.spin.y * u, p.spin.z * u);
         p.o.scale.setScalar(p.val ? p.o.scale.x : 1);
       } else {
         // into the throat: down and gone, a clank (a valuable rings)
-        const k = Math.min(1, (u - fall) / 0.14);
+        const k = Math.min(1, (u - T) / 0.14);
         p.o.position.y = HOP.y + 0.03 - 0.06 * k;
         if (k >= 1) { p.done = true; p.o.visible = false; gameSound(p.val ? 'coins' : 'metal_clank', p.val ? 0.5 : 0.32, 0.9 + Math.random() * 0.4); this.hopKick = 1; }
       }
