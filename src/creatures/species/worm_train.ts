@@ -961,6 +961,18 @@ export function poseWormTrain(rig: Rig, t: number, dt: number, pose: WormTrainPo
   ud.jaw = (ud.jaw ?? 0) + ((fc.attackPhase > 0 ? 1 : 0.1) - (ud.jaw ?? 0)) * damp(12, dt);
   poseTrain(rig, fc, null, { t, dt, speed: sp, jaw: ud.jaw, pan: pose === 'attack' ? 1 : 0.2, dead: 0, surf: fc.mem.netMem.sf, wallSide: 1, brake: 0, hunt: pose === 'attack' ? 1 : 0, flinch: 0 });
 }
+/** cutscenes (src/game/opening): drive it along a path of the caller's own: head at (x, z), the game's facing
+ *  convention (rotation.y = PI/2 - facing; 0 runs toward +x), speed in m/s; the cars follow the head's trail */
+export function poseWormTrainAt(rig: Rig, t: number, dt: number, x: number, z: number, facing: number, speed: number) {
+  const key = rig.root.uuid;
+  const fc: any = GALLERY[key] || (GALLERY[key] = { id: 'g-train-' + key, x, z, y: 0, facing, speed: 0, mem: { netMem: { md: 'run', sf: 'f', li: 0 } }, attackPhase: 0, hp: 900, hitFlash: 0, dead: false, visibleToLocal: true, zoneKey: '', state: 'idle', a: 0 });
+  fc.x = x; fc.z = z; fc.facing = facing; fc.speed = speed; fc.attackPhase = 0;
+  rig.root.position.set(x, 0, z);
+  rig.root.rotation.y = Math.PI / 2 - facing;
+  const ud = rig.root.userData as Record<string, any>;
+  ud.jaw = (ud.jaw ?? 0) + (0.35 - (ud.jaw ?? 0)) * damp(12, dt);
+  poseTrain(rig, fc, null, { t, dt, speed, jaw: ud.jaw, pan: 0.6, dead: 0, surf: 'f', wallSide: 1, brake: 0, hunt: 1, flinch: 0 });
+}
 const galleryPose = (def0: WormTrainPose) => { try { return (new URLSearchParams(location.search).get('pose') as WormTrainPose) || def0; } catch { return def0; } };
 TRAIN.animateGallery = (rig: Rig, t: number) => poseWormTrain(rig, t, 1 / 60, galleryPose(['walk', 'run', 'attack'][Math.floor(t / 6) % 3] as WormTrainPose));
 LARVA_DEF.animateGallery = (rig: Rig, t: number) => poseWormTrain(rig, t, 1 / 60, galleryPose(['walk', 'run'][Math.floor(t / 6) % 2] as WormTrainPose));

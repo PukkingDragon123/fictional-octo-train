@@ -104,6 +104,8 @@ export function showTitle() {
   // compiled, so the title never comes up frozen; a cap in case something stalls
   const gone = () => document.getElementById('boot')?.classList.add('gone');
   Promise.race([t.ready, new Promise((r) => setTimeout(r, 15000))]).then(gone, gone);
+  // round 29: ?opening (the Options replay, the tests) plays the opening film as soon as the rooms are up
+  void import('../../game/opening').then((O) => { if (O.openingForced()) t.ready.then(() => t.runOpening()); });
 }
 
 /** one breath for the page: the next frame and a task after it (or a short timer when hidden) */
@@ -1065,7 +1067,22 @@ class TitleRoom {
     if (!r) { this.room.setFraming(0, this.portrait() ? 0.18 : 0.02); this.room.shot('title', 900); this.buildHud(); }
     return r;
   }
+  /** round 29: the opening film over the title (every room paused under it), then the lab */
+  async runOpening() {
+    if (this.root.classList.contains('playing')) return;
+    const O = await import('../../game/opening');
+    this.root.classList.add('playing');
+    const keep = [this.stage.paused, this.room.paused];
+    this.stage.paused = true; this.room.paused = true;
+    try { await O.playOpening(); } finally {
+      this.root.classList.remove('playing');
+      this.stage.paused = keep[0]; this.room.paused = keep[1];
+    }
+    if (facOpen('lab')) await this.go('research');
+  }
   private async newGame(directives: boolean, part?: string) {
+    // round 29: the first New Game on this browser opens with the film (src/game/opening)
+    if (directives && !part) { const O = await import('../../game/opening'); if (O.openingWanted()) { sfx('confirm'); await this.runOpening(); } }
     // round 22: a new game's first unit wakes in unit room 4 and Dr. Calder walks the operator round the lab first
     let lift: (() => void) | null = null;
     if (directives && !part && labIntroWanted()) { sfx('confirm'); lift = await this.labIntro(); }
