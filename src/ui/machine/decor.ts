@@ -707,7 +707,7 @@ export function mxMount(host: HTMLElement, kind: DecorKind, at: { left?: number;
 
 // ================================================================ ICONS: the same little models, small, for keys
 export type IconKind = 'gear' | 'wrench' | 'play' | 'tape' | 'clipboard' | 'door' | 'eye' | 'radio' | 'key' | 'lamp' | 'map' | 'skull' | 'jar' | 'bolt' | 'coin' | 'crate' | 'siren'
-  // the lab menus' hub: a rolled blueprint, the commissary's ledger and coin tin, Dr. Calder's desk telephone (and off the hook)
+  // the lab menus' hub: a rolled blueprint, the ledger and coin tin, Dr. Calder's desk telephone (and off the hook)
   | 'blueprint' | 'ledger' | 'phone' | 'phoneOff'
   // the title's keys: the link rig's shock plug, a tape reel, a walkie-talkie, a joystick, a dossier
   | 'plug' | 'reel' | 'walkie' | 'joystick' | 'dossier'
@@ -904,7 +904,7 @@ function iconModel(kind: IconKind, S: number, yaw = 0): THREE.Group {
       break;
     }
     case 'ledger': {
-      // the commissary's ledger (green cloth, cream page edges, a red ribbon) with a brass coin tin on it, lid ajar
+      // the ledger (green cloth, cream page edges, a red ribbon) with a brass coin tin on it, lid ajar
       m.add(plate(clipRect(17 * u, 12 * u, 0.8 * u), 3 * u, 0.4), M(0, -3 * u, -3 * u), (_x, _y, z) => (z > -2.5 * u && z < -0.5 * u ? 0xe8e0c8 : 0x2e5a3a), PAINT);
       m.add(fbox(1.2 * u, 5 * u, 0.4 * u, 0), M(5 * u, -9 * u, 0.2 * u), 0xb3261c, PAINT);
       m.add(fcyl(5 * u, 4 * u, 12, 5 * u, 0.2), M(-1 * u, 1.5 * u, 2.6 * u, R90), 0xb08a3a, BRASS);

@@ -1,7 +1,7 @@
 // THE GUIDED TOUR (round 18): the lab menus explained, once on the first visit and again from Dr. Calder herself
 // (click her) or Settings. The camera visits each station in turn and the station does its thing while she says
 // what it is for in one short subtitle line: the archive, the research lattice (a branch swings onto the rig), the
-// sample fridge (its door opens), the talent bench (the balance tips), the commissary and the jukebox up in the
+// sample fridge (its door opens), the talent bench (the balance tips), the jukebox up in the
 // corner, unit room 4. Brass pixel corner pieces close on the thing, a glint running round them; little lamps
 // count the stops; a pixel key cap skips. It ends on the loop as a pixel diagram (go in, loot, the press, pay the
 // debt, research), joined by brass arrows, and a key cap to close it. No plain boxes, no text walls, no stamps.

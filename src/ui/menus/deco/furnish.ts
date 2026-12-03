@@ -6,7 +6,7 @@
 // them, a footprint test, and a hit test for what is already standing there.
 import * as THREE from 'three';
 import type { MenuRoom } from '../menuRooms';
-import { ITEM, makeModel } from './catalog';
+import { ITEM, makeModel } from './pieces';
 import type { DecoModel } from './parts';
 import { placements, setPlacements, type Placement } from './store';
 

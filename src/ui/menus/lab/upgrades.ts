@@ -13,7 +13,7 @@ import { startRise, stepRise, type Rise } from './site';
 import { gameSound } from '../monitor/props';
 
 /** where each upgrade's props stand: room-local x, z (metres) and the turn; one per prop of the node */
-const SPOTS: Record<string, [number, number, number, number?][]> = {
+export const SPOTS: Record<string, [number, number, number, number?][]> = {
   // the codex archive, the hall of the wing: cases down the left wall, the jars and the enclosure on the floor, a bunk
   // room's frame by the stacks, the CRT bank and the vending machine in the back corners, shelving by the dock
   fz_case: [[-2.95, -0.55, Math.PI / 2]],

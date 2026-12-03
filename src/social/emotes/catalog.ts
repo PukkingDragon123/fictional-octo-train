@@ -1,9 +1,9 @@
 // The emote catalogue (the shop's records) and what this operator owns and has
-// on the wheel. Prices are in dollars, spent from the lab commissary's
+// on the wheel. Prices are in dollars, spent from the researcher's
 // purse (src/game/economy/money.ts). Four basics come with every operator. Owned emotes and
 // the eight wheel slots are kept in this browser (localStorage 'noclip.emotes').
 // Round 17: the shop is paid in DOLLARS (the researcher's currency); it spends
-// through the same purse the lab commissary uses (balance / spend below, the one
+// through the same purse the lab's builds use (balance / spend below, the one
 // place to re-point when the currencies are consolidated).
 //
 //   EMOTES_ALL, emoteInfo(id), owns(id), ownedList(), buyEmote(id) -> 'ok' | 'poor' | 'owned'

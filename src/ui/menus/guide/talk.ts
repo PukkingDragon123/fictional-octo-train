@@ -4,8 +4,8 @@
 // forward and a thread of light runs to her; picked, it flies to her. Her answers are her recorded voice where
 // there is a recording (./talkLines.ts), her line in the subtitle strip. Some answers open follow-ups, new
 // topics open as the file grows (runs, deaths, inhabitants filed), and a few answers give something once: a
-// hint, a blueprint for the room, some research points.
-import { flag, setFlag, addOwned } from '../deco/store';
+// hint, some research points.
+import { flag, setFlag } from '../deco/store';
 import { bump } from '../../../game/meridian';
 import { grantResearch } from '../../../game/research';
 import { floatChoices, type FloatChoicesHandle } from '../../holo/floatChoices';
@@ -65,8 +65,6 @@ export class Talk {
       setFlag('talk.rp', true);
       lines.push({ text: 'Here. Some research points I found in a drawer. Do not tell accounting.', emote: 'bow' });
       grantResearch(15, 'calder');
-    } else if (t.reward === 'blueprint') {
-      addOwned('d_jar', 1);
     }
     if (t.once) setFlag('talk.once.' + t.id, true);
     this.host.speak(lines, () => (t.id === 'bye' ? this.close() : this.menu(t.then?.length ? t.then : ROOTS)));

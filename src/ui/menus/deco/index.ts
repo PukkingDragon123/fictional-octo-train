@@ -5,15 +5,17 @@
 //
 // It listens to the menu-room registry (menuRooms.ts): every room that
 // registers gets its saved collectibles back (Furnisher), the guide follows
-// the active room, and three pixel keys float in the top-right corner: the
-// BLUEPRINT (build mode for the room on screen), the COMMISSARY (the
-// collectibles shop) and the GUIDE (mute / call her back). The 2D parts hide
-// while `root` has one of the classes lit / paneled / playing / diving.
+// the active room, and the keys float in the top-right corner: the codex, the
+// research lattice, the emote jukebox and the BLUEPRINT (build mode for the
+// room on screen). The 2D parts hide while `root` has one of the classes
+// lit / paneled / playing / diving. (Round 30: the commissary is gone; the
+// lab's decor is researched on the lattice and delivered into its room,
+// ./deliver.ts.)
 //
 // Exposed for the rooms and the coordinator:
 //   onBuildMode(cb)       cb(roomId | null) when build mode starts / ends (a room may widen its shot)
-//   body.deco-build / body.deco-shop  while those are up; elements marked [data-deco-hide] are hidden then
-//   DecoApi.build() / .shop() / .dispose()
+//   body.deco-build  while it is up; elements marked [data-deco-hide] are hidden then
+//   DecoApi.build() / .dispose()
 // Until a room registers, the dev title's subject room (window.__title.room) or
 // opts.fallback (a SubjectRoom) stands in, so it works on the current menu too.
 import * as THREE from 'three';
@@ -21,7 +23,6 @@ import { onMenuRoom, menuRooms, activeMenuRoom, onActiveMenuRoom, type MenuRoom,
 import { sfx } from '../sfx';
 import { Furnisher } from './furnish';
 import { BuildMode } from './blueprint';
-import { Shop } from './shop';
 import { Preview } from './preview';
 import { pixSheet, PIX_N } from './pixIcons';
 import { hubIcon, type HubKind } from './hubModels';
@@ -31,13 +32,14 @@ import { bus } from '../../../core/events';
 import { fundTag } from '../lab/fund';
 import { creditAmount } from '../../creditIcon';
 import { guideHooks } from '../guide/tour';
-import { GIFTS } from './catalog';
+import { GIFTS } from './pieces';
+import { installDelivery } from './deliver';
 import { owned, addOwned, flag, setFlag } from './store';
 import { Guide } from '../guide/guide';
 import { bitReady } from '../../../gfx/bitfont';
 import './deco.css';
 
-export interface DecoApi { build(): void; shop(): void; dispose(): void; guide: Guide }
+export interface DecoApi { build(): void; dispose(): void; guide: Guide }
 
 const buildSubs = new Set<(id: MenuRoomId | null) => void>();
 export function onBuildMode(cb: (id: MenuRoomId | null) => void): () => void { buildSubs.add(cb); return () => buildSubs.delete(cb); }
@@ -78,6 +80,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   const pv = () => (preview ??= new Preview());
   // ---- rooms
   const furn = new Map<MenuRoomId, Furnisher>();
+  let delivery: ReturnType<typeof installDelivery> | null = null;
   const hooked = new WeakSet<HTMLElement>();
   let fallbackRoom: MenuRoom | null = null;
   const addRoom = (r: MenuRoom) => {
@@ -93,6 +96,8 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     }
     furn.set(r.id, new Furnisher(r));
     hookPointer(r);
+    // a lattice decor piece waiting for this room is set down in it
+    queueMicrotask(() => delivery?.run());
   };
   const unsubRooms = onMenuRoom(addRoom);
   const current = (): MenuRoom | null => {
@@ -131,29 +136,21 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     room: current,
     rect: () => viewRect(current()),
     layer,
-    hidden: () => hidden() || shop.active,
+    hidden,
     anchor: (k) => {
       if (k === 'blueprint') return bpKey;
-      if (k === 'shop') return shopKey;
       if (k === 'guide') return null;
       if (k === 'tray') return layer.querySelector('.dk-tray') as HTMLElement | null;
       return (document.querySelector('.tt3-menu .ft-item, .tt3-menu, [data-deco-menu]') as HTMLElement | null);
     },
   });
   if (!flag('gifted', false)) { for (const id of GIFTS) if (!owned(id)) addOwned(id, 1); setFlag('gifted', true); }
-  // ---- build mode and the commissary
+  // ---- build mode
   const build = new BuildMode({
     get preview() { return pv(); },
     layer,
-    openShop: () => shop.open(),
     say: (k, extra) => guide.event(k, extra),
     onExit: () => { syncKeys(); for (const cb of buildSubs) cb(null); },
-  });
-  const shop = new Shop({
-    get preview() { return pv(); },
-    layer,
-    say: (k) => guide.event(k),
-    onClose: () => { syncKeys(); },
   });
   const enterBuild = () => {
     const r = current();
@@ -163,10 +160,9 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     syncKeys();
     for (const cb of buildSubs) cb(r.id);
   };
-  const openShop = () => { if (!hidden()) { shop.open(); syncKeys(); } };
   // round 18: the corner keys are detailed 3D models drawn sharp at the device's pixel ratio (./hubModels.ts): just the
   // object floating over its shadow, the name in small type under the pointer. Each is a door straight to one thing:
-  // the codex, the research lattice, the commissary, the emote jukebox, decorating the room. Dr. Calder herself (a
+  // the codex, the research lattice, the emote jukebox, decorating the room. Dr. Calder herself (a
   // click on her) runs the guided tour; muting her and replaying the tour live in Settings.
   const J = opts.jump ?? {};
   // round 19 (the lab from zero, ../lab/stations.ts): a key whose station is not built yet stands dim; a press funds it
@@ -178,10 +174,9 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   };
   const codexKey: HTMLElement = icon(pixSheet('codex'), 'Codex', 'Codex: the files on every inhabitant and anomaly', gated('archive', () => codexKey, () => { if (J.codex) J.codex(); }));
   const treeKey: HTMLElement = icon(pixSheet('tree'), 'Skill tree', 'Skill tree: the research lattice', gated('lattice', () => treeKey, () => { if (J.tree) J.tree(); }));
-  const shopKey: HTMLElement = icon(pixSheet('shop'), 'Commissary', 'Commissary: collectibles for this room', gated('commissary', () => shopKey, () => openShop()));
   const emoteKey: HTMLElement = icon(pixSheet('jukebox'), 'Emotes', 'Emote jukebox: emotes for the wheel', gated('jukebox', () => emoteKey, () => { void import('../../../social/emotes/shop').then((m) => m.openEmoteShop()); }));
   const bpKey: HTMLElement = icon(pixSheet('blueprint'), 'Decorate', 'Blueprint: decorate this room', gated('decorate', () => bpKey, () => enterBuild()));
-  const STATION_OF = new Map<HTMLElement, StationKey>([[codexKey, 'archive'], [treeKey, 'lattice'], [shopKey, 'commissary'], [emoteKey, 'jukebox'], [bpKey, 'decorate']]);
+  const STATION_OF = new Map<HTMLElement, StationKey>([[codexKey, 'archive'], [treeKey, 'lattice'], [emoteKey, 'jukebox'], [bpKey, 'decorate']]);
   /** built keys stand; buildable ones stand dim (a press funds them); the rest wait until the runs earn them */
   const syncLab = () => {
     for (const [b, k] of STATION_OF) {
@@ -201,8 +196,8 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   // Settings reaches the guide through these (guide/tour.ts): mute her, replay the tour
   guideHooks({ tour: J.tour ?? null, mute: (v) => guide.setMuted(v), muted: () => guide.muted });
   const tourHook = J.tour ?? null;
-  const KIND: Record<string, HubKind> = { Codex: 'codex', 'Skill tree': 'tree', Commissary: 'shop', Emotes: 'jukebox', Decorate: 'blueprint' };
-  const keysAll = [codexKey, treeKey, shopKey, emoteKey, bpKey];
+  const KIND: Record<string, HubKind> = { Codex: 'codex', 'Skill tree': 'tree', Emotes: 'jukebox', Decorate: 'blueprint' };
+  const keysAll = [codexKey, treeKey, emoteKey, bpKey];
   for (const b of keysAll) {
     // a press: the model sinks with a clunk; under the pointer it lifts and lights
     b.addEventListener('pointerdown', () => { sfx('plate', 0.7); b.classList.add('down'); });
@@ -230,7 +225,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
       b.style.setProperty('--h', u + 'px');
     }
   };
-  const syncKeys = () => { layer.classList.toggle('busy', build.active || shop.active); };
+  const syncKeys = () => { layer.classList.toggle('busy', build.active); };
   syncLab();
   paintKeys();
   addEventListener('resize', paintKeys);
@@ -239,7 +234,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     if (hooked.has(r.host)) return;
     hooked.add(r.host);
     r.host.addEventListener('pointerdown', (e) => {
-      if (build.active || shop.active || hidden()) return;
+      if (build.active || hidden()) return;
       const cr = current();
       if (!cr || cr.host !== r.host) return;
       if (guide.press(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); tourHook?.(); return; }
@@ -248,7 +243,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
       if (uid) { f!.poke(uid); sfx('tick', 0.6); e.stopPropagation(); }
     }, true);
     r.host.addEventListener('pointermove', (e) => {
-      if (build.active || shop.active || e.pointerType !== 'mouse') return;
+      if (build.active || e.pointerType !== 'mouse') return;
       const cr = current();
       if (!cr || cr.host !== r.host) return;
       const on = guide.over(e.clientX, e.clientY) || !!furn.get(cr.id)?.hit(e.clientX, e.clientY);
@@ -272,21 +267,21 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     const hide = hidden();
     layer.classList.toggle('off', hide);
     if (hide && build.active) build.exit(true);
-    if (hide && shop.active) shop.close();
     for (const f of furn.values()) f.update(dt);
     guide.update(dt);
     build.update(dt);
-    shop.update(dt);
   };
   raf = requestAnimationFrame(frame);
   tryFallback();
+  delivery = installDelivery(furn, () => build.active);
   installed = {
-    build: enterBuild, shop: openShop, guide,
+    build: enterBuild, guide,
     dispose() {
       cancelAnimationFrame(raf);
       clearInterval(fbTimer);
       unsubRooms(); unsubActive();
-      build.exit(true); shop.close();
+      delivery?.dispose(); delivery = null;
+      build.exit(true);
       for (const f of furn.values()) f.dispose();
       furn.clear();
       guide.dispose();
@@ -296,6 +291,6 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
       installed = null;
     },
   };
-  if (import.meta.env.DEV) (window as any).__deco = { api: installed, furn, build, shop, guide, current };
+  if (import.meta.env.DEV) (window as any).__deco = { api: installed, furn, build, guide, current };
   return installed;
 }

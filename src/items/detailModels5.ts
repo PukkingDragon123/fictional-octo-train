@@ -22,9 +22,9 @@ type MB = ModelBuilder;
 type V3 = [number, number, number];
 
 // ---------------------------------------------------------------- textures (icon density)
-const S_GOLD = tex('i5_brass_gold', 8, 8, (pc) => { const R = rp(0xd8b048, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (y < 2 ? 1 : 0) - (ph(x, y, 5011) < 0.18 ? 1 : 0)])); pc.set(2, 1, 0xfff4c8); }, true);
-const S_SILVER = tex('i5_metal_silver', 8, 8, (pc) => { const R = rp(0xc8ccd2, 5, 0.45); pc.each((x, y) => pc.set(x, y, R[2 + ((x + y) % 5 === 0 ? 1 : 0) - (ph(x, y, 5012) < 0.15 ? 1 : 0)])); pc.set(1, 1, 0xffffff); }, true);
-const S_COPPER = tex('i5_copper', 8, 8, (pc) => { const R = rp(0xc8784a, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (y === 1 ? 2 : 0) - (ph(x, y, 5013) < 0.2 ? 1 : 0)])); }, true);
+tex('i5_brass_gold', 8, 8, (pc) => { const R = rp(0xd8b048, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (y < 2 ? 1 : 0) - (ph(x, y, 5011) < 0.18 ? 1 : 0)])); pc.set(2, 1, 0xfff4c8); }, true);
+tex('i5_metal_silver', 8, 8, (pc) => { const R = rp(0xc8ccd2, 5, 0.45); pc.each((x, y) => pc.set(x, y, R[2 + ((x + y) % 5 === 0 ? 1 : 0) - (ph(x, y, 5012) < 0.15 ? 1 : 0)])); pc.set(1, 1, 0xffffff); }, true);
+tex('i5_copper', 8, 8, (pc) => { const R = rp(0xc8784a, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (y === 1 ? 2 : 0) - (ph(x, y, 5013) < 0.2 ? 1 : 0)])); }, true);
 const S_CHOC = tex('i5_choc', 8, 8, (pc) => { const R = rp(0x5a3420, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (ph(x >> 1, y, 5014) < 0.25 ? 1 : 0)])); }, true);
 const S_BREAD = tex('i5_bread_crust', 8, 8, (pc) => { const R = rp(0xb8743a, 5, 0.55); pc.each((x, y) => pc.set(x, y, ph(x, y, 5015) < 0.1 ? 0xf8f4ec : R[2 + (ph(x >> 1, y >> 1, 5016) < 0.35 ? 1 : 0) - (ph(x, y, 5017) < 0.15 ? 1 : 0)])); }, true);
 const S_PASTRY = tex('i5_bread_pastry', 8, 8, (pc) => { const R = rp(0xd89a4a, 5, 0.5); pc.each((x, y) => pc.set(x, y, R[2 + (ph(x >> 1, y, 5018) < 0.3 ? 1 : 0) - ((x + y) % 6 === 0 ? 1 : 0)])); }, true);
@@ -54,19 +54,19 @@ const S_PEARL = tex('i5_pearl', 8, 8, (pc) => { pc.each((x, y) => { const v = Ma
 const S_VELVET = tex('i5_velvet_red', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, ph(x >> 1, y, 5032) < 0.25 ? 0x8a1a24 : 0x6a1420)); }, true);
 const S_ONYX = tex('i5_lacquer_onyx', 6, 6, (pc) => { pc.each((x, y) => pc.set(x, y, x + y < 3 ? 0x5a5a6a : 0x0e0e14)); }, true);
 const S_BAKELITE = tex('i5_black_bakelite', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, ph(x, y, 5033) < 0.15 ? 0x3a2a22 : 0x1e1612)); }, true);
-const S_REDPAINT = tex('i5_metal_red', 8, 8, (pc) => { const R = rp(0xb82a22, 5, 0.5); pc.each((x, y) => pc.set(x, y, ph(x, y, 5034) < 0.08 ? 0x9aa0a6 : R[2 + (y < 2 ? 1 : 0) - (ph(x, y, 5035) < 0.15 ? 1 : 0)])); }, true);
+tex('i5_metal_red', 8, 8, (pc) => { const R = rp(0xb82a22, 5, 0.5); pc.each((x, y) => pc.set(x, y, ph(x, y, 5034) < 0.08 ? 0x9aa0a6 : R[2 + (y < 2 ? 1 : 0) - (ph(x, y, 5035) < 0.15 ? 1 : 0)])); }, true);
 const S_DIP_RED = tex('i5_grip_red', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y % 3 === 0 ? 0xa8201e : 0xd0302a)); }, true);
 const S_DIP_BLACK = tex('i5_grip_black', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y % 3 === 0 ? 0x1a1a1c : 0x2e2e32)); }, true);
-const S_KNURL = tex('i5_metal_knurl', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y) % 2 ? 0x6a7078 : 0xb8c0c8)); }, true);
+tex('i5_metal_knurl', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y) % 2 ? 0x6a7078 : 0xb8c0c8)); }, true);
 const S_ALU = tex('i5_alu_level', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y === 0 ? 0xffe890 : y === 7 ? 0xa88a20 : 0xe8c838)); }, true);
 const S_VIAL = tex('i5_glass_vial', 8, 4, (pc) => { pc.each((x, y) => pc.set(x, y, x === 3 || x === 4 ? (y === 1 ? 0xffffff : 0xd8ffc0) : 0x7ad84a)); pc.set(1, 0, 0x2a2a2a); pc.set(6, 0, 0x2a2a2a); }, true);
 const S_TIN_BLACK = tex('i5_metal_lamp', 8, 8, (pc) => { const R = rp(0x2a2e30, 5, 0.5); pc.each((x, y) => pc.set(x, y, ph(x, y, 5036) < 0.1 ? 0x8a5a3a : R[2 + (y < 2 ? 1 : 0) - (ph(x, y, 5037) < 0.15 ? 1 : 0)])); }, true);
-const S_CERAMIC = tex('i5_ceramic_plug', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x === 1 ? 0xffffff : x >= 6 ? 0xc8c4bc : 0xece8e0)); pc.set(3, 3, 0x2a4a9a); }, true);
-const S_THREAD = tex('i5_metal_thread', 8, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y % 2 ? 0x6a7078 : 0xc8ccd0)); }, true);
+tex('i5_ceramic_plug', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x === 1 ? 0xffffff : x >= 6 ? 0xc8c4bc : 0xece8e0)); pc.set(3, 3, 0x2a4a9a); }, true);
+tex('i5_metal_thread', 8, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y % 2 ? 0x6a7078 : 0xc8ccd0)); }, true);
 const S_HOSE = tex('i5_rubber_hose', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y === 1 ? 0x5a8a5a : y === 5 ? 0x1e3a22 : 0x2e5a34)); }, true);
 const S_CABLE_R = tex('i5_rubber_cable_red', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y === 1 ? 0xf06a5a : y >= 6 ? 0x8a1a14 : 0xc82a22)); }, true);
 const S_CABLE_B = tex('i5_rubber_cable_black', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, y === 1 ? 0x6a6a70 : y >= 6 ? 0x0e0e10 : 0x222226)); }, true);
-const S_SOLDER = tex('i5_metal_solder', 8, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y === 0 ? 0xf0f4f8 : y === 3 ? 0x7a8088 : 0xb8c0c8)); }, true);
+tex('i5_metal_solder', 8, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y === 0 ? 0xf0f4f8 : y === 3 ? 0x7a8088 : 0xb8c0c8)); }, true);
 const S_TILE = tex('i5_ceramic_pooltile', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x === 0 || y === 0 ? 0xc8f0f0 : x === 7 || y === 7 ? 0x1a7a8a : (x + y) === 3 ? 0xf0ffff : ph(x, y, 5038) < 0.15 ? 0x2a9aa8 : 0x38aab8)); }, true);
 const S_RESIN = tex('i5_jelly_resin', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x === 1 ? 0xfff0c0 : 0xe8a83a)); }, true);
 const S_FOIL_OLIVE = tex('i5_metal_foil_olive', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x * 3 + y * 5) % 7 === 0 ? 0x8a9a6a : ph(x, y, 5039) < 0.2 ? 0x4a5a32 : 0x5a6a3a)); }, true);
@@ -74,7 +74,7 @@ const S_ELASTIC = tex('i5_cloth_elastic', 8, 8, (pc) => { pc.each((x, y) => pc.s
 const S_GEL = tex('i5_jelly_gel', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, Math.hypot(x - 2, y - 2) < 1.5 ? 0xe0fff8 : 0x6ad8c8)); }, true);
 const S_SEED = tex('i5_seed_sunflower', 4, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x === 0 || x === 3 ? 0x1e1e1e : x === 1 ? 0xd8d8d0 : 0x3a3a3a)); }, true);
 const S_PEANUT = tex('i5_seed_cashew', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, ph(x, y, 5040) < 0.2 ? 0xd8b070 : y < 3 ? 0xf8e0a8 : 0xe8c888)); }, true);
-const S_WHIP = tex('i5_foam_whip', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y * 2) % 5 === 0 ? 0xe8e0d8 : 0xfcf8f4)); }, true);
+tex('i5_foam_whip', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y * 2) % 5 === 0 ? 0xe8e0d8 : 0xfcf8f4)); }, true);
 const S_LOZENGE = tex('i5_pill_lozenge', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, Math.hypot(x - 2.5, y - 2.5) < 1.5 ? 0xf4e8ff : ph(x, y, 5041) < 0.15 ? 0xa888d0 : 0xc0a0e8)); }, true);
 
 // decals (labels and faces)
@@ -164,7 +164,6 @@ const D_SIGNAL_R = decal('i5_glass_lens_red', 8, 8, (pc) => { pc.each((x, y) => 
 const D_SIGNAL_G = decal('i5_glass_lens_green', 8, 8, (pc) => { pc.each((x, y) => { const d = Math.hypot(x + 0.5 - 4, y + 0.5 - 4); pc.set(x, y, d < 1.5 ? 0xd0ffd8 : (Math.round(d * 1.6)) % 2 ? 0x2ad86a : 0x0e9a3a); }); });
 const D_TUBEBASE = decal('i5_label_valve', 8, 8, (pc) => { pc.fill(0x1e1612); pc.hline(1, 6, 3, 0xd8c8a0); pc.hline(2, 5, 5, 0x8a7a60); });
 const D_EPOXY = decal('i5_label_epoxy', 12, 8, (pc) => { pc.fill(0xf0f0e8); pc.rect(0, 0, 6, 8, 0x2a2a30); pc.rect(1, 2, 4, 4, 0xe8a83a); pc.rect(7, 2, 4, 4, 0xf4f0ea); pc.strokeRect(6, 1, 6, 6, 0x8a8a8a); });
-const D_TAG = decal('i5_label_tag', 8, 6, (pc) => { pc.fill(0xece4d0); pc.set(1, 1, 0x8a6a3a); pc.hline(3, 6, 2, 0x3a2a1a); pc.hline(2, 6, 4, 0x7a6a5a); });
 const D_PLUGBOX = decal('i5_label_plug', 8, 6, (pc) => { pc.fill(0xc8221e); pc.hline(0, 7, 0, 0xf0c020); pc.hline(1, 6, 3, 0xf8f4ee); });
 
 // ---------------------------------------------------------------- shared parts

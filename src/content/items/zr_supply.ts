@@ -164,7 +164,7 @@ function seed(table: string, entries: [string, number][]) {
 export function seedSupplyLoot() {
   // the Halcyon
   seed('ht_room', [['ht_pillow_mint', 2], ['ht_minibar_nuts', 1], ['ht_champagne_split', 0.5], ['ht_cufflinks', 0.15], ['ht_fountain_pen', 0.2], ['opera_glasses', 0.1], ['smelling_salts', 0.2]]);
-  seed('ht_tray', [['ht_petit_fours', 1.5], ['ht_pillow_mint', 1], ['ht_champagne_split', 0.6]]);
+  seed('ht_tray', [['ht_petit_fours', 1.5], ['ht_pillow_mint', 1], ['ht_champagne_split', 0.6], ['dish_pepper_omelette', 0.4], ['hush_tea', 0.3]]);
   seed('ht_cart', [['ht_petit_fours', 0.6], ['ht_pillow_mint', 1], ['ht_minibar_nuts', 0.6]]);
   seed('ht_staff', [['ht_stair_rod', 0.4], ['glass_cutter', 0.2], ['spirit_level', 0.2], ['ht_pillow_mint', 0.6]]);
   seed('ht_luggage', [['ht_cufflinks', 0.3], ['opera_glasses', 0.3], ['ht_fountain_pen', 0.3], ['smelling_salts', 0.3]]);
@@ -183,7 +183,7 @@ export function seedSupplyLoot() {
   seed('office_drawer', [['lb_letter_opener', 0.2], ['butterfly_strips', 0.3], ['hush_lozenges', 0.2]]);
   seed('vending_snack', [['lb_snack_cake', 3], ['pk_sunflower_seeds', 2], ['ht_minibar_nuts', 0.8], ['su_pretzel', 0.5]]);
   seed('vending_soda', [['su_canned_coffee', 2], ['pl_sports_drink', 2], ['pk_cola_glass', 1.5]]);
-  seed('break_room', [['su_canned_coffee', 1], ['lb_snack_cake', 1], ['hush_lozenges', 0.3], ['cough_syrup', 0.3]]);
+  seed('break_room', [['su_canned_coffee', 1], ['lb_snack_cake', 1], ['hush_lozenges', 0.3], ['cough_syrup', 0.3], ['hush_tea', 0.4], ['dish_ramen', 0.25]]);
   seed('server_room', [['vacuum_tube', 0.3], ['solder_spool', 0.6]]);
   // the pools
   seed('pool_storage', [['pool_tiles', 1.5], ['rubber_hose', 1], ['brass_fittings', 0.6], ['epoxy_tin', 0.6], ['pipe_wrench', 0.4], ['pl_sports_drink', 0.5]]);
@@ -196,7 +196,7 @@ export function seedSupplyLoot() {
   seed('garage_shelf', [['spark_plug', 1], ['jumper_cables', 0.6], ['hand_drill', 0.4], ['hacksaw', 0.4], ['tin_snips', 0.4], ['pipe_wrench', 0.4], ['epoxy_tin', 0.5], ['rubber_hose', 0.5], ['spirit_level', 0.4]]);
   // the mall
   seed('mall_trash', [['ml_fries', 0.6], ['ml_milkshake', 0.4]]);
-  seed('cafeteria', [['ml_fries', 0.5], ['ml_milkshake', 0.3], ['su_pretzel', 0.4]]);
+  seed('cafeteria', [['ml_fries', 0.5], ['ml_milkshake', 0.3], ['su_pretzel', 0.4], ['dish_ramen', 0.3], ['dish_pepper_omelette', 0.2], ['hush_tea', 0.2]]);
   seed('store_snacks', [['pk_sunflower_seeds', 1.5], ['lb_snack_cake', 1.5], ['ht_minibar_nuts', 1], ['ht_pillow_mint', 0.6]]);
   seed('store_drinks', [['pl_sports_drink', 2], ['pk_cola_glass', 1.5], ['su_canned_coffee', 1.5], ['pl_lemonade', 1]]);
   seed('store_hardware', [['hand_drill', 0.8], ['tin_snips', 0.8], ['pipe_wrench', 0.8], ['glass_cutter', 0.5], ['hacksaw', 0.8], ['spirit_level', 0.6], ['copper_pipe', 1], ['solder_spool', 0.8], ['rubber_hose', 0.8], ['epoxy_tin', 1], ['brass_fittings', 1], ['jumper_cables', 0.5]]);

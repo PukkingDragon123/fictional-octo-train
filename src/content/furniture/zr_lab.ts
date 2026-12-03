@@ -2,9 +2,10 @@
 // yellow machine trim, worn steel, brass, glass): a fume hood, a centrifuge cart, a specimen fridge, a drafting table,
 // an oscilloscope cart, a coffee station (night coffee from the grow room), a tea trolley (hush mint), a safety
 // shower, a cast-iron radiator, a valve radio, a pipe manifold of brass valves and gauges, a gurney, an aquarium and a
-// plan chest. They dress the lab's eye-level rooms (src/ui/menus/lab/dressing.ts, world() models), stand in the hub
-// when their facility upgrade is researched (src/game/facilityTree.ts, f_* nodes 'zr_*'), and turn up in the
-// Institute's own zones in the runs (src/world/gen/zrDecor.ts).
+// plan chest. Their first home is the runs: Facility 4, the hospital, the offices, the stations' staff rooms and the
+// rest (src/world/gen/zrDecor.ts), found, searched, carried and taken apart like any furniture. In the lab they are
+// researched on the lattice's Decor deck (src/game/facilityTree.ts, fd_* nodes) and delivered into a room
+// (src/ui/menus/deco/deliver.ts, the world model itself through ../../ui/menus/front/build/props3d.ts world()).
 import { defObj } from '../../world/objects';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
@@ -251,10 +252,10 @@ defObj({
 });
 
 defObj({
-  key: 'zr_lab_tea_trolley', name: 'Tea Trolley', height: 1.0, block: 'low', movable: 18,
+  key: 'zr_lab_tea_trolley', name: 'Tea Trolley', height: 1.0, block: 'low', movable: 18, dynamic: true,
   sound: 'metal', hp: 60, container: { capacity: 6, kind: 'counter', loot: 'break_room' },
   desc: 'A two-tier trolley with a brown teapot of hush mint, cups and saucers, a plate of biscuits and a jar of the mint growing in water.',
-  tags: [...T, 'tea', 'cart'],
+  tags: [...T, 'tea', 'cart', 'pushable'],
   model: (mb) => {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { caster(mb, sx * 0.3, sz * 0.2, 0.035); mb.cylinder(sx * 0.3, 0.07, sz * 0.2, 0.012, 0.74, 6, 'metal_brass', { color: 0xc8a050 }); }
     for (const y of [0.28, 0.76]) { mb.box(0, y, 0, 0.66, 0.02, 0.46, 'wood_dark', { color: 0x8a5a3a }); for (const sz of [-1, 1]) mb.box(0, y + 0.03, sz * 0.22, 0.62, 0.012, 0.012, 'metal_brass'); }

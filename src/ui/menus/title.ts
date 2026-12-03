@@ -66,7 +66,6 @@ import { mxFrame, mxSkinKey, panelSpec, type MxFrame } from '../machine/kit';
 import { mxIconAnim, mxMount, type MxDecor, type IconKind } from '../machine/decor';
 import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
-import './lab/zrDress';
 import { DeliveryDock } from './lab/dock';
 import { pixSprite } from '../floatIcon';
 import { LabDoors } from './lab/doors';

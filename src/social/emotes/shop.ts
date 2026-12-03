@@ -7,7 +7,7 @@
 // its code, price, owned and on-the-wheel marks); and the wheel's eight sockets
 // along the foot. Buying drops a coin through the cabinet, chases the bulbs,
 // takes the money and puts the record on the wheel (the first free socket).
-// Pay: dollars, from the lab commissary's purse (src/social/emotes/catalog.ts balance / buyEmote).
+// Pay: dollars, from the researcher's purse (src/social/emotes/catalog.ts balance / buyEmote).
 //
 //   openEmoteShop({ onClose? })   from the emote wheel, the pause menu and the lab menu
 import { G } from '../../game/G';

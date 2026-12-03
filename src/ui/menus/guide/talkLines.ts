@@ -15,7 +15,7 @@ export interface Topic {
   /** follow-up questions offered after her answer */
   then?: string[];
   /** a small reward, given once (the flag remembers) */
-  reward?: 'hint' | 'rp' | 'blueprint';
+  reward?: 'hint' | 'rp';
   /** gone once asked */
   once?: boolean;
 }
@@ -94,7 +94,7 @@ export const TOPICS: Topic[] = [
     return [{ text: a }];
   }, reward: 'rp' },
   { id: 'room', label: 'Anything for the room?', open: () => runs() >= 1, once: true, say: () => [
-    { text: 'Actually, yes. Take this blueprint. My specimen jar.', emote: 'bow' }, { text: 'Put it somewhere it can see the door.' }], reward: 'blueprint' },
+    { text: 'Not from me. The lattice has a decor deck now.', emote: 'point' }, { text: 'Research a piece and it turns up in its room.' }] },
   { id: 'bye', label: 'That is all', say: () => [{ text: 'Good. Back to work, operator.', emote: 'wave' }] },
 ];
 /** conversations had (progress for new topics) */

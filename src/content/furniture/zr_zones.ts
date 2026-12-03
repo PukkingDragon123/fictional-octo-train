@@ -5,14 +5,15 @@
 // clock); the lobby and the offices (a water cooler, a chrome planter, a bentwood coat stand, a photocopier, a lobby
 // sofa, a trophy cabinet, pigeonholes); the pools (a lifeguard chair, a lounger, a towel cart, a float rack, a kiosk
 // cooler, a tiled bench); the parking levels (a tyre stack, an oil drum, a pay station, cones and a barrier, an engine
-// hoist); the mall (a food-court table, a fry station, a tiered fountain, a photo booth). Placed by
-// src/world/gen/zrDecor.ts after a zone generates; the lab's pieces are ./zr_lab.ts.
+// hoist); the mall (a food-court table, a fry station, a tiered fountain, a photo booth). Set down room by room, by
+// theme, by src/world/gen/zrDecor.ts after a zone generates (installed here); the lab's pieces are ./zr_lab.ts.
 import { defObj } from '../../world/objects';
+import { installZoneDecor } from '../../world/gen/zrDecor';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ph, mixHex } from '../../gfx/pixel';
 import type { ModelBuilder } from '../../gfx/modelBuilder';
-import { WZ, rlegs4, caster, crtGlass } from './a_lib';
+import { caster, crtGlass } from './a_lib';
 
 type MB = ModelBuilder;
 
@@ -240,10 +241,10 @@ defObj({
 });
 
 defObj({
-  key: 'zr_ht_room_service', name: 'Room-Service Trolley', w: 1, d: 1, height: 1.05, block: 'table', surface: 0.78, movable: 20,
+  key: 'zr_ht_room_service', name: 'Room-Service Trolley', w: 1, d: 1, height: 1.05, block: 'table', surface: 0.78, movable: 20, dynamic: true,
   sound: 'metal', hp: 70, container: { capacity: 8, kind: 'counter', loot: 'ht_tray' },
   desc: 'A linen-draped trolley outside a door: a silver cloche, a pot of coffee, petit fours, a single rose. The order card says your room number.',
-  tags: [...T('hotel'), 'cart', 'food'],
+  tags: [...T('hotel'), 'cart', 'food', 'pushable'],
   model: (mb) => {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) caster(mb, sx * 0.36, sz * 0.28, 0.04);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.cylinder(sx * 0.36, 0.08, sz * 0.28, 0.014, 0.68, 6, 'chrome');
@@ -660,10 +661,10 @@ defObj({
 });
 
 defObj({
-  key: 'zr_pl_towel_cart', name: 'Towel Cart', w: 1, d: 1, height: 1.3, block: 'low', movable: 20,
+  key: 'zr_pl_towel_cart', name: 'Towel Cart', w: 1, d: 1, height: 1.3, block: 'low', movable: 20, dynamic: true,
   sound: 'metal', hp: 60, container: { capacity: 8, kind: 'shelf', loot: 'pl_locker' },
   desc: 'A chrome cart of rolled white towels, still warm and smelling of chlorine. One has a smear of something blue on it.',
-  tags: [...T('pools'), 'cart', 'towels'],
+  tags: [...T('pools'), 'cart', 'towels', 'pushable'],
   model: (mb) => {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { caster(mb, sx * 0.34, sz * 0.22, 0.04); mb.cylinder(sx * 0.34, 0.08, sz * 0.22, 0.012, 1.14, 6, 'chrome'); }
     for (const y of [0.18, 0.62, 1.06]) { mb.box(0, y, 0, 0.74, 0.02, 0.5, 'chrome', { color: 0xd8dce0 }); }
@@ -932,3 +933,5 @@ defObj({
     mb.box(-0.3, 0.38, 0.375, 0.05, 0.16, 0.003, 'zr_photo_strip', { fit: true });
   },
 });
+
+installZoneDecor();

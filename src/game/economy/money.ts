@@ -3,7 +3,7 @@
 //   CREDITS          the unit's money in a run: the press pays them, they pay the debt and
 //                    passage, strangers trade in them. (Older code and saves call them
 //                    "scrip": the numbers are the same, the ledger holds them.)
-//   DOLLARS          the researcher's money, between runs: the lab commissary, the emote
+//   DOLLARS          the researcher's money, between runs: the lab's builds, the emote
 //                    jukebox, creation at the press terminal. The Institute pays its operator
 //                    for every load remitted ($1 per 25 credits, per 15 with the Stamp upgrade)
 //                    and a bonus for every installment met. Kept on the operator's profile.

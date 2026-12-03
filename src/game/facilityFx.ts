@@ -15,6 +15,7 @@
 //   income    the press credits a little more                           sell     +2%
 //   prestige  (round 27: the wing's exhibits) the press credits more     sell     +1%
 //   freight / courier   round 27: the freight line's capacity and speed (read by src/game/economy/freight.ts)
+//   decor     round 30: the lab's researched furniture and collection     rp       +1%, never past +8% in all
 // Every stat is capped, so a wing of nothing but bunks cannot zero the need to sleep.
 //   facilityMul(stat) / facilityAdd(stat)    the multiplier (1) / the additive bonus (0)
 import { bus } from '../core/events';
@@ -33,7 +34,7 @@ const MUL: Record<string, [FacilityStat, number, number][]> = {
   melee: [['melee', 0.02, 1.4]],
   scan: [['scan', 0.03, 1.6]],
   discover: [['scan', 0.03, 1.6]],
-  rp: [['research', 0.02, 1.5]],
+  rp: [['research', 0.02, 1.5], ['decor', 0.01, 1.08]],
   stress: [['morale', -0.02, 0.6]],
   boredom: [['morale', -0.02, 0.6]],
   panic: [['sanity', -0.02, 0.6]],

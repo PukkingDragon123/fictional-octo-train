@@ -14,7 +14,7 @@ import { FocusNav } from '../nav';
 import { plateBtn, kitScale, type PlateButton } from '../btnKit';
 import { sfx } from '../sfx';
 import { esc } from '../common';
-import { ITEM, CATALOG, makeModel } from './catalog';
+import { ITEM, PIECES, makeModel } from './pieces';
 import type { Furnisher, Spot } from './furnish';
 import { spare, newUid, onStore, type Placement } from './store';
 import type { Preview } from './preview';
@@ -24,7 +24,6 @@ const CYAN = 0x5ad8ff, RED = 0xff4a3a;
 
 export interface BuildHost {
   preview: Preview;
-  openShop(): void;
   layer: HTMLElement;
   say(kind: 'build' | 'place' | 'remove', extra?: string): void;
   onExit(): void;
@@ -136,14 +135,13 @@ export class BuildMode {
     const turn = plateBtn('Turn', () => { if (this.held) this.turn(1); else if (this.hover) this.turnPlaced(this.hover); }, { finish: 'navy', size: 'sm', lamp: false, sound: 'rocker', aria: 'Turn (Q / E)', tight: true });
     this.bin = plateBtn('Bin', () => { this.binOn = !this.binOn; this.bin!.classList.toggle('on', this.binOn); if (this.held) this.cancel(); this.caption(); }, { finish: 'oxblood', size: 'sm', lamp: 'red', aria: 'Bin: send things back to the tray (Delete)', tight: true });
     this.undoBtn = plateBtn('Undo', () => this.popUndo(), { finish: 'navy', size: 'sm', lamp: false, sound: 'rocker', aria: 'Undo (Z)', tight: true });
-    const shop = plateBtn('Shop', () => this.host.openShop(), { finish: 'olive', size: 'sm', lamp: 'amber', aria: 'The commissary', tight: true });
     const done = plateBtn('Done', () => this.exit(), { finish: 'brass', size: 'sm', lamp: 'green', aria: 'Done (Esc)', tight: true });
-    this.tools.append(turn, this.bin, this.undoBtn, shop, done);
-    requestAnimationFrame(() => { for (const b of [turn, this.bin!, this.undoBtn!, shop, done]) b.paint(); });
+    this.tools.append(turn, this.bin, this.undoBtn, done);
+    requestAnimationFrame(() => { for (const b of [turn, this.bin!, this.undoBtn!, done]) b.paint(); });
   }
   /** the tray: a live card for every item the player has spare */
   private buildTray() {
-    const ids = CATALOG.map((i) => i.id).filter((id) => spare(id) > 0 || (this.held?.kind === 'new' && this.held.item === id));
+    const ids = PIECES.map((i) => i.id).filter((id) => spare(id) > 0 || (this.held?.kind === 'new' && this.held.item === id));
     const S = kitScale();
     const W = 30, H = 34;
     const keep = new Map(this.cards.map((c) => [c.id, c]));
@@ -152,7 +150,7 @@ export class BuildMode {
     if (!ids.length) {
       const e = document.createElement('div');
       e.className = 'dk-empty';
-      e.innerHTML = 'Tray empty · the <b>Shop</b> has more';
+      e.innerHTML = 'Tray empty';
       this.tray.append(e);
     }
     for (const id of ids) {

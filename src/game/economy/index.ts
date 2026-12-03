@@ -90,7 +90,7 @@ let saidTok = false, saidKeep = false;
 function noteTokens(n: number) {
   if (saidTok) return;
   saidTok = true;
-  setTimeout(() => selfThought(`The Institute paid my operator $${n} for that. Dollars: the lab commissary takes them.`), 2600);
+  setTimeout(() => selfThought(`The Institute paid my operator $${n} for that. Dollars: the lab's builds and the jukebox take them.`), 2600);
 }
 function noteKept(kg: number) {
   if (saidKeep) return;

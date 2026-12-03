@@ -1,5 +1,5 @@
 // The guide: Dr. Iris Calder walks the player through the menu, the rooms,
-// build mode and the commissary in short lines (typed into the subtitle strip
+// build mode and the researched decor in short lines (typed into the subtitle strip
 // at the bottom of the picture, ./subline.ts), points at what she is talking
 // about (a 3D spot in the room or a key on screen), reacts when she is clicked,
 // follows the player from room to room (she walks in from the side), and can be
@@ -23,7 +23,7 @@ export interface GuideHost {
   /** the active room's view rect on screen */
   rect(): DOMRect;
   layer: HTMLElement;
-  anchor(k: 'blueprint' | 'shop' | 'guide' | 'tray' | 'menu'): HTMLElement | null;
+  anchor(k: 'blueprint' | 'guide' | 'tray' | 'menu'): HTMLElement | null;
   /** the 2D UI is hidden (a panel, the creator, the game starting) */
   hidden(): boolean;
 }
@@ -51,7 +51,7 @@ const TIPS = [
   'Research points come from missions, scans and learning the rules.',
   'Build mode keeps every room separately. Go wild.',
   'Shelves take the small things. Statues want floor.',
-  'The commissary restocks never. Everything is always there.',
+  'New pieces come off the lattice. Research them and they turn up here.',
 ];
 
 /** round 22: the lab guide in the room now (the lab introduction drives her mouth and her arm through it) */
@@ -215,8 +215,8 @@ export class Guide {
   now(text: string, o: Partial<Line> = {}) { this.say([{ text, ...o }], true); }
   get talking() { return !!this.cur; }
 
-  /** something happened in the menus (build mode, the shop, a purchase...) */
-  event(kind: 'build' | 'shop' | 'buy' | 'poor' | 'place' | 'remove' | 'free', extra = '') {
+  /** something happened in the menus (build mode, a piece set down or taken up) */
+  event(kind: 'build' | 'place' | 'remove', extra = '') {
     if (this.gone) return;
     const once = (k: string, lines: Line[]) => { if (flag('guide.' + k, false)) return false; setFlag('guide.' + k, true); this.say(lines, true); return true; };
     const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
@@ -228,15 +228,6 @@ export class Guide {
           { text: 'Click anything you placed to move it. The bin sends it back to the tray.' },
         ])) this.now(pick(['Redecorating?', 'Make it yours.', 'Mind the cables.']));
         break;
-      case 'shop':
-        if (!once('shop', [
-          { text: 'The commissary. Headcases, statuettes, a fridge that hums.' },
-          { text: 'Prices are in research points. You earn those out there.' },
-        ])) this.now(pick(['Browsing again?', 'The vinyl ones are the good ones.', 'Something for the shelf?']));
-        break;
-      case 'buy': this.now(pick(['Good choice.', 'That one is my favourite. Do not tell the others.', 'It is in your tray.', 'Delivered.']), { emote: Math.random() < 0.4 ? 'clap' : undefined }); break;
-      case 'free': this.now('That one is on me.'); break;
-      case 'poor': this.now(pick(['Not enough research points. Missions, scans and the rules all pay.', 'Short on points. The Institute pays for knowledge.']), { emote: 'shrug' }); break;
       case 'place': if (Math.random() < 0.35) this.now(pick(['Oh, that works there.', 'Very homely. For a research facility.', 'Nice.', extra ? `The ${extra} suits the room.` : 'Lovely.'])); break;
       case 'remove': if (Math.random() < 0.25) this.now(pick(['Back in the tray it goes.', 'Fair. It was a lot.'])); break;
     }

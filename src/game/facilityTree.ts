@@ -6,6 +6,10 @@
 //   The Wing     the containment and museum wing: specimen jars, display cases, the museum hall, a zoo enclosure
 //   Transport    the freight line (src/game/economy/freight.ts): a hand cart, the freight lift, a courier drone,
 //                the armoured van: each step takes more valuables home per run, or crates them faster
+//   Decor / Curios   (round 30) the lab's decor: the Institute's furniture (src/content/furniture/zr_lab.ts),
+//                the vinyl headcases, the statuettes and the curios. Each delivers its piece into a lab room
+//                (src/ui/menus/deco/deliver.ts) and adds a point or two of `decor`: a slight research boost, capped
+//                low (src/game/facilityFx.ts), nothing else. Decorating never carries progression.
 // Every node costs RP and STORES (src/game/nodeCost.ts: matter off the press's bank, delivered valuables off the
 // dock), like a crafting recipe. What a node does is facility stat points (src/game/facility.ts FacilityStat), a
 // bonus source of the facility, so src/game/facilityFx.ts turns them into the multipliers the game already reads
@@ -31,8 +35,8 @@ export interface FacNode {
   fit?: 'light' | 'floor';
   /** the exhibit on the lattice and in the preview: a model kind (as props), or item keys */
   show: string;
-  /** round 30: a piece of furniture it delivers to the commissary's stock (src/ui/menus/deco/furnishings.ts), to be
-   *  set down in whichever room the player likes with the decorator */
+  /** round 30: the decor piece it delivers into a lab room (src/ui/menus/deco/pieces.ts id; src/ui/menus/deco/deliver.ts
+   *  sets it down in its slot, the decorator moves it) */
   stock?: string;
 }
 export const FAC_BRANCHES = [
@@ -41,10 +45,62 @@ export const FAC_BRANCHES = [
   { key: 'f_works', name: 'Workshop', sub: 'benches · armoury · grow racks', code: 'WKS', icon: 'wrench' },
   { key: 'f_wing', name: 'The Wing', sub: 'containment · zoo · museum', code: 'WNG', icon: 'vitrine' },
   { key: 'f_freight', name: 'Transport', sub: 'carts · freight lift · drone · van', code: 'FRT', icon: 'crate' },
+  // round 30: the lab's decor, researched (no shop): the Institute's furniture, and the collection on its shelves
+  { key: 'f_decor', name: 'Decor', sub: 'bench kit · comforts · homely', code: 'FRN', icon: 'lamp' },
+  { key: 'f_curio', name: 'Curios', sub: 'headcases · statuettes · curios', code: 'COL', icon: 'jar' },
 ] as const;
 export const isFacBranch = (b: string) => b.startsWith('f_');
 
 const c = (o: Partial<Record<CostLine['r'], number>>): CostLine[] => Object.entries(o).map(([r, n]) => ({ r: r as CostLine['r'], n: n as number }));
+
+// ---- round 30: the lab's decor. [key, lane, title, desc, rp, cost, decor points, the piece (deco id), its exhibit, requires]
+type DecorRow = [key: string, lane: string, title: string, desc: string, rp: number, cost: Partial<Record<CostLine['r'], number>>, pts: number, stock: string, show: string, req?: string];
+const DECOR_ROWS: [branch: string, rows: DecorRow[]][] = [
+  ['f_decor', [
+    ['fd_hood', 'Bench kit', 'Fume Hood', 'An enamel hood with a glass sash and a fan in the duct.', 3, { metal: 2, mineral: 1, chem: 1, v_tech: 1 }, 2, 'f_lab_fume_hood', 'zr_lab_fume_hood'],
+    ['fd_centri', 'Bench kit', 'Centrifuge', 'A benchtop centrifuge on its own cart: samples spun down, not shaken.', 2, { metal: 2, polymer: 1, v_tech: 1 }, 2, 'f_lab_centrifuge', 'zr_lab_centrifuge', 'fd_hood'],
+    ['fd_scope', 'Bench kit', 'Instrument Cart', 'An oscilloscope, a signal generator and a valve meter on a trolley.', 2, { metal: 1, polymer: 1, v_tech: 1 }, 2, 'f_lab_scope_cart', 'zr_lab_scope_cart', 'fd_hood'],
+    ['fd_specfridge', 'Bench kit', 'Specimen Fridge', 'A lit glass-door fridge of labelled jars, one lid unscrewed.', 3, { metal: 2, polymer: 1, chem: 1, v_curio: 1 }, 2, 'f_lab_specimen_fridge', 'zr_lab_specimen_fridge', 'fd_centri'],
+    ['fd_plans', 'Bench kit', 'Plan Chest', 'Shallow steel drawers for the survey sheets, a light table on top.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_plan_chest', 'zr_lab_plan_chest'],
+    ['fd_drafting', 'Bench kit', 'Drafting Table', 'A tilted board, a parallel rule, an anglepoise.', 2, { wood: 2, metal: 1, v_curio: 1 }, 2, 'f_lab_drafting_table', 'zr_lab_drafting_table', 'fd_plans'],
+    ['fd_manifold', 'Bench kit', 'Pipe Manifold', 'Copper risers, red wheel valves and gauges along the wall.', 3, { metal: 3, mineral: 1, v_tech: 1 }, 2, 'f_lab_pipe_manifold', 'zr_lab_pipe_manifold', 'fd_plans'],
+    ['fd_coffee', 'Comforts', 'Coffee Station', 'A percolator on the boil, mugs on hooks.', 2, { metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_coffee_station', 'zr_lab_coffee_station'],
+    ['fd_tea', 'Comforts', 'Tea Trolley', 'A brown pot of hush mint, cups and saucers, biscuits on a plate.', 1, { wood: 1, mineral: 1, organic: 1 }, 2, 'f_lab_tea_trolley', 'zr_lab_tea_trolley'],
+    ['fd_radio', 'Comforts', 'Valve Radio', 'A walnut wireless with an amber dial, humming a station nobody lists.', 2, { wood: 1, metal: 1, v_tech: 1 }, 2, 'f_lab_valve_radio', 'zr_lab_valve_radio', 'fd_coffee'],
+    ['fd_radiator', 'Comforts', 'Radiator', 'Cast-iron columns, ticking as they warm.', 2, { metal: 3 }, 2, 'f_lab_radiator', 'zr_lab_radiator', 'fd_tea'],
+    ['fd_aquarium', 'Comforts', 'Aquarium', 'A long lit tank of weed, gravel and three pale fish that watch the room.', 3, { mineral: 3, metal: 1, organic: 1, v_curio: 1 }, 2, 'f_lab_aquarium', 'zr_lab_aquarium', 'fd_radio'],
+    ['fd_shower', 'Comforts', 'Safety Shower', 'A yellow emergency shower and eyewash bowl on a galvanised standpipe.', 2, { metal: 1, mineral: 1, chem: 1 }, 2, 'f_lab_safety_shower', 'zr_lab_safety_shower'],
+    ['fd_gurney', 'Comforts', 'Gurney', 'A steel trolley stretcher, the sheet turned down.', 2, { metal: 2, fibre: 1 }, 2, 'f_lab_gurney', 'zr_lab_gurney', 'fd_shower'],
+    ['fd_rug', 'Homely', 'Kilim Rug', 'Hand-knotted somewhere with windows. Worn where the pacing goes.', 1, { fibre: 2 }, 1, 'd_rug', 'deco:d_rug'],
+    ['fd_poster', 'Homely', 'Anatomy Chart', 'Specimen 02, labelled by hand. Coffee ring included.', 1, { fibre: 1, chem: 1 }, 1, 'd_poster', 'deco:d_poster'],
+    ['fd_minifridge', 'Homely', 'Mini Fridge', 'Hums. Shudders. Absolutely no samples in the food fridge.', 2, { metal: 1, polymer: 1, v_tech: 1 }, 1, 'd_fridge', 'deco:d_fridge', 'fd_poster'],
+    ['fd_lava', 'Homely', 'Lava Lamp', 'Warm wax rising and sinking.', 1, { polymer: 1, chem: 1 }, 1, 'd_lava', 'deco:d_lava', 'fd_rug'],
+  ]],
+  ['f_curio', [
+    ['fc_debtor', 'Staff vinyl', 'Debtor Headcase', 'The jumpsuit, the number, the band.', 1, { polymer: 1, chem: 1 }, 1, 'v_debtor', 'deco:v_debtor'],
+    ['fc_hazmat', 'Staff vinyl', 'Hazmat Headcase', 'Sealed for your protection.', 1, { polymer: 1, chem: 1 }, 1, 'v_hazmat', 'deco:v_hazmat', 'fc_debtor'],
+    ['fc_voss', 'Staff vinyl', 'Voss Headcase', 'Arms crossed. Unimpressed.', 2, { polymer: 2, v_gold: 1 }, 1, 'v_voss', 'deco:v_voss', 'fc_debtor'],
+    ['fc_guard', 'Staff vinyl', 'Guard Headcase', 'Visor up, baton ready.', 2, { polymer: 2, metal: 1 }, 1, 'v_guard', 'deco:v_guard', 'fc_hazmat'],
+    ['fc_cowerling', 'Inhabitant vinyl', 'Cowerling Headcase', 'Six eyes, two ears, one bundle of found things.', 1, { polymer: 1, organic: 1 }, 1, 'v_cowerling', 'deco:v_cowerling'],
+    ['fc_hush', 'Inhabitant vinyl', 'Hush Headcase', 'Finger to where its lips would be.', 2, { polymer: 1, chem: 1, v_curio: 1 }, 1, 'v_hush', 'deco:v_hush', 'fc_cowerling'],
+    ['fc_tallyman', 'Inhabitant vinyl', 'Tallyman Headcase', 'Thirteen beads on three wires. It is counting you.', 2, { polymer: 1, metal: 1, v_curio: 1 }, 1, 'v_tallyman', 'deco:v_tallyman', 'fc_cowerling'],
+    ['fc_mirrorling', 'Inhabitant vinyl', 'Mirrorling Headcase', 'Something stands behind you in there.', 2, { polymer: 1, mineral: 1, v_curio: 1 }, 1, 'v_mirrorling', 'deco:v_mirrorling', 'fc_hush'],
+    ['fc_plushkin', 'Inhabitant vinyl', 'Plushkin Headcase', 'It only moves when you blink.', 2, { fibre: 2, v_curio: 1 }, 1, 'v_plushkin', 'deco:v_plushkin', 'fc_tallyman'],
+    ['fc_s_calder', 'Statuettes', 'Eureka', 'Dr. Calder and the first stable sample. The vial really glows.', 2, { mineral: 2, metal: 1 }, 1, 's_calder', 'deco:s_calder'],
+    ['fc_s_debtor', 'Statuettes', 'Breakthrough', 'The moment the wall turned to jelly.', 2, { mineral: 2, chem: 1 }, 1, 's_debtor', 'deco:s_debtor', 'fc_s_calder'],
+    ['fc_s_guard', 'Statuettes', 'Hold the Line', 'Shield up, baton high.', 2, { mineral: 2, metal: 1 }, 1, 's_guard', 'deco:s_guard', 'fc_s_calder'],
+    ['fc_s_voss', 'Statuettes', 'Remit!', 'Staff Sergeant Voss, pointing at you specifically.', 3, { mineral: 2, metal: 1, v_gold: 1 }, 1, 's_voss', 'deco:s_voss', 'fc_s_guard'],
+    ['fc_s_lintel', 'Statuettes', 'The Lintel', 'A doorway that wants you, caught mid-lunge.', 3, { mineral: 3, v_curio: 1 }, 1, 's_lintel', 'deco:s_lintel', 'fc_s_debtor'],
+    ['fc_s_doe', 'Statuettes', 'Stilt Doe', 'Two metres of leg, no eyes, perfect posture.', 3, { mineral: 3, v_curio: 1 }, 1, 's_doe', 'deco:s_doe', 'fc_s_lintel'],
+    ['fc_jar', 'Curios', 'Specimen Jar', 'E-31, curled up and dreaming.', 1, { mineral: 1, chem: 1 }, 1, 'd_jar', 'deco:d_jar'],
+    ['fc_bobble', 'Curios', 'Nodding Grinhound', 'Yes. Yes. Yes. Good boy.', 1, { polymer: 1, metal: 1 }, 1, 'd_bobble', 'deco:d_bobble', 'fc_jar'],
+    ['fc_moth', 'Curios', 'Pinned Lumenmoth', 'Its scales still glow, a little, at night.', 2, { wood: 1, mineral: 1, v_curio: 1 }, 1, 'd_moth', 'deco:d_moth', 'fc_jar'],
+  ]],
+];
+const DECOR: FacNode[] = DECOR_ROWS.flatMap(([branch, rows]) => rows.map(([key, lane, title, desc, rp, cost, pts, stock, show, req]) => ({
+  key, branch, lane, title, desc, rp: [rp], cost: [c(cost)], stats: [{ decor: pts }], gives: [`+${pts}% research points (decor: +8% at most)`],
+  requires: req ? [req] : undefined, show, stock,
+})));
 export const FAC_NODES: FacNode[] = [
   // ---- the lab
   { key: 'fl_bench', branch: 'f_lab', lane: 'Stations', title: 'Lab Bench', desc: 'A tiled bench with its own glassware and a gas tap: method, not improvisation.', rp: [2], cost: [c({ metal: 2, mineral: 1, v_tech: 1 })], stats: [{ research: 2 }], gives: ['+4% research points'], props: ['labbench'], room: 'research', show: 'labbench' },
@@ -69,27 +125,12 @@ export const FAC_NODES: FacNode[] = [
   { key: 'fz_encl', branch: 'f_wing', lane: 'Containment', title: 'Zoo Enclosure', desc: 'Glass, straw, a feeding hatch: an inhabitant kept and shown.', rp: [6], cost: [c({ mineral: 3, metal: 3, v_curio: 1, v_gold: 1 })], stats: [{ prestige: 3, income: 1, morale: 1, research: 1 }], gives: ['the press pays 5% more, research +2%'], requires: ['fz_jars'], props: ['encl:moon_calf'], room: 'archive', show: 'encl:moon_calf' },
   { key: 'fz_case', branch: 'f_wing', lane: 'Museum', title: 'Display Case', desc: 'A find under glass, lit from inside.', rp: [3], cost: [c({ mineral: 2, wood: 1, v_curio: 1 })], stats: [{ prestige: 2, income: 1, research: 1 }], gives: ['the press pays 4% more'], props: ['case:gold_watch'], room: 'archive', show: 'case:gold_watch' },
   { key: 'fz_hall', branch: 'f_wing', lane: 'Museum', title: 'Museum Hall', desc: 'A row of cases: the Institute\'s museum of the liminal opens.', rp: [6], cost: [c({ mineral: 3, wood: 2, v_curio: 2, v_gold: 1 })], stats: [{ prestige: 4, income: 2 }], gives: ['the press pays 8% more'], requires: ['fz_case'], props: ['case:porcelain_doll', 'case:camcorder'], room: 'archive', show: 'case:porcelain_doll' },
-  // round 30: the Institute's own furniture (src/content/furniture/zr_lab.ts). Each adds its stats once researched
-  // and its piece arrives in the commissary's stock (the decorator sets it down: ../ui/menus/lab/zrDress.ts grants it)
-  { key: 'fl_hood', branch: 'f_lab', lane: 'Stations', title: 'Fume Hood', desc: 'An enamel hood with a glass sash and a fan in the duct: the bench work moves under extraction.', rp: [4], cost: [c({ metal: 2, mineral: 2, chem: 1, v_tech: 1 })], stats: [{ research: 2, health: 1 }], gives: ['+4% research points, wounds heal 3% faster'], requires: ['fl_bench'], show: 'zr_lab_fume_hood', stock: 'f_lab_fume_hood' },
-  { key: 'fl_centri', branch: 'f_lab', lane: 'Stations', title: 'Centrifuge', desc: 'A benchtop centrifuge on its own cart: samples spun down, not shaken.', rp: [3], cost: [c({ metal: 2, polymer: 1, chem: 1 })], stats: [{ research: 2 }], gives: ['+4% research points'], requires: ['fl_hood'], show: 'zr_lab_centrifuge', stock: 'f_lab_centrifuge' },
-  { key: 'fl_scope', branch: 'f_lab', lane: 'Instruments', title: 'Instrument Cart', desc: 'An oscilloscope, a signal generator and a valve meter on a trolley.', rp: [3], cost: [c({ metal: 1, polymer: 1, v_tech: 1 })], stats: [{ scan: 2 }], gives: ['scanner +6%, more finds in the codex'], requires: ['fl_crt'], show: 'zr_lab_scope_cart', stock: 'f_lab_scope_cart' },
-  { key: 'fl_plans', branch: 'f_lab', lane: 'Instruments', title: 'Plan Chest', desc: 'Shallow steel drawers for the survey sheets, a light table on top.', rp: [2], cost: [c({ metal: 2, fibre: 1 })], stats: [{ storage: 2 }], gives: ['+1 kg carried'], show: 'zr_lab_plan_chest', stock: 'f_lab_plan_chest' },
-  { key: 'fq_coffee', branch: 'f_quarters', lane: 'Canteen', title: 'Coffee Station', desc: 'A percolator on the boil, mugs on hooks, night coffee from the grow room.', rp: [2], cost: [c({ metal: 1, organic: 1, v_curio: 1 })], stats: [{ morale: 2, rest: 1 }], gives: ['stress 4% slower, tiredness 3% slower'], show: 'zr_lab_coffee_station', stock: 'f_lab_coffee_station' },
-  { key: 'fq_tea', branch: 'f_quarters', lane: 'Canteen', title: 'Tea Trolley', desc: 'A brown pot of hush mint, cups and saucers, biscuits on a plate.', rp: [2], cost: [c({ wood: 1, mineral: 1, organic: 1 })], stats: [{ sanity: 2 }], gives: ['panic 4% lower'], show: 'zr_lab_tea_trolley', stock: 'f_lab_tea_trolley' },
-  { key: 'fq_radio', branch: 'f_quarters', lane: 'Canteen', title: 'Valve Radio', desc: 'A walnut wireless with an amber dial, humming a station nobody lists.', rp: [2], cost: [c({ wood: 1, metal: 1, v_tech: 1 })], stats: [{ morale: 1, sanity: 1 }], gives: ['stress 2% slower, panic 2% lower'], requires: ['fq_coffee'], show: 'zr_lab_valve_radio', stock: 'f_lab_valve_radio' },
-  { key: 'fq_radiator', branch: 'f_quarters', lane: 'Bunks', title: 'Radiators', desc: 'Cast-iron columns under the window line, ticking as they warm.', rp: [2], cost: [c({ metal: 3 })], stats: [{ rest: 2 }], gives: ['tiredness 6% slower'], requires: ['fq_cot'], show: 'zr_lab_radiator', stock: 'f_lab_radiator' },
-  { key: 'fq_gurney', branch: 'f_quarters', lane: 'Infirmary', title: 'Gurney', desc: 'A steel trolley stretcher, the sheet turned down, the brakes off.', rp: [3], cost: [c({ metal: 2, fibre: 1 })], stats: [{ health: 2 }], gives: ['wounds heal 6% faster'], requires: ['fq_medcab'], show: 'zr_lab_gurney', stock: 'f_lab_gurney' },
-  { key: 'fq_shower', branch: 'f_quarters', lane: 'Infirmary', title: 'Safety Shower', desc: 'A yellow emergency shower and eyewash bowl on a galvanised standpipe.', rp: [2], cost: [c({ metal: 1, mineral: 1, chem: 1 })], stats: [{ health: 1, sanity: 1 }], gives: ['healing +3%, panic 2% lower'], requires: ['fq_medcab'], show: 'zr_lab_safety_shower', stock: 'f_lab_safety_shower' },
-  { key: 'fw_drafting', branch: 'f_works', lane: 'The bench', title: 'Drafting Table', desc: 'A tilted board, a parallel rule, an anglepoise: things drawn before they are built.', rp: [3], cost: [c({ wood: 2, metal: 1, v_curio: 1 })], stats: [{ craft: 2 }], gives: ['crafting 6%, building 4% faster'], requires: ['fw_tools'], show: 'zr_lab_drafting_table', stock: 'f_lab_drafting_table' },
-  { key: 'fw_manifold', branch: 'f_works', lane: 'Armoury', title: 'Pipe Manifold', desc: 'Copper risers, red wheel valves and gauges: water and nutrient to every rack.', rp: [4], cost: [c({ metal: 3, mineral: 1, v_tech: 1 })], stats: [{ yield: 2, craft: 1 }], gives: ['harvests +8%, crafting 3% faster'], requires: ['fw_hydro'], show: 'zr_lab_pipe_manifold', stock: 'f_lab_pipe_manifold' },
-  { key: 'fz_fridge', branch: 'f_wing', lane: 'Containment', title: 'Specimen Fridge', desc: 'A lit glass-door fridge of labelled jars, one with its lid unscrewed.', rp: [3], cost: [c({ metal: 2, polymer: 1, chem: 1, v_tech: 1 })], stats: [{ research: 2, prestige: 1 }], gives: ['+4% research points, the press pays 1% more'], requires: ['fz_jars'], show: 'zr_lab_specimen_fridge', stock: 'f_lab_specimen_fridge' },
-  { key: 'fz_aquarium', branch: 'f_wing', lane: 'Museum', title: 'Aquarium', desc: 'A long lit tank of weed, gravel and three pale fish that watch the room.', rp: [4], cost: [c({ mineral: 3, metal: 1, organic: 1, v_curio: 1 })], stats: [{ prestige: 2, sanity: 1 }], gives: ['the press pays 2% more, panic 2% lower'], requires: ['fz_case'], show: 'zr_lab_aquarium', stock: 'f_lab_aquarium' },
   // ---- transport: the freight line from the press to the dock
   { key: 'ft_cart', branch: 'f_freight', lane: 'The line', title: 'Hand Cart', desc: 'A flatbed trolley: the big pieces go to the press on wheels.', rp: [1], cost: [c({ metal: 2, wood: 1 })], stats: [{ freight: 1, storage: 4 }], gives: ['+1 valuable home per run, +2 kg carried'], props: ['cart'], room: 'archive', show: 'cart' },
   { key: 'ft_lift', branch: 'f_freight', lane: 'The line', title: 'Freight Lift', desc: 'A caged lift up the seam to the dock: crates, not pockets.', rp: [4], cost: [c({ metal: 4, polymer: 1, v_tech: 1 })], stats: [{ freight: 2 }], gives: ['+2 valuables home per run'], requires: ['ft_cart'], props: ['lift'], room: 'archive', show: 'lift' },
   { key: 'ft_drone', branch: 'f_freight', lane: 'The line', title: 'Courier Drone', desc: 'Four rotors and a sling: it meets the unit at the press.', rp: [6], cost: [c({ polymer: 2, metal: 2, chem: 1, v_tech: 2 })], stats: [{ courier: 2, freight: 1 }], gives: ['the hatch crates twice as fast, +1 per run'], requires: ['ft_lift'], props: ['drone'], room: 'archive', show: 'drone' },
   { key: 'ft_van', branch: 'f_freight', lane: 'The line', title: 'Armoured Van', desc: 'Plate steel, a strongbox welded in the back.', rp: [10], cost: [c({ metal: 8, polymer: 2, chem: 2, v_gold: 2 })], stats: [{ freight: 4, courier: 1 }], gives: ['+4 valuables home per run, faster still'], requires: ['ft_drone'], props: ['van'], room: 'archive', show: 'van' },
+  ...DECOR,
 ];
 const BY = new Map(FAC_NODES.map((n) => [n.key, n]));
 export const facNode = (key: string) => BY.get(key.replace(/~\d+$/, ''));

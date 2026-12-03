@@ -1,5 +1,5 @@
 // One small shared renderer that draws a collectible live into any 2D canvas
-// (the commissary's slots, the detail window, the build tray): the item
+// (the build tray, the lattice's exhibits): the item
 // stands in a vending slot (a dark steel back, a wire coil, a shelf lip)
 // under a cold strip light, rendered low-res with the subject room's own
 // composite (a black one-pixel line from depth steps, filmic grade, light
@@ -7,7 +7,7 @@
 // number with hard pixels.
 import * as THREE from 'three';
 import { makePost } from '../scene/post';
-import { makeModel, ITEM } from './catalog';
+import { makeModel, ITEM } from './pieces';
 import { decoMats, DecoBuilder, at, cbox, tube, prism } from './kit';
 import type { DecoModel, V3 } from './parts';
 

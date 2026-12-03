@@ -208,7 +208,7 @@ export function openPressTerminal(o: TermOpen) {
     (rows.lastElementChild as HTMLElement | null)?.querySelector('.ptm-code')?.append(creditIcon(14));
     const p = press();
     const rate = SCRIP_PER_TOKEN;
-    row('', 'Dollars', '', `the researcher's money · 1 per ${rate} credits remitted (${Math.round(rate - p.rem)} to the next) · +${INSTALLMENT_DOLLARS} per installment · commissary, jukebox, creation`);
+    row('', 'Dollars', '', `the researcher's money · 1 per ${rate} credits remitted (${Math.round(rate - p.rem)} to the next) · +${INSTALLMENT_DOLLARS} per installment · lab builds, jukebox, creation`);
     // round 21: the purse is the credit coin and its number
     { const r = rows.lastElementChild as HTMLElement | null; r?.querySelector('.ptm-code')?.append(creditIcon(14)); r?.querySelector('.ptm-v')?.append(creditAmount(tokens(), 16)); }
     row('RP', 'Research', `${researchPoints()}`, 'knowledge · buys patterns and upgrades on the lab lattice');

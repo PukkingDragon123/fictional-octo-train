@@ -14,6 +14,7 @@ import type { FMats } from '../scene/pixtex';
 import { FacetBuilder, at, cbox, prism, lathe, tube, bolt, C } from '../monitor/props';
 import { modelOf } from '../front/build/models';
 import { world } from '../front/build/props3d';
+import { makeModel } from '../deco/pieces';
 
 const build = (mats: FMats, fn: (b: FacetBuilder) => void) => { const b = new FacetBuilder(); fn(b); return b.build(mats); };
 
@@ -156,6 +157,8 @@ const SYNC_M: Record<string, (m: FMats) => THREE.Object3D> = { welder: weldcart 
 export function hubModel(kind: string, mats: FMats, sync = false): THREE.Object3D {
   // round 30: the Institute's own furniture (src/content/furniture/zr_lab.ts) is the world's model itself
   if (kind.startsWith('zr_')) return world(kind);
+  // and the collection researched on the decor deck: the decor piece's own model (src/ui/menus/deco/pieces.ts)
+  if (kind.startsWith('deco:')) return makeModel(kind.slice(5))?.obj ?? new THREE.Group();
   const own = OWN[kind];
   if (own) return own(mats);
   if (kind === 'cart') return SYNC.cart();

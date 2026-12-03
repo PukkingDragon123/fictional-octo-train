@@ -1,5 +1,5 @@
 // THE MENU'S PIXEL KEYS (round 18): detailed 2D pixel art, hand-placed on a 32 x 32 grid, for the lab hub's
-// corner keys (the codex, the research lattice, the emote jukebox, the commissary, the blueprint, Dr. Calder's
+// corner keys (the codex, the research lattice, the emote jukebox, the blueprint, Dr. Calder's
 // guide) and the title console's keys (continue, a new unit's shock plug, the free-play reel, the co-op walkie,
 // the load clipboard, the controls joystick, the about dossier, the settings gear).
 // Each sprite: banded light from the top left (three or four tones per material), a one-pixel selective outline
@@ -8,7 +8,7 @@
 // Shown at whole multiples where possible (image-rendering: pixelated). No circles of blur, no rounded UI.
 import { PixelCanvas } from '../../../gfx/pixel';
 
-export type PixKind = 'codex' | 'tree' | 'jukebox' | 'shop' | 'blueprint' | 'guide' | 'guideOff'
+export type PixKind = 'codex' | 'tree' | 'jukebox' | 'blueprint' | 'guide' | 'guideOff'
   | 'play' | 'plug' | 'reel' | 'walkie' | 'radio' | 'clipboard' | 'joystick' | 'dossier' | 'gear'
   // the loop card: a crate of loot, the press, the debt's coin
   | 'crate' | 'press' | 'coin';
@@ -162,27 +162,6 @@ const SPR: Record<PixKind, (p: P) => void> = {
     p.r(9, 21, 14, 7, BRASS[0]); for (let x = 10; x <= 21; x += 2) p.v(x, 22, 26, BRASS[2]);
     p.h(9, 22, 21, BRASS[2]);
     p.lamp(15, 28, AMBER);
-  },
-  // the commissary: a vending machine, the lit marquee, goods behind the glass, keypad, coin slot, flap
-  shop(p) {
-    p.box(5, 2, 22, 28, RED);
-    p.r(7, 3, 18, 3, p.hot ? 0xfff0c0 : 0xf0d890);
-    for (const x of [9, 11, 12, 14, 16, 18, 20, 22]) p.px(x, 4, 0x8a3a10);
-    p.r(7, 7, 13, 14, 0x0e1820);
-    const goods = [0xe2b21e, 0x6ad0c0, 0xd8402a, 0xe8e0d0, 0x8a5a30, 0x6a8ad0, 0x9ae070, 0xd870c0];
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) { const g = goods[(r * 3 + c) % goods.length]; p.r(8 + c * 4, 8 + r * 4, 3, 3, g); p.px(8 + c * 4, 8 + r * 4, mul(g, 1.25)); p.px(10 + c * 4, 10 + r * 4, mul(g, 0.6)); }
-      p.h(7, 19, 11 + r * 4, 0x5a6066);
-    }
-    p.px(8, 7, 0x9ab0c0); p.px(7, 8, 0x9ab0c0);
-    // the keypad, the coin slot
-    p.r(21, 8, 4, 7, STEEL[1]);
-    for (let y = 9; y <= 13; y += 2) { p.px(22, y, PAPER[2]); p.px(23, y, PAPER[2]); }
-    p.r(22, 16, 2, 3, K); p.px(21, 16, BRASS[2]);
-    p.lamp(22, 19, LIME, 0x2a3a2a);
-    // the delivery flap
-    p.r(7, 23, 18, 4, 0x2a2622); p.h(7, 24, 23, K); p.h(7, 24, 26, 0x3a3630);
-    if (p.hot) { p.r(14, 24, 3, 2, 0xe2b21e); }
   },
   // the blueprint: the sheet on the bench, a plan drawn on it, the roll at its edge and a pencil across
   blueprint(p) {

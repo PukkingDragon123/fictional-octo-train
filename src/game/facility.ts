@@ -29,7 +29,9 @@ export type Condition = 0 | 1 | 2 | 3;
 /** the stats a room or a piece of furniture raises (part B may add more) */
 export type FacilityStat = 'morale' | 'rest' | 'health' | 'sanity' | 'research' | 'craft' | 'storage' | 'income' | 'melee' | 'scan' | 'yield' | 'prestige'
   // round 27: the transport line (src/game/economy/freight.ts): valuables per run, the hatch's speed
-  | 'freight' | 'courier';
+  | 'freight' | 'courier'
+  // round 30: the lab's researched decor (src/game/facilityTree.ts f_decor / f_curio): a slight research boost only
+  | 'decor';
 export type Bonuses = Partial<Record<FacilityStat, number>>;
 
 export interface Furniture {
@@ -75,7 +77,7 @@ export const ROOMS: RoomDef[] = [
   { id: 'workshop', name: 'Workshop', cell: [1, 1], screen: { view: 'research', act: 'talent' }, perLevel: { craft: 1, income: 1 }, station: 'talent' },
   { id: 'bunks', name: 'Bunks', cell: [3, 1], screen: null, perLevel: { rest: 2, morale: 1 } },
   { id: 'dress', name: 'Dressing room', cell: [4, 1], screen: null, perLevel: { morale: 2 }, station: 'decorate' },
-  { id: 'canteen', name: 'Canteen', cell: [5, 1], screen: null, perLevel: { morale: 1, health: 1 }, station: 'commissary' },
+  { id: 'canteen', name: 'Canteen', cell: [5, 1], screen: null, perLevel: { morale: 1, health: 1 }, station: 'jukebox' },
   { id: 'annex1', name: 'Annex 1', cell: [6, 1], screen: null, perLevel: {}, plot: true },
   { id: 'annex2', name: 'Annex 2', cell: [6, 0], screen: null, perLevel: {}, plot: true },
   { id: 'annex3', name: 'Annex 3', cell: [7, 1], screen: null, perLevel: {}, plot: true },

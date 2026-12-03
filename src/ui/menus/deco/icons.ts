@@ -1,7 +1,6 @@
 // The little pixel-art keys that float in the menu's corner: the BLUEPRINT
-// (a rolled-out plan with a pencil: enter build mode), the COMMISSARY (a tiny
-// vending machine: the collectibles shop) and the GUIDE (a speech cloud; a
-// red slash when muted). Each is drawn once at 24x24 art pixels into a
+// (a rolled-out plan with a pencil: enter build mode) and the GUIDE (a speech
+// cloud; a red slash when muted). Each is drawn once at 24x24 art pixels into a
 // three-frame sheet (rest, hot, pressed), black one-pixel outline, and shown
 // at a whole number of device pixels per art pixel (crisp, no circles).
 import { PixelCanvas, makeRamp } from '../../../gfx/pixel';
@@ -79,32 +78,6 @@ export function blueprintSheet(): string {
     pc.set(11, 22, 0xe8c890); pc.set(10, 23, 0x303030); pc.set(11, 23, 0xc8a870); pc.set(12, 23, 0xe8c890);
     pc.set(22, 12, 0xb0b0b0); pc.set(21, 12, 0xd8d8d8); pc.set(22, 11, 0xe07a7a); pc.set(23, 11, 0xc05a5a); pc.set(22, 10, 0xe07a7a);
     if (hot) { pc.set(20, 1, 0xffffff); pc.set(19, 1, 0x9ad0ff); pc.set(21, 1, 0x9ad0ff); pc.set(20, 0, 0x9ad0ff); pc.set(20, 2, 0x9ad0ff); }
-  });
-}
-
-// ------------------------------------------------------------------ the commissary (a tiny vending machine)
-export function shopSheet(): string {
-  return sheet((pc, hot) => {
-    const O = makeRamp(0x8a2a1c, 6, { spread: 0.6, hueShift: 0.02 });
-    for (let y = 2; y <= 22; y++) for (let x = 4; x <= 19; x++) pc.set(x, y, O[x < 6 ? 4 : x > 17 ? 1 : y < 4 ? 4 : 2 + ((x * 3 + y * 5) % 9 === 0 ? 1 : 0)]);
-    // the lit marquee
-    for (let x = 6; x <= 17; x++) { pc.set(x, 3, hot ? 0xfff0c0 : 0xf0d890); pc.set(x, 4, hot ? 0xffe0a0 : 0xd8b870); }
-    for (const x of [8, 10, 11, 13, 15]) pc.set(x, 4, 0x6a3a10);
-    // the glass and the rows of goods
-    for (let y = 6; y <= 15; y++) for (let x = 6; x <= 14; x++) pc.set(x, y, 0x101820);
-    const goods = [0xe2b21e, 0x6ad0c0, 0xd8402a, 0xe8e0d0, 0x8a5a30, 0x6a8ad0];
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) { const g = goods[(r * 3 + c) % goods.length]; pc.set(7 + c * 3, 7 + r * 3, g); pc.set(8 + c * 3, 7 + r * 3, g); pc.set(7 + c * 3, 8 + r * 3, g); }
-      pc.hline(6, 14, 9 + r * 3, 0x5a6066);
-    }
-    pc.set(7, 6, 0x9ab0c0); pc.set(6, 7, 0x9ab0c0); pc.set(13, 14, 0x3a4a58);
-    // the keypad and the coin slot
-    for (let y = 7; y <= 12; y += 2) for (let x = 16; x <= 17; x++) pc.set(x, y, 0xd8d0b8);
-    pc.vline(17, 14, 15, K); pc.set(16, 14, O[5]);
-    // the delivery flap
-    for (let x = 6; x <= 17; x++) { pc.set(x, 18, K); pc.set(x, 19, 0x2a2622); pc.set(x, 20, 0x3a3630); }
-    pc.hline(6, 17, 21, O[1]);
-    if (hot) { pc.set(2, 3, 0xfff0c0); pc.set(21, 2, 0xfff0c0); }
   });
 }
 

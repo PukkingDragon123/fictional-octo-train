@@ -17,7 +17,6 @@ import { species } from '../creatures/registry';
 import { grantResearch } from './research';
 import { unlock } from './profile';
 import { file, saveFile, catalogue, isDiscovered, discover, discoveredCount, deathCount, runLog, type Sample, type SampleKind } from './meridian';
-import { addOwned } from '../ui/menus/deco/store';
 import { WORLD_ANOMALIES, type WorldAnomaly } from '../world/anomalies/data';
 
 export type { Sample, SampleKind };
@@ -196,7 +195,7 @@ export function startingKit(): string[] {
 }
 
 // ================================================================== milestones
-export interface Milestone { key: string; name: string; text: string; need: string; done: () => boolean; rp?: number; cos?: string; deco?: string }
+export interface Milestone { key: string; name: string; text: string; need: string; done: () => boolean; rp?: number; cos?: string }
 const completeCount = () => file().done.length;
 export const MILESTONES: Milestone[] = [
   { key: 'codex1', name: 'First entry filed', text: '+10 RP for the first finished page.', need: 'Complete 1 codex entry', done: () => completeCount() >= 1, rp: 10 },
@@ -205,7 +204,7 @@ export const MILESTONES: Milestone[] = [
   { key: 'codex4', name: 'Second requisition slot', text: 'Carry two research tools into a run.', need: 'Complete 4 codex entries', done: () => completeCount() >= 4 },
   { key: 'kit_med', name: 'First-aid allowance', text: 'Every run starts with two bandages.', need: 'Die 5 times', done: () => deathCount() >= 5 },
   { key: 'codex10', name: 'Third requisition slot', text: 'Carry three research tools. Lab White suit dye.', need: 'Complete 10 codex entries', done: () => completeCount() >= 10, cos: 'suit_lab' },
-  { key: 'codex_half', name: 'Half the codex', text: 'Codex Teal suit dye, a pinned specimen for your rooms and +40 RP.', need: 'Complete half the codex', done: () => completeCount() >= Math.ceil(entries().length / 2), cos: 'suit_codex', deco: 'd_moth', rp: 40 },
+  { key: 'codex_half', name: 'Half the codex', text: 'Codex Teal suit dye and +40 RP.', need: 'Complete half the codex', done: () => completeCount() >= Math.ceil(entries().length / 2), cos: 'suit_codex', rp: 40 },
   { key: 'codex_all', name: 'The complete codex', text: 'Curator Gold suit dye and +100 RP. There is nothing left to learn. Probably.', need: 'Complete every codex entry', done: () => completeCount() >= entries().length, cos: 'suit_curator', rp: 100 },
 ];
 export function hasMilestone(k: string) { return file().milestones.includes(k); }
@@ -217,7 +216,6 @@ export function checkMilestones() {
     f.milestones.push(m.key); changed = true;
     if (m.rp) grantResearch(m.rp, 'milestone:' + m.key);
     if (m.cos) unlock('cos:' + m.cos);
-    if (m.deco) { try { addOwned(m.deco, 1); } catch { /* storage blocked */ } }
     bus.emit('milestone', m);
   }
   if (changed) saveFile();

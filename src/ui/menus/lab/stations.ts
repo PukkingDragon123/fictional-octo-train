@@ -2,7 +2,8 @@
 // room 4, the desk and Dr. Calder's telephone. Every station is FUNDED (in the researcher's dollars) and BUILT, one at a
 // time, as the runs earn it: the codex archive once something has been scanned, the research lattice once research
 // points have come in, the sample fridge and its benches once a sample has been banked, the talent bench after the
-// first run, the requisition board, the commissary, the emote jukebox, decorating. Each build is a short moment (the
+// first run, the requisition board, the emote jukebox, decorating (round 30: the commissary is gone; the lab's
+// decor is researched on the lattice, src/game/facilityTree.ts). Each build is a short moment (the
 // crates come open, the station rises, sparks, the install cinematic). Saves from before keep everything they had.
 //   built(k)  can(k) -> '' | why not   buildStation(k)  onLab(fn)
 import { bus } from '../../../core/events';
@@ -19,7 +20,7 @@ const FAC_OF: Partial<Record<StationKey, FacKey>> = { archive: 'archive', fridge
 /** a station that opens with its room (no build site, no fund tag) */
 export const roomStation = (k: StationKey) => k === 'lattice' || !!FAC_OF[k];
 
-export type StationKey = 'archive' | 'lattice' | 'fridge' | 'talent' | 'req' | 'commissary' | 'jukebox' | 'decorate' | 'filament' | 'printer' | 'clone';
+export type StationKey = 'archive' | 'lattice' | 'fridge' | 'talent' | 'req' | 'jukebox' | 'decorate' | 'filament' | 'printer' | 'clone';
 export interface StationDef {
   key: StationKey; name: string; cost: number; icon: IconKind;
   /** what it does, in a few words (the install's line) */
@@ -36,9 +37,8 @@ export const STATIONS: StationDef[] = [
   { key: 'fridge', name: 'Sample fridge', cost: 30, icon: 'jar', gives: 'samples into research points', ready: () => (file().bank?.length ?? 0) > 0 || isUnlocked('lab:lattice'), need: 'bring back a sample' },
   { key: 'talent', name: 'Talent bench', cost: 50, icon: 'key', gives: 'gifts and flaws for the next unit', ready: () => runs() > 0, need: 'finish a run' },
   { key: 'req', name: 'Requisition board', cost: 30, icon: 'wrench', gives: 'research tools for the next run', ready: () => isUnlocked('lab:archive'), need: 'build the archive' },
-  { key: 'commissary', name: 'Commissary', cost: 25, icon: 'coin', gives: 'collectibles for the lab', ready: () => runs() > 0, need: 'finish a run' },
-  { key: 'jukebox', name: 'Emote jukebox', cost: 35, icon: 'radio', gives: 'emotes for the wheel', ready: () => isUnlocked('lab:commissary'), need: 'build the commissary' },
-  { key: 'decorate', name: 'Decorating', cost: 20, icon: 'lamp', gives: 'arrange the lab your way', ready: () => isUnlocked('lab:commissary'), need: 'build the commissary' },
+  { key: 'jukebox', name: 'Emote jukebox', cost: 35, icon: 'radio', gives: 'emotes for the wheel', ready: () => runs() > 0, need: 'finish a run' },
+  { key: 'decorate', name: 'Decorating', cost: 20, icon: 'lamp', gives: 'arrange the lab your way', ready: () => runs() > 0, need: 'finish a run' },
   // round 20: the fab bay in the control room (src/ui/menus/fab): the press only takes now; these two make things
   { key: 'filament', name: 'Filament maker', cost: 45, icon: 'reel', gives: 'banked matter into spools', ready: () => runs() > 0 || bankTotal() > 0, need: 'bank matter at the press' },
   { key: 'printer', name: 'Printer', cost: 70, icon: 'gear', gives: 'spools into researched patterns', ready: () => isUnlocked('lab:filament'), need: 'build the filament maker' },
