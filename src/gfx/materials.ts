@@ -34,6 +34,9 @@ export const U = {
   uCollapse: { value: 0 },
   /** the Ledge's melt (src/world/anomalies/ledgeFx.ts): walls and tall props sag, bow and shimmer (0 = off) */
   uMelt: { value: 0 },
+  /** a local warp round a point (the Hotel's Manager coming through, src/creatures/species/ht_manager.ts): xyz, radius (m); strength */
+  uWarpAt: { value: new THREE.Vector4(0, -999, 0, 1) },
+  uWarpK: { value: 0 },
   uSnapRes: { value: new THREE.Vector2(640, 360) },
   uSnapOn: { value: 0 },
   uGridScale: { value: 4.0 },
@@ -104,6 +107,8 @@ varying float vWallAxis;
 uniform float uTime;
 uniform float uCollapse;
 uniform float uMelt;
+uniform vec4 uWarpAt;
+uniform float uWarpK;
 uniform vec4 uWFlags;
 uniform vec2 uSnapRes;
 uniform float uSnapOn;
@@ -142,6 +147,25 @@ if (uMelt > 0.001 && uWFlags.x > 0.5) {
   nWp.xz += vec2(sin(mq.y * 0.9 + 0.4), cos(mq.x * 0.8 + 1.1)) * mh2 * 0.22 * uMelt;
   nWp.xz += vec2(sin(uTime * 1.3 + nWp.y * 3.1 + mq.y * 0.9), cos(uTime * 1.1 + nWp.y * 2.7 + mq.x * 0.8)) * 0.018 * mh * uMelt;
 }
+#ifndef NO_WARP
+// the local warp: what is near her bends round her, sags and runs down in drips, the floor ripples out
+if (uWarpK > 0.001) {
+  vec2 wrel = nWp.xz - uWarpAt.xz;
+  float wr = length(wrel) / uWarpAt.w;
+  float wf = 1.0 - smoothstep(0.0, 1.0, wr);
+  if (wf > 0.0) {
+    float wk = uWarpK * wf * wf;
+    float wang = wk * 0.42 * (1.0 + 0.3 * sin(uTime * 1.4));
+    float wcs = cos(wang), wsn = sin(wang);
+    nWp.xz = uWarpAt.xz + vec2(wrel.x * wcs - wrel.y * wsn, wrel.x * wsn + wrel.y * wcs) * (1.0 - 0.1 * wk);
+    float whh = clamp((nWp.y - uWarpAt.y + 1.4) / 2.7, 0.0, 1.4);
+    float wcol = 0.5 + 0.5 * sin(nWp.x * 4.1 + nWp.z * 3.3) * sin(nWp.x * 1.7 - nWp.z * 2.3 + 1.1);
+    nWp.y -= wk * whh * whh * (0.3 + 0.7 * wcol) * 0.8;
+    nWp.y += sin(wr * 10.0 - uTime * 4.2) * 0.06 * wk * (1.0 - min(1.0, whh));
+    nWp.xz += vec2(sin(uTime * 2.3 + nWp.y * 4.1), cos(uTime * 2.1 + nWp.y * 3.7)) * 0.03 * wk;
+  }
+}
+#endif
 vWPos = nWp.xyz;
 vec4 mvPosition = viewMatrix * nWp;
 gl_Position = projectionMatrix * mvPosition;
