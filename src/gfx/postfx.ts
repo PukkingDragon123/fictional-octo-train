@@ -129,9 +129,12 @@ float bayer4(vec2 p) {
 }
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 /** gNormal alpha: outline flag + 2 x wet level + 16 x water + 32 x emitter */
-float emitterOf(float a) { return step(31.9, a); }
+float emitterOf(float a) { a -= 64.0 * step(63.9, a); return step(31.9, a); }
+/** a surface the local warp leaves alone (the Hotel's Manager herself) */
+float unwarpedOf(float a) { return step(63.9, a); }
 vec3 unpackFlags(float a) {
   a += 0.01;
+  a -= 64.0 * step(64.0, a);
   a -= 32.0 * step(32.0, a);
   float water = step(16.0, a); a -= 16.0 * water;
   float wq = floor(a * 0.5);
@@ -569,6 +572,7 @@ uniform float uHurt;
 uniform float uDesat;
 uniform float uWobble;
 uniform float uHeat;
+uniform vec4 uWarpSS;
 uniform float uBlink;
 uniform float uCorruptFlash;
 uniform float uDream;
@@ -667,6 +671,28 @@ void main() {
     float hr = (1.0 - uv.y) * 0.6 + 0.4;
     uv.x += (sin(uv.y * 92.0 - uTime * 5.3) * 0.6 + sin(uv.y * 41.0 - uTime * 3.1 + uv.x * 9.0) * 0.4) * 0.0016 * uHeat * hr;
     uv.y += sin(uv.x * 63.0 + uTime * 2.2) * 0.0009 * uHeat * hr;
+  }
+  // --- the Hotel's Manager coming through: the picture round her wraps round, ripples and runs down in drips ---
+  if (uWarpSS.w > 0.001) {
+    float wasp = uRes.x / uRes.y;
+    vec2 wq = uv - uWarpSS.xy; wq.x *= wasp;
+    float wd = length(wq) / uWarpSS.z;
+    float wf = 1.0 - smoothstep(0.1, 1.0, wd);
+    if (wf > 0.0) {
+      float ws = uWarpSS.w * wf;
+      float wang = ws * wf * 0.28 * sin(uTime * 0.9 + wd * 2.5);
+      float wcs = cos(wang), wsn = sin(wang);
+      wq = vec2(wq.x * wcs - wq.y * wsn, wq.x * wsn + wq.y * wcs);
+      wq *= 1.0 + sin(wd * 22.0 - uTime * 4.5) * 0.05 * ws + sin(wd * 9.0 + uTime * 2.0) * 0.03 * ws;
+      wq.x /= wasp;
+      float wcol = floor(vUv.x * uRes.x / 3.0);
+      float wdrip = 0.5 + 0.5 * sin(wcol * 0.83 + h12(vec2(wcol, 7.0)) * 6.283 + uTime * 0.4);
+      float wbelow = 1.0 - smoothstep(-0.7, 0.35, (vUv.y - uWarpSS.y) / uWarpSS.z);
+      vec2 wuv = uWarpSS.xy + wq;
+      wuv.y += ws * uWarpSS.z * (0.02 + 0.14 * wdrip * wdrip * wdrip) * wbelow;
+      // she stays solid: her own pixels are not moved, and nothing round her is smeared out of her
+      if (unwarpedOf(texture2D(tNormal, uv).a) < 0.5 && unwarpedOf(texture2D(tNormal, wuv).a) < 0.5) uv = wuv;
+    }
   }
   // --- glitch: tearing bands ---
   if (uGlitch > 0.001) {
@@ -834,7 +860,8 @@ void main() {
     vec2 hv = px * 1.0;
     vec3 vol = texture2D(tVol, vUv + vec2(-hv.x, -hv.y)).rgb + texture2D(tVol, vUv + vec2(hv.x, -hv.y)).rgb
              + texture2D(tVol, vUv + vec2(-hv.x, hv.y)).rgb + texture2D(tVol, vUv + vec2(hv.x, hv.y)).rgb;
-    c += vol * 0.25;
+    // (a body many metres tall standing in a fixture's cone is not washed out white by the haze in front of it)
+    c += vol * 0.25 * (1.0 - 0.7 * unwarpedOf(nA.a));
   }
 #endif
 

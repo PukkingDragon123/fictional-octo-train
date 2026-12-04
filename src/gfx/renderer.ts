@@ -174,6 +174,10 @@ export class PixelRenderer {
   grade: Grade = { ...DEFAULT_GRADE };
   gradeTarget: Grade = { ...DEFAULT_GRADE };
   fx = { glitch: 0, panic: 0, hurt: 0, desat: 0, wobble: 0, blink: 0, corruptFlash: 0, dream: 0, outline: 1, edgeLight: 0.2, /** heat shimmer (the Ledge, src/world/anomalies/ledgeFx.ts) */ heat: 0, /** exposure multiplier (the sleep cut dims the lights, src/game/sleep) */ dim: 1 };
+  /** a local space warp (the Hotel's Manager coming through): set each frame with setWarp, it lapses when not renewed */
+  private warp = { x: 0, y: 0, z: 0, r: 1, s: 0, fresh: false };
+  setWarp(x: number, y: number, z: number, r: number, s: number) { const w = this.warp; w.x = x; w.y = y; w.z = z; w.r = r; w.s = s; w.fresh = true; }
+  private warpTmp = new THREE.Vector3(); private warpTmp2 = new THREE.Vector3();
   /** user setting: target internal height in px (the chunky picture at full pixel filter) */
   targetLowH = 360;
   /** backing-store scale 0.5..1 (Settings > Display) */
@@ -248,7 +252,7 @@ export class PixelRenderer {
         uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uGamma: { value: 1 },
         uSat: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uVignette: { value: 0.35 }, uLevels: { value: 30 },
         uGrain: { value: 0.03 }, uGlitch: { value: 0 }, uPanic: { value: 0 }, uHurt: { value: 0 }, uDesat: { value: 0 },
-        uWobble: { value: 0 }, uBlink: { value: 0 }, uCorruptFlash: { value: 0 }, uDream: { value: 0 }, uHeat: { value: 0 },
+        uWobble: { value: 0 }, uBlink: { value: 0 }, uCorruptFlash: { value: 0 }, uDream: { value: 0 }, uHeat: { value: 0 }, uWarpSS: { value: new THREE.Vector4() },
         uAOStr: { value: 1 }, uBloomStr: { value: 0.5 }, uDirtStr: { value: 0.5 }, uReflect: { value: 0.5 },
         uWaveTex: U.uWaveTex, uWaveInfo: U.uWaveInfo, uWaveOn: U.uWaveOn,
         uMistCol: { value: new THREE.Vector3(0.5, 0.5, 0.5) }, uMistDens: { value: 0 }, uMistFall: { value: 1 }, uMistLit: { value: 0.5 }, uMistMax: { value: 0.3 },
@@ -637,6 +641,20 @@ export class PixelRenderer {
     pu.tColor.value = this.rtScene.textures[0];
     pu.tNormal.value = this.rtScene.textures[1];
     pu.tDepth.value = this.rtScene.depthTexture;
+    {
+      // the local warp: the world bends near the point (materials uWarpAt) and the picture round it wraps (uWarpSS)
+      const w = this.warp, cam = eye ?? this.camera;
+      if (!w.fresh) w.s = 0;
+      w.fresh = false;
+      U.uWarpK.value = w.s; U.uWarpAt.value.set(w.x, w.y, w.z, w.r);
+      if (w.s > 0.001) {
+        const c = this.warpTmp.set(w.x, w.y, w.z).project(cam);
+        const up = this.warpTmp2.set(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(w.r).add(this.warpTmp.set(w.x, w.y, w.z)).project(cam);
+        c.set(w.x, w.y, w.z).project(cam);
+        const rad = Math.max(0.02, Math.abs(up.y - c.y) / 2);
+        pu.uWarpSS.value.set((c.x + 1) / 2, (c.y + 1) / 2, rad, c.z < 1 ? w.s : 0);
+      } else pu.uWarpSS.value.w = 0;
+    }
     pu.tAO.value = fxo.ao; pu.tVol.value = fxo.vol; pu.tBloom.value = fxo.bloom; pu.tBloomWide.value = fxo.wide;
     pu.uRes.value.set(RW, RH);
     this.pass(this.postMat, this.rtPost);

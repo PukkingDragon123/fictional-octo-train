@@ -495,6 +495,16 @@ if (typeof window !== 'undefined' && import.meta.env?.DEV) {
       })());
       return r;
     },
+    /** a still through the unit's eyes (needs ?cine) at angle a (rad), pitch and fov, held until __closeEnd */
+    gaze(a: number, pitch = -6, fov = 60) {
+      (window as unknown as { __closeEnd?: boolean }).__closeEnd = false;
+      playCine({ name: 'closeup', who: '' }, (k) => (function* () {
+        yield k.eyeUp();
+        k.face(a, 0.3); k.ease('pitch', pitch, 0.4); k.ease('fov', fov, 0.4);
+        yield k.until(() => !!(window as unknown as { __closeEnd?: boolean }).__closeEnd, 9999);
+      })());
+      return true;
+    },
     shut(open = false) { if (!st.door) return false; op('edge', { z: ZK, x: st.door.x, y: st.door.y, side: st.door.side, patch: { open, locked: false } }); return true; },
     V: THREE.Vector3,
     objDef,

@@ -155,9 +155,9 @@ if (uWarpK > 0.001) {
   float wf = 1.0 - smoothstep(0.0, 1.0, wr);
   if (wf > 0.0) {
     float wk = uWarpK * wf * wf;
-    float wang = wk * 0.42 * (1.0 + 0.3 * sin(uTime * 1.4));
+    float wang = wk * 0.08 * sin(uTime * 1.1 + wr * 2.0);
     float wcs = cos(wang), wsn = sin(wang);
-    nWp.xz = uWarpAt.xz + vec2(wrel.x * wcs - wrel.y * wsn, wrel.x * wsn + wrel.y * wcs) * (1.0 - 0.1 * wk);
+    nWp.xz = uWarpAt.xz + vec2(wrel.x * wcs - wrel.y * wsn, wrel.x * wsn + wrel.y * wcs);
     float whh = clamp((nWp.y - uWarpAt.y + 1.4) / 2.7, 0.0, 1.4);
     float wcol = 0.5 + 0.5 * sin(nWp.x * 4.1 + nWp.z * 3.3) * sin(nWp.x * 1.7 - nWp.z * 2.3 + 1.1);
     nWp.y -= wk * whh * whh * (0.3 + 0.7 * wcol) * 0.8;
@@ -417,6 +417,10 @@ if (uWFlags.w < 0.5) {
   // (dark when the tube is dead or the power is off, stuttering with the flicker); brighter than anything it
   // lights, so the panels read as the source and bloom
   if (vEmis < 0.0) totalEmissiveRadiance += diffuseColor.rgb * min(gt * gt * uGridScale * 1.6, vec3(3.6)) * (-vEmis);
+#ifdef BIG_BODY
+  // a body many metres tall standing in a fixture's pool: the near light rolls off instead of blowing it out white
+  { float gl = dot(grid, vec3(0.3, 0.5, 0.2)); grid *= 1.0 / (1.0 + max(0.0, gl - 0.6) * 0.9); }
+#endif
   irradiance += grid * PI;
   // bounce fill (light grid alpha: the light around, spread by walls and floor), faintly the lights' colour,
   // so faces turned from the fixtures and the corners of a lit room are not black
@@ -496,6 +500,9 @@ const FRAG_OUT = /* glsl */`
   gNormal = vec4(normalize(vWNormal) * 0.5 + 0.5, 0.5);
 #else
   gNormal = vec4(normalize(vWNormal) * 0.5 + 0.5, uWOutline + 2.0 * floor(clamp(wetR, 0.0, 1.0) * 7.0 + 0.5) + 16.0 * wetWater + 32.0 * step(0.001, abs(vEmis)));
+#ifdef NO_WARP
+  gNormal.a += 64.0;
+#endif
 #endif
 `;
 

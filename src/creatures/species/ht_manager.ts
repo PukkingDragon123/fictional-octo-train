@@ -18,28 +18,35 @@ import { clamp01 } from '../kit/humanoids';
 // wider than the corridor she comes up in. Grey hair set in pink and blue curlers under a
 // brown hairnet, a quilted floral housecoat straining over a belly that hangs down over
 // her apron strings, a lace collar and a cameo, pearl clip-on earrings, fuzzy slippers
-// nobody has ever seen. Sallow skin gone to pimples and boils. Five eyes: her own two in
-// bags of skin, a big one in the middle of her forehead, one in her right cheek, one at
-// her left temple. Three arms: the third has pushed out between her breasts, through a
-// raw fold of the housecoat, and holds the house rules.
-// She does not walk. She grows out of the hotel: out of the carpet (the wound opens round
-// her waist and she stays in it), out of the wallpaper (hands first, gripping the plaster,
-// and leans out over the corridor), out of a bed or a sofa, out of the air itself (a
-// tear hangs in the corridor and she pushes out of it), and goes back into it. She
+// nobody has ever seen. Sallow skin gone to pimples. The face is not a face any more: smooth
+// waxy sallow, no nose, no brows, no ears; two huge bulging eyes that never blink and look in
+// little jumps (the right one has come out and hangs on its cord, swinging, still looking),
+// and a grin drawn across from jowl to jowl, full of too many white denture teeth. Three
+// arms: the third has pushed out between her breasts, through a fold of the housecoat, and
+// holds the house rules. Under a ceiling she stoops, her head pressed up under it.
+// She does not walk. She grows out of the hotel: out of the carpet, out of the wallpaper
+// (hands first, gripping the plaster, and leans out over the corridor), out of a bed or a
+// sofa, out of the air itself, and goes back into it. Nothing tears: the room round her
+// warps and melts like warm wax while she comes through (a dark liquid pool on the surface,
+// the walls and floor near her bending, sagging and dripping, the picture round her
+// rippling and running down), and sets again after. She
 // checks a unit in (a room, a brass key, the rules on her card) and keeps the rules
 // (src/game/hotelHouse.ts). Break one and she comes to warn you. Break two and she eats
 // you, alive, lifted up to a jaw that drops to her chest.
 //   the rig      groups only (rigid parts, no skinning): pelvis > spine > chest > neck >
 //                head > jaw; two arms off the shoulders and the third out of the bosom,
-//                each shoulder > elbow > wrist > fingers; five eye groups. Every arm is
-//                posed by a two-bone reach (ik) at a target in the world: hands on the
-//                belly, gripping the wall she comes through, the card held out at the
-//                unit's eye, the key at its chest, three hands round it in the eat.
+//                each shoulder > elbow > wrist > fingers; two eye groups (one on a
+//                three-link cord). Every arm is posed by a two-bone reach (ik) at a target
+//                in the world: hands on the belly, gripping the wall she comes through, the
+//                card held out at the unit's eye, the key at its chest, three hands round it.
 //   the body     lofted surfaces (smooth normals, baked crease shade) on her own pixel
 //                textures: quilted floral nylon, gingham apron, lace, curled grey hair,
-//                hairnet, plastic rollers, pimpled skin, the mouth.
-//   coming through  her material clips at the surface she comes through (a plane per
-//                rig) and a wound opens in it (the floor, the wall, the furniture, the air)
+//                hairnet, plastic rollers, pimpled skin, a waxy face, dentures.
+//   coming through  her material clips at the surface she comes through (a plane per rig);
+//                a liquid pool lies on it, and she drives the renderer's local warp
+//                (PixelRenderer.setWarp: materials uWarpAt/uWarpK bend the world's vertices
+//                near her, the composite's uWarpSS ripples and drips the picture round her;
+//                her own material is exempt: NO_WARP, and BIG_BODY rolls off near lights)
 // API (src/game/hotelHouse.ts):
 //   manifest(zk, x, z, facing, via, o) -> Creature   via 'floor' | 'wall' | 'furn' | 'air'
 //   setMode(c, md, dur?) / sink(c, dur?) / managerIn(zk) / mouthOf(c) (where the eat ends)
@@ -77,7 +84,7 @@ addTextureModule(() => {
   const A = atlas();
   // her skin: sallow and yellow-grey, mottled, liver spots, broken veins, pores, pimples and boils all over (1.4 m a repeat)
   A.add('mg_skin', 64, 64, (pc) => {
-    const R = [0x5a5440, 0x6c654c, 0x7e7658, 0x8e8562, 0x9c926c, 0xaaa078, 0xb8ae88];
+    const R = [0x66604a, 0x7a7258, 0x8e8466, 0x9e9472, 0xaca07e, 0xb8ae8a, 0xc6bc98];
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const n = vn(x, y, 16, 64, 64, 8101) * 0.55 + vn(x, y, 4, 64, 64, 8102) * 0.3 + ph(x, y, 8103) * 0.15;
       let c = R[Math.max(0, Math.min(6, Math.floor(0.8 + n * 5.6)))];
@@ -99,7 +106,7 @@ addTextureModule(() => {
   }, 1.4, 1.4);
   // her face: smoother than the rest of her, waxy, a held-still sallow, a few faint spots and a powder bloom
   A.add('mg_face', 48, 48, (pc) => {
-    const R = [0x8a8264, 0x948c6c, 0x9e9676, 0xa8a080, 0xb2aa8a, 0xbcb494];
+    const R = [0x7c745a, 0x868062, 0x90886a, 0x9a9274, 0xa49c7e, 0xaea688];
     for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
       const n = vn(x, y, 16, 48, 48, 8151) * 0.7 + vn(x, y, 6, 48, 48, 8152) * 0.22 + ph(x, y, 8153) * 0.08;
       let c = R[Math.max(0, Math.min(5, Math.floor(n * 6.2)))];
@@ -201,7 +208,9 @@ addTextureModule(() => {
   // her nails: thick, yellow, ridged, dirt under the ends
   A.add('mg_nail', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const chip = ph(x, y >> 1, 8188) < 0.3 && y > 3; pc.set(x, y, y > 6 ? 0x6a4a2e : chip ? (x % 3 ? 0xd8c890 : 0xb8a868) : y < 1 ? 0xf0a0a0 : x === 1 ? 0xe86a70 : 0xc83a4a); } }, 0.12, 0.12);
   // coral lipstick, cracked, gone over the line
-  A.add('mg_lip', 16, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8191); pc.set(x, y, x % 5 === 2 && y > 2 ? 0x7a2030 : n < 0.25 ? 0xa83448 : n > 0.85 ? 0xf08a94 : 0xc84a5c); } }, 0.4, 0.2);
+  A.add('mg_lip', 16, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8191); pc.set(x, y, y < 2 ? 0xf09aa0 : n < 0.15 ? 0xa83448 : y > 5 ? 0xb03c50 : 0xd0566a); } }, 0.4, 0.2);
+  // her dentures: too white, too even, a grey line between each
+  A.add('mg_dent', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pc.set(x, y, x === 0 || x === 7 ? 0xb8b4a8 : y > 6 ? 0xe8a0a0 : y < 2 ? 0xffffff : 0xf4f0e4); }, 0.07, 0.12);
   A.add('mg_tongue', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8201); pc.set(x, y, x === 8 ? 0x8a3a48 : n < 0.3 ? 0xd8c0b8 : n < 0.7 ? 0xc87a84 : 0xb05a68); } }, 0.5, 0.5);
   // an eyeball (sphere-fitted: the iris faces +z at u 0.25): a wide wet white, a small pale iris, a pinprick pupil,
   // the threads of red all coming from the back
@@ -229,17 +238,16 @@ addTextureModule(() => {
   A.add('mg_gum', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8121); pc.set(x, y, n < 0.08 ? 0xf0a0a0 : n < 0.5 ? 0xa02838 : 0x80182a); } }, 0.4, 0.4);
   A.add('mg_throat', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = vn(x, y, 4, 16, 16, 8211); pc.set(x, y, n < 0.4 ? 0x1a0408 : n < 0.7 ? 0x3a0a12 : 0x5a1420); } }, 0.6, 0.6);
   A.add('mg_tooth', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pc.set(x, y, y > 5 ? 0x7a5a2a : ph(x, y, 8131) < 0.2 ? 0xb8a060 : x < 2 ? 0xf0e4b8 : 0xdccc90); }, 0.1, 0.1);
-  // where she comes through: a wound in the carpet / the plaster / the air, raw folds round a black hole
+  // where she comes through: the surface gone to liquid, a dark pool of it turning, ripples standing in it, a sheen
   A.add('mg_hole', 64, 64, (pc) => {
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const dx = x + 0.5 - 32, dy = y + 0.5 - 32, d = Math.hypot(dx, dy) / 32, a = Math.atan2(dy, dx);
-      const fold = Math.sin(a * 11 + d * 9 + Math.sin(a * 3) * 2) * 0.5 + 0.5, n = ph(x, y, 8141), w = vn(x, y, 8, 64, 64, 8142);
+      const sw = Math.sin(a * 3 + d * 16) * 0.5 + 0.5, rip = Math.sin(d * 44 - a * 0.6) * 0.5 + 0.5, n = ph(x, y, 8141);
+      const sheen = clamp01(Math.cos(a + 2.3) * 1.6 - 0.6);
       let c: number;
-      if (d < 0.3 + fold * 0.06) c = d < 0.2 ? 0x040102 : 0x0c0306;                                   // down into her
-      else if (d < 0.52) c = fold > 0.62 ? 0x7a1a26 : fold > 0.3 ? 0x4a0e18 : 0x2a060c;               // the folds going in
-      else if (d < 0.7) c = n < 0.06 ? 0xf8d0c8 : fold > 0.55 ? 0xd06a70 : w > 0.6 ? 0xb84850 : 0x9a2e3a; // wet, raw
-      else if (d < 0.78) c = n < 0.3 ? 0xf0a8a0 : 0xe08a88;                                            // the lip
-      else c = w < 0.4 ? 0x3a1c14 : n < 0.15 ? 0x6a3a28 : 0x4a2418;                                    // torn and stained round it
+      if (d < 0.42) c = d < 0.26 ? 0x040306 : sw > 0.7 ? 0x1a1424 : 0x0a080e;                                   // down into it
+      else if (d < 0.86) { c = rip > 0.82 ? 0x4a4258 : rip > 0.5 ? 0x2a2434 : 0x1a1622; if (rip > 0.9 && sheen > 0.2) c = mixHex(c, 0xb8b0c8, sheen * 0.8); }
+      else c = n < 0.12 ? 0x5a5266 : rip > 0.6 ? 0x3a3446 : 0x2c2636;                                       // its edge, still running
       pc.set(x, y, c);
     }
   });
@@ -452,12 +460,12 @@ function buildHead(mb: ModelBuilder) {
     blob(mb, [p.x - n.x * 0.05, p.y - n.y * 0.05, p.z - n.z * 0.05], [e.r * 0.9, e.r * 0.85, e.r * 0.6], 'mg_throat');
   }
   // the upper lip: thin, coral, the paint gone past the line; drawn across her whole face in a grin
-  for (let i = 0; i <= 26; i++) { const u = (i / 26 - 0.5) * 2 * MW, q = grinPt(u, -0.02, 0.012); blob(mb, [q.x, q.y, q.z], [0.07, 0.03, 0.06], 'mg_lip'); }
+  for (let i = 0; i <= 30; i++) { const u = (i / 30 - 0.5) * 2 * MW, q = grinPt(u, -0.03, 0.02); blob(mb, [q.x, q.y, q.z], [0.075, 0.045, 0.07], 'mg_lip'); }
   // too many teeth, small, even, the same, all the way round to the corners
-  for (let i = 0; i < 30; i++) {
-    const u = ((i + 0.5) / 30 - 0.5) * 2 * (MW - 0.08), q = grinPt(u, 0.05, -0.005), hgt = 0.075 - 0.025 * Math.pow(Math.abs(u) / MW, 2);
+  for (let i = 0; i < 26; i++) {
+    const u = ((i + 0.5) / 26 - 0.5) * 2 * (MW - 0.08), q = grinPt(u, 0.04, -0.005), hgt = 0.13 - 0.04 * Math.pow(Math.abs(u) / MW, 2);
     mb.push(); mb.translate(q.x, q.y, q.z); mb.rotateY(u);
-    mb.box(0, -hgt / 2, 0, 0.052, hgt, 0.035, 'mg_tooth', { bevel: false } as never);
+    mb.box(0, -hgt / 2, 0, 0.068, hgt, 0.04, 'mg_dent', { bevel: false } as never);
     mb.pop();
   }
   loft(mb, (t) => 0.0 + t * 0.07, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 24, rings: 2 });
@@ -498,12 +506,12 @@ function buildJaw(mb: ModelBuilder) {
   blob(mb, [0, -0.82, 0.2], [0.6, 0.26, 0.34], 'mg_face', { sag: 0.8, col: (t) => tint(0xffffff, 0.64 + 0.3 * t) });
   // the lower lip and teeth, following the grin (jaw local = head local - (0, 0.2, -0.12))
   const J = (q: THREE.Vector3) => q.set(q.x, q.y - 0.2, q.z + 0.12);
-  for (let i = 0; i <= 26; i++) { const u = (i / 26 - 0.5) * 2 * MW, q = J(grinPt(u, -0.02, -0.03)); blob(mb, [q.x, q.y, q.z], [0.07, 0.035, 0.06], 'mg_lip'); }
+  for (let i = 0; i <= 30; i++) { const u = (i / 30 - 0.5) * 2 * MW, q = J(grinPt(u, -0.03, -0.04)); blob(mb, [q.x, q.y, q.z], [0.075, 0.05, 0.07], 'mg_lip'); }
   loft(mb, (t) => -0.3 + t * 0.1, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 24, rings: 2, cxz: () => [0, 0.12] });
-  for (let i = 0; i < 28; i++) {
-    const u = ((i + 0.5) / 28 - 0.5) * 2 * (MW - 0.1), q = J(grinPt(u, 0.06, -0.035)), hgt = 0.07 - 0.02 * Math.pow(Math.abs(u) / MW, 2);
+  for (let i = 0; i < 24; i++) {
+    const u = ((i + 0.5) / 24 - 0.5) * 2 * (MW - 0.1), q = J(grinPt(u, 0.05, -0.045)), hgt = 0.11 - 0.03 * Math.pow(Math.abs(u) / MW, 2);
     mb.push(); mb.translate(q.x, q.y, q.z); mb.rotateY(u);
-    mb.box(0, hgt / 2, 0, 0.05, hgt, 0.035, 'mg_tooth', { bevel: false } as never);
+    mb.box(0, hgt / 2, 0, 0.066, hgt, 0.04, 'mg_dent', { bevel: false } as never);
     mb.pop();
   }
   blob(mb, [0, -0.27, 0.3], [0.42, 0.09, 0.42], 'mg_tongue');
@@ -573,14 +581,24 @@ const bigKeyGeo = () => geo('bigkey', (mb) => {
   mb.push(); mb.translate(0, 0.32, 0); mb.rotateZ(Math.PI / 4); mb.box(0, -0.12, 0, 0.17, 0.17, 0.025, 'ht_brass', { color: 0xffe0a0 }); mb.pop();
   mb.cylinder(0, 0.44, 0, 0.03, 0.14, 6, 'plastic_red'); mb.cylinder(0, 0.36, 0, 0.05, 0.1, 6, 'plastic_red', { rTop: 0.025 });
 });
-const holeGeo = () => geo('hole', (mb) => {
-  // a ragged opening: the fan out to a torn edge, a raised raw lip round the dark
-  const N = 40, R = (i: number) => { const a = (i / N) * Math.PI * 2; return 1 + 0.1 * Math.sin(a * 5 + 1) + 0.12 * (ph(i % N, 1, 8143) - 0.5); };
+/** the pool she comes through: a soft-edged disc of the texture above; on a wall (drip) it runs down in tongues */
+const holeGeo = (drip: boolean) => geo(drip ? 'holeW' : 'holeP', (mb) => {
+  const N = 40, R = (i: number) => { const a = (i / N) * Math.PI * 2; return 1 + 0.07 * Math.sin(a * 4 + 1) + 0.05 * Math.sin(a * 9 + 2); };
+  const uv = (a: number, r: number): [number, number] => [0.5 + Math.cos(a) * r * 0.5, 0.5 + Math.sin(a) * r * 0.5];
   for (let i = 0; i < N; i++) {
     const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2, j0 = R(i), j1 = R(i + 1);
-    mb.triRaw([[0, -0.02, 0], [Math.cos(a1) * j1, 0, Math.sin(a1) * j1], [Math.cos(a0) * j0, 0, Math.sin(a0) * j0]], [[0.5, 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5]], 'mg_hole');
+    mb.triRaw([[0, -0.03, 0], [Math.cos(a1) * j1, 0, Math.sin(a1) * j1], [Math.cos(a0) * j0, 0, Math.sin(a0) * j0]], [[0.5, 0.5], uv(a1, 0.98), uv(a0, 0.98)], 'mg_hole');
   }
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + ph(i, 2, 8143) * 0.2; blob(mb, [Math.cos(a) * 0.74, 0.0, Math.sin(a) * 0.74], [0.09 + ph(i, 3, 8143) * 0.04, 0.035, 0.07], 'mg_raw', { col: () => 0xd8b0b0 }); }
+  if (!drip) return;
+  // the drips: tongues of it running down from the lower rim (local +z is down the wall), each with a round end
+  for (let k = 0; k < 9; k++) {
+    const a = Math.PI / 2 + (k / 8 - 0.5) * 2.2 + (ph(k, 1, 8144) - 0.5) * 0.2, w = 0.05 + ph(k, 2, 8144) * 0.07, L = 0.2 + ph(k, 3, 8144) * 0.6;
+    const x0 = Math.cos(a) * 0.9, z0 = Math.sin(a) * 0.9, z1 = z0 + L;
+    const e = uv(a, 0.9);
+    mb.triRaw([[x0 - w, 0.001, z0], [x0 - w * 0.8, 0.001, z1], [x0 + w, 0.001, z0]], [e, e, e], 'mg_hole');
+    mb.triRaw([[x0 + w, 0.001, z0], [x0 - w * 0.8, 0.001, z1], [x0 + w * 0.8, 0.001, z1]], [e, e, e], 'mg_hole');
+    for (let i = 0; i < 6; i++) { const b0 = (i / 6) * Math.PI, b1 = ((i + 1) / 6) * Math.PI; mb.triRaw([[x0, 0.001, z1], [x0 + Math.cos(b1) * w * 0.8, 0.001, z1 + Math.sin(b1) * w * 0.9], [x0 + Math.cos(b0) * w * 0.8, 0.001, z1 + Math.sin(b0) * w * 0.9]], [e, e, e], 'mg_hole'); }
+  }
 });
 
 // ------------------------------------------------------------------ the rig
@@ -601,7 +619,7 @@ function clipMat(base: THREE.Material, plane: THREE.Plane): THREE.Material {
   const m = base.clone() as THREE.MeshLambertMaterial;
   const b = base as unknown as { onBeforeCompile: THREE.Material['onBeforeCompile']; customProgramCacheKey: () => string };
   // she is not bent by her own warp (src/gfx/materials.ts uWarpK): the room round her is
-  m.onBeforeCompile = (sh, r) => { b.onBeforeCompile.call(m, sh, r); sh.defines = { ...(sh.defines || {}), NO_WARP: 1 }; };
+  m.onBeforeCompile = (sh, r) => { b.onBeforeCompile.call(m, sh, r); sh.defines = { ...(sh.defines || {}), NO_WARP: 1, BIG_BODY: 1 }; };
   m.customProgramCacheKey = () => b.customProgramCacheKey.call(base) + '|clip|nowarp';
   m.clippingPlanes = [plane]; m.clipShadows = true;
   return m;
@@ -644,7 +662,7 @@ function newRig(): MgrRig {
       // the cord: three links that swing under gravity, the eye on the end of it, still looking
       cord = [];
       let par: THREE.Object3D = g;
-      const L = 0.3;
+      const L = 0.2;
       for (let i = 0; i < 3; i++) {
         const lk = grp(par, 0, i ? -L : 0, i ? 0 : e.r * 0.2);
         lk.add(mesh(geo('cord' + i, (mb) => tube(mb, 0, -L - 0.02, (t) => [0.05 - i * 0.008 - t * 0.008, 0.045 - i * 0.008 - t * 0.008], 'mg_tongue', { segs: 8, rings: 3, col: (t) => tint(0xf0d0c8, 0.85 + 0.15 * t) }))));
@@ -672,8 +690,8 @@ function newRig(): MgrRig {
   // the house rules on the third hand, the room key on her right
   const card = grp(arm3.wr, 0, -0.62, 0.16); card.add(mesh(cardGeo())); card.visible = false;
   const bigKey = grp(armR.wr, 0.05, -0.72, 0.1); bigKey.add(mesh(bigKeyGeo())); bigKey.visible = false;
-  // the wound she comes through (on the root: it stays on the surface)
-  const hole = new THREE.Mesh(holeGeo(), base); hole.visible = false; hole.renderOrder = 2; root.add(hole);
+  // the liquid pool she comes through (on the root: it stays on the surface)
+  const hole = new THREE.Mesh(holeGeo(false), base); hole.userData.drip = false; hole.visible = false; hole.renderOrder = 2; root.add(hole);
   const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, plane, mat, m: {} };
   return R;
 }
@@ -727,6 +745,7 @@ export interface MgrDrive {
   /** the mode's own clock (s since it began) */ mt: number;
   /** rise / sink progress 0..1 */ k: number;
   via: Via; wd: number; h: number;
+  /** the ceiling over her (m above her floor): she hunches under it */ ceil?: number;
   /** what she looks at (the unit's eyes), world */ look?: THREE.Vector3 | null;
   /** the unit's body (world): what the key, the card and the eat reach for */ guest?: THREE.Vector3 | null;
 }
@@ -754,13 +773,17 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   const free = d.via === 'air' && k >= 1 && d.md !== 'sink';
   const ex = free ? sm(ud, 'fx', 1, 2, dt) : (ud.fx = 0);
   R.ext.position.set(s0[0] + (r0[0] - s0[0]) * e, s0[1] + (r0[1] - s0[1]) * e, s0[2] + (r0[2] - s0[2]) * e);
+  // ---- under a ceiling she hunches: bent over, sunk at the knees, her head pressed under it (the eye sees the ceilings)
+  const need = Math.max(0, R.ext.position.y + 6.35 - ((d.ceil ?? 99) / MGR_SCALE - 0.3));
+  const stoop = sm(ud, 'stoop', clamp01(need / 2.0), 2.5, dt);
+  R.ext.position.y -= stoop * 0.55;
   // ---- the body: a heavy sway, the breath; out of a wall she leans over the corridor; in the eat down onto the unit and up
   const lean0 = d.via === 'wall' ? 0.3 : 0.14;
   const sway = Math.sin(t * 0.55) * (1 - eat);
   R.body.rotation.z = sway * 0.025;
   R.pelvis.rotation.y = Math.sin(t * 0.4) * 0.05 * (1 - eat);
-  R.spine.rotation.set(lean0 + em * 0.35 + lunge * 0.75 - lift * 0.05 + bite * 0.2 - gulp * 0.25 + wn * 0.12 + br * 0.01, Math.sin(t * 0.3) * 0.05 * (1 - eat), 0);
-  R.chest.rotation.set(0.08 + lunge * 0.25 + br * 0.015, 0, 0);
+  R.spine.rotation.set(lean0 + stoop * 0.55 + em * 0.35 + lunge * 0.75 - lift * 0.05 + bite * 0.2 - gulp * 0.25 + wn * 0.12 + br * 0.01, Math.sin(t * 0.3) * 0.05 * (1 - eat), 0);
+  R.chest.rotation.set(0.08 + stoop * 0.18 + lunge * 0.25 + br * 0.015, 0, 0);
   R.chest.scale.set(1 + br * 0.012, 1, 1 + br * 0.018);
   R.belly.scale.set(1 + br * 0.015, 1 - br * 0.01, 1 + br * 0.02);
   R.belly.position.y = 0.5 - br * 0.02;
@@ -782,7 +805,7 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   // ---- the jaw: down to the chest to take the unit, chomping; a snarl on the warning; a mutter on the talk
   const open = Math.max(lunge * 0.4, lift * 1.0) * (1 - gulp) * (0.55 + 0.45 * (1 - chomp)) + wn * 0.3 * (0.6 + 0.4 * Math.sin(t * 5)) + tk * (1 - wn) * 0.1 * Math.max(0, Math.sin(t * 9));
   const o = sm(ud, 'jo', open, 10, dt);
-  R.jaw.rotation.x = 0.035 + o * 1.05;
+  R.jaw.rotation.x = 0.27 + o * 0.9;
   R.jaw.scale.set(1 + o * 0.25, 1 + o * 0.5, 1 + o * 0.2);
   R.root.updateMatrixWorld(true);
   // ---- the arms
@@ -872,13 +895,13 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   R.root.updateMatrixWorld(true);
   if (lookW && R.card.visible) { R.card.lookAt(lookW); }
   if (lookW && R.bigKey.visible) { R.bigKey.rotation.set(0, 0, 0); R.bigKey.parent!.updateWorldMatrix(true, false); const q = R.bigKey.parent!.getWorldQuaternion(new THREE.Quaternion()).invert(); R.bigKey.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(_a.set(0, 1, 0), Math.atan2(lookW.x - R.root.position.x, lookW.z - R.root.position.z) + Math.sin(t * 2) * 0.3)); }
-  // ---- the clip plane and the wound
+  // ---- the clip plane and the pool
   const lp = new THREE.Plane();
   const shown = k < 1 || d.md === 'rise' || d.md === 'sink';
   if (d.via === 'wall') {
     lp.set(new THREE.Vector3(0, 0, 1), d.wd - 0.07);
     const hs = shown ? Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.35 + 0.65 + 0.15 * k : 0.8;
-    R.hole.position.set(0, 1.32, -d.wd + 0.08); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(2.2 * hs, 1, 1.3 * Math.min(1, hs)); R.hole.visible = hs > 0.05;
+    R.hole.position.set(0, 1.6, -d.wd + 0.06); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(2.2 * hs, 1, Math.min(1, hs)); R.hole.visible = hs > 0.05;
   } else if (d.via === 'air') {
     lp.set(new THREE.Vector3(0, 0, 1), free ? 1000 : 0.02);
     const hs = shown ? Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.0 + (d.md === 'rise' && k < 1 ? 0.25 : 0) : 0;
@@ -890,12 +913,29 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
     R.hole.position.set(0, h + 0.014, 0.3); R.hole.rotation.set(0, 0, 0); R.hole.scale.set(2.5 * hs, 1, 2.2 * hs); R.hole.visible = hs > 0.05;
   }
   if (d.md === 'glide') { lp.set(new THREE.Vector3(0, 1, 0), 1000); R.hole.visible = false; }
+  const drip = d.via === 'wall';
+  if (R.hole.userData.drip !== drip) { R.hole.geometry = holeGeo(drip); R.hole.userData.drip = drip; }
+  // ---- the warp: while she comes through (or slides through the walls) the room round her bends, sags and runs
+  const wTo = d.md === 'glide' ? 0.45 : d.md === 'rise' || d.md === 'sink' ? Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, d.k))), 0.7) * 0.95 + 0.3 * (1 - d.k) : 0;
+  const ws = sm(ud, 'warp', wTo, 5, dt);
+  R.root.updateMatrixWorld(true);
+  const wp = d.md === 'glide' ? R.root.localToWorld(_a.set(0, 3.4, 0)) : R.hole.getWorldPosition(_a);
+  R.m.warp = ws > 0.005 ? [wp.x, wp.y, wp.z, d.md === 'glide' ? 3.0 : d.via === 'wall' ? 3.4 : d.via === 'air' ? 3.2 : 3.6, ws] : null;
   R.plane.copy(lp).applyMatrix4(R.root.matrixWorld);
 }
 
 // ------------------------------------------------------------------ game side
 /** the replicated memory: md (mode), t0 (G.time it began), dur, via, wd, h */
 const mdOf = (c: Creature) => netOf(c) as { md?: MgrMode; t0?: number; dur?: number; via?: Via; wd?: number; h?: number; tg?: string; hold?: number | null };
+/** the eye-view ceiling height of a zone (as src/world/chunkMesher.ts ceilingInfo: tall sky lights lift the slab) */
+const CEIL = new WeakMap<object, number>();
+function ceilOf(zk: string): number {
+  const z = G.zones?.get(zk) as { lights?: { kind: string; y: number }[] } | undefined;
+  if (!z) return 99;
+  let h = CEIL.get(z);
+  if (h == null) { let top = 0; for (const l of z.lights ?? []) if (l.kind === 'sodium' || l.kind === 'sky') top = Math.max(top, l.y); h = top > 2.7 ? Math.min(6, top + 0.2) : 2.7; CEIL.set(z, h); }
+  return h;
+}
 function animateManager(rig: Rig, c: Creature, t: number, dt: number) {
   const R = rig as MgrRig, n = mdOf(c);
   const md: MgrMode = n.md ?? 'stand';
@@ -910,7 +950,9 @@ function animateManager(rig: Rig, c: Creature, t: number, dt: number) {
   const guest = here && !p!.body.dead ? new THREE.Vector3(p!.x, (p!.y ?? 0) + lift + 1.0, p!.z) : null;
   if (md === 'eat' && here && p!.body.dead && R.m.lastGuest) guest?.copy(R.m.lastGuest);
   if (guest) R.m.lastGuest = guest.clone();
-  poseManager(R, { t, dt, md, mt, k, via: n.via ?? 'floor', wd: n.wd ?? 0.5, h: n.h ?? 0.5, look, guest: guest ?? R.m.lastGuest ?? null });
+  poseManager(R, { t, dt, md, mt, k, via: n.via ?? 'floor', wd: n.wd ?? 0.5, h: n.h ?? 0.5, look, guest: guest ?? R.m.lastGuest ?? null, ceil: ceilOf(c.zoneKey) });
+  const w = R.m.warp as number[] | null;
+  if (w && c.zoneKey === G.local?.zoneKey && R.root.visible && R.body.visible) { try { G.pr.setWarp(w[0], w[1], w[2], w[3], w[4]); } catch { /* no renderer */ } }
 }
 
 function thinkManager(c: Creature, dt: number): boolean {
@@ -992,7 +1034,7 @@ const MANAGER = def({
     cls: 'Remnant / architectural (the Halcyon)',
     notes: [
       'Formerly the hotel\'s manager. She is not in the building: she is the building. She grows out of floors, walls, furniture and the air, and goes back into them.',
-      'Over seven metres; four times a unit. A grandmother: curlers, hairnet, a housecoat, an apron. Five eyes, three arms.',
+      'Over seven metres; four times a unit. A grandmother: curlers, hairnet, a housecoat, an apron. Two eyes (one hanging out), a grin across the whole face, three arms.',
       'She keeps four rules and shows them on a card. A first offence brings a warning. A second, she eats the unit, whole and awake.',
       'Nothing hurts her. Do not try.',
     ],
