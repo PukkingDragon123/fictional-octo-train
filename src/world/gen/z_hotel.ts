@@ -28,9 +28,9 @@ import { Zone, TF } from '../zone';
 import { ZoneBuilder } from './builder';
 import { Furnisher } from './furnish';
 import { Rng } from '../../core/rng';
-import { type Ctx, type Rot, type Side, BACK, arrive, put, force, mount, decal, hh, isOpen, hopperAt } from './weird_kit';
+import { type Ctx, type Rot, type Side, BACK, FACE, arrive, put, force, mount, decal, hh, isOpen, hopperAt } from './weird_kit';
 
-const W = 88, H = 100;
+const W = 88, H = 132;
 /** the south row of guest rooms ends here (the gallery, the courtyard and the pool hall lie south of it) */
 const SY1 = 62;
 const CARPET = 'ht_carpet', ROOMF = 'ht_room', MARBLE = 'ht_marble', HEX = 'ht_hex';
@@ -404,7 +404,7 @@ export function generateHotel(z: Zone, seed: number) {
     // the Guest stands at the window, looking out (src/creatures/species/ht_mannequin.ts)
     z.meta.hotelGuest = [27.5, GY1 + 0.35];
     // the courtyard: a lightwell under the windows (nothing to stand on; src/world/hotelCourt.ts dresses it)
-    z.meta.court = { x0: GX0, x1: 44, y0: GY1 + 1, y1: H - 3, depth: 12, sill: GY1 + 1 };
+    z.meta.court = { x0: GX0, x1: 44, y0: GY1 + 1, y1: 97, depth: 12, sill: GY1 + 1 };
   }
   {
     // the Pool Hall: deck tile under a glass roof, the pool down the middle
@@ -434,7 +434,138 @@ export function generateHotel(z: Zone, seed: number) {
     for (let y = PY0 + 3; y <= PY1 - 2; y += 10) { b.light(qx0 - 2.5, y + 0.5, 'lamp', { circuit: C_POOL, intensity: 0.45, radius: 4, color: 0xffe6c0 }); b.light(qx1 + 3.5, y + 0.5, 'lamp', { circuit: C_POOL, intensity: 0.45, radius: 4, color: 0xffe6c0 }); }
     for (let i = 0; i < 22; i++) decal(z, rng.pick(['decal_puddle', 'decal_stain_water', 'decal_footprints']), rng.float(PX0 + 1, PX1), rng.float(PY0 + 1, PY1), rng.float(0.6, 1.4), rng.float(0.6, 1.4), rng.float(0, 6), undefined, 0.6);
     z.meta.hotelPool = [PX0, PY0, PX1, PY1];
+    // (the first-person ceiling is lifted to the glass roof only here: over every other room it sits on the walls)
+    z.meta.ceilHigh = [PX0, PY0, PX1, PY1];
   }
+
+  // ============================================================ the south wing: the Garden Walk, the Lounge, the Buffet, the Kids' Club
+  // (src/content/furniture/zk_hotel_wing.ts; serving and the toys: src/game/hotelWing.ts)
+  const WY0 = 99;                                                     // the wing's north wall
+  const LX0 = 26, LX1 = 64, LY1 = 113;                                // the Lounge
+  const BX0 = 65, BX1 = 85, BY1 = 125;                                // the Buffet
+  const KX0 = 8, KX1 = 25, KY1 = 120;                                 // the Kids' Club
+  const warm = (x: number, y: number, i = 0.6, r = 5) => b.light(x, y, 'lamp', { circuit: C_LOBBY, intensity: i, radius: r, color: 0xffd8a8 });
+  {
+    // the Garden Walk: down from the gallery between the courtyard and the pool hall; a runner on oak, lamps and pictures
+    const x0 = 45, x1 = 50, y0 = GY1 + 1, y1 = WY0 - 1;
+    b.fillFloor(x0, y0, x1, y1, 'wood');
+    b.fillFloor(x0 + 1, y0, x1 - 1, y1, CARPET);
+    b.roomWalls(x0, y0, x1, y1, 'drywall');
+    b.paper(x0, y0, x1, y1, P_HALL);
+    b.addRoom('Garden Walk', 'corridor', x0, y0, x1, y1, { circuit: C_LOBBY, temp: 22 });
+    for (let x = x0 + 1; x <= x1 - 1; x++) b.arch(x, y0, 0);
+    for (let y = y0 + 1; y <= y1 - 1; y += 3) { mount(b, 'ht_sconce', x0, y, 'w', {}); mount(b, 'ht_sconce', x1, y, 'e', {}); }
+    for (let y = y0 + 2; y <= y1 - 2; y += 6) { mount(b, 'painting', x0, y + 1, 'w', { v: y % 6 }); mount(b, 'painting', x1, y + 2, 'e', { v: (y + 3) % 6 }); }
+    for (let y = y0 + 4; y <= y1 - 3; y += 9) { put(c, 'ht_side_table', x0, y, 0, { v: 1 }); put(c, 'ht_wingchair', x0, y + 1, FACE.e, {}); put(c, 'plant_potted', x1, y + 1, 0, {}); }
+    for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]] as const) put(c, 'plant_tall', x, y, 0, {});
+    for (let y = y0 + 3; y <= y1; y += 7) force(c, 'ht_chandelier', 47, y, 0, {});
+  }
+  {
+    // the Lounge: polished oak and Persian rugs, a log fire in a marble chimneypiece, deep chairs, every lamp lit
+    b.fillFloor(LX0, WY0, LX1, LY1, 'wood');
+    b.roomWalls(LX0, WY0, LX1, LY1, 'drywall');
+    b.paper(LX0, WY0, LX1, LY1, P_ROOM);
+    b.addRoom('Lounge', 'lounge', LX0, WY0, LX1, LY1, { circuit: C_LOBBY, temp: 23 });
+    for (let x = 46; x <= 49; x++) b.arch(x, WY0, 0);
+    // the fireside: the chimneypiece, two wing chairs to the fire, the chesterfield, a lamp table each end
+    force(c, 'ht_fireplace', 34, WY0, BACK.n, {});
+    put(c, 'ht_wingchair', 33, WY0 + 1, FACE.e, {}); put(c, 'ht_wingchair', 37, WY0 + 1, FACE.w, {});
+    put(c, 'coffee_table', 35, WY0 + 2, 0, {});
+    put(c, 'ht_chesterfield', 34, WY0 + 3, BACK.s, {});
+    put(c, 'ht_side_table', 33, WY0 + 3, 0, { v: 0 }); put(c, 'ht_side_table', 36, WY0 + 3, 0, { v: 1 });
+    force(c, 'ht_rug', 34, WY0 + 1, 0, { v: 0 });
+    // the longcase clock and the piano along the north wall; bookcases on the west wall either side of the club door
+    force(c, 'ht_longcase', 40, WY0, BACK.n, {});
+    put(c, 'piano', 29, WY0, BACK.n, {});
+    for (const y of [WY0 + 1, WY0 + 2, 108, 109, 110]) put(c, 'bookshelf', LX0, y, BACK.w, {});
+    // the reading corner: a velvet sofa group on a rug, a floor lamp
+    put(c, 'ht_chesterfield', 29, 108, BACK.s, { v: 1 });
+    put(c, 'ht_wingchair', 28, 106, FACE.e, {}); put(c, 'ht_wingchair', 31, 106, FACE.w, {});
+    put(c, 'coffee_table', 29, 106, 0, {}); put(c, 'lamp_floor', 31, 108, 0, {});
+    force(c, 'ht_rug', 28, 105, 0, { v: 2 });
+    // the east fireside group round a second rug; a card table by the window
+    put(c, 'ht_chesterfield', 54, 106, BACK.s, { v: 1 });
+    put(c, 'ht_wingchair', 53, 104, FACE.e, {}); put(c, 'ht_wingchair', 57, 104, FACE.w, {});
+    put(c, 'coffee_table', 55, 104, 0, {}); put(c, 'ht_side_table', 56, 106, 0, { v: 0 }); put(c, 'ht_side_table', 53, 106, 0, { v: 1 });
+    force(c, 'ht_rug', 54, 103, 0, { v: 1 });
+    put(c, 'table_round', 60, 110, 0, {}); put(c, 'chair_wood', 59, 110, FACE.e, {}); put(c, 'chair_wood', 61, 110, FACE.w, {}); put(c, 'lamp_floor', 62, 111, 0, {});
+    put(c, 'ht_chesterfield', 43, 106, BACK.n, {}); put(c, 'coffee_table', 43, 107, 0, {}); put(c, 'ht_chesterfield', 43, 108, BACK.s, { v: 1 });
+    force(c, 'ht_rug', 42, 106, 0, { v: 2 });
+    // the windows on to the night garden, pictures and sconces, ferns and palms
+    for (const x of [30, 38, 52, 58]) mount(b, 'ht_drapes', x, LY1, 's', {});
+    for (const x of [31, 43, 52, 60]) mount(b, 'painting', x, WY0, 'n', { v: x % 6 });
+    for (const x of [27, 33, 38, 42, 51, 56, 63]) mount(b, 'ht_sconce', x, WY0, 'n', {});
+    for (const [x, y] of [[LX0, LY1], [LX1, WY0], [LX1, LY1], [45, WY0 + 1], [50, WY0 + 1], [41, LY1], [36, LY1], [LX1, 109]] as const) put(c, 'plant_tall', x, y, 0, {});
+    for (const [x, y] of [[32, WY0], [39, WY0 + 1], [58, WY0], [62, WY0]] as const) put(c, 'plant_potted', x, y, 0, {});
+    for (const [x, y] of [[35, 105], [47, 104], [57, 108]] as const) force(c, 'ht_chandelier', x, y, 0, {});
+    for (const [x, y] of [[30.5, 101.5], [41.5, 103.5], [49.5, 109.5], [61.5, 104.5]] as const) warm(x, y, 0.5, 5.5);
+  }
+  {
+    // the Buffet: marble under the counters, oak under the tables; chafing dishes kept hot under heat lamps, tables laid for two
+    b.fillFloor(BX0, WY0, BX1, BY1, 'wood');
+    b.fillFloor(BX0, WY0, BX1, WY0 + 7, MARBLE);
+    b.roomWalls(BX0, WY0, BX1, BY1, 'drywall');
+    b.paper(BX0, WY0, BX1, BY1, P_HALL);
+    b.addRoom('Buffet', 'dining', BX0, WY0, BX1, BY1, { circuit: C_LOBBY, temp: 23 });
+    for (const y of [104, 105, 106, 107]) b.arch(BX0, y, 1);
+    // the hot line along the north wall, the plates at its head, the carving station, juice and cereal at the end
+    put(c, 'bf_plates', BX0 + 1, WY0 + 1, 0, {});
+    const line: [string, string][] = [['egg', 'bacon'], ['sausage', 'beans'], ['potato', 'roast'], ['rice', 'curry'], ['noodle', 'soup']];
+    line.forEach(([a, bb], i) => force(c, 'bf_counter', BX0 + 2 + i * 2, WY0, BACK.n, { a, b: bb, la: 4, lb: 4 }));
+    force(c, 'bf_carving', BX0 + 13, WY0, BACK.n, { la: 4 });
+    force(c, 'bf_drinks', BX0 + 16, WY0, BACK.n, {});
+    force(c, 'bf_cereal', BX0 + 17, WY0, BACK.n, { la: 4 });
+    put(c, 'bf_plates', BX0 + 18, WY0 + 1, 0, {});
+    // the cold island and the puddings
+    force(c, 'bf_counter', BX0 + 4, WY0 + 4, BACK.s, { a: 'salad', b: 'fruit', la: 4, lb: 4 });
+    force(c, 'bf_counter', BX0 + 6, WY0 + 4, BACK.s, { a: 'roll', b: 'cake', la: 4, lb: 4 });
+    force(c, 'bf_dessert', BX0 + 11, WY0 + 4, BACK.n, { la: 4 });
+    // the dining room: round tables dressed to the floor, two chairs each
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) {
+      const x = BX0 + 2 + i * 4, y = WY0 + 10 + j * 4;
+      put(c, 'bf_table', x, y, 0, {}); put(c, 'chair_wood', x - 1, y, FACE.e, {}); put(c, 'chair_wood', x + 1, y, FACE.w, {});
+    }
+    for (const [x, y] of [[BX0, WY0 + 9], [BX1, WY0 + 9], [BX0, BY1], [BX1, BY1], [BX1, 116]] as const) put(c, 'plant_tall', x, y, 0, {});
+    for (let y = WY0 + 9; y <= BY1 - 1; y += 4) { mount(b, 'ht_sconce', BX1, y, 'e', {}); if (y + 2 <= BY1) mount(b, 'ht_sconce', BX0, y + 2, 'w', {}); }
+    for (const y of [111, 119]) { mount(b, 'painting', BX1, y, 'e', { v: y % 6 }); mount(b, 'painting', BX0, y, 'w', { v: (y + 2) % 6 }); }
+    for (const [x, y] of [[69, 103], [77, 103], [69, 113], [79, 113], [69, 121], [79, 121]] as const) force(c, 'ht_chandelier', x, y, 0, {});
+    for (const [x, y] of [[71.5, 110.5], [79.5, 118.5], [83.5, 103.5]] as const) warm(x, y, 0.45, 6);
+  }
+  {
+    // the Kids' Club: foam mats, a ball pit, the slide, cubbies of toys, drawings taped up, the cartoon on the television
+    b.fillFloor(KX0, WY0, KX1, KY1, 'bx_mat');
+    b.roomWalls(KX0, WY0, KX1, KY1, 'drywall');
+    b.paper(KX0, WY0, KX1, KY1, 'bx_paper_party');
+    b.addRoom("Kids' Club", 'playroom', KX0, WY0, KX1, KY1, { circuit: C_LOBBY, temp: 23 });
+    for (const y of [104, 105]) b.arch(LX0, y, 1);                   // through from the lounge
+    // the ball pit, padded, with a way in on each side
+    const P = { x0: 10, y0: 109, x1: 15, y1: 114 };
+    b.fillFloor(P.x0, P.y0, P.x1, P.y1, 'bx_pit', -0.5);
+    for (let y = P.y0; y < P.y1; y += 2) for (let x = P.x0; x < P.x1; x += 2) b.obj('bx_ballfill', x, y, 0, { v: (x * 3 + y) % 5 });
+    b.hwall(P.x0, P.x1, P.y0, 'bx_pad'); b.hwall(P.x0, P.x1, P.y1 + 1, 'bx_pad');
+    b.vwall(P.x0, P.y0, P.y1, 'bx_pad'); b.vwall(P.x1 + 1, P.y0, P.y1, 'bx_pad');
+    b.clearN(12, P.y0); b.clearN(13, P.y1 + 1); b.clearW(P.x1 + 1, 111); b.clearW(P.x0, 112);
+    force(c, 'bx_slide', 17, 109, 0, {});
+    // the television and its cartoon, the cubbies, the shoe cubbies by the door, the toy box
+    force(c, 'kc_tv', 12, WY0, BACK.n, {});
+    for (const [x, y] of [[11, WY0 + 2], [13, WY0 + 2], [12, WY0 + 3]] as const) put(c, 'zw_kids_chair', x, y, FACE.n, {});
+    force(c, 'kc_cubby', 17, WY0, BACK.n, {}); force(c, 'kc_cubby', 20, WY0, BACK.n, {});
+    force(c, 'bx_cubby', KX1, 101, BACK.e, {});
+    put(c, 'toy_box', 23, WY0, 0, {}); put(c, 'teddy_giant', KX0, KY1, 0, {}); put(c, 'teddy_giant', 9, KY1, 0, {});
+    // the craft table set for six; the puppet theatre against the south wall
+    force(c, 'kc_craft', 19, 115, 0, {});
+    for (const [x, y, r] of [[18, 115, FACE.e], [21, 115, FACE.w], [19, 114, FACE.s], [20, 114, FACE.s], [19, 116, FACE.n], [20, 116, FACE.n]] as const) put(c, 'zw_kids_chair', x, y, r, {});
+    force(c, 'pg_puppet_booth', 14, KY1, BACK.s, {});
+    // drawings and bunting on every wall
+    for (const [x, y, s, v] of [[9, WY0, 'n', 0], [15, WY0, 'n', 1], [22, WY0, 'n', 3], [KX0, 104, 'w', 2], [KX0, 116, 'w', 1], [KX1, 110, 'e', 0], [KX1, 116, 'e', 3], [20, KY1, 's', 2]] as const) mount(b, 'kc_drawings', x, y, s as Side, { v });
+    for (const [x, y, s] of [[10, WY0, 'n'], [18, WY0, 'n'], [KX0, 106, 'w'], [KX1, 112, 'e']] as const) mount(b, 'kc_bunting', x, y, s as Side, {});
+    // the toys, out on the mats (they will not stay where they are)
+    for (const [x, y, v] of [[21, 106, 0], [15, 104, 1], [18, 107, 2], [22, 111, 3], [11, 117, 4], [17, 118, 5], [9, 106, 1]] as const) b.obj('kc_toy', x, y, (x + y) % 4 as Rot, { v });
+    for (const [x, y] of [[KX0, WY0], [KX1, KY1]] as const) put(c, 'plant_potted', x, y, 0, {});
+    // bright and warm
+    for (let y = WY0 + 2; y <= KY1 - 1; y += 5) for (let x = KX0 + 2; x <= KX1 - 1; x += 5) b.light(x + 0.5, y + 0.5, 'bulb', { circuit: C_LOBBY, intensity: 0.62, radius: 5.5, color: 0xfff0dc });
+  }
+  z.meta.hotelWing = { lounge: [LX0, WY0, LX1, LY1], buffet: [BX0, WY0, BX1, BY1], kids: [KX0, WY0, KX1, KY1] };
 
   // ============================================================ for the inhabitant
   z.meta.hotel = {
@@ -451,7 +582,7 @@ export function generateHotel(z: Zone, seed: number) {
   for (const cc of [C_HALL, C_ROOMS, C_CORE, C_LOBBY, 5]) z.power.set(cc, true);
   z.env = {
     ...z.env,
-    ambient: 0xe2ceb0, ambientI: 0.64, fog: 0x3a2c20, fogNear: 22, fogFar: 52, void: 0x140e0a, temp: 21,
+    ambient: 0xd8bc98, ambientI: 0.46, fog: 0x2a1c14, fogNear: 30, fogFar: 70, void: 0x140e0a, temp: 21,
     sky: false, grade: 'hotel', reverb: 'office', ambience: 'hotel', music: 'muzak',
   };
   z.meta.ceilTex = 'ht_ceil';

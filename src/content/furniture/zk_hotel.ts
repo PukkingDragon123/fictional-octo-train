@@ -173,8 +173,13 @@ function roomPaper(pc: PixelCanvas) {
 function liftPaper(pc: PixelCanvas) {
   const R = makeRamp(HT.walnut, 6, { spread: 0.3 });
   for (let y = 0; y < WH; y++) for (let x = 0; x < 32; x++) {
-    const g = Math.sin(x * 0.7 + Math.sin(y * 0.11) * 2.2) * 0.5 + 0.5;
-    let c = R[2 + (g > 0.8 ? 2 : g > 0.55 ? 1 : 0) - (ph(x, y, 7231) < 0.08 ? 1 : 0)];
+    // walnut veneer: a fine figure running up the panel in slow waves, low in contrast (bold bands read as zebra
+    // stripes), a thin dark grain line now and then, the odd pore
+    const w = Math.sin(y * 0.045 + x * 0.21) * 1.6 + Math.sin(y * 0.013 + 1.3) * 2.4 + (ph(x >> 3, y >> 4, 7232) - 0.5) * 1.2;
+    const g = Math.sin(x * 1.35 + w) * 0.5 + 0.5;
+    let c = mixHex(R[2], R[3], 0.3 + 0.45 * (1 - g));
+    if (g > 0.94) c = mixHex(c, R[1], 0.55);
+    if (ph(x, y, 7231) < 0.05) c = mixHex(c, R[1], 0.4);
     if (x === 0) c = mixHex(HT.brass, 0xfff0c0, 0.25);
     if (x === 1) c = R[0];
     pc.set(x, y, c);
@@ -586,7 +591,7 @@ defObj({
 //   II   a running figure, barred: never run in the halls
 //   III  the moon, then an open door, barred: never open your door at night
 //   IV   the service bell, then the pool's water, barred: the pool is shut once the bell has gone
-const INK = 0x1c1612, BAR = 0x163a3e;
+const INK = 0x1c1612, BAR = 0xb4282a;
 /** a pixel bitmap ('#' set) at x, y */
 function bmp(pc: PixelCanvas, x0: number, y0: number, rows: string[], c: number) { rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') pc.set(x0 + x, y0 + y, c); }); }
 function moonIcon(pc: PixelCanvas, cx: number, cy: number, r: number) {
@@ -610,28 +615,35 @@ const ARROW = ['..#..', '...#.', '#####', '...#.', '..#..'];
 /** the card: cream enamel with a fine crackle, four rows of black enamel pictograms, brass rules between them */
 export function rulesCard(pc: PixelCanvas) {
   const W = pc.w, H = pc.h;
-  const E = makeRamp(0xefe6cc, 5, { spread: 0.18 });
+  // vitreous enamel on steel: a cream field (fine speckle, a glaze sheen running across it), a bottle-green enamel
+  // border with a brass-gold keyline, chipped at the corners down to the dark steel; black and red enamel pictures
+  const E = makeRamp(0xf2e9d0, 5, { spread: 0.14 });
   pc.each((x, y) => {
-    const n = ph(x, y, 7701), crack = ph(x >> 1, y, 7702) < 0.04;
-    pc.set(x, y, crack ? E[1] : E[n < 0.15 ? 1 : n < 0.85 ? 2 : 3]);
+    const n = ph(x, y, 7701), crack = ph(x >> 1, y, 7702) < 0.03;
+    let c = crack ? E[1] : E[n < 0.12 ? 1 : n < 0.88 ? 2 : 3];
+    const g = (x - y * 0.55 + 40) % 46;
+    if (g > 30 && g < 33) c = E[4];
+    pc.set(x, y, c);
   });
-  // an inner keyline and the brass rules between the rows
-  pc.strokeRect(1, 1, W - 2, H - 2, 0x6a5232);
-  const rowH = Math.floor((H - 4) / 4);
-  for (let k = 1; k < 4; k++) for (let x = 4; x < W - 4; x++) { pc.set(x, 2 + k * rowH, x % 7 === 3 ? 0xf2d07a : 0xb08a40); }
-  const cy = (k: number) => 2 + k * rowH + rowH / 2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const e = Math.min(x, y, W - 1 - x, H - 1 - y);
+    if (e < 3) pc.set(x, y, e === 0 ? 0x0e2a22 : ph(x, y, 7703) < 0.12 ? 0x2a5a48 : 0x1a4234);
+    else if (e === 3) pc.set(x, y, (x + y) % 5 ? 0xc8a04a : 0xf2d07a);
+  }
+  for (const [cx, cy] of [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]] as const) for (let d = 0; d < 3; d++) for (let k = 0; k <= d; k++) if (ph(cx + k, cy + d, 7704) < 0.7) pc.set(Math.abs(cx - k), Math.abs(cy - (d - k)), d < 2 ? 0x2a2a30 : 0x4a4a52);
+  const rowH = Math.floor((H - 8) / 4);
+  for (let k = 1; k < 4; k++) for (let x = 7; x < W - 7; x++) pc.set(x, 4 + k * rowH, x % 7 === 3 ? 0xf2d07a : 0xb08a40);
+  const cy = (k: number) => 4 + k * rowH + rowH / 2;
   // I: the moon, then the bed
-  moonIcon(pc, 10, cy(0), 4.2); bmp(pc, 18, Math.round(cy(0)) - 2, ARROW, INK); bmp(pc, 27, Math.round(cy(0)) - 4, BED, INK);
+  moonIcon(pc, 12, cy(0), 4.2); bmp(pc, 19, Math.round(cy(0)) - 2, ARROW, INK); bmp(pc, 27, Math.round(cy(0)) - 4, BED, INK);
   // II: running, barred
   bmp(pc, Math.round(W / 2) - 5, Math.round(cy(1)) - 5, RUNNER, INK); barred(pc, W / 2, cy(1), 6.2);
   // III: the moon, then an open door, barred
-  moonIcon(pc, 10, cy(2), 4.2); bmp(pc, 28, Math.round(cy(2)) - 6, DOOR_OPEN, INK); barred(pc, 32, cy(2), 6.4);
+  moonIcon(pc, 12, cy(2), 4.2); bmp(pc, 28, Math.round(cy(2)) - 6, DOOR_OPEN, INK); barred(pc, 32, cy(2), 6.4);
   // IV: the bell, then the water, barred
-  bmp(pc, 5, Math.round(cy(3)) - 4, BELL, INK);
-  for (let x = 25; x <= 39; x++) for (const o of [-2, 2]) pc.set(x, Math.round(cy(3) + o + Math.sin(x * 0.95) * 1.3), INK);
+  bmp(pc, 7, Math.round(cy(3)) - 4, BELL, INK);
+  for (let x = 25; x <= 39; x++) for (const o of [-2, 2]) pc.set(x, Math.round(cy(3) + o + Math.sin(x * 0.95) * 1.3), 0x1e5a8a);
   barred(pc, 32, cy(3), 6.4);
-  // a little brass crest at the top and the four screw heads of the frame
-  for (const [x, y] of [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4]] as const) { pc.set(x, y, 0x8a6a30); pc.set(x + 1, y, 0xf2d07a); }
 }
 addTextureModule(() => { atlas().add('ht_rules_card', 48, 64, rulesCard); });
 defObj({
@@ -640,16 +652,37 @@ defObj({
   tags: [...T, 'sign', 'wall', 'brass'],
   variant: (s) => (s.big ? 'big' : 'card'),
   model: (mb, s) => {
-    const k = s.big ? 1.6 : 1, w = 0.34 * k, h = 0.45 * k, y = s.big ? 1.42 : 1.38, f = 0.026 * k;
-    // (a box's y is its bottom: the card stands from y to y + h, the frame round it)
-    // on the wall face (-0.44 in model space; 0.12 m walls), not sunk in it
-    mb.box(0, y - f, -0.431, w + f * 2, h + f * 2, 0.018, 'wood_dark');
-    mb.box(0, y, -0.418, w, h, 0.008, { south: 'ht_rules_card', all: 'white' }, { fit: { south: true }, bevel: false, color: 0xffffff });
-    // the brass frame: four bars and a cap with the house's crest on it
-    mb.box(0, y + h, -0.425, w + f * 2, f, 0.022, 'ht_brass'); mb.box(0, y - f, -0.425, w + f * 2, f, 0.022, 'ht_brass');
-    mb.box(-w / 2 - f / 2, y, -0.425, f, h, 0.022, 'ht_brass'); mb.box(w / 2 + f / 2, y, -0.425, f, h, 0.022, 'ht_brass');
-    mb.box(0, y + h + f, -0.426, 0.09 * k, 0.04 * k, 0.02, 'ht_brass');
-    mb.sphere(0, y + h + f + 0.02 * k, -0.414, 0.012 * k, 6, 4, 'ht_brass', { color: 0xffe0a0 });
+    const k = s.big ? 1.6 : 1, w = 0.34 * k, h = 0.45 * k, y = s.big ? 1.42 : 1.38, f = 0.032 * k, m = 0.04 * k;
+    // (a box's y is its bottom; everything stands on the wall face, -0.44 in model space for 0.12 m walls)
+    // the walnut board it is screwed to: a bevelled base, a raised field
+    mb.box(0, y - f - m, -0.4325, w + (f + m) * 2, h + (f + m) * 2 + 0.05 * k, 0.015, 'wood_dark', { bevel: 0.006 });
+    mb.box(0, y - f - m * 0.45, -0.4235, w + (f + m * 0.45) * 2, h + (f + m * 0.45) * 2, 0.004, 'wood_dark', { color: 0xd8a878, bevel: false });
+    // the enamel plate
+    mb.box(0, y, -0.4155, w, h, 0.008, { south: 'ht_rules_card', all: 'white' }, { fit: { south: true }, bevel: false, color: 0xffffff });
+    // the brass frame: heavy bevelled bars over the plate's edge, a darker lip inside them
+    const fz = -0.408, fd = 0.026;
+    mb.box(0, y + h - 0.004, fz, w + f * 2, f, fd, 'ht_brass', { bevel: 0.008 }); mb.box(0, y - f + 0.004, fz, w + f * 2, f, fd, 'ht_brass', { bevel: 0.008 });
+    mb.box(-w / 2 - f / 2 + 0.004, y, fz, f, h, fd, 'ht_brass', { bevel: 0.008 }); mb.box(w / 2 + f / 2 - 0.004, y, fz, f, h, fd, 'ht_brass', { bevel: 0.008 });
+    const l = 0.006 * k, lip = { color: 0x9a7038, bevel: false as const };
+    mb.box(0, y + h - l - 0.004, -0.4105, w, l, 0.006, 'ht_brass', lip); mb.box(0, y + 0.004, -0.4105, w, l, 0.006, 'ht_brass', lip);
+    mb.box(-w / 2 + l / 2 + 0.004, y, -0.4105, l, h, 0.006, 'ht_brass', lip); mb.box(w / 2 - l / 2 - 0.004, y, -0.4105, l, h, 0.006, 'ht_brass', lip);
+    // four domed screws through the corners, slotted
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const px = sx * (w / 2 + f / 2 - 0.004), py = sy > 0 ? y + h + f / 2 - 0.004 : y - f / 2 + 0.004;
+      mb.sphere(px, py, -0.394, 0.0095 * k, 8, 5, 'ht_brass', { color: 0xfff0c0, sy: 0.6 });
+      mb.push(); mb.translate(px, py, -0.389); mb.rotateZ(sx * sy * 0.6); mb.box(0, -0.0013 * k, 0, 0.013 * k, 0.0026 * k, 0.003, 'white', { color: 0x3a2a14, bevel: false }); mb.pop();
+    }
+    // the crest on top: a brass medallion with a green enamel field, the house key on it, a ribbon either side
+    mb.push(); mb.translate(0, y + h + f + 0.034 * k, -0.41);
+    for (const sx of [-1, 1]) { mb.push(); mb.translate(sx * 0.062 * k, -0.012 * k, 0); mb.rotateZ(sx * 0.32); mb.box(0, 0, 0, 0.07 * k, 0.02 * k, 0.012, 'ht_brass', { bevel: 0.003 }); mb.pop(); }
+    mb.cylinderZ(0, 0, 0, 0.046 * k, 0.018, 16, 'ht_brass', { caps: true, bevel: 0.004 });
+    mb.cylinderZ(0, 0, 0.0095, 0.035 * k, 0.003, 16, 'white', { color: 0x1c4a3a, caps: true, bevel: false });
+    mb.box(0, -0.024 * k, 0.012, 0.006 * k, 0.034 * k, 0.003, 'ht_brass', { color: 0xffe8a8, bevel: false });
+    mb.box(0.006 * k, -0.022 * k, 0.012, 0.008 * k, 0.005 * k, 0.003, 'ht_brass', { color: 0xffe8a8, bevel: false });
+    mb.box(0.005 * k, -0.013 * k, 0.012, 0.006 * k, 0.004 * k, 0.003, 'ht_brass', { color: 0xffe8a8, bevel: false });
+    mb.cylinderZ(0, 0.017 * k, 0.012, 0.011 * k, 0.003, 10, 'ht_brass', { color: 0xffe8a8, caps: true, bevel: false });
+    mb.cylinderZ(0, 0.017 * k, 0.0135, 0.005 * k, 0.003, 8, 'white', { color: 0x1c4a3a, caps: true, bevel: false });
+    mb.pop();
   },
 });
 

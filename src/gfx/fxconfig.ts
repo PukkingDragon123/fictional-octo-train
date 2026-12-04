@@ -127,7 +127,8 @@ export const DEFAULT_ZONEFX: ZoneFx = {
 
 export const ZONEFX: Record<string, Partial<ZoneFx>> = {
   // the Halcyon: warm sconce light pooling on patterned carpet, a little gold haze, polished brass glints
-  hotel: { exposure: 1.85, rim: 0.8, blob: 0.5, haze: [1.08, 0.96, 0.8], hazeDens: 0.012, volTop: 2.8, gridMul: 0.9, mist: [0.4, 0.34, 0.26], mistDens: 0.015, bloom: 0.75, bloomTh: 0.78, reflect: 0.55, sheen: 0.7, motes: 0.7, dirt: 0.45, contrast: 0.14, keyShadow: 0.75, glow: 2.0 },
+  // the Halcyon: warm lamp pools on rich colour, clear air (no beige fog), deep shade between the lamps
+  hotel: { exposure: 1.6, rim: 0.75, blob: 0.55, haze: [1.04, 0.95, 0.82], hazeDens: 0.003, volTop: 2.4, gridMul: 0.55, mist: [0.3, 0.26, 0.2], mistDens: 0.0, bloom: 0.5, bloomTh: 0.92, reflect: 0.55, sheen: 0.6, motes: 0.2, dirt: 0.12, contrast: 0.26, keyShadow: 0.85, pool: 0.95, glow: 0.9, vib: 1.16, splitLo: [0.96, 0.98, 1.04], splitHi: [1.03, 1.0, 0.95], bounce: [1.04, 0.97, 0.9] },
   // the yellow rooms: buzzing tubes, damp air, a sickly olive cast in the shade
   // graded like the intake drag (src/game/introKit/stage.ts LOOKS.wing): cold fluorescent shade, amber in the light
   lobby: { haze: [1.0, 0.94, 0.62], hazeDens: 0.017, hazeFall: 0.05, gridMul: 1.0, mist: [0.42, 0.38, 0.2], mistDens: 0.02, mistFall: 1.4, mistLit: 0.8, mistMax: 0.14, bloom: 0.7, bloomTh: 0.75, ao: 1.0, sick: 0.35, motes: 0.8, blob: 0.62, rim: 1.15, rimTint: [0.06, 0.075, 0.1],

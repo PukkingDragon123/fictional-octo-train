@@ -200,9 +200,10 @@ export class Zone {
 
   /**
    * Is movement blocked crossing from (x,y) in direction (dx,dy) (one of 4)?
-   * mode: 'walk' (doors closed block), 'sight', 'sound'
+   * mode: 'walk' (doors closed block), 'sight', 'sound'; 'view' is the unit's own eyes (what the screen shows as
+   * in sight), which, like the light, carry over a wall low enough to look over (overTop)
    */
-  edgeBlocks(x: number, y: number, dx: number, dy: number, mode: 'walk' | 'sight' | 'light' | 'creature' = 'walk'): boolean {
+  edgeBlocks(x: number, y: number, dx: number, dy: number, mode: 'walk' | 'sight' | 'light' | 'creature' | 'view' = 'walk'): boolean {
     let ex = x, ey = y, side: EdgeSide;
     if (dx === 1) { ex = x + 1; side = 1; }
     else if (dx === -1) { side = 1; }
@@ -218,17 +219,18 @@ export class Zone {
     if (e) {
       if (e.kind === 'arch') return false;
       if (e.kind === 'window') {
-        if (mode === 'sight' || mode === 'light') return e.curtains === 'closed' || e.barricade >= 3;
+        if (mode === 'sight' || mode === 'light' || mode === 'view') return e.curtains === 'closed' || e.barricade >= 3;
         return true; // must climb through
       }
       // door / gate / shutter
       if (e.open && e.barricade === 0) return false;
-      if (mode === 'sight' || mode === 'light') return !e.open;
+      if (mode === 'sight' || mode === 'light' || mode === 'view') return !e.open;
       return true;
     }
     if (!wid) return false;
     const w = wallDef(wid);
-    if (mode === 'sight' || mode === 'light') return !w.seeThrough;
+    if (mode === 'light' || mode === 'view') return !w.seeThrough && !w.overTop;
+    if (mode === 'sight') return !w.seeThrough;
     return true;
   }
 

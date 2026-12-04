@@ -26,7 +26,11 @@ export const SURF_NAMES = ['matte', 'steel', 'painted steel', 'plastic', 'rubber
 // first rule that matches the texture name wins
 const RULES: [RegExp, number][] = [
   [/rust/, 14],
-  [/porc|mug|dish_|soap|cameo|pearl/, 12],
+  // the realistic food art (src/content/foodArt.ts): glazed china, steel, glossy sauces and meat, dry crumb and crust
+  [/^fd_china|^fd_plate/, 12], [/^fd_steel/, 1], [/^bf_glass|^fd_juice|^fd_water/, 9],
+  [/^fd_(gravy|curry|soup|sausage|roast|slice|bacon|egg|beans|fruit|berry|tomato|cuke|cream|choc|noodle)/, 10],
+  [/^fd_/, 11],
+  [/porc|mug|dish_|soap|cameo|pearl|marble/, 12],
   [/glass|lens|beaker|jar$|_jar|crystal|memshard|mirror|ec_pane|bld_gauge/, 9],
   [/keycard|card_lab|card_fac|id_badge|keeper|polaroid|remote|phone|calc|game_face|mp3|radio|cassette|floppy|data_drive|vhs|powerbank|timer_face|alarm|laptop|ec_poly|ec_tray|pcb|epipen|inhaler|pill|toothpaste|sunscreen|foam|riot|helmet|pg_|dino|cube_|crayons|boombox|camcorder|plastic|_cap$|^i_cap|screen|pbottle|lighter/, 3],
   [/soda|beer|energy|alu_top|gascan|extinguisher|spray|oilcan|ammo_box|^i_can_|tin_blue|thermos|cy_case|toolbox|carbatt/, 2],

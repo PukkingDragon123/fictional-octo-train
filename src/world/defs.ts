@@ -35,6 +35,8 @@ export interface WallDef {
   hp: number;              // for sledgehammering / damage
   seeThrough?: boolean;    // fences, railings, glass walls
   low?: boolean;           // vaultable low wall / fence
+  overTop?: boolean;       // so low the ceiling lights and the unit's eyes carry over it (light map, fog of war);
+                           // an inhabitant's sight still stops at it
   sound?: 'drywall' | 'concrete' | 'wood' | 'metal' | 'glass';
   noWallpaper?: boolean;   // ignore room wallpaper (exterior materials)
   glass?: boolean;

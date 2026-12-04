@@ -14,14 +14,16 @@ import { clamp01 } from '../kit/humanoids';
 // =====================================================================================
 // THE MANAGER — the Halcyon's manager, and the Halcyon. Not a person any more and not
 // built like one: her own body, her own bones (no HumanRig anywhere in her). A grandmother
-// the size of the building's lightwell: over seven metres of her, four times a unit,
-// wider than the corridor she comes up in. Grey hair set in pink and blue curlers under a
+// the size of the building itself: sixteen metres of her, nine times a unit (fitted
+// and hunched under the ceilings in the eye view), wider than the corridor she comes up in. Grey hair set in pink and blue curlers under a
 // brown hairnet, a quilted floral housecoat straining over a belly that hangs down over
 // her apron strings, a lace collar and a cameo, pearl clip-on earrings, fuzzy slippers
 // nobody has ever seen. Sallow skin gone to pimples. The face is not a face any more: smooth
-// waxy sallow, no nose, no brows, no ears; two huge bulging eyes that never blink and look in
-// little jumps (the right one has come out and hangs on its cord, swinging, still looking),
-// and a grin drawn across from jowl to jowl, full of too many white denture teeth. Three
+// yellowed wax, no nose, no brows, no ears; two real wet eyes, veined and glossy, the lids
+// drawn right back off them, that never blink, look in little jumps and never quite at you
+// (the right one has come out and hangs on its optic nerve, swinging, still looking); and
+// a maw from jowl to jowl, the jaw hanging open, two crooked rows of too many real teeth in
+// wet gums, a coated tongue, spit strung between them. Three
 // arms: the third has pushed out between her breasts, through a fold of the housecoat, and
 // holds the house rules. Under a ceiling she stoops, her head pressed up under it.
 // She does not walk. She grows out of the hotel: out of the carpet, out of the wallpaper
@@ -54,7 +56,7 @@ import { clamp01 } from '../kit/humanoids';
 // =====================================================================================
 
 /** her scale over the model (built about 6.3 m to the top of the curlers): 7.2 m of her */
-export const MGR_SCALE = 1.15;
+export const MGR_SCALE = 2.6;
 
 // ------------------------------------------------------------------ the textures
 const wrap = (v: number, n: number) => ((v % n) + n) % n;
@@ -82,40 +84,42 @@ function pimple(pc: PixelCanvas, cx: number, cy: number, r: number, ripe: boolea
 }
 addTextureModule(() => {
   const A = atlas();
-  // her skin: sallow and yellow-grey, mottled, liver spots, broken veins, pores, pimples and boils all over (1.4 m a repeat)
+  // her skin: sallow and waxy, a yellowed ivory gone grey in the folds, a blotchy flush, thin blue veins under the wax,
+  // liver spots, pores and pimples (1.4 m a repeat)
   A.add('mg_skin', 64, 64, (pc) => {
-    const R = [0x66604a, 0x7a7258, 0x8e8466, 0x9e9472, 0xaca07e, 0xb8ae8a, 0xc6bc98];
+    const R = [0x8a7a66, 0x9c8b74, 0xae9c84, 0xbeac92, 0xcbba9f, 0xd6c6ab, 0xe0d2b8];
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const n = vn(x, y, 16, 64, 64, 8101) * 0.55 + vn(x, y, 4, 64, 64, 8102) * 0.3 + ph(x, y, 8103) * 0.15;
-      let c = R[Math.max(0, Math.min(6, Math.floor(0.8 + n * 5.6)))];
+      let c = R[Math.max(0, Math.min(6, Math.floor(0.4 + n * 6.2)))];
       const f = vn(x, y, 32, 64, 64, 8104);
-      if (f > 0.58) c = mixHex(c, 0xb8706a, Math.min(0.6, (f - 0.58) * 2));
+      if (f > 0.6) c = mixHex(c, 0xc8948a, Math.min(0.45, (f - 0.6) * 1.6));
       const g = vn(x, y, 16, 64, 64, 8105);
-      if (g < 0.38) c = mixHex(c, 0x8a9258, (0.38 - g) * 1.5);
-      if (ph(x, y, 8106) < 0.035) c = mixHex(c, 0x6a5034, 0.4);
+      if (g < 0.34) c = mixHex(c, 0x8e8090, (0.34 - g) * 1.1);
+      if (ph(x, y, 8106) < 0.03) c = mixHex(c, 0x6a5a44, 0.35);
+      if (ph(x, y, 8166) > 0.986) c = mixHex(c, 0xf4ecdc, 0.6);
       pc.set(x, y, c);
     }
-    // liver spots
-    for (let i = 0; i < 6; i++) { const cx = ph(i, 1, 8107) * 64, cy = ph(i, 2, 8107) * 64, r = 1.5 + ph(i, 3, 8107) * 2.2; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.hypot(dx, dy * 1.2); if (d < r) wblend(pc, cx + dx, cy + dy, 0x8a6236, 0.45 * (1 - d / (r + 0.5))); } }
-    // broken veins: short purple walks that fork
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) { const cx = ph(i, 1, 8107) * 64, cy = ph(i, 2, 8107) * 64, r = 1.5 + ph(i, 3, 8107) * 2.2; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.hypot(dx, dy * 1.2); if (d < r) wblend(pc, cx + dx, cy + dy, 0x8a6a46, 0.4 * (1 - d / (r + 0.5))); } }
+    for (let i = 0; i < 9; i++) {
       let x = ph(i, 4, 8108) * 64, y = ph(i, 5, 8108) * 64, a = ph(i, 6, 8108) * 6.28;
-      for (let s = 0; s < 14; s++) { wblend(pc, x, y, s % 4 ? 0x8a5a86 : 0xa04a5a, 0.55); a += (ph(i, s, 8109) - 0.5) * 1.3; x += Math.cos(a); y += Math.sin(a); }
+      for (let s = 0; s < 16; s++) { wblend(pc, x, y, s % 3 ? 0x7c7a9e : 0x8a6a8a, 0.4); a += (ph(i, s, 8109) - 0.5) * 1.1; x += Math.cos(a); y += Math.sin(a); }
     }
-    for (let i = 0; i < 26; i++) pimple(pc, ph(i, 7, 8110) * 64, ph(i, 8, 8110) * 64, 0.8 + ph(i, 9, 8110) * 1.3, ph(i, 10, 8110) < 0.55);
+    for (let i = 0; i < 18; i++) pimple(pc, ph(i, 7, 8110) * 64, ph(i, 8, 8110) * 64, 0.8 + ph(i, 9, 8110) * 1.2, ph(i, 10, 8110) < 0.5);
   }, 1.4, 1.4);
-  // her face: smoother than the rest of her, waxy, a held-still sallow, a few faint spots and a powder bloom
-  A.add('mg_face', 48, 48, (pc) => {
-    const R = [0x7c745a, 0x868062, 0x90886a, 0x9a9274, 0xa49c7e, 0xaea688];
-    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
-      const n = vn(x, y, 16, 48, 48, 8151) * 0.7 + vn(x, y, 6, 48, 48, 8152) * 0.22 + ph(x, y, 8153) * 0.08;
-      let c = R[Math.max(0, Math.min(5, Math.floor(n * 6.2)))];
-      const g = vn(x, y, 12, 48, 48, 8154);
-      if (g < 0.32) c = mixHex(c, 0x8e9466, (0.32 - g) * 1.4);
-      if (g > 0.74) c = mixHex(c, 0xc8c2b0, (g - 0.74) * 1.6);
+  // her face: wax. A held-still yellowed ivory, smooth, a sheen where the light sits on it, thread veins, a flush
+  A.add('mg_face', 64, 64, (pc) => {
+    const R = [0xb09c82, 0xbca88e, 0xc7b49a, 0xd1bfa5, 0xdacab0, 0xe3d5bd, 0xebdfc9];
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const n = vn(x, y, 16, 64, 64, 8151) * 0.65 + vn(x, y, 5, 64, 64, 8152) * 0.25 + ph(x, y, 8153) * 0.1;
+      let c = R[Math.max(0, Math.min(6, Math.floor(n * 7)))];
+      const g = vn(x, y, 12, 64, 64, 8154);
+      if (g < 0.3) c = mixHex(c, 0xb89088, (0.3 - g) * 1.2);
+      if (g > 0.76) c = mixHex(c, 0xf4ead8, (g - 0.76) * 1.8);
+      const v = vn(x, y, 8, 64, 64, 8156);
+      if (Math.abs(v - 0.5) < 0.012) c = mixHex(c, 0x8a88a8, 0.35);
       pc.set(x, y, c);
     }
-    for (let i = 0; i < 8; i++) pimple(pc, ph(i, 7, 8155) * 48, ph(i, 8, 8155) * 48, 0.7 + ph(i, 9, 8155) * 0.7, ph(i, 10, 8155) < 0.4);
+    for (let i = 0; i < 5; i++) pimple(pc, ph(i, 7, 8155) * 64, ph(i, 8, 8155) * 64, 0.7 + ph(i, 9, 8155) * 0.6, ph(i, 10, 8155) < 0.4);
   }, 1.4, 1.4);
   // the raw fold the third arm comes out of: inflamed, wet, pus at the creases
   A.add('mg_raw', 32, 32, (pc) => {
@@ -208,35 +212,75 @@ addTextureModule(() => {
   // her nails: thick, yellow, ridged, dirt under the ends
   A.add('mg_nail', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const chip = ph(x, y >> 1, 8188) < 0.3 && y > 3; pc.set(x, y, y > 6 ? 0x6a4a2e : chip ? (x % 3 ? 0xd8c890 : 0xb8a868) : y < 1 ? 0xf0a0a0 : x === 1 ? 0xe86a70 : 0xc83a4a); } }, 0.12, 0.12);
   // coral lipstick, cracked, gone over the line
-  A.add('mg_lip', 16, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8191); pc.set(x, y, y < 2 ? 0xf09aa0 : n < 0.15 ? 0xa83448 : y > 5 ? 0xb03c50 : 0xd0566a); } }, 0.4, 0.2);
+  A.add('mg_lip', 16, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8191), m = ph(x >> 1, y, 8192); let c = y < 2 ? 0xd8a49a : y > 5 ? 0x8a4a4e : 0xa8605e; if (m < 0.3) c = mixHex(c, 0xc8a090, 0.55); if (n < 0.12) c = 0x6a3038; if (x % 3 === 0 && y > 1 && y < 6) c = mixHex(c, 0x7a3a40, 0.4); pc.set(x, y, c); } }, 0.4, 0.2);
   // her dentures: too white, too even, a grey line between each
   A.add('mg_dent', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pc.set(x, y, x === 0 || x === 7 ? 0xb8b4a8 : y > 6 ? 0xe8a0a0 : y < 2 ? 0xffffff : 0xf4f0e4); }, 0.07, 0.12);
-  A.add('mg_tongue', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8201); pc.set(x, y, x === 8 ? 0x8a3a48 : n < 0.3 ? 0xd8c0b8 : n < 0.7 ? 0xc87a84 : 0xb05a68); } }, 0.5, 0.5);
-  // an eyeball (sphere-fitted: the iris faces +z at u 0.25): a wide wet white, a small pale iris, a pinprick pupil,
-  // the threads of red all coming from the back
-  A.add('mg_eye', 64, 32, (pc) => {
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
-      const dx = Math.min(Math.abs(x + 0.5 - 16), 64 - Math.abs(x + 0.5 - 16)), dy = y + 0.5 - 16, d = Math.hypot(dx, dy);
-      const edge = clamp01((d - 9) / 16);
-      let c = edge > 0.8 ? 0xd8a89a : edge > 0.5 ? 0xece0c8 : edge > 0.2 ? 0xf6f0e0 : 0xfcf8ee;
-      if (d < 4.6) c = d > 3.9 ? 0x46525a : d > 1.5 ? (ph(x, y, 8111) < 0.35 ? 0x9cb0b4 : (x + y) % 3 ? 0xb8c8c8 : 0x8aa0a6) : 0x060608;
+  // the eyes, real and wet: a yellowed, veined white; a big pale iris (grey-blue fibres round an amber collar, crypts,
+  // a dark limbal ring); a slack, off-round pupil; the light on the wet of it
+  A.add('mg_eye', 128, 64, (pc) => {
+    const CX = 32, CY = 32, IR = 12.5;
+    const wdx = (x: number) => { let d = x + 0.5 - CX; d = ((d % 128) + 128 + 64) % 128 - 64; return d; };
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+      const dx = wdx(x), dy = y + 0.5 - CY, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      const back = clamp01((d - 16) / 40);
+      let c = mixHex(0xebe1cc, 0xd8c49e, clamp01((d - 13) / 16));
+      c = mixHex(c, 0xd09084, clamp01((Math.abs(dx) - 15) / 12) * 0.55);
+      c = mixHex(c, 0xd89a8c, back * back * 0.85);
+      if (ph(x, y, 8115) < 0.07) c = mixHex(c, 0xd8c6a4, 0.5);
+      if (d < IR + 1.8) c = mixHex(c, 0x8a7a6a, clamp01((IR + 1.8 - d) / 1.8) * 0.45);
+      if (d < IR) {
+        const r = d / IR;
+        const fib = Math.sin(ang * 29 + ph(Math.round((ang + 4) * 9), 1, 8116) * 4) * 0.5 + 0.5;
+        let ic = mixHex(0x667f8a, 0xa2b8ba, fib * 0.6 + ph(x, y, 8117) * 0.25);
+        ic = mixHex(ic, 0xb4883e, clamp01((0.56 - r) / 0.24));
+        if (r > 0.86) ic = mixHex(ic, 0x22323c, ((r - 0.86) / 0.14) * 0.9);
+        if (ph(x >> 1, y >> 1, 8118) < 0.09 && r > 0.45 && r < 0.84) ic = mixHex(ic, 0x34444c, 0.6);
+        if (Math.abs(r - 0.57) < 0.045) ic = mixHex(ic, 0xdcc48c, 0.45);
+        c = ic;
+        const pr = 4.3 + Math.sin(ang * 2 + 1) * 0.2;
+        if (d < pr) c = d > pr - 0.9 ? 0x16110e : 0x040304;
+      }
       pc.set(x, y, c);
     }
-    for (let i = 0; i < 18; i++) {
-      let x = 16 + 32 + (ph(i, 4, 8112) - 0.5) * 30, y = ph(i, 5, 8112) * 32;
-      for (let s = 0; s < 20; s++) {
-        const tx = 16 - x, ty = 16 - y, l = Math.hypot(tx, ty) || 1;
-        x += tx / l + (ph(i, s, 8113) - 0.5) * 1.6; y += ty / l + (ph(s, i, 8114) - 0.5) * 1.6;
-        const px = wrap(Math.round(x), 64), py = Math.round(y);
-        if (Math.hypot(Math.min(Math.abs(px - 16), 64 - Math.abs(px - 16)), py - 16) < 9) break;
-        pc.blend(px, py, 0xc02a2a, 0.6);
+    // the veins: in from the back toward the iris, forking, thinning as they come
+    const walk = (x: number, y: number, n: number, w: number, s0: number) => {
+      for (let s = 0; s < n; s++) {
+        const tx = -wdx(x), ty = CY - y, l = Math.hypot(tx, ty) || 1;
+        if (l < IR + 3) break;
+        x += tx / l * 0.9 + (ph(s0, s, 8113) - 0.5) * 1.7; y += ty / l * 0.9 + (ph(s, s0, 8114) - 0.5) * 1.7;
+        const px = ((Math.round(x) % 128) + 128) % 128, py = Math.round(y);
+        if (py < 0 || py > 63) break;
+        pc.blend(px, py, s % 5 ? 0xb8403a : 0x8a2424, w * Math.min(1, l / 40 + 0.25));
+        if (s % 7 === 5 && w > 0.4 && ph(s0, s, 8119) < 0.55) walk(x, y + (ph(s, 3, s0) < 0.5 ? 1 : -1), 9, w * 0.6, s0 * 7 + s);
       }
-    }
-    pc.set(14, 14, 0xffffff); pc.set(15, 14, 0xffffff); pc.set(14, 13, 0xffffff); pc.set(19, 19, 0xffffff);
+    };
+    for (let i = 0; i < 24; i++) walk(CX + 64 + (ph(i, 4, 8112) - 0.5) * 74, 4 + ph(i, 5, 8112) * 56, 46, 0.8, i);
+    for (let i = 0; i < 4; i++) { const bx = CX + (ph(i, 1, 8120) < 0.5 ? -1 : 1) * (17 + ph(i, 2, 8120) * 10), by = CY + (ph(i, 3, 8120) - 0.5) * 22; for (let j = -2; j <= 2; j++) for (let k = -1; k <= 1; k++) if (Math.abs(j) + Math.abs(k) < 3) pc.blend(((Math.round(bx + j) % 128) + 128) % 128, Math.round(by + k), 0xc0302a, 0.55); }
+    pc.set(CX - 4, CY - 5, 0xffffff); pc.set(CX - 3, CY - 5, 0xffffff); pc.set(CX - 4, CY - 4, 0xfff8ec); pc.set(CX + 5, CY + 4, 0xeef0f0);
   });
-  // the inside of her mouth: wet gums, a throat that goes black, crooked yellow teeth
-  A.add('mg_gum', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = ph(x, y, 8121); pc.set(x, y, n < 0.08 ? 0xf0a0a0 : n < 0.5 ? 0xa02838 : 0x80182a); } }, 0.4, 0.4);
-  A.add('mg_throat', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = vn(x, y, 4, 16, 16, 8211); pc.set(x, y, n < 0.4 ? 0x1a0408 : n < 0.7 ? 0x3a0a12 : 0x5a1420); } }, 0.6, 0.6);
+  // the optic nerve: a pale sinew in its sheath, fibres down its length, a red vessel winding round it, wet down one side
+  A.add('mg_nerve', 32, 32, (pc) => {
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const f = Math.sin(x * 1.7 + ph(x, 0, 8221) * 3 + Math.sin(y * 0.3) * 0.8) * 0.5 + 0.5;
+      let c = mixHex(0xb8877e, 0xe6c6b8, f * 0.6 + vn(x, y, 8, 32, 32, 8222) * 0.3);
+      if (ph(x, y, 8223) < 0.06) c = mixHex(c, 0x9a5a5a, 0.5);
+      if (x % 16 === 5) c = mixHex(c, 0xfff0ea, 0.35);
+      pc.set(x, y, c);
+    }
+    // the vessels: wandering dark red threads down its length, forking
+    for (let i = 0; i < 3; i++) { let x = ph(i, 1, 8224) * 32; for (let y = 0; y < 32; y++) { x += (ph(i, y, 8225) - 0.5) * 1.6; const px = ((Math.round(x) % 32) + 32) % 32; pc.blend(px, y, i ? 0x8a2030 : 0xa42a2e, i ? 0.55 : 0.8); if (!i) pc.blend((px + 1) % 32, y, 0x6a1424, 0.4); } }
+  }, 0.22, 0.22);
+  // the raw inner rim of lids drawn back off the eye: wet, red, bright where the wet catches
+  A.add('mg_lidwet', 16, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = vn(x, y, 4, 16, 16, 8231); let c = n < 0.35 ? 0x9a2a30 : n < 0.7 ? 0xc04a4c : 0xd87068; if (ph(x, y, 8232) > 0.93) c = 0xffe2dc; pc.set(x, y, c); } }, 0.18, 0.18);
+  // the roof of the mouth: wet ridges across it, a seam down the middle
+  A.add('mg_palate', 32, 32, (pc) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = Math.sin(y * 1.25 + Math.sin(x * 0.4) * 1.5); let c = r > 0.6 ? 0xd06a6e : r > -0.2 ? 0xae4652 : 0x86283a; if (x > 13 && x < 18) c = mixHex(c, 0xe08a8a, 0.4); if (ph(x, y, 8241) > 0.95) c = 0xffd4d0; pc.set(x, y, c); } }, 0.5, 0.5);
+  // a real tooth: ivory gone yellow, a grey translucence, a brown stain at the neck, the wet light down its face
+  A.add('mg_toothr', 8, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { let c = mixHex(0xf2ead2, 0xd8c690, clamp01(Math.abs(y - 7.5) / 9)); if (x === 0 || x === 7) c = mixHex(c, 0x9a8a68, 0.45); if (x === 2) c = mixHex(c, 0xffffff, 0.45); if (ph(x, y, 8251) < 0.08) c = mixHex(c, 0x8a6a3a, 0.5); if (ph(x >> 1, y >> 2, 8252) < 0.12) c = mixHex(c, 0xb0b8b8, 0.3); pc.set(x, y, c); } }, 0.08, 0.14);
+  // the inside of her mouth, all of it wet: swollen dark-red gums with the light standing on them in beads, a coated
+  // tongue with its groove, a throat that goes down into the black
+  A.add('mg_gum', 32, 16, (pc) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) { const n = vn(x, y, 4, 32, 16, 8121), m = ph(x, y, 8122); let c = n < 0.35 ? 0x8e2232 : n < 0.7 ? 0xb03844 : 0xc4525a; if (y > 12) c = mixHex(c, 0x6a1424, 0.5); if (m > 0.95) c = 0xffd0cc; else if (m > 0.91) c = mixHex(c, 0xf09090, 0.6); pc.set(x, y, c); } }, 0.5, 0.25);
+  A.add('mg_tongue', 32, 32, (pc) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const n = vn(x, y, 8, 32, 32, 8201), m = ph(x, y, 8202); let c = mixHex(0xa84858, 0xd88088, n); if (Math.abs(x - 16) < 1.2) c = mixHex(c, 0x7a2a3a, 0.7); if (m < 0.2) c = mixHex(c, 0xf0c8c4, 0.5); if (vn(x, y, 8, 32, 32, 8203) > 0.8) c = mixHex(c, 0xe8d0c0, 0.3); if (m > 0.965) c = 0xfff0ee; pc.set(x, y, c); } }, 0.5, 0.5);
+  A.add('mg_throat', 32, 32, (pc) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const n = vn(x, y, 8, 32, 32, 8211), m = ph(x, y, 8212); let c = n < 0.4 ? 0x14040a : n < 0.7 ? 0x3a0c14 : 0x5e1a24; if (m > 0.975) c = 0xd88a90; pc.set(x, y, c); } }, 0.6, 0.6);
   A.add('mg_tooth', 8, 8, (pc) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pc.set(x, y, y > 5 ? 0x7a5a2a : ph(x, y, 8131) < 0.2 ? 0xb8a060 : x < 2 ? 0xf0e4b8 : 0xdccc90); }, 0.1, 0.1);
   // where she comes through: the surface gone to liquid, a dark pool of it turning, ripples standing in it, a sheen
   A.add('mg_hole', 64, 64, (pc) => {
@@ -356,14 +400,14 @@ const tint = (c: number, k: number) => mixHex(0x000000, c, k);
 const HEAD_K = [[0, 0.74, 0.66], [0.2, 0.74, 0.68], [0.45, 0.68, 0.66], [0.64, 0.63, 0.63], [0.78, 0.56, 0.57], [0.88, 0.45, 0.47], [0.95, 0.3, 0.32], [1, 0.03, 0.03]];
 const HEAD_H = 1.25;
 const EYES: { t: number; a: number; r: number; seed: number; out?: boolean }[] = [
-  { t: 0.56, a: 0.43, r: 0.25, seed: 1 }, { t: 0.56, a: -0.43, r: 0.25, seed: 2, out: true },
+  { t: 0.57, a: 0.5, r: 0.23, seed: 1 }, { t: 0.57, a: -0.5, r: 0.23, seed: 2, out: true },
 ];
 function headDisp(t: number, a: number): number {
-  // no nose, no brow, no cheekbones: a smooth sallow front, two deep sockets, the jowls, the grin cut across
+  // no nose, no brow, no cheekbones: a smooth wax front, two deep sockets with the lids drawn back into them, the jowls
   let k = 1;
-  for (const e of EYES) k -= (e.out ? 0.3 : 0.2) * G2(angD(a, e.a), 0.3) * G2(t - e.t, 0.13);
-  k += 0.06 * (G2(a - 1.3, 0.3) + G2(a + 1.3, 0.3)) * G2(t - 0.05, 0.1);             // the jowls
-  k += 0.03 * G2(a, 0.5) * G2(t - 0.3, 0.12);                                       // a soft swell where a nose would be
+  for (const e of EYES) k -= (e.out ? 0.34 : 0.27) * G2(angD(a, e.a), 0.32) * G2(t - e.t, 0.14);
+  k += 0.07 * (G2(a - 1.3, 0.3) + G2(a + 1.3, 0.3)) * G2(t - 0.1, 0.12);
+  k += 0.025 * G2(a, 0.5) * G2(t - 0.42, 0.08);
   k += 0.005 * Math.sin(a * 7 + t * 11) * Math.sin(a * 3 - t * 5);
   return k;
 }
@@ -441,40 +485,78 @@ function buildTorso(mb: ModelBuilder) {
 function buildNeck(mb: ModelBuilder) {
   tube(mb, -0.15, 0.5, (t) => [0.74 - t * 0.12, 0.66 - t * 0.1], 'mg_skin', { segs: 24, rings: 10, disp: (t) => 1 + 0.07 * Math.pow(Math.sin(t * Math.PI * 2.5), 2), col: (t) => tint(0xffffff, 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 2.5))) });
 }
-/** the grin's line round her face: u (rad round the head, 0 the front) to head local, the corners pulled up and back */
+/** the maw's line round her face: u (rad round the head, 0 the front) to head local, the corners pulled up and back */
 const MW = 1.42;
+/** the maw is an arch: the upper lip drawn up off the mouth line, highest in the middle */
+const arch = (u: number) => (Math.abs(u) < MW ? 0.27 * Math.pow(Math.cos((Math.abs(u) / MW) * Math.PI / 2), 1.4) : 0);
 function grinPt(u: number, inset = 0, dy = 0): THREE.Vector3 {
   const [rx, rz] = headProf(0), k = headDisp(0.02, u) - inset, up = 0.1 * Math.pow(Math.abs(u) / MW, 2.2);
   return new THREE.Vector3(Math.sin(u) * rx * k, 0.02 + up + dy, Math.cos(u) * rz * k);
 }
+/** the upper lip line: the grin line drawn up into the arch */
+const upPt = (u: number, inset = 0, dy = 0) => grinPt(u, inset, dy).add(new THREE.Vector3(0, arch(u), 0));
+/** the jaw hinges at head local (0, 0.2, -0.12): jaw local = head local minus that */
+const JAW0 = new THREE.Vector3(0, 0.2, -0.12);
+/** a real tooth (root at the gum, `down` for the upper ones): flattened front to back, tapering to its edge or point */
+function tooth(mb: ModelBuilder, q: THREE.Vector3, u: number, w: number, h: number, tip: number, down: boolean, tz: number, tx: number) {
+  mb.push(); mb.translate(q.x, q.y, q.z); mb.rotateY(u); mb.rotateZ(tz); mb.rotateX(tx); mb.scale(1, 1, 0.62);
+  if (down) mb.cylinder(0, -h, 0, w * 0.5 * tip, h, 7, 'mg_toothr', { rTop: w * 0.5, caps: true, bevel: false } as never);
+  else mb.cylinder(0, 0, 0, w * 0.5, h, 7, 'mg_toothr', { rTop: w * 0.5 * tip, caps: true, bevel: false } as never);
+  mb.pop();
+}
+/** one row of too many teeth along the maw: incisors, long canines, broad back teeth, crowded and crooked */
+function teethRow(mb: ModelBuilder, n: number, at: (u: number) => THREE.Vector3, down: boolean, k: number, seed: number) {
+  for (let i = 0; i < n; i++) {
+    const j = (ph(i, 1, seed) - 0.5) * 0.4;
+    const u = ((i + 0.5 + j) / n - 0.5) * 2 * (MW - 0.08), au = Math.abs(u);
+    let w = 0.1, h = 0.12, tip = 0.84;
+    if (au < 0.3) { w = 0.094; h = 0.125; tip = 0.92; }
+    else if (au < 0.58) { w = 0.085; h = 0.165; tip = 0.2; }
+    else { w = 0.11; h = 0.095 - 0.025 * (au / MW); tip = 0.86; }
+    h *= (0.78 + 0.44 * ph(i, 2, seed)) * k; w *= (0.9 + 0.2 * ph(i, 5, seed)) * k;
+    tooth(mb, at(u), u, w, h, tip, down, (ph(i, 3, seed) - 0.5) * 0.3, (ph(i, 4, seed) - 0.5) * 0.24 + (down ? 0.1 : -0.1));
+  }
+}
+/** a lip: a rolled band along a line round the maw (at(u) the mouth line, head or jaw local), swelling out and
+ *  over it (dir 1 rolls up for the upper lip, -1 down for the lower), thin and stretched toward the corners */
+function lipBand(mb: ModelBuilder, at: (u: number) => THREE.Vector3, dir: number, y0: number, y1: number) {
+  const N = 40, M = 6, X = mb as unknown as MBX, T = atlas().get('mg_lip');
+  const P: THREE.Vector3[][] = [];
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N - 0.5) * 2 * (MW + 0.03), c = at(u), out = new THREE.Vector3(Math.sin(u), 0, Math.cos(u));
+    const th = 1 - 0.55 * Math.pow(Math.abs(u) / MW, 3);
+    const row: THREE.Vector3[] = [];
+    for (let j = 0; j <= M; j++) {
+      const v = j / M, a = Math.PI * v, bulge = Math.sin(a) * 0.04 * th;
+      row.push(c.clone().addScaledVector(out, bulge - 0.012).add(new THREE.Vector3(0, (y0 + (y1 - y0) * (0.5 - 0.5 * Math.cos(a))) * th * dir, 0)));
+    }
+    P.push(row);
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const base = X.vertexCount;
+    const quad = dir > 0 ? [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] : [[i, j + 1], [i + 1, j + 1], [i + 1, j], [i, j]];
+    for (const [ii, jj] of quad) {
+      const p = P[ii][jj], du = P[Math.min(N, ii + 1)][jj].clone().sub(P[Math.max(0, ii - 1)][jj]), dv = P[ii][Math.min(M, jj + 1)].clone().sub(P[ii][Math.max(0, jj - 1)]);
+      const n = (dir > 0 ? du.cross(dv) : dv.cross(du)).normalize();
+      X.vert(p.x, p.y, p.z, n.x, n.y, n.z, (ii / N) * 6, (jj / M) * 0.5, 0xffffff, 1, T, 0, 0);
+    }
+    X.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
 function buildHead(mb: ModelBuilder) {
-  // the skull and face from the mouth line up (the jaw is its own part): smooth as a held breath, the sockets dark
-  loft(mb, (t) => t * HEAD_H, headProf, 'mg_face', { segs: 40, rings: 26, disp: headDisp, col: (t, a) => {
-    let k = 0.84 + 0.16 * t;
-    for (const e of EYES) k -= (e.out ? 0.5 : 0.32) * G2(angD(a, e.a), 0.3) * G2(t - e.t, 0.12);
-    return tint(0xffffff, k);
-  } });
-  // the empty socket: a wet dark hollow where the eye came out of, a few strands of the cord
-  for (const e of EYES) if (e.out) {
-    const { p, n } = headPt(e.t, e.a, -0.12);
-    blob(mb, [p.x - n.x * 0.05, p.y - n.y * 0.05, p.z - n.z * 0.05], [e.r * 0.9, e.r * 0.85, e.r * 0.6], 'mg_throat');
-  }
-  // the upper lip: thin, coral, the paint gone past the line; drawn across her whole face in a grin
-  for (let i = 0; i <= 30; i++) { const u = (i / 30 - 0.5) * 2 * MW, q = grinPt(u, -0.03, 0.02); blob(mb, [q.x, q.y, q.z], [0.075, 0.045, 0.07], 'mg_lip'); }
-  // too many teeth, small, even, the same, all the way round to the corners
-  for (let i = 0; i < 26; i++) {
-    const u = ((i + 0.5) / 26 - 0.5) * 2 * (MW - 0.08), q = grinPt(u, 0.04, -0.005), hgt = 0.13 - 0.04 * Math.pow(Math.abs(u) / MW, 2);
-    mb.push(); mb.translate(q.x, q.y, q.z); mb.rotateY(u);
-    mb.box(0, -hgt / 2, 0, 0.068, hgt, 0.04, 'mg_dent', { bevel: false } as never);
-    mb.pop();
-  }
-  loft(mb, (t) => 0.0 + t * 0.07, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 24, rings: 2 });
-  // the mouth inside: a palate and a throat that goes down into the dark, as wide as the grin
-  blob(mb, [0, 0.02, 0.05], [0.66, 0.32, 0.5], 'mg_throat');
+  // the skull and face from the mouth line up (the jaw is its own part): smooth wax, the sockets dark, the upper lip
+  // drawn up into the maw's arch
+  loft(mb, (t) => t * HEAD_H, headProf, 'mg_face', { segs: 44, rings: 28, disp: headDisp,
+    off: (t, a) => [0, arch(a) * Math.pow(Math.max(0, 1 - t / 0.6), 1.5), 0],
+    col: (t, a) => {
+      let k = 0.86 + 0.14 * t;
+      for (const e of EYES) k -= (e.out ? 0.5 : 0.36) * G2(angD(a, e.a), 0.3) * G2(t - e.t, 0.12);
+      return tint(0xffffff, k);
+    } });
   // the hair: grey, set, under the net; the hairline ragged
   loft(mb, (t) => (0.5 + t * 0.5) * HEAD_H, (t) => headProf(0.5 + t * 0.5), 'mg_hair', { segs: 36, rings: 12, disp: (t, a) => {
     const tt = 0.5 + t * 0.5, front = Math.abs(a) < 1.75;
-    const line = front ? 0.8 + 0.03 * Math.sin(a * 9) : 0.52 + 0.28 * clamp01((2.3 - Math.abs(a)) / 0.55);
+    const line = front ? 0.82 + 0.03 * Math.sin(a * 9) : 0.52 + 0.3 * clamp01((2.3 - Math.abs(a)) / 0.55);
     return tt > line ? headDisp(tt, a) * 1.06 + 0.015 * Math.sin(a * 13 + tt * 20) : headDisp(tt, a) * 0.92;
   } });
   // the snood: a net bag over a bun at the back
@@ -482,7 +564,7 @@ function buildHead(mb: ModelBuilder) {
   // the rollers: pink and blue, pinned across the top and down the sides, a band of net over the hairline, its knot
   let k = 0;
   for (let row = 0; row < 4; row++) for (let i = -2; i <= 2; i++) {
-    const t = 0.8 + row * 0.055, a = (i + (row % 2) * 0.5) * (0.42 + row * 0.12);
+    const t = 0.82 + row * 0.05, a = (i + (row % 2) * 0.5) * (0.42 + row * 0.12);
     if (Math.abs(a) > 1.9) continue;
     const { p, n } = headPt(Math.min(0.97, t), a, 0.1);
     const ax = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
@@ -492,30 +574,53 @@ function buildHead(mb: ModelBuilder) {
     mb.box(0, 0.08, 0, 0.36, 0.012, 0.012, 'ht_brass', { bevel: false } as never);
     mb.pop();
   }
-  loft(mb, (t) => (0.755 + t * 0.03) * HEAD_H, (t) => headProf(0.755 + t * 0.03), 'mg_net', { a0: -1.9, a1: 1.9, segs: 24, rings: 2, disp: (t, a) => headDisp(0.76, a) * 1.09 });
-  { const { p, n } = headPt(0.82, 0, 0.12); blob(mb, [p.x - 0.07, p.y, p.z + n.z * 0.02], [0.08, 0.05, 0.05], 'mg_net'); blob(mb, [p.x + 0.07, p.y, p.z + n.z * 0.02], [0.08, 0.05, 0.05], 'mg_net'); }
+  loft(mb, (t) => (0.775 + t * 0.03) * HEAD_H, (t) => headProf(0.775 + t * 0.03), 'mg_net', { a0: -1.9, a1: 1.9, segs: 24, rings: 2, disp: (t, a) => headDisp(0.78, a) * 1.09 });
+  { const { p, n } = headPt(0.84, 0, 0.12); blob(mb, [p.x - 0.07, p.y, p.z + n.z * 0.02], [0.08, 0.05, 0.05], 'mg_net'); blob(mb, [p.x + 0.07, p.y, p.z + n.z * 0.02], [0.08, 0.05, 0.05], 'mg_net'); }
+}
+/** the wet of her face: the empty socket, the roof of the maw, the lip, the gum and the teeth (the wet material) */
+function buildHeadWet(mb: ModelBuilder) {
+  // the empty socket: a wet dark hollow where the eye came out
+  for (const e of EYES) if (e.out) {
+    const { p, n } = headPt(e.t, e.a, -0.12);
+    blob(mb, [p.x - n.x * 0.05, p.y - n.y * 0.05, p.z - n.z * 0.05], [e.r * 0.92, e.r * 0.86, e.r * 0.6], 'mg_throat');
+  }
+  // the roof of the maw: wet ridged palate going dark toward the throat (seen from inside)
+  blob(mb, [0, 0.12, 0.12], [0.62, 0.3, 0.52], 'mg_palate', { inside: true, segs: 24, rings: 14, col: (_t, a) => tint(0xffffff, 0.22 + 0.78 * Math.pow(clamp01(Math.cos(a) * 0.5 + 0.5), 1.2)) });
+  // the upper lip: thin, stretched round the maw, the coral lipstick past the line and smeared
+  lipBand(mb, (u) => upPt(u, 0, 0), 1, -0.025, 0.06);
+  // the gum, wet and red, along the arch; two rows of too many teeth in it and more set back in the palate
+  loft(mb, (t) => -0.03 + t * 0.13, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 34, rings: 2, off: (_t, a) => [0, arch(a), 0] });
+  teethRow(mb, 32, (u) => upPt(u, 0.05, 0.0), true, 1, 8311);
+  teethRow(mb, 26, (u) => upPt(u, 0.16, 0.05), true, 0.78, 8312);
+  teethRow(mb, 22, (u) => upPt(u * 0.8, 0.28, 0.1), true, 0.62, 8313);
+  for (let i = 0; i < 16; i++) { const u = (ph(i, 1, 8314) - 0.5) * 1.6, q = upPt(u, 0.36 + ph(i, 2, 8314) * 0.16, 0.14); tooth(mb, q, u, 0.07, 0.09 + ph(i, 3, 8314) * 0.06, 0.3, true, (ph(i, 4, 8314) - 0.5) * 0.7, (ph(i, 5, 8314) - 0.5) * 0.7); }
+  // the wet on it: beads of light on the gum and the lip
+  for (let i = 0; i < 9; i++) { const u = (ph(i, 1, 8321) - 0.5) * 2 * MW * 0.85, q = upPt(u, ph(i, 2, 8321) < 0.5 ? -0.05 : 0.04, 0.03); mb.sphere(q.x, q.y, q.z, 0.012, 5, 4, 'white', { color: 0xfff4f0, emissive: 0.7 } as never); }
 }
 function buildJaw(mb: ModelBuilder) {
-  // jaw local: the hinge at head (0, 0.2, -0.12). The lower face from the grin down to the jowls, open behind;
-  // the chins hang under it; the tongue, gum and lower teeth inside
+  // jaw local = head local - JAW0. The lower face from the maw down to the jowls, open behind; the chins hang under it;
+  // the gum, two rows of lower teeth, the tongue lolling in a wet floor
   const JK = [[0, 0.42, 0.36], [0.45, 0.68, 0.6], [1, 0.74, 0.66]];
-  loft(mb, (t) => -0.66 + t * 0.48, (t) => [keys(JK, t, 1), keys(JK, t, 2)], 'mg_face', { a0: -1.9, a1: 1.9, segs: 26, rings: 10, cxz: () => [0, 0.12],
+  loft(mb, (t) => -0.66 + t * 0.48, (t) => [keys(JK, t, 1), keys(JK, t, 2)], 'mg_face', { a0: -1.9, a1: 1.9, segs: 28, rings: 10, cxz: () => [0, 0.12],
     disp: (t, a) => 1 + 0.08 * (G2(a - 1.25, 0.3) + G2(a + 1.25, 0.3)) * G2(t - 0.25, 0.2) + 0.006 * Math.sin(a * 9 + t * 7),
-    col: (t) => tint(0xffffff, 0.74 + 0.26 * t) });
-  blob(mb, [0, -0.66, 0.38], [0.54, 0.3, 0.36], 'mg_face', { sag: 0.6, col: (t) => tint(0xffffff, 0.72 + 0.28 * t) });
-  blob(mb, [0, -0.82, 0.2], [0.6, 0.26, 0.34], 'mg_face', { sag: 0.8, col: (t) => tint(0xffffff, 0.64 + 0.3 * t) });
-  // the lower lip and teeth, following the grin (jaw local = head local - (0, 0.2, -0.12))
-  const J = (q: THREE.Vector3) => q.set(q.x, q.y - 0.2, q.z + 0.12);
-  for (let i = 0; i <= 30; i++) { const u = (i / 30 - 0.5) * 2 * MW, q = J(grinPt(u, -0.03, -0.04)); blob(mb, [q.x, q.y, q.z], [0.075, 0.05, 0.07], 'mg_lip'); }
-  loft(mb, (t) => -0.3 + t * 0.1, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 24, rings: 2, cxz: () => [0, 0.12] });
-  for (let i = 0; i < 24; i++) {
-    const u = ((i + 0.5) / 24 - 0.5) * 2 * (MW - 0.1), q = J(grinPt(u, 0.05, -0.045)), hgt = 0.11 - 0.03 * Math.pow(Math.abs(u) / MW, 2);
-    mb.push(); mb.translate(q.x, q.y, q.z); mb.rotateY(u);
-    mb.box(0, hgt / 2, 0, 0.066, hgt, 0.04, 'mg_dent', { bevel: false } as never);
-    mb.pop();
-  }
-  blob(mb, [0, -0.27, 0.3], [0.42, 0.09, 0.42], 'mg_tongue');
-  blob(mb, [0, -0.38, 0.14], [0.6, 0.15, 0.46], 'mg_throat');
+    col: (t) => tint(0xffffff, 0.76 + 0.24 * t) });
+  blob(mb, [0, -0.66, 0.38], [0.54, 0.3, 0.36], 'mg_face', { sag: 0.6, col: (t) => tint(0xffffff, 0.74 + 0.26 * t) });
+  blob(mb, [0, -0.82, 0.2], [0.6, 0.26, 0.34], 'mg_face', { sag: 0.8, col: (t) => tint(0xffffff, 0.66 + 0.3 * t) });
+}
+/** the wet of the jaw: the lower lip, gum, two rows of teeth, the floor of the mouth and the tongue */
+function buildJawWet(mb: ModelBuilder) {
+  const J = (q: THREE.Vector3) => q.sub(JAW0);
+  lipBand(mb, (u) => J(grinPt(u, 0, 0)), -1, -0.07, 0.035);
+  loft(mb, (t) => -0.3 + t * 0.11, (t) => { const [rx, rz] = headProf(0); return [rx * 0.9, rz * 0.9 + t * 0.01]; }, 'mg_gum', { a0: -MW, a1: MW, segs: 30, rings: 2, cxz: () => [0, 0.12] });
+  teethRow(mb, 30, (u) => J(grinPt(u, 0.05, -0.06)), false, 0.95, 8331);
+  teethRow(mb, 24, (u) => J(grinPt(u, 0.16, -0.08)), false, 0.75, 8332);
+  // the floor of the mouth, and the tongue on it: fat, wet, grooved, the tip curled up over the teeth
+  blob(mb, [0, -0.38, 0.16], [0.6, 0.15, 0.46], 'mg_throat');
+  blob(mb, [0, -0.27, 0.3], [0.44, 0.1, 0.46], 'mg_tongue', { sag: 0.3, segs: 20, rings: 12 });
+  blob(mb, [0.03, -0.21, 0.68], [0.28, 0.08, 0.2], 'mg_tongue', { segs: 14, rings: 8 });
+  blob(mb, [0.06, -0.27, 0.9], [0.24, 0.07, 0.16], 'mg_tongue', { segs: 14, rings: 8, sag: 0.6 });
+  blob(mb, [0.08, -0.4, 1.0], [0.2, 0.13, 0.07], 'mg_tongue', { segs: 12, rings: 8 });
+  for (let i = 0; i < 8; i++) { const x = (ph(i, 1, 8341) - 0.5) * 0.6, z = 0.12 + ph(i, 2, 8341) * 0.55; mb.sphere(x, -0.17 - ph(i, 3, 8341) * 0.02, z, 0.011, 5, 4, 'white', { color: 0xfff0ee, emissive: 0.6 } as never); }
 }
 /** an upper arm in its sleeve (shoulder local, hanging down -y): fat, the flab hanging off the back of it, a lace cuff */
 function buildUpper(mb: ModelBuilder, L: number) {
@@ -601,26 +706,157 @@ const holeGeo = (drip: boolean) => geo(drip ? 'holeW' : 'holeP', (mb) => {
   }
 });
 
+/** a smooth sphere with the texture fitted once round it (u round from +x toward +z, v pole to pole): the eyeballs */
+function ballSphere(mb: ModelBuilder, r: number, tex: string, segs = 30, rings = 20) {
+  const X = mb as unknown as MBX, T = atlas().get(tex);
+  for (let j = 0; j < rings; j++) for (let i = 0; i < segs; i++) {
+    const base = X.vertexCount;
+    for (const [ii, jj] of [[i + 1, j], [i + 1, j + 1], [i, j + 1], [i, j]]) {
+      const th = (ii / segs) * Math.PI * 2, phi = (jj / rings) * Math.PI;
+      const nx = Math.sin(phi) * Math.cos(th), ny = Math.cos(phi), nz = Math.sin(phi) * Math.sin(th);
+      X.vert(nx * r, ny * r, nz * r, nx, ny, nz, ii / segs, 1 - jj / rings, 0xffffff, 1, T, 0, 0);
+    }
+    X.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+/** the lids drawn right back off a bulging eye (eye local, +z out of the face): the puffed flesh round it, a heavy
+ *  double fold above, a bag below, reddened */
+/** the almond the lids are drawn back to (eye local, +z out of the face): for a direction round the +z axis at angle
+ *  th, the sine of its angle off the axis at the lid margin (the upper lid drawn up higher than the lower) */
+const LID_X = 0.9, LID_UP = 0.66, LID_DN = 0.56;
+const lidEdge = (th: number) => { const c = Math.cos(th), s = Math.sin(th); return 1 / Math.sqrt((c / LID_X) ** 2 + (s / (s > 0 ? LID_UP : LID_DN)) ** 2); };
+const lidDir = (th: number, sphi: number, out = new THREE.Vector3()) => { const cphi = Math.sqrt(Math.max(0, 1 - sphi * sphi)); return out.set(Math.cos(th) * sphi, Math.sin(th) * sphi, cphi); };
+/** the lids as skin over the ball (ball centre at z0), open in a staring almond, puffed and reddened at the margin and
+ *  wrapping back round into the socket */
+function lidShell(mb: ModelBuilder, r: number, z0: number) {
+  const X = mb as unknown as MBX, T = atlas().get('mg_face'), N = 40, M = 9, PMAX = 1.75;
+  const P: THREE.Vector3[][] = [], Nn: THREE.Vector3[][] = [], C: number[][] = [];
+  for (let i = 0; i <= N; i++) {
+    const th = (i / N) * Math.PI * 2, p0 = Math.asin(Math.min(1, lidEdge(th)));
+    const row: THREE.Vector3[] = [], nr: THREE.Vector3[] = [], cr: number[] = [];
+    for (let j = 0; j <= M; j++) {
+      const v = j / M, phi = p0 + (PMAX - p0) * Math.pow(v, 1.4);
+      const d = new THREE.Vector3(Math.cos(th) * Math.sin(phi), Math.sin(th) * Math.sin(phi), Math.cos(phi));
+      // the margin rolls over the ball; a puff above (the upper lid drawn up into a fold) and a bag below
+      const up = Math.max(0, Math.sin(th)), dn = Math.max(0, -Math.sin(th));
+      const rr = r * (1.03 + 0.07 * Math.sin(Math.PI * Math.min(1, v * 2.4)) + up * 0.08 * Math.exp(-((v - 0.45) ** 2) / 0.02) + dn * 0.06 * Math.exp(-((v - 0.5) ** 2) / 0.03));
+      row.push(new THREE.Vector3(d.x * rr, d.y * rr, z0 + d.z * rr)); nr.push(d);
+      cr.push(mixHex(0xc88478, 0xffffff, clamp01(v * 2.2) * 0.8 + 0.2 * clamp01(v * 5)));
+    }
+    P.push(row); Nn.push(nr); C.push(cr);
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const base = X.vertexCount;
+    for (const [ii, jj] of [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]) {
+      const p = P[ii][jj], n = Nn[ii][jj];
+      X.vert(p.x, p.y, p.z, n.x, n.y, n.z, (ii / N) * 2, (jj / M) * 0.5, C[ii][jj], 1, T, 0, 0);
+    }
+    X.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+/** the lids drawn right back off a bulging eye (eye local, +z out of the face): for the eye still in its head the
+ *  lid skin wrapped over the ball to a staring almond, the heavy fold above, the bag below; the empty socket's lids
+ *  are the puffed ring round the hole */
+const lidGeo = (e: { r: number; out?: boolean }) => geo('lid' + (e.out ? 'o' : 'i'), (mb) => {
+  const r = e.r;
+  if (!e.out) {
+    lidShell(mb, r, r * 0.05);
+    const d = new THREE.Vector3();
+    for (let i = 0; i <= 16; i++) { const th = Math.PI * (0.12 + 0.76 * i / 16); lidDir(th, Math.min(0.99, lidEdge(th) + 0.26), d); blob(mb, [d.x * r * 1.12, d.y * r * 1.12, r * 0.05 + d.z * r * 1.12], [r * 0.2, r * 0.1, r * 0.14], 'mg_face', { segs: 8, rings: 6, col: () => 0xe4c6b6 }); }
+    for (let i = 0; i <= 12; i++) { const th = -Math.PI * (0.16 + 0.68 * i / 12); lidDir(th, Math.min(0.99, lidEdge(th) + 0.28), d); blob(mb, [d.x * r * 1.1, d.y * r * 1.1, r * 0.05 + d.z * r * 1.1], [r * 0.18, r * 0.09, r * 0.12], 'mg_face', { segs: 8, rings: 6, col: () => 0xd4aa9a }); }
+    return;
+  }
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), up = Math.max(0, s), dn = Math.max(0, -s);
+    const ro = r * (1.0 + up * 0.1 + dn * 0.06);
+    blob(mb, [c * ro, s * ro * 0.95 + up * r * 0.05 - dn * r * 0.08, -0.06], [r * (0.24 + up * 0.08), r * (0.22 + up * 0.1 + dn * 0.1), r * 0.3], 'mg_face', { segs: 8, rings: 6, col: () => mixHex(0xe0b4a4, 0xffffff, 0.25 + 0.45 * (1 - Math.abs(s))) });
+  }
+});
+/** the raw wet rim of the drawn-back lids, tight round the ball */
+const lidWetGeo = (e: { r: number; out?: boolean }) => geo('lidw' + (e.out ? 'o' : 'i'), (mb) => {
+  const r = e.r;
+  if (!e.out) {
+    // one continuous wet rim along the almond: a thin rolled tube, fatter at the top and bottom of the eye
+    const X = mb as unknown as MBX, T = atlas().get('mg_lidwet'), N = 48, K = 8, z0 = r * 0.05;
+    const C: THREE.Vector3[] = [];
+    for (let i = 0; i <= N; i++) { const th = (i / N) * Math.PI * 2, d = lidDir(th, Math.min(0.995, lidEdge(th) + 0.01)); C.push(new THREE.Vector3(d.x * r * 1.035, d.y * r * 1.035, z0 + d.z * r * 1.035)); }
+    for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) {
+      const base = X.vertexCount;
+      for (const [ii, kk] of [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]]) {
+        const c = C[ii], t = C[(ii + 1) % N].clone().sub(C[(ii + N - 1) % N]).normalize();
+        const n1 = c.clone().sub(new THREE.Vector3(0, 0, z0)).normalize(), n2 = new THREE.Vector3().crossVectors(t, n1).normalize();
+        const th = (ii / N) * Math.PI * 2, rt = r * (0.045 + 0.025 * Math.abs(Math.sin(th))), a = (kk / K) * Math.PI * 2;
+        const n = n1.clone().multiplyScalar(Math.cos(a)).addScaledVector(n2, Math.sin(a));
+        X.vert(c.x + n.x * rt, c.y + n.y * rt, c.z + n.z * rt, n.x, n.y, n.z, ii / N * 4, kk / K, 0xffffff, 1, T, 0, 0);
+      }
+      X.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    return;
+  }
+  const ri = r * 0.84;
+  for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2; blob(mb, [Math.cos(a) * ri, Math.sin(a) * ri * 0.94, -0.03], [r * 0.12, r * 0.12, r * 0.1], 'mg_lidwet', { segs: 8, rings: 6 }); }
+});
+/** the light standing on the wet of an eye: two bright specks, fixed to the socket (eye centre at z) */
+const glintGeo = (r: number, z: number) => geo('glint' + r + '|' + z, (mb) => {
+  const g = (x: number, y: number, s: number) => { const l = Math.hypot(x, y, 1), k = r * 1.01 / l; mb.sphere(x * k, y * k, z + k, s, 6, 4, 'white', { color: 0xffffff, emissive: 1.4, bevel: false } as never); };
+  g(-0.4, 0.46, r * 0.075); g(0.34, -0.3, r * 0.035);
+});
+/** the optic nerve's links (each hangs -y from its joint) and the muscle torn off with it */
+const nerveGeo = (i: number, L: number) => geo('nerve' + i, (mb) => {
+  const r0 = 0.064 - i * 0.005, r1 = r0 - 0.005;
+  tube(mb, 0.012, -L - 0.016, (t) => { const q = r0 + (r1 - r0) * t; return [q, q * 0.9]; }, 'mg_nerve', { segs: 10, rings: 3, disp: (t, a) => 1 + 0.06 * Math.sin(a * 3 + t * 5 + i) });
+  if (i === 0) for (let k = 0; k < 3; k++) tube(mb, 0.02, -0.15 - k * 0.04, (t) => [0.02 * (1 - t * 0.6), 0.017 * (1 - t * 0.6)], 'mg_lidwet', { segs: 6, rings: 4, cxz: (t) => [Math.cos(k * 2.1 + 0.4) * 0.085 + Math.sin(t * 3 + k) * 0.015, Math.sin(k * 2.1 + 0.4) * 0.06] });
+});
+/** the nerve where it goes into the back of the loose eye, curving up to the cord */
+const stubGeo = (r: number) => geo('stub' + r, (mb) => {
+  tube(mb, -r * 0.1, r * 1.3, (t) => [0.05 + 0.01 * (1 - t), 0.046 + 0.01 * (1 - t)], 'mg_nerve', { segs: 10, rings: 6, cxz: (t) => [0, -r * (0.92 - 0.75 * t * t)] });
+});
+/** a spit string: a unit cylinder up +y, stretched between two points each frame */
+const spitGeo = () => geo('spit', (mb) => { mb.cylinder(0, 0, 0, 1, 1, 6, 'white', { color: 0xe6dad6, caps: false, bevel: false } as never); });
+const _sd = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
+function strand(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, r: number) {
+  const dir = _sd.copy(b).sub(a), l = dir.length();
+  m.position.copy(a); m.quaternion.setFromUnitVectors(_Y, dir.divideScalar(l || 1)); m.scale.set(r, l, r);
+}
+
 // ------------------------------------------------------------------ the rig
 export type Via = 'floor' | 'wall' | 'furn' | 'air';
 export type MgrMode = 'gone' | 'rise' | 'sink' | 'stand' | 'talk' | 'give' | 'warn' | 'glide' | 'eat';
 interface Eye { g: THREE.Group; ball: THREE.Mesh; r: number; seed: number; sacT: number; sac: [number, number]; cord: THREE.Group[] | null }
+interface Spit { u: number; m: THREE.Mesh[]; r: number }
 interface Arm { sh: THREE.Group; el: THREE.Group; wr: THREE.Group; hand: Hand; L1: number; L2: number; side: number; cur: THREE.Vector3 | null }
 export interface MgrRig extends Rig {
   ext: THREE.Group; pelvis: THREE.Group; belly: THREE.Group; spine: THREE.Group; chest: THREE.Group; neck: THREE.Group; head: THREE.Group; jaw: THREE.Group;
   armL: Arm; armR: Arm; arm3: Arm;
-  orbs: Eye[]; card: THREE.Group; bigKey: THREE.Group; hole: THREE.Mesh; mouth: THREE.Object3D;
-  plane: THREE.Plane; mat: THREE.Material;
+  orbs: Eye[]; card: THREE.Group; bigKey: THREE.Group; hole: THREE.Mesh; mouth: THREE.Object3D; spit: Spit[];
+  plane: THREE.Plane; mat: THREE.Material; wet: THREE.Material;
   m: Record<string, any>;
 }
 
-/** a copy of the shared world material that can be clipped on its own */
-function clipMat(base: THREE.Material, plane: THREE.Plane): THREE.Material {
+/** the light on her: a soft broad sheen on all of her (wax, the nylon of the housecoat) and, on the wet material, a
+ *  sharp highlight over the viewer's shoulder and a wet rim (eyes, mouth, spit). Scaled by the light she stands in */
+const SHEEN = (wet: boolean) => /* glsl */`
+{
+  vec3 sN = normalize(vWNormal);
+  vec3 sV = isOrthographic ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])) : normalize(cameraPosition - vWPos);
+  vec3 sL = normalize(sV + vec3(0.0, 0.95, 0.0) + normalize(cross(sV, vec3(0.0, 1.0, 0.0)) + 1e-4) * 0.4);
+  float sNH = max(dot(sN, normalize(sL + sV)), 0.0);
+  float sLit = clamp(dot(irradiance, vec3(0.3, 0.5, 0.2)) / PI, 0.2, 1.5);
+  float sFr = pow(1.0 - max(dot(sN, sV), 0.0), 4.0);
+  ${wet ? 'outgoingLight += vec3(1.0, 0.97, 0.93) * (pow(sNH, 70.0) * 1.7 + pow(sNH, 14.0) * 0.12 + sFr * 0.16) * sLit;' : 'outgoingLight += vec3(1.0, 0.96, 0.9) * (pow(sNH, 10.0) * 0.1 + sFr * 0.05) * sLit * diffuseColor.rgb;'}
+}
+`;
+/** a copy of the shared world material that can be clipped on its own (wet: the eyes, the mouth, the spit) */
+function clipMat(base: THREE.Material, plane: THREE.Plane, wet = false): THREE.Material {
   const m = base.clone() as THREE.MeshLambertMaterial;
   const b = base as unknown as { onBeforeCompile: THREE.Material['onBeforeCompile']; customProgramCacheKey: () => string };
   // she is not bent by her own warp (src/gfx/materials.ts uWarpK): the room round her is
-  m.onBeforeCompile = (sh, r) => { b.onBeforeCompile.call(m, sh, r); sh.defines = { ...(sh.defines || {}), NO_WARP: 1, BIG_BODY: 1 }; };
-  m.customProgramCacheKey = () => b.customProgramCacheKey.call(base) + '|clip|nowarp';
+  m.onBeforeCompile = (sh, r) => {
+    b.onBeforeCompile.call(m, sh, r);
+    sh.defines = { ...(sh.defines || {}), NO_WARP: 1, BIG_BODY: 1 };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SHEEN(wet) + '\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => b.customProgramCacheKey.call(base) + '|clip|nowarp' + (wet ? '|wet' : '|wax');
   m.clippingPlanes = [plane]; m.clipShadows = true;
   return m;
 }
@@ -642,33 +878,34 @@ function newRig(): MgrRig {
   const spine = grp(pelvis, 0, 0.75, -0.1);
   const chest = grp(spine, 0, 0.45, 0.1); chest.add(mesh(geo('torso', buildTorso)));
   const neck = grp(chest, 0, 1.4, 0.1); neck.add(mesh(geo('neck', buildNeck)));
-  const head = grp(neck, 0, 0.42, 0.08); head.add(mesh(geo('head', buildHead)));
-  const jaw = grp(head, 0, 0.2, -0.12); jaw.add(mesh(geo('jaw', buildJaw)));
-  const mouth = grp(head, 0, 0.0, 1.05);
-  // the two eyes, too big for her face, bulging; her right one has come out and hangs on its cord
+  const wet = clipMat(base, plane, true);
+  const wmesh = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, wet); o.receiveShadow = true; (o as unknown as { clone: () => THREE.Object3D }).clone = () => new THREE.Group(); return o; };
+  const head = grp(neck, 0, 0.42, 0.08); head.add(mesh(geo('head', buildHead))); head.add(wmesh(geo('headWet', buildHeadWet)));
+  const jaw = grp(head, JAW0.x, JAW0.y, JAW0.z); jaw.add(mesh(geo('jaw', buildJaw))); jaw.add(wmesh(geo('jawWet', buildJawWet)));
+  const mouth = grp(head, 0, -0.15, 0.8);
+  // the two eyes, too big for her face, wet and real, the lids drawn right back off them; her right one has come out
+  // and hangs on its nerve
   const eyes: Eye[] = [];
   for (const e of EYES) {
     const { p, n } = headPt(e.t, e.a, e.out ? -0.12 : -0.05);
     const g = grp(head, p.x, p.y, p.z);
     g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    // a thin raw-pink rim, no lashes, no lid that could close
-    g.add(mesh(geo('rim' + (e.out ? 'o' : 'i'), (mb) => {
-      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, rr = e.r * (e.out ? 0.86 : 1.02); blob(mb, [Math.cos(a) * rr, Math.sin(a) * rr * 0.92 - (e.out ? 0.02 : 0), e.out ? -0.02 : 0.02], [e.r * 0.2, e.r * 0.2, e.r * 0.16], 'mg_face', { col: () => 0xe0b0a4 }); }
-    })));
-    const ball = mesh(geo('ball' + e.r, (mb) => { mb.sphere(0, 0, 0, e.r, 18, 12, 'mg_eye', { fit: true, bevel: false } as never); }));
+    g.add(mesh(lidGeo(e))); g.add(wmesh(lidWetGeo(e)));
+    const ball = wmesh(geo('ball' + e.r, (mb) => ballSphere(mb, e.r, 'mg_eye')));
     let cord: THREE.Group[] | null = null;
-    if (!e.out) { ball.position.z = e.r * 0.62; g.add(ball); }
+    if (!e.out) { ball.position.z = e.r * 0.05; g.add(ball); g.add(wmesh(glintGeo(e.r, e.r * 0.05))); }
     else {
-      // the cord: three links that swing under gravity, the eye on the end of it, still looking
+      // the optic nerve: five links that swing under gravity, the eye on the end of it, still looking
       cord = [];
       let par: THREE.Object3D = g;
-      const L = 0.2;
-      for (let i = 0; i < 3; i++) {
-        const lk = grp(par, 0, i ? -L : 0, i ? 0 : e.r * 0.2);
-        lk.add(mesh(geo('cord' + i, (mb) => tube(mb, 0, -L - 0.02, (t) => [0.05 - i * 0.008 - t * 0.008, 0.045 - i * 0.008 - t * 0.008], 'mg_tongue', { segs: 8, rings: 3, col: (t) => tint(0xf0d0c8, 0.85 + 0.15 * t) }))));
+      const L = 0.12;
+      for (let i = 0; i < 5; i++) {
+        const lk = grp(par, 0, i ? -L : 0, i ? 0 : e.r * 0.1);
+        lk.add(wmesh(nerveGeo(i, L)));
         cord.push(lk); par = lk;
       }
-      ball.position.y = -L - e.r * 0.92; par.add(ball);
+      ball.position.y = -L - e.r * 0.96; par.add(ball);
+      ball.add(wmesh(stubGeo(e.r))); ball.add(wmesh(glintGeo(e.r, 0)));
     }
     eyes.push({ g, ball, r: e.r, seed: e.seed, sacT: 0, sac: [0, 0], cord });
   }
@@ -692,7 +929,10 @@ function newRig(): MgrRig {
   const bigKey = grp(armR.wr, 0.05, -0.72, 0.1); bigKey.add(mesh(bigKeyGeo())); bigKey.visible = false;
   // the liquid pool she comes through (on the root: it stays on the surface)
   const hole = new THREE.Mesh(holeGeo(false), base); hole.userData.drip = false; hole.visible = false; hole.renderOrder = 2; root.add(hole);
-  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, plane, mat, m: {} };
+  // the spit: strings from the upper teeth to the lower, stretched across the maw
+  const spit: Spit[] = [];
+  for (const u of [-1.0, -0.62, -0.24, 0.18, 0.55, 0.95]) { const m = [0, 1, 2].map(() => wmesh(spitGeo())); head.add(...m); spit.push({ u, m, r: 0.009 + Math.abs(u) * 0.004 }); }
+  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, spit, plane, mat, wet, m: {} };
   return R;
 }
 function buildPooled(): Rig {
@@ -749,9 +989,12 @@ export interface MgrDrive {
   /** what she looks at (the unit's eyes), world */ look?: THREE.Vector3 | null;
   /** the unit's body (world): what the key, the card and the eat reach for */ guest?: THREE.Vector3 | null;
 }
+/** how far back (model units) she stands from where she comes up, so her front (the belly, 2 model units out) stays
+ *  clear of the unit at any size */
+const backOf = (via: Via, sc: number) => (via === 'wall' ? 0 : Math.max(0, 2.0 - 1.4 / sc));
 /** the emerged rest of each way through: how far she stays in it (ext offset, model units) */
-function restOf(via: Via, h: number): V3 { return via === 'wall' ? [0, -0.95, -1.05] : via === 'floor' ? [0, -1.8, 0] : via === 'furn' ? [0, -1.8 + h / MGR_SCALE, 0] : [0, 0, 0]; }
-function startOf(via: Via, h: number): V3 { return via === 'wall' ? [0, -1.2, -4.6] : via === 'floor' ? [0, -6.8, 0] : via === 'furn' ? [0, -6.8 + h / MGR_SCALE, 0] : [0, 0, -4.2]; }
+function restOf(via: Via, h: number, sc: number): V3 { const b = backOf(via, sc); return via === 'wall' ? [0, -0.95, -1.05] : via === 'floor' ? [0, -1.8, -b] : via === 'furn' ? [0, -1.8 + h / sc, -b] : [0, 0, -b]; }
+function startOf(via: Via, h: number, sc: number): V3 { const b = backOf(via, sc); return via === 'wall' ? [0, -1.2, -4.6] : via === 'floor' ? [0, -6.8, -b] : via === 'furn' ? [0, -6.8 + h / sc, -b] : [0, 0, -4.2 - b]; }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export function poseManager(R: MgrRig, d: MgrDrive) {
@@ -766,17 +1009,24 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   const br = Math.sin(t * 1.3) * 0.5 + 0.5;
   if (d.md === 'gone') { R.ext.visible = false; R.hole.visible = false; return; }
   R.ext.visible = true;
+  // ---- her size: massive in the iso view (MGR_SCALE, nine times a unit); under an eye-view ceiling she is fitted to the
+  // room and hunched in it. S scales the reach targets (tuned at 1.15)
+  const sc = d.ceil !== undefined ? Math.min(MGR_SCALE, Math.max(1.2, d.ceil * 0.3)) : MGR_SCALE, S = sc / 1.15;
+  R.body.scale.setScalar(sc);
+  R.headY = 5.4 * sc;
+  // too big for a bed: out of the furniture she comes up through the floor behind it and takes hold of it
+  const fv: Via = d.via === 'furn' ? 'floor' : d.via;
   // ---- coming through: the body pushed back into the wall / down into the floor, clipped at its surface
   const k = d.md === 'rise' || d.md === 'sink' ? d.k : 1;
   const e = 1 - (1 - k) * (1 - k);
-  const r0 = restOf(d.via, d.h), s0 = startOf(d.via, d.h);
+  const r0 = restOf(fv, d.h, sc), s0 = startOf(fv, d.h, sc);
   const free = d.via === 'air' && k >= 1 && d.md !== 'sink';
   const ex = free ? sm(ud, 'fx', 1, 2, dt) : (ud.fx = 0);
   R.ext.position.set(s0[0] + (r0[0] - s0[0]) * e, s0[1] + (r0[1] - s0[1]) * e, s0[2] + (r0[2] - s0[2]) * e);
   // ---- under a ceiling she hunches: bent over, sunk at the knees, her head pressed under it (the eye sees the ceilings)
-  const need = Math.max(0, R.ext.position.y + 6.35 - ((d.ceil ?? 99) / MGR_SCALE - 0.3));
-  const stoop = sm(ud, 'stoop', clamp01(need / 2.0), 2.5, dt);
-  R.ext.position.y -= stoop * 0.55;
+  const need = Math.max(0, R.ext.position.y + 6.35 - ((d.ceil ?? 99) / sc - 0.3));
+  const stoop = sm(ud, 'stoop', clamp01(need / 1.6), 2.5, dt), crouch = sm(ud, 'crouch', Math.max(0, need - 1.6) * 0.8, 2.5, dt);
+  R.ext.position.y -= stoop * 0.55 + crouch;
   // ---- the body: a heavy sway, the breath; out of a wall she leans over the corridor; in the eat down onto the unit and up
   const lean0 = d.via === 'wall' ? 0.3 : 0.14;
   const sway = Math.sin(t * 0.55) * (1 - eat);
@@ -805,8 +1055,19 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   // ---- the jaw: down to the chest to take the unit, chomping; a snarl on the warning; a mutter on the talk
   const open = Math.max(lunge * 0.4, lift * 1.0) * (1 - gulp) * (0.55 + 0.45 * (1 - chomp)) + wn * 0.3 * (0.6 + 0.4 * Math.sin(t * 5)) + tk * (1 - wn) * 0.1 * Math.max(0, Math.sin(t * 9));
   const o = sm(ud, 'jo', open, 10, dt);
-  R.jaw.rotation.x = 0.27 + o * 0.9;
-  R.jaw.scale.set(1 + o * 0.25, 1 + o * 0.5, 1 + o * 0.2);
+  // it hangs open even at rest, a little askew, slowly working as if she were about to say something
+  R.jaw.rotation.set(0.86 + o * 0.42 + 0.04 * Math.sin(t * 0.7), 0, 0.07 + 0.03 * Math.sin(t * 0.37));
+  R.jaw.position.set(JAW0.x, JAW0.y - 0.05 - o * 0.08, JAW0.z + 0.03);
+  R.jaw.scale.set(1 + o * 0.15, 1 + o * 0.3, 1 + o * 0.1);
+  // the spit strings: from the upper teeth to the lower, sagging, stretched as it hangs
+  R.jaw.updateMatrix();
+  for (const sp of R.spit) {
+    const a = upPt(sp.u, 0.1, -0.1), b = grinPt(sp.u, 0.1, 0.02).sub(JAW0).applyMatrix4(R.jaw.matrix);
+    // a hanging string: three links on a sag (a catenary-ish dip that grows with its length), thinning in the middle
+    const len = a.distanceTo(b), dip = 0.04 + len * 0.16;
+    const q1 = a.clone().lerp(b, 0.33), q2 = a.clone().lerp(b, 0.67); q1.y -= dip * 0.85; q2.y -= dip * 0.85; q1.z += 0.02; q2.z += 0.02;
+    strand(sp.m[0], a, q1, sp.r); strand(sp.m[1], q1, q2, sp.r * 0.6); strand(sp.m[2], q2, b, sp.r * 0.85);
+  }
   R.root.updateMatrixWorld(true);
   // ---- the arms
   const L = (x: number, y: number, z: number, out = new THREE.Vector3()) => R.root.localToWorld(out.set(x, y, z));
@@ -818,14 +1079,14 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   let gL = 0.35, gR = 0.35, g3 = 0.3;
   // rest: hands folded on top of the belly; the third arm writhing out of the bosom
   P(0.62, 1.2, 1.55, tL); P(-0.62, 1.2, 1.55, tR);
-  P(0.3 + Math.sin(t * 0.9) * 0.4, 1.9 + Math.sin(t * 1.3) * 0.3, 2.6 + Math.sin(t * 0.7) * 0.25, t3);
+  P(0.45 + Math.sin(t * 0.9) * 0.35, 1.3 + Math.sin(t * 1.3) * 0.25, 2.4 + Math.sin(t * 0.7) * 0.2, t3);
   wL = [0.9, 0, 0.4]; wR = [0.9, 0, -0.4]; w3 = [Math.sin(t * 1.7) * 0.4, 0, 0];
   if (d.md === 'rise' || d.md === 'sink') {
     // hands first: gripping the plaster either side of the hole, planted on the carpet, on the bed, clawing at the tear
-    const sp = 2.35;
-    if (d.via === 'wall') { L(sp, 3.0, -d.wd + 0.2, tL); L(-sp, 3.3, -d.wd + 0.2, tR); L(0.6, 4.3, -d.wd + 0.25, t3); wL = wR = [1.2, 0, 0]; }
-    else if (d.via === 'air') { L(1.7, 3.6, 0.15, tL); L(-1.7, 3.9, 0.15, tR); L(0.4, 4.9, 0.2, t3); wL = wR = [1.0, 0, 0]; }
-    else { const hy = d.via === 'furn' ? d.h + 0.05 : 0.08; L(sp, hy, 1.0, tL); L(-sp, hy, 1.2, tR); L(0.3, hy, 2.4, t3); wL = wR = w3 = [1.35, 0, 0]; }
+    const sp = 2.35 * S;
+    if (d.via === 'wall') { L(sp, 3.0 * S, -d.wd + 0.2, tL); L(-sp, 3.3 * S, -d.wd + 0.2, tR); L(0.6 * S, 4.3 * S, -d.wd + 0.25, t3); wL = wR = [1.2, 0, 0]; }
+    else if (d.via === 'air') { L(1.7 * S, 3.6 * S, 0.15, tL); L(-1.7 * S, 3.9 * S, 0.15, tR); L(0.4 * S, 4.9 * S, 0.2, t3); wL = wR = [1.0, 0, 0]; }
+    else { const hy = d.via === 'furn' ? d.h + 0.05 : 0.08, fz = d.via === 'furn' ? 0.2 : (r0[2] + 2.1) * sc; L(sp, hy, fz, tL); L(-sp, hy, fz + 0.2 * S, tR); L(0.3 * S, hy, fz + 1.2 * S, t3); wL = wR = w3 = [1.35, 0, 0]; }
     gL = gR = g3 = 0.15;
   } else if (eat && g) {
     // three hands round the unit: either side of it, the third over its head
@@ -843,15 +1104,15 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
     const reachP = (dist: number, y: number, out: THREE.Vector3) => out.set(R.root.position.x + toU.x * dist, y, R.root.position.z + toU.z * dist);
     if (tk > 0.01) {
       // the card held out to the unit's eye; a finger wagged up by her face
-      _a.copy(t3); reachP(Math.max(2.2, dU - 1.4), 2.35, t3); t3.lerp(_a, 1 - tk);
+      _a.copy(t3); reachP(Math.max(2.2, dU - 1.9), 2.35, t3); t3.lerp(_a, 1 - tk);
       w3 = [-0.25, 0, 0]; g3 = 0.55;
       _a.copy(tR); P(-1.35, 3.6 + Math.sin(t * 4) * 0.08, 1.7, tR); tR.lerp(_a, 1 - tk);
       wR = [0.6 + Math.sin(t * 6) * 0.3, 0, 0]; gR = 0.75;
-      if (wn > 0.01) { _a.copy(tL); reachP(Math.max(2.0, dU - 0.9), 2.2, tL); tL.lerp(_a, 1 - wn); gL = 0.1 + wn * 0.3; wL = [0.4, 0, 0]; }
+      if (wn > 0.01) { _a.copy(tL); reachP(Math.max(2.0, dU - 1.8), 2.4, tL); tL.lerp(_a, 1 - wn); gL = 0.1 + wn * 0.3; wL = [0.4, 0, 0]; }
     }
     if (gv > 0.01) {
       // the key let down on its fob to the unit's chest
-      _a.copy(tR); reachP(Math.max(2.0, dU - 0.95), 1.55 + 0.72 * MGR_SCALE, tR); tR.lerp(_a, 1 - gv);
+      _a.copy(tR); reachP(Math.max(2.0, dU - 0.95), 1.55 + 0.72 * sc, tR); tR.lerp(_a, 1 - gv);
       wR = [0.2, 0, 0]; gR = 0.65;
     }
   }
@@ -885,7 +1146,9 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
       const q = ey.ball.parent!.worldToLocal(lookW.clone()).sub(ey.ball.position);
       const yw = Math.atan2(q.x, q.z), pt = Math.atan2(-q.y, Math.hypot(q.x, q.z));
       const lim = ey.cord ? 1.6 : 0.7;
-      ey.ball.rotation.set(Math.max(-lim, Math.min(lim, pt)) + ey.sac[0], Math.max(-lim, Math.min(lim, yw)) + ey.sac[1], 0);
+      // the eye in her head looks a little past the unit, never quite at it; the loose one stares straight at it
+      const off = ey.cord ? 0 : 1;
+      ey.ball.rotation.set(Math.max(-lim, Math.min(lim, pt)) + ey.sac[0] - off * (0.06 + 0.04 * Math.sin(t * 0.23)), Math.max(-lim, Math.min(lim, yw)) + ey.sac[1] + off * (0.16 + 0.05 * Math.sin(t * 0.31)), 0);
     } else ey.ball.rotation.set(ey.sac[0] + Math.sin(t * 0.8 + ey.seed) * 0.3, ey.sac[1] + Math.sin(t * 0.5 + ey.seed * 2) * 0.5, 0);
     const bulge = 1 + wn * 0.12 + eat * 0.1;
     ey.ball.scale.setScalar(bulge);
@@ -901,16 +1164,16 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   if (d.via === 'wall') {
     lp.set(new THREE.Vector3(0, 0, 1), d.wd - 0.07);
     const hs = shown ? Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.35 + 0.65 + 0.15 * k : 0.8;
-    R.hole.position.set(0, 1.6, -d.wd + 0.06); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(2.2 * hs, 1, Math.min(1, hs)); R.hole.visible = hs > 0.05;
+    R.hole.position.set(0, 1.4, -d.wd + 0.06); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(2.2 * hs * S, 1, Math.min(1.3, hs * 1.3)); R.hole.visible = hs > 0.05;
   } else if (d.via === 'air') {
     lp.set(new THREE.Vector3(0, 0, 1), free ? 1000 : 0.02);
     const hs = shown ? Math.sin(Math.min(1, k * 1.15) * Math.PI) * 1.0 + (d.md === 'rise' && k < 1 ? 0.25 : 0) : 0;
-    R.hole.position.set(0, 3.4, 0); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(1.5 * hs, 1, 3.6 * hs); R.hole.visible = hs > 0.05 && ex < 0.99;
+    R.hole.position.set(0, 3.4 * S, 0); R.hole.rotation.set(Math.PI / 2, 0, 0); R.hole.scale.set(1.5 * hs * S, 1, 3.6 * hs * S); R.hole.visible = hs > 0.05 && ex < 0.99;
   } else {
-    const h = d.via === 'furn' ? d.h : 0;
+    const h = 0;
     lp.set(new THREE.Vector3(0, 1, 0), -h);
     const hs = shown ? Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.8 + 0.9 * k : 0.95;
-    R.hole.position.set(0, h + 0.014, 0.3); R.hole.rotation.set(0, 0, 0); R.hole.scale.set(2.5 * hs, 1, 2.2 * hs); R.hole.visible = hs > 0.05;
+    R.hole.position.set(0, h + 0.014, 0.3 + r0[2] * sc); R.hole.rotation.set(0, 0, 0); R.hole.scale.set(2.5 * hs * S, 1, 2.2 * hs * S); R.hole.visible = hs > 0.05;
   }
   if (d.md === 'glide') { lp.set(new THREE.Vector3(0, 1, 0), 1000); R.hole.visible = false; }
   const drip = d.via === 'wall';
@@ -919,8 +1182,8 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   const wTo = d.md === 'glide' ? 0.45 : d.md === 'rise' || d.md === 'sink' ? Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, d.k))), 0.7) * 0.95 + 0.3 * (1 - d.k) : 0;
   const ws = sm(ud, 'warp', wTo, 5, dt);
   R.root.updateMatrixWorld(true);
-  const wp = d.md === 'glide' ? R.root.localToWorld(_a.set(0, 3.4, 0)) : R.hole.getWorldPosition(_a);
-  R.m.warp = ws > 0.005 ? [wp.x, wp.y, wp.z, d.md === 'glide' ? 3.0 : d.via === 'wall' ? 3.4 : d.via === 'air' ? 3.2 : 3.6, ws] : null;
+  const wp = d.md === 'glide' ? R.root.localToWorld(_a.set(0, 3.4 * S, 0)) : R.hole.getWorldPosition(_a);
+  R.m.warp = ws > 0.005 ? [wp.x, wp.y, wp.z, (d.md === 'glide' ? 2.6 : d.via === 'wall' ? 3.0 : d.via === 'air' ? 2.8 : 3.2) * Math.pow(S, 0.75), ws] : null;
   R.plane.copy(lp).applyMatrix4(R.root.matrixWorld);
 }
 
@@ -950,7 +1213,7 @@ function animateManager(rig: Rig, c: Creature, t: number, dt: number) {
   const guest = here && !p!.body.dead ? new THREE.Vector3(p!.x, (p!.y ?? 0) + lift + 1.0, p!.z) : null;
   if (md === 'eat' && here && p!.body.dead && R.m.lastGuest) guest?.copy(R.m.lastGuest);
   if (guest) R.m.lastGuest = guest.clone();
-  poseManager(R, { t, dt, md, mt, k, via: n.via ?? 'floor', wd: n.wd ?? 0.5, h: n.h ?? 0.5, look, guest: guest ?? R.m.lastGuest ?? null, ceil: ceilOf(c.zoneKey) });
+  poseManager(R, { t, dt, md, mt, k, via: n.via ?? 'floor', wd: n.wd ?? 0.5, h: n.h ?? 0.5, look, guest: guest ?? R.m.lastGuest ?? null, ceil: G.pr?.eyeCamera ? ceilOf(c.zoneKey) : undefined });
   const w = R.m.warp as number[] | null;
   if (w && c.zoneKey === G.local?.zoneKey && R.root.visible && R.body.visible) { try { G.pr.setWarp(w[0], w[1], w[2], w[3], w[4]); } catch { /* no renderer */ } }
 }
@@ -988,7 +1251,7 @@ export function setMode(c: Creature, md: MgrMode, dur?: number, hold: number | n
 export function mouthOf(c: Creature): THREE.Vector3 {
   const R = c.rig as MgrRig | null;
   if (R && R.mouth && R.root.parent) { R.root.updateMatrixWorld(true); return R.mouth.getWorldPosition(new THREE.Vector3()); }
-  const n = mdOf(c), r = restOf(n.via ?? 'floor', n.h ?? 0.5), f = c.facing;
+  const n = mdOf(c), r = restOf(n.via === 'furn' ? 'floor' : n.via ?? 'floor', n.h ?? 0.5, MGR_SCALE), f = c.facing;
   const fwd = (r[2] + 2.6) * MGR_SCALE;
   return new THREE.Vector3(c.x + Math.cos(f) * fwd, (5.2 + r[1]) * MGR_SCALE, c.z + Math.sin(f) * fwd);
 }
@@ -1026,7 +1289,7 @@ creatureMenu('ht_manager', (p, c, opts) => {
 const MANAGER = def({
   key: 'ht_manager', name: 'The Manager', code: 'HT-00 // THE HOUSE', temperament: 'neutral', threat: 5,
   rule: { name: 'THE HOUSE RULES', text: 'She is the hotel. She checks you in, gives you a room and a key, and shows you four rules on her card: be in your room by night; never run in the halls; never open your door at night; the pool shuts when the bell goes. Keep them and she leaves you be. Break one and she comes up out of the nearest wall to warn you. Break another and she eats you.', tell: 'The wallpaper bulges. Something under the carpet is breathing.' },
-  hp: 9999, walk: 0, run: 0, turn: 4, radius: 0.55, height: 7.2, sight: 30, fov: 6.3, hearing: 2,
+  hp: 9999, walk: 0, run: 0, turn: 4, radius: 0.55, height: 16, sight: 30, fov: 6.3, hearing: 2,
   zones: ['hotel'], weight: 0, maxPerZone: 1, diet: 'none',
   flags: { ghost: true, immortal: true, noCorpse: true },
   sounds: { idle: 'hollow_mutter', alert: 'dread_hit', hurt: 'sofa_groan' },
@@ -1034,7 +1297,7 @@ const MANAGER = def({
     cls: 'Remnant / architectural (the Halcyon)',
     notes: [
       'Formerly the hotel\'s manager. She is not in the building: she is the building. She grows out of floors, walls, furniture and the air, and goes back into them.',
-      'Over seven metres; four times a unit. A grandmother: curlers, hairnet, a housecoat, an apron. Two eyes (one hanging out), a grin across the whole face, three arms.',
+      'Sixteen metres when she stands; nine times a unit. A grandmother: curlers, hairnet, a housecoat, an apron. A face of wax with no nose; two wet eyes with the lids drawn back off them (one out on its nerve); a maw across the whole face, the jaw hanging, too many teeth; three arms.',
       'She keeps four rules and shows them on a card. A first offence brings a warning. A second, she eats the unit, whole and awake.',
       'Nothing hurts her. Do not try.',
     ],

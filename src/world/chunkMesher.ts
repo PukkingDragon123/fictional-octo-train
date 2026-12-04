@@ -55,6 +55,10 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
   // building fabric stays square so walls, tiles and frames butt cleanly (furniture brings its own facets)
   for (const mb of [floors, walls, decals, glass, alphaWalls, foliage, ceil, wear, wearFloor]) mb.setFacets(false);
   const ceilH = ceilingHeight(zone), flav = ceilingFlavour(zone);
+  // a zone can keep the lifted slab over one area (z.meta.ceilHigh [x0, y0, x1, y1]: the Halcyon's glass-roofed pool
+  // hall); everywhere else the ceiling sits on the walls
+  const hi = zone.meta.ceilHigh as number[] | undefined;
+  const ceilAt = (x: number, y: number) => (hi && !(x >= hi[0] && x <= hi[2] && y >= hi[1] && y <= hi[3]) ? WALL_H : ceilH);
   // zones with a pale void (the Poolrooms) fill the dead gaps between their shells with a shaded,
   // never-lit tile slab, so a gap reads as tiled masonry instead of a flat block of background colour
   const voidFill = zone.meta.voidFill as { tex: string; tint: number } | undefined;
@@ -89,7 +93,7 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
       stepFace(x - 1, y, [[x, 0, y], [x, 0, y + 1], [x, 1, y + 1], [x, 1, y]]);
       if (!zone.floor[i] || f.water) { /* no wear on water */ } else floorWear(zone, wearFloor, x, y, h, gore);
       if (!zone.isOutdoor(x, y)) {
-        const cy = (h >= 1 ? h : 0) + ceilH;
+        const cy = (h >= 1 ? h : 0) + ceilAt(x, y);
         const t = ceilingTex(flav, x, y), r = flav.mw;
         ceil.quadRaw([[x, cy, y], [x + 1, cy, y], [x + 1, cy, y + 1], [x, cy, y + 1]],
           [[x / r, y / r], [(x + 1) / r, y / r], [(x + 1) / r, (y + 1) / r], [x / r, (y + 1) / r]], t, flav.tint, 1, 0, 0, [0, -1, 0]);
@@ -135,7 +139,7 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
     const tx = Math.floor(l.x), ty = Math.floor(l.z);
     if (!zone.inb(tx, ty) || zone.isOutdoor(tx, ty) || !zone.floor[zone.idx(tx, ty)]) continue;
     const h = zone.heightAt(tx, ty);
-    const cy = (h >= 1 ? h : 0) + ceilH - 0.01;
+    const cy = (h >= 1 ? h : 0) + ceilAt(tx, ty) - 0.01;
     const quad = (hx: number, hz: number, tex: string, tint: number, emis: number) =>
       ceil.quadRaw([[l.x - hx, cy, l.z - hz], [l.x + hx, cy, l.z - hz], [l.x + hx, cy, l.z + hz], [l.x - hx, cy, l.z + hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], tex, tint, 1, emis, 0, [0, -1, 0]);
     if (l.kind === 'fluoro' || l.kind === 'sky') {

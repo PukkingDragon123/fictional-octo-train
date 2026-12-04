@@ -12,6 +12,7 @@ import { TUT } from '../game/tutorial/state';
 import { isTouchMode } from './touch/mode';
 import { capEl } from './menus/guide/tourArt';
 import { mxIconAnim, type IconKind } from './machine/decor';
+import { eyeActive } from '../fp/eye';
 
 // round 21: no words: each hint is its key caps and a little 3D model of what the key does (a boot to walk, the lens
 // to scan, the lamp...), or for the moves a pixel pictogram (over a bar, under a bar, down), the model swaying
@@ -98,7 +99,8 @@ export function installKeyHints() {
       mark(h.id);
     }
   }, true);
-  const blocked = () => isTouchMode() || !G.local || !!G.paused || TUT.running || document.body.classList.contains('noclip-cine')
+  // (nor over a first-person close-up in the unit's eyes: eating, the pack, the bench)
+  const blocked = () => isTouchMode() || !G.local || !!G.paused || TUT.running || eyeActive() || document.body.classList.contains('noclip-cine')
     || document.documentElement.classList.contains('lp-busy') || !!document.querySelector('.wt.on, .ptm, .ps2, .fpk.on');
   G.addSystem({ name: 'keyHints', update: () => {
     const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;

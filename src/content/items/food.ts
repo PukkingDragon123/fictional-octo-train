@@ -10,6 +10,7 @@ import {
   can, bottle, pack, slab, rodX, rodZ, prism, at, ph, bayer, mixHex, MB, PixelCanvas,
 } from './_kit';
 import { IN, pot, bowl } from './_vessels';
+import { lump } from '../foodArt';
 
 // =====================================================================================
 // texture painters
@@ -341,8 +342,22 @@ const S_DONUT = tex('i_donut_side', 16, 4, (pc) => pc.each((x, y) => pc.set(x, y
 // item helpers
 // =====================================================================================
 type Extra = Partial<ItemDef>;
+/** round food reads round: every sphere and cylinder in a food model gets enough segments for a smooth silhouette
+ *  (the hotbar icons and ground sprites are rendered from these models, so this is what makes them look real) */
+function smooth(model: (mb: MB) => void): (mb: MB) => void {
+  return (mb) => {
+    const m = mb as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const sp = m.sphere, cy = m.cylinder, cx = m.cylinderX, cz = m.cylinderZ;
+    const up = (a: unknown[], i: number, n: number) => { a[i] = Math.max(a[i] as number, n); return a; };
+    m.sphere = (...a: unknown[]) => sp.apply(mb, up(up(a, 4, 22), 5, 14));
+    m.cylinder = (...a: unknown[]) => cy.apply(mb, up(a, 5, 22));
+    m.cylinderX = (...a: unknown[]) => cx.apply(mb, up(a, 5, 18));
+    m.cylinderZ = (...a: unknown[]) => cz.apply(mb, up(a, 5, 18));
+    try { model(mb); } finally { delete m.sphere; delete m.cylinder; delete m.cylinderX; delete m.cylinderZ; }
+  };
+}
 function food(key: string, name: string, weight: number, f: FoodProps, model: (mb: MB) => void, x: Extra = {}) {
-  return defItem({ key, name, cat: 'food', weight, food: f, model, ...x });
+  return defItem({ key, name, cat: 'food', weight, food: f, model: smooth(model), ...x });
 }
 
 /** sealed can + opened variant */
@@ -422,9 +437,10 @@ food('peanut_butter', 'Peanut Butter', 0.5, { hunger: 3, thirst: -1, calories: 2
 }, { uses: 10, tags: ['sandwichfill_uses'], desc: 'About ten spoonfuls. Values are per spoonful.' });
 
 food('bread', 'Loaf of Bread', 0.5, { hunger: 30, thirst: -5, calories: 1300, fresh: 3, rot: 6, ingredient: 'grain' }, (mb) => {
-  mb.box(0, 0, 0, 0.12, 0.06, 0.25, S_CRUST, { uvScale: 2.5 });
-  rodZ(mb, -0.125, 0.125, 0.06, 0.06, 0.06, 8, { sides: S_CRUST, top: D_BREADSLICE, bottom: D_BREADSLICE }, { uvScale: 2.5 });
-  for (const z of [-0.06, 0, 0.06]) mb.box(0, 0.115, z, 0.05, 0.008, 0.012, S_CRUST, { color: 0xf0e2c8 });
+  // a baked loaf: a domed crown risen over a flat base, three slashes opened pale across the top
+  lump(mb, 0, 0.055, 0, 0.065, 0.06, 0.13, S_CRUST, { segs: 24, rings: 16, flatBottom: true, uvs: 2.5,
+    disp: (th, phi) => 1 - 0.03 * Math.sin(th * 3) * Math.sin(phi) });
+  for (const z of [-0.07, 0, 0.07]) { mb.push().translate(0, 0.104 - Math.abs(z) * 0.18, z).rotateY(0.5); lump(mb, 0, 0, 0, 0.034, 0.006, 0.01, S_CRUST, { segs: 10, rings: 5, color: 0xf6e8cc }); mb.pop(); }
 }, { tags: ['bread'] });
 
 food('bread_slice', 'Slice of Bread', 0.08, { hunger: 5, thirst: -1, calories: 210, fresh: 3, rot: 6, ingredient: 'grain' }, (mb) => {
@@ -570,8 +586,10 @@ food('onion', 'Onion', 0.15, { hunger: 3, thirst: 1, calories: 60, unhappy: 5, f
 function tray(mb: MB, w = 0.18, d = 0.13) { mb.box(0, 0, 0, w, 0.014, d, D_TRAY, { fit: true }); }
 food('meat_raw', 'Meat', 0.5, { hunger: 25, calories: 1150, raw: true, cookable: true, cookMins: 20, poison: 0.3, fresh: 1.5, rot: 3, ingredient: 'meat', cookedName: 'Cooked Meat' }, (mb) => {
   tray(mb);
-  mb.box(-0.01, 0.014, 0, 0.12, 0.035, 0.085, S_MEAT, { uvScale: 4 });
-  mb.box(0.045, 0.014, 0.01, 0.05, 0.028, 0.06, S_MEAT, { uvScale: 4 });
+  // two soft, glistening cuts slumped on the tray, a rind of fat along one
+  lump(mb, -0.012, 0.03, 0, 0.062, 0.02, 0.044, S_MEAT, { segs: 18, rings: 10, flatBottom: true, uvs: 4, disp: (th, phi) => 1 + 0.06 * Math.sin(th * 3 + 1) * Math.sin(phi) });
+  lump(mb, 0.046, 0.026, 0.012, 0.03, 0.016, 0.032, S_MEAT, { segs: 14, rings: 8, flatBottom: true, uvs: 4, disp: (th) => 1 + 0.08 * Math.sin(th * 2) });
+  lump(mb, -0.012, 0.036, -0.04, 0.056, 0.012, 0.008, T.white, { segs: 14, rings: 6, color: 0xf2e2d6 });
 }, { tags: ['rawmeat', 'stewmeat'] });
 
 food('venison_raw', 'Venison', 0.6, { hunger: 28, calories: 950, raw: true, cookable: true, cookMins: 22, poison: 0.3, fresh: 2, rot: 4, ingredient: 'meat', cookedName: 'Venison Roast' }, (mb) => {
@@ -597,13 +615,15 @@ food('bird_meat_raw', 'Small Bird', 0.25, { hunger: 12, calories: 420, raw: true
 
 food('steak_raw', 'Steak', 0.35, { hunger: 22, calories: 850, raw: true, cookable: true, cookMins: 12, poison: 0.2, unhappy: -6, fresh: 2, rot: 4, ingredient: 'meat', cookedName: 'Steak' }, (mb) => {
   tray(mb, 0.18, 0.14);
-  mb.box(0, 0.014, 0, 0.15, 0.025, 0.105, { all: S_MEAT, top: D_STEAK }, { fit: { top: true }, uvScale: 4 });
+  // a thick-cut steak: a rounded slab with a creamy rind of fat curving round one side
+  lump(mb, 0, 0.026, 0, 0.072, 0.014, 0.05, S_MEAT, { segs: 22, rings: 10, flatBottom: true, uvs: 4, disp: (th) => 1 + 0.07 * Math.sin(th * 2 + 0.6) + 0.03 * Math.sin(th * 5) });
+  lump(mb, -0.004, 0.027, -0.047, 0.066, 0.012, 0.009, T.white, { segs: 16, rings: 6, color: 0xf4e6d8 });
 }, { tags: ['rawmeat', 'stewmeat'] });
 
 food('chicken_raw', 'Chicken Breasts', 0.4, { hunger: 18, calories: 660, raw: true, cookable: true, cookMins: 20, poison: 0.6, fresh: 1, rot: 3, ingredient: 'meat', cookedName: 'Cooked Chicken' }, (mb) => {
   tray(mb);
-  mb.sphere(-0.035, 0.022, 0, 0.05, 8, 4, S_POULTRY, { fit: true, sy: 0.35 });
-  mb.sphere(0.04, 0.022, 0.005, 0.045, 8, 4, S_POULTRY, { fit: true, sy: 0.35, color: 0xf6e6e0 });
+  lump(mb, -0.035, 0.026, 0, 0.05, 0.018, 0.036, S_POULTRY, { segs: 18, rings: 10, flatBottom: true, uvs: 4, disp: (th) => 1 + 0.12 * Math.cos(th) });
+  lump(mb, 0.04, 0.025, 0.005, 0.045, 0.016, 0.033, S_POULTRY, { segs: 18, rings: 10, flatBottom: true, uvs: 4, color: 0xf6e6e0, disp: (th) => 1 - 0.12 * Math.cos(th) });
 }, { tags: ['rawmeat', 'stewmeat'] });
 
 food('jerky', 'Beef Jerky', 0.1, { hunger: 8, thirst: -8, calories: 410, unhappy: -2, ingredient: 'meat' }, (mb) => {

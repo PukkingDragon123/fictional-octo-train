@@ -476,7 +476,7 @@ function boxBlur(a: Float32Array, tmp: Float32Array, N: number, r: number) {
  * Grid ray march (Amanatides–Woo) across tiles honouring edge walls.
  * visit(x,y) is called for each tile entered (including the start tile).
  */
-export function castRay(z: Zone, px: number, pz: number, dx: number, dz: number, maxDist: number, mode: 'sight' | 'light', visit: (x: number, y: number, t: number) => void) {
+export function castRay(z: Zone, px: number, pz: number, dx: number, dz: number, maxDist: number, mode: 'sight' | 'light' | 'view', visit: (x: number, y: number, t: number) => void) {
   let x = Math.floor(px), y = Math.floor(pz);
   if (!z.inb(x, y)) return;
   const stepX = dx > 0 ? 1 : -1, stepY = dz > 0 ? 1 : -1;

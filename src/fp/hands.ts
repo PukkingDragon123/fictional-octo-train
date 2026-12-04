@@ -176,7 +176,9 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
       if (l.skin != null) app = normalizeAppearance({ ...app, skin: l.skin });
       if (l.sleeve !== undefined) { sleeve = l.sleeve; if (l.sleeve === null) sleeveStyle = 'none'; }
       if (l.sleeveStyle) sleeveStyle = l.sleeveStyle;
-      if (l.skin != null) rig.setAppearance(app);
+      // (a new appearance puts every bone back at its rest offset: fold the body and seat the lifted arm bones again,
+      // or the hand drifts off the wrist and out of the shot)
+      if (l.skin != null) { rig.setAppearance(app); fa.position.set(0, 0, 0); ha.position.set(0, 0, 0); rig.j.hips.position.set(0, 0, 0); }
       rig.setOutfit(outfit());
     },
     dispose() { rig.dispose(); root.removeFromParent(); },

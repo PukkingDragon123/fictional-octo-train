@@ -3,7 +3,9 @@
 // and you hold the food over its floor. The food is a faceted model with a
 // dense pixel-art skin (foodMesh.ts, fpTex.ts); every bite dents it for real
 // and shows the inside (crumb, flesh, filling). Tins, bottles, soda, canteen
-// and mug carry printed labels, condensation and scuffs. Click / tap / Space to
+// and mug carry printed labels, condensation and scuffs. A plate from the Halcyon's
+// buffet (src/game/hotelWing.ts) is eaten off its own china: the portion on it
+// shrinks spoonful by spoonful, a soup or a cereal sinks in its bowl. Click / tap / Space to
 // bite: the food lunges, CHOMP, crumbs fly and fall to the floor, the view bobs
 // as you chew; wrappers tear off and drop, cores and bones fall when you are
 // done. No floating UI: the body HUD steps aside while you eat (the bites still
@@ -25,6 +27,9 @@ import type { BodyHud } from './bodyHud';
 import { FoodModel, type Kind, type Recipe } from './foodMesh';
 import { propTex } from './fpTex';
 import { gem, fbox, jitter, fcapsule } from '../touch/facet';
+import { closeMesh, steelMat } from '../../fp/closeMesh';
+import { metalEnv } from '../../craft/metal';
+import { FOOD, servedKind, chinaPlate, chinaBowl, portion, sheet, lump as foodLump, type FoodKind } from '../../content/foodArt';
 
 interface Debris { m: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number }
 /** the word printed on a tin or a bottle: the last word of its name */
@@ -56,6 +61,12 @@ const ING: Record<string, [Kind, number, number]> = {
   sweet: ['bar', 0x6a3a1a, 0x8a5028], dairy: ['cheese', 0xf0e0b0, 0xf8f0d8], veg: ['fruit', 0x4a9a3a, 0xc8e8a0], egg: ['egg', 0xf6f2e6, 0xf0b020],
   sauce: ['bowl', 0xb83a1a, 0xd85a2a], spice: ['blob', 0xa8582a, 0xc87a3a], weird: ['weird', 0x6a2aff, 0x3af2ff],
 };
+/** a buffet dish's surface and inside colours (the spoonful carries the first) */
+const SERVED: Record<string, [number, number]> = {
+  rice: [0xf4efe2, 0xfaf6ec], egg: [0xf6e27a, 0xfff4c8], noodle: [0xf0d088, 0xf8e4a8], roast: [0x9a5a3a, 0xc88a6a], sausage: [0x8a4a2a, 0xd8a080],
+  bacon: [0xc8604a, 0xf0b0a0], potato: [0xe0b050, 0xf4e0a0], beans: [0xc8602a, 0xe08040], salad: [0x6aa83a, 0xc8e890], fruit: [0xf0a040, 0xf8d080],
+  soup: [0xd88a3a, 0xf0b060], curry: [0xc8801a, 0xe8a040], roll: [0xc88a48, 0xf4e4c4], cake: [0x6a3a1a, 0xf0d8b0], cereal: [0xe8c070, 0xfaf6ec],
+};
 const FLUID: Record<string, number> = {
   water: 0x8ac8f0, tainted: 0x8a9a6a, almond: 0xe8dcc0, gasoline: 0xd0b840, bleach: 0xeef4e4, juice: 0xf0a020,
   soda: 0x5a2a10, alcohol: 0xd8a040, milk: 0xf8f8f0, coolant: 0x40e040, static: 0x9a6aff,
@@ -81,6 +92,13 @@ function recipe(it: Item): Recipe {
   if (fr === 'rotten') { skin = mix(skin, 0x6a7a3a, 0.45); flesh = mix(flesh, 0x8a8a4a, 0.4); }
   const wrap = d.tint ?? (kind === 'bar' ? 0x7a7a3a : 0xc8c0b0);
   const bad: Recipe['bad'] = fr === 'rotten' ? 'rotten' : raw ? 'raw' : (f.poison ?? 0) > 0.2 ? 'poison' : '';
+  // a plate from the buffet: eaten off its china with the spoon
+  const served = servedKind(d.key) ?? (d.key === 'bf_cereal' ? 'cereal' : null);
+  if (served) {
+    const [sk, fl] = SERVED[served] ?? [skin, flesh];
+    return { kind: 'bowl', skin: fr === 'rotten' ? mix(sk, 0x6a7a3a, 0.45) : sk, flesh: fl, wrap, extra: 0x3a1a0a, crunchy: /roll|cereal|bacon|salad/.test(served), juicy: /fruit|roast|sausage|curry|soup/.test(served),
+      hot: served !== 'cereal' && !!FOOD[served as FoodKind]?.hot && fr !== 'rotten', bad, label: d.name, served };
+  }
   return {
     kind, skin, flesh, wrap, extra: kind === 'sandwich' ? 0x6ac040 : kind === 'cheese' ? 0xd8a020 : 0x3a1a0a,
     crunchy: /apple|carrot|cracker|biscuit|cookie|chip|toast|granola|bar\b|ration|cucumber|corn|nut/.test(s) || burnt || kind === 'bar' || kind === 'cookie',
@@ -94,6 +112,9 @@ const _hd = new THREE.Vector3(0.04, 0.03, 0.04);
 const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3(), _x = new THREE.Vector3(), _g = new THREE.Vector3(), _mb = new THREE.Matrix4();
 /** long foods are held by the far end */
 const LONG = new Set<Kind>(['bar', 'long', 'meat', 'fish', 'loaf', 'sandwich']);
+/** the buffet china in the hand: a dinner plate, a soup bowl */
+const _pt = new THREE.Vector3(), _pf = new THREE.Vector3(), _pn = new THREE.Vector3();
+const PLATE_R = 0.092, BOWL_R = 0.066, BOWL_H = 0.05;
 const _c = new THREE.Color();
 /** eaten piece by piece out of the bag */
 const BAGGED = /chips|crisps|pretzel|popcorn|nuts\b|trail mix/;
@@ -209,9 +230,12 @@ export class EatFp {
   private ensure() {
     if (this.root) return;
     const g = this.root = fpGroup('eat');
-    g.add(new THREE.HemisphereLight(0xfff0d8, 0x3a2a24, 1.15));
-    const key = new THREE.DirectionalLight(0xfff4e0, 1.6); key.position.set(-0.5, 0.8, 0.6); g.add(key);
-    const rim = new THREE.DirectionalLight(0x8ab0ff, 0.6); rim.position.set(0.6, 0.2, -0.8); g.add(rim);
+    // a warm key from above left, a soft room fill, a cool rim that picks out the edges, and a low glint light so the
+    // wet and waxy surfaces (fruit skin, a glaze, meat juices, china) catch a real highlight
+    g.add(new THREE.HemisphereLight(0xfff2dc, 0x4a3428, 1.05));
+    const key = new THREE.DirectionalLight(0xfff0dc, 1.9); key.position.set(-0.5, 0.8, 0.6); g.add(key);
+    const rim = new THREE.DirectionalLight(0xc8d8ff, 0.85); rim.position.set(0.6, 0.35, -0.8); g.add(rim);
+    const glint = new THREE.PointLight(0xfff8f0, 0.5, 1.4, 1.6); glint.position.set(0.14, 0.08, 0.02); g.add(glint);
     // crumbs: small soft lumps
     const lumpGeo = new THREE.IcosahedronGeometry(0.5, 0);
     const cm = this.cMesh = new THREE.InstancedMesh(lumpGeo, new THREE.MeshLambertMaterial({ flatShading: true, color: 0xffffff }), MAXC);
@@ -224,10 +248,13 @@ export class EatFp {
     g.add(this.arms.right.root, this.arms.left.root);
     // spoon for cans and bowls
     const sp = this.spoon = new THREE.Group();
-    const steel = new THREE.MeshLambertMaterial({ flatShading: true, color: 0xc8ccd2 });
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0035, 0.13, 8), steel); handle.scale.set(1.4, 1, 0.55); handle.rotation.x = Math.PI / 2; handle.position.z = 0.07; sp.add(handle);
-    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 2, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel); bowl.scale.set(1, 0.5, 1.4); bowl.rotation.x = Math.PI; sp.add(bowl);
-    const lump = this.lump = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshLambertMaterial({ flatShading: true, color: 0xc86a3a })); lump.scale.set(1, 0.55, 1.2); lump.position.y = 0.004; sp.add(lump);
+    // a polished spoon: a flattened tapering handle and a deep oval bowl, mirror steel
+    const steel = steelMat(); steel.side = THREE.DoubleSide;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0032, 0.13, 18), steel); handle.scale.set(1.5, 1, 0.45); handle.rotation.x = Math.PI / 2; handle.position.z = 0.07; sp.add(handle);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.018, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel); bowl.scale.set(1, 0.5, 1.4); bowl.rotation.x = Math.PI; sp.add(bowl);
+    // the spoonful: a soft, glistening heap
+    const lumpGeo2 = new THREE.SphereGeometry(0.013, 20, 12); { const pa = lumpGeo2.attributes.position as THREE.BufferAttribute; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const k = 1 + 0.12 * Math.sin(x * 900) * Math.sin(z * 700) + 0.08 * Math.sin(y * 1100); pa.setXYZ(i, x * k, y * k, z * k); } lumpGeo2.computeVertexNormals(); }
+    const lump = this.lump = new THREE.Mesh(lumpGeo2, new THREE.MeshPhysicalMaterial({ color: 0xc86a3a, roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: metalEnv(), envMapIntensity: 0.3 })); lump.scale.set(1, 0.55, 1.2); lump.position.y = 0.004; sp.add(lump);
     g.add(sp);
   }
   private propFor(kind: string, word = ''): THREE.Object3D {
@@ -235,49 +262,49 @@ export class EatFp {
     let o = this.props.get(key);
     if (o) return o;
     const g = new THREE.Group();
-    const L = (o2: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial({ flatShading: true, ...o2 });
-    const metal = L({ color: 0xb8bcc2 });
+    // smooth, physically lit packaging: printed paper and enamel are satin, tinplate is real metal
+    const L = (o2: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, ...o2 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.85, roughness: 0.28, envMap: metalEnv(), envMapIntensity: 1 });
     if (kind === 'can') {
       // a printed tin: the label wraps the body, rolled rims and pressed ribs, the lid peeled back on its hinge
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.09, 8, 1, true), L({ map: propTex('can', word, 0xb83a1a), side: THREE.DoubleSide })); c.position.y = 0.03; c.rotation.y = Math.PI; g.add(c);
-      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.004, 8), metal); bot.position.y = -0.014; g.add(bot);
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.002, 8), metal); lid.position.set(0.02, 0.09, -0.03); lid.rotation.x = -1.1; g.add(lid);
-      const rimG = fring(0.0425, 0.0025, 8, 4).rotateX(Math.PI / 2);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.09, 32, 1, true), L({ map: propTex('can', word, 0xb83a1a), side: THREE.DoubleSide })); c.position.y = 0.03; c.rotation.y = Math.PI; g.add(c);
+      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.004, 32), metal); bot.position.y = -0.014; g.add(bot);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.002, 32), metal); lid.position.set(0.02, 0.09, -0.03); lid.rotation.x = -1.1; g.add(lid);
+      const rimG = fring(0.0425, 0.0025, 32, 8).rotateX(Math.PI / 2);
       for (const y of [0.075, -0.012]) { const rm = new THREE.Mesh(rimG, metal); rm.position.y = y; g.add(rm); }
       // a jagged opened edge where the opener went round
       for (let i = 0; i < 8; i++) { const a2 = (i / 8) * Math.PI * 2; const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.007, 3), metal); t2.position.set(Math.cos(a2) * 0.04, 0.078, Math.sin(a2) * 0.04); t2.rotation.z = (i % 2 ? 0.3 : -0.3); g.add(t2); }
     } else if (kind === 'bowl') {
-      const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), L({ map: propTex('bowl'), side: THREE.DoubleSide }));
-      b2.rotation.x = Math.PI; b2.position.y = 0.035; b2.scale.y = 0.7; g.add(b2);
-      const rim = new THREE.Mesh(fring(0.075, 0.003, 8, 4).rotateX(Math.PI / 2), L({ color: 0x2a4a7a })); rim.position.y = 0.035; g.add(rim);
+      // a deep white china bowl with a blue band (the same china as the Halcyon's buffet)
+      g.add(closeMesh('bf_soup', (mb) => { chinaBowl(mb, 0, -0.0175, 0, 0.075, 0.0525); }));
     } else if (kind === 'bottle' || kind === 'canteen') {
       const can = kind === 'canteen';
       const glass = L({ color: can ? 0x5a6a3a : 0xd8f0f8, transparent: !can, opacity: can ? 1 : 0.35, depthWrite: can });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.16, 8, 1, true), can ? L({ map: propTex('canteen') }) : glass); g.add(body);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.03, 0.05, 8, 1, true), glass); neck.position.y = 0.105; g.add(neck);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.16, 32, 1, true), can ? L({ map: propTex('canteen') }) : glass); g.add(body);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.03, 0.05, 32, 1, true), glass); neck.position.y = 0.105; g.add(neck);
       // the canteen's cap hangs on its chain; a bottle's has come off and dropped
-      if (can) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 8), L({ color: 0x2a2a2a })); cap.position.set(0.03, 0.118, 0.01); cap.rotation.z = 1.4; g.add(cap); }
+      if (can) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 32), L({ color: 0x2a2a2a })); cap.position.set(0.03, 0.118, 0.01); cap.rotation.z = 1.4; g.add(cap); }
       // a threaded neck ring
-      const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 8), glass); thread.position.y = 0.134; g.add(thread);
+      const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.012, 32), glass); thread.position.y = 0.134; g.add(thread);
       if (!can) {
-        const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.0345, 0.0345, 0.05, 8, 1, true), L({ map: propTex('bottle', word, 0x2a6ab0) })); lab.rotation.y = Math.PI; lab.position.y = 0.035; g.add(lab);
+        const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.0345, 0.0345, 0.05, 32, 1, true), L({ map: propTex('bottle', word, 0x2a6ab0) })); lab.rotation.y = Math.PI; lab.position.y = 0.035; g.add(lab);
         // condensation beads on the cold glass
-        const dew = new THREE.Mesh(new THREE.CylinderGeometry(0.0352, 0.0352, 0.15, 8, 1, true), L({ map: propTex('drops'), transparent: true, alphaTest: 0.5 })); dew.position.y = 0.003; g.add(dew);
+        const dew = new THREE.Mesh(new THREE.CylinderGeometry(0.0352, 0.0352, 0.15, 32, 1, true), L({ map: propTex('drops'), transparent: true, alphaTest: 0.5 })); dew.position.y = 0.003; g.add(dew);
       } else {
-        const strap = new THREE.Mesh(fring(0.0355, 0.003, 8, 4).rotateX(Math.PI / 2), L({ color: 0x3a3020 })); strap.position.y = 0.05; g.add(strap);
+        const strap = new THREE.Mesh(fring(0.0355, 0.003, 32, 8).rotateX(Math.PI / 2), L({ color: 0x3a3020 })); strap.position.y = 0.05; g.add(strap);
       }
     } else if (kind === 'dcan') {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8), L({ map: propTex('dcan', word) })); c.rotation.y = Math.PI; g.add(c);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.033, 0.01, 8), metal); top.position.y = 0.064; g.add(top);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 32), L({ map: propTex('dcan', word) })); c.rotation.y = Math.PI; g.add(c);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.033, 0.01, 32), metal); top.position.y = 0.064; g.add(top);
       const tab = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.02), metal); tab.position.set(0, 0.07, 0.008); tab.rotation.x = 0.5; g.add(tab);
-      const dew = new THREE.Mesh(new THREE.CylinderGeometry(0.0338, 0.0338, 0.11, 8, 1, true), L({ map: propTex('drops'), transparent: true, alphaTest: 0.5 })); g.add(dew);
+      const dew = new THREE.Mesh(new THREE.CylinderGeometry(0.0338, 0.0338, 0.11, 32, 1, true), L({ map: propTex('drops'), transparent: true, alphaTest: 0.5 })); g.add(dew);
     } else if (kind === 'mug') {
       const mat = L({ map: propTex('mug'), side: THREE.DoubleSide });
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.09, 8, 1, true), mat); m.rotation.y = Math.PI; g.add(m);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.09, 32, 1, true), mat); m.rotation.y = Math.PI; g.add(m);
       const plain = L({ color: 0xe8e4dc });
-      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.004, 8), plain); bot.position.y = -0.044; g.add(bot);
-      const h = new THREE.Mesh(fring(0.022, 0.006, 5, 4, Math.PI), plain); h.position.x = 0.04; h.rotation.z = -Math.PI / 2; g.add(h);
-      const lip = new THREE.Mesh(fring(0.04, 0.003, 8, 4).rotateX(Math.PI / 2), L({ color: 0x2a4a7a })); lip.position.y = 0.045; g.add(lip);
+      const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.004, 32), plain); bot.position.y = -0.044; g.add(bot);
+      const h = new THREE.Mesh(fring(0.022, 0.006, 20, 8, Math.PI), plain); h.position.x = 0.04; h.rotation.z = -Math.PI / 2; g.add(h);
+      const lip = new THREE.Mesh(fring(0.04, 0.003, 32, 8).rotateX(Math.PI / 2), L({ color: 0x2a4a7a })); lip.position.y = 0.045; g.add(lip);
     }
     g.visible = false;
     this.root!.add(g);
@@ -302,17 +329,60 @@ export class EatFp {
     this.prop = null; this.liquid = null;
     const cont = r.kind === 'can' || r.kind === 'bowl';
     this.spoon!.visible = cont;
-    if (cont) {
+    this.clearServed();
+    if (r.served) {
+      // a buffet plate: its own china and the portion on it; the hidden model still takes the bites
+      m.mesh.visible = false;
+      this.buildServed(r.served, it.key, (Math.random() * 1e4) | 0);
+      (this.lump!.material as THREE.MeshLambertMaterial).color.setHex(r.skin);
+      this.lump!.visible = false;
+    } else if (cont) {
       this.prop = this.propFor(r.kind, labelWord(r.label)); this.prop.visible = true;
       this.food.add(this.prop);
       (this.lump!.material as THREE.MeshLambertMaterial).color.setHex(r.skin);
       this.lump!.visible = false;
     }
   }
+  // ---- a served plate or bowl from the buffet
+  private served: { g: THREE.Group; heap: THREE.Mesh | null; kind: string; key: string; seed: number; floor: number; bowl: boolean } | null = null;
+  private clearServed() {
+    const s = this.served; if (!s) return;
+    s.g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+    s.g.removeFromParent(); this.served = null;
+  }
+  private buildServed(kind: string, key: string, seed: number) {
+    const g = new THREE.Group(), bowl = kind === 'soup' || kind === 'curry' || kind === 'cereal';
+    let floor = 0;
+    g.add(closeMesh(key, (mb) => { floor = bowl ? chinaBowl(mb, 0, 0, 0, BOWL_R, BOWL_H) : chinaPlate(mb, 0, 0, 0, PLATE_R); }));
+    g.position.y = bowl ? -0.012 : -0.004;
+    this.food.add(g);
+    this.served = { g, heap: null, kind, key, seed, floor, bowl };
+    this.setServed(this.left);
+  }
+  /** the portion as it is now (k of it left): a smaller heap with fewer pieces, a lower soup */
+  private setServed(k: number) {
+    const s = this.served; if (!s) return;
+    if (s.heap) { s.heap.removeFromParent(); s.heap.geometry.dispose(); s.heap = null; }
+    if (k <= 0.02) return;
+    s.heap = closeMesh(s.key, (mb) => {
+      if (s.bowl) {
+        // the surface sits at a height in the bowl; its edge tucks under the china wall there
+        const y = s.floor + (BOWL_H * 0.8 - (s.floor)) * Math.max(0.1, k), t = y / BOWL_H;
+        const wall = BOWL_R * (t > 0.4 ? 0.74 + ((t - 0.4) / 0.57) * 0.21 : 0.4 + ((t - 0.12) / 0.28) * 0.34);
+        if (s.kind === 'cereal') {
+          sheet(mb, 0, y, 0, wall, wall, 'fd_cream', { segs: 12, bump: (x, z) => 0.0008 * Math.sin(x * 90) * Math.sin(z * 80) });
+          const n = Math.round(10 + 14 * k);
+          for (let i = 0; i < n; i++) { const q = Math.sqrt((i + 0.5) / n) * wall * 0.8, an = i * 2.4 + s.seed; foodLump(mb, Math.cos(an) * q, y + 0.002, Math.sin(an) * q, 0.011, 0.0035, 0.009, i % 4 ? 'fd_flakes' : 'fd_rings', { segs: 8, rings: 4 }); }
+        } else portion(mb, s.kind as FoodKind, 0, y, 0, wall, s.seed, 1);
+      } else portion(mb, s.kind as FoodKind, 0, s.floor, 0, PLATE_R * 0.62, s.seed, k);
+    });
+    s.g.add(s.heap);
+  }
+
   private buildDrink(it: Item) {
     const s = (it.key + ' ' + itemDef(it.key).name).toLowerCase();
     const kind = /mug|cup|thermos|kettle/.test(s) ? 'mug' : /soda|cola|beer|\bcan\b/.test(s) ? 'dcan' : /canteen|flask/.test(s) ? 'canteen' : 'bottle';
-    this.clearModel(); this.left = 1;
+    this.clearModel(); this.clearServed(); this.left = 1;
     for (const p of this.props.values()) p.visible = false;
     this.spoon!.visible = false;
     const fw: Record<string, string> = { water: 'WATER', juice: 'JUICE', milk: 'MILK', soda: 'FIZZ', alcohol: 'GIN', tainted: 'WATER', almond: 'ALMOND' };
@@ -320,7 +390,7 @@ export class EatFp {
     this.food.add(this.prop);
     this.food.rotation.set(0, 0, 0); this.food.position.set(0, 0, 0);
     if (!this.liquid) {
-      this.liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 1, 8), new THREE.MeshLambertMaterial({ flatShading: true, color: 0x8ac8f0, transparent: true, opacity: 0.85 }));
+      this.liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 1, 32), new THREE.MeshPhysicalMaterial({ color: 0x8ac8f0, transparent: true, opacity: 0.85, roughness: 0.08, clearcoat: 1, envMap: metalEnv(), envMapIntensity: 0.6 }));
       this.food.add(this.liquid);
     }
     this.liquid.visible = kind === 'bottle' || kind === 'mug';
@@ -454,6 +524,7 @@ export class EatFp {
     }
     this.left = Math.max(0, this.left - amt);
     if (m) { m.setLevel(this.left); if (this.left <= 0.001) m.group.visible = false; }
+    this.setServed(this.left);
     if (amt > 0) a.bite?.(amt);
     const res = { col: mix(r.flesh, r.skin, 0.3) };
     // juice: crunch, crumbs, a punch of the camera
@@ -650,16 +721,31 @@ export class EatFp {
     }
     const cont = r && (r.kind === 'can' || r.kind === 'bowl');
     if (cont) {
-      // left hand holds the can / bowl low, the right brings the spoon up
-      this.grip.position.set(-0.03 + sway, -0.13 + bob + yOff, -0.38);
-      this.grip.rotation.set(0.55, 0.2, 0);
+      // left hand holds the can / bowl low, the right brings the spoon up; a buffet plate or bowl is held up in view,
+      // tipped toward you so the portion shows
+      const sv = this.served;
+      if (sv && !sv.bowl) { this.grip.position.set(-0.01 + sway, -0.065 + bob + yOff, -0.46); this.grip.rotation.set(0.72, 0.15, 0); }
+      else if (sv) { this.grip.position.set(-0.02 + sway, -0.085 + bob + yOff, -0.42); this.grip.rotation.set(0.62, 0.2, 0); }
+      else { this.grip.position.set(-0.03 + sway, -0.13 + bob + yOff, -0.38); this.grip.rotation.set(0.55, 0.2, 0); }
       const sp = this.spoon!;
       const s = this.lunge >= 0 ? lunge : 0;
-      sp.position.set(0.05 - s * 0.04, -0.07 + s * 0.05 + yOff, -0.33 + s * 0.16);
-      sp.rotation.set(0.3 - s * 0.4, -0.4, 0.1);
+      // (beside a held-up plate the spoon waits low at the right, clear of the food)
+      // (and comes up to the mouth handle-down, so the gloved hand stays under the frame and only the spoonful shows)
+      if (sv) sp.position.set(0.12 - s * 0.1, -0.1 + s * 0.07 + yOff, -0.37 + s * 0.17);
+      else sp.position.set(0.05 - s * 0.04, -0.07 + s * 0.05 + yOff, -0.33 + s * 0.16);
+      sp.rotation.set(sv ? 0.3 + s * 0.55 : 0.3 - s * 0.4, -0.4, 0.1);
       this.lump!.visible = this.lunge >= 0 && this.lunge < 0.5;
-      this.holdAt('right', 'pinch', sp, 0, 0, 0.1, [0.2, -0.36, -0.08], [-0.5, 0.6, 0.6]);
-      this.holdAt('left', 'cup', this.food, 0, -0.012, 0, [-0.16, -0.38, -0.2], [0.4, 0.9, 0.2]);
+      this.holdAt('right', 'pinch', sp, 0, 0, 0.1, sv ? [0.28, -0.42, -0.05] : [0.2, -0.36, -0.08], [-0.5, 0.6, 0.6]);
+      if (sv) {
+        // a plate or a bowl lies flat on the left hand: the forearm runs back along the china's own slope from under it
+        // and off the bottom of the frame to the left, so the fingers stay under the china (a cupped hand came up
+        // through the soup)
+        this.root!.updateMatrixWorld(true);
+        const ly = sv.bowl ? -0.018 : -0.006, lz = sv.bowl ? BOWL_R * 0.35 : PLATE_R * 0.85;
+        const tl = this.food.localToWorld(_pt.set(0, ly, lz));
+        const fw = _pf.set(0, 0, 1).transformDirection(this.food.matrixWorld), nn = _pn.set(0, 1, 0).transformDirection(this.food.matrixWorld);
+        this.holdAt('left', 'flat', this.food, 0, ly, lz, [tl.x + fw.x * 0.26 - 0.1, tl.y + fw.y * 0.26 - 0.02, tl.z + fw.z * 0.26], [nn.x, nn.y, nn.z]);
+      } else this.holdAt('left', 'cup', this.food, 0, -0.012, 0, [-0.16, -0.38, -0.2], [0.4, 0.9, 0.2]);
       return;
     }
     // held food: angled so the near end points at the mouth; it lunges in on a bite

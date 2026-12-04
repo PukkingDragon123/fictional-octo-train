@@ -160,9 +160,11 @@ if (uWarpK > 0.001) {
     nWp.xz = uWarpAt.xz + vec2(wrel.x * wcs - wrel.y * wsn, wrel.x * wsn + wrel.y * wcs);
     float whh = clamp((nWp.y - uWarpAt.y + 1.4) / 2.7, 0.0, 1.4);
     float wcol = 0.5 + 0.5 * sin(nWp.x * 4.1 + nWp.z * 3.3) * sin(nWp.x * 1.7 - nWp.z * 2.3 + 1.1);
-    nWp.y -= wk * whh * whh * (0.3 + 0.7 * wcol) * 0.8;
-    nWp.y += sin(wr * 10.0 - uTime * 4.2) * 0.06 * wk * (1.0 - min(1.0, whh));
-    nWp.xz += vec2(sin(uTime * 2.3 + nWp.y * 4.1), cos(uTime * 2.1 + nWp.y * 3.7)) * 0.03 * wk;
+    // the tops slump (in drips: some columns run much further than others) and everything high leans in toward her
+    nWp.y -= wk * whh * whh * (0.35 + 1.1 * wcol * wcol) * 1.5;
+    nWp.xz -= (wrel / max(length(wrel), 0.05)) * wk * whh * (1.0 - wr) * 0.45;
+    nWp.y += sin(wr * 10.0 - uTime * 4.2) * 0.09 * wk * (1.0 - min(1.0, whh));
+    nWp.xz += vec2(sin(uTime * 2.3 + nWp.y * 4.1), cos(uTime * 2.1 + nWp.y * 3.7)) * 0.05 * wk;
   }
 }
 #endif
@@ -399,6 +401,9 @@ if (uWFlags.w < 0.5) {
   // the key fixture as a real light: the grid is baked for the floor, so every surface is reshaped by
   // (its own cosine / distance falloff) / (the floor's under it). Floors keep their level; walls get the
   // bright scallop under a tube fading down to the skirting, bodies and props a clear key side.
+  // (not on a body many metres tall: most of her is far above the floor the grid was baked for, and the reshape
+  // would leave her dark from the chest up)
+#ifndef BIG_BODY
   if (uPool > 0.0) {
     vec4 kl = keyLight(vWPos + wn * 0.12);
     if (kl.w > 0.0) {
@@ -413,6 +418,7 @@ if (uWFlags.w < 0.5) {
       grid *= mix(1.0, ratio, kl.w * uPool * smoothstep(-0.55, -0.2, wn.y));
     }
   }
+#endif
   // negative emissive: a fixture's diffuser glows with whatever its own light gives right now
   // (dark when the tube is dead or the power is off, stuttering with the flicker); brighter than anything it
   // lights, so the panels read as the source and bloom

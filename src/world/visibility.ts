@@ -70,7 +70,8 @@ export class Visibility {
       const edgeK = inCone ? 1 - Math.max(0, (Math.abs(da) - this.coneHalf * 0.75) / (this.coneHalf * 0.25)) * 0.35 : 0;
       const r = inCone ? range * edgeK : this.nearRange;
       if (!inCone && k % 3 !== 0) continue;
-      castRay(z, px, pz, Math.cos(a), Math.sin(a), r, 'sight', mark);
+      // (the unit's eyes: over a bolster low enough to look over, unlike an inhabitant's sight)
+      castRay(z, px, pz, Math.cos(a), Math.sin(a), r, 'view', mark);
     }
   }
 

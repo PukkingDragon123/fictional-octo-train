@@ -31,7 +31,7 @@ defFloor({ key: 'bx_pit', name: 'Ball Pit', tex: ['bx_pit', 'bx_pit_b'], sound: 
 defFloor({ key: 'bx_tile', name: 'Party Room Vinyl', tex: ['bx_tile'], sound: 'linoleum' });
 FLOOR_GLOSS.bx_tile = 0.3; FLOOR_GLOSS.bx_pit = 0.22; FLOOR_GLOSS.bx_mat = 0.12;
 defWall({ key: 'bx_net', name: 'Safety Netting', tex: 'bx_net', top: 'bx_pad_top', height: 2.3, thick: 0.05, hp: 90, seeThrough: true, sound: 'drywall', noWallpaper: true, alpha: true });
-defWall({ key: 'bx_pad', name: 'Padded Bolster', tex: 'bx_pad_side', top: 'bx_pad_top', height: 0.6, thick: 0.3, hp: 300, low: true, sound: 'drywall', noWallpaper: true });
+defWall({ key: 'bx_pad', name: 'Padded Bolster', tex: 'bx_pad_side', top: 'bx_pad_top', height: 0.6, thick: 0.3, hp: 300, low: true, overTop: true, sound: 'drywall', noWallpaper: true });
 /** the Ball House's wallpapers (z_ballhouse.ts papers its rooms with these) */
 export const BX_PAPERS = { party: 'bx_paper_party', mural: 'bx_paper_mural', red: 'bx_vinyl_r', blue: 'bx_vinyl_b', yellow: 'bx_vinyl_y', green: 'bx_vinyl_g' };
 for (const p of Object.values(BX_PAPERS)) wallpaperId(p);

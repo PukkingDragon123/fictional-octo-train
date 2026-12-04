@@ -39,6 +39,7 @@ import type { Zone } from '../world/zone';
 import type { Player } from '../entities/player';
 import type { Creature } from '../creatures/creature';
 import type { HotelDoor } from '../world/gen/z_hotel';
+import './hotelWing';
 
 export type Phase = 'day' | 'dusk' | 'night' | 'morning';
 export type RuleKey = 'room' | 'run' | 'door' | 'pool';

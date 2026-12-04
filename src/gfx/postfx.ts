@@ -672,26 +672,34 @@ void main() {
     uv.x += (sin(uv.y * 92.0 - uTime * 5.3) * 0.6 + sin(uv.y * 41.0 - uTime * 3.1 + uv.x * 9.0) * 0.4) * 0.0016 * uHeat * hr;
     uv.y += sin(uv.x * 63.0 + uTime * 2.2) * 0.0009 * uHeat * hr;
   }
-  // --- the Hotel's Manager coming through: the picture round her wraps round, ripples and runs down in drips ---
+  // --- the Hotel's Manager coming through: the picture round her wraps round, sags, ripples and runs down in drips ---
+  float wSheen = 0.0;
   if (uWarpSS.w > 0.001) {
     float wasp = uRes.x / uRes.y;
     vec2 wq = uv - uWarpSS.xy; wq.x *= wasp;
     float wd = length(wq) / uWarpSS.z;
-    float wf = 1.0 - smoothstep(0.1, 1.0, wd);
+    float wf = 1.0 - smoothstep(0.05, 1.0, wd);
     if (wf > 0.0) {
       float ws = uWarpSS.w * wf;
-      float wang = ws * wf * 0.28 * sin(uTime * 0.9 + wd * 2.5);
+      float wang = ws * wf * 0.34 * sin(uTime * 0.9 + wd * 2.5);
       float wcs = cos(wang), wsn = sin(wang);
       wq = vec2(wq.x * wcs - wq.y * wsn, wq.x * wsn + wq.y * wcs);
-      wq *= 1.0 + sin(wd * 22.0 - uTime * 4.5) * 0.05 * ws + sin(wd * 9.0 + uTime * 2.0) * 0.03 * ws;
+      // drawn in toward her (the surface stretched round where she comes through), rippling out
+      wq *= 1.0 - 0.2 * ws * (1.0 - wd) + sin(wd * 22.0 - uTime * 4.5) * 0.05 * ws + sin(wd * 9.0 + uTime * 2.0) * 0.035 * ws;
+      // the edges of things go soft and wobble
+      wq += vec2(sin(wq.y * 38.0 + uTime * 2.6), cos(wq.x * 34.0 - uTime * 2.2)) * 0.006 * ws;
       wq.x /= wasp;
       float wcol = floor(vUv.x * uRes.x / 3.0);
-      float wdrip = 0.5 + 0.5 * sin(wcol * 0.83 + h12(vec2(wcol, 7.0)) * 6.283 + uTime * 0.4);
-      float wbelow = 1.0 - smoothstep(-0.7, 0.35, (vUv.y - uWarpSS.y) / uWarpSS.z);
+      float wrn = h12(vec2(wcol, 7.0));
+      float wdrip = 0.5 + 0.5 * sin(wcol * 0.83 + wrn * 6.283 + uTime * 0.4);
+      wdrip = wdrip * wdrip * wdrip * (0.45 + wrn * 0.9);
+      float wbelow = 1.0 - smoothstep(-0.9, 0.4, (vUv.y - uWarpSS.y) / uWarpSS.z);
       vec2 wuv = uWarpSS.xy + wq;
-      wuv.y += ws * uWarpSS.z * (0.02 + 0.14 * wdrip * wdrip * wdrip) * wbelow;
+      // it sags: all of it slumps a little, and below her it runs down in long drips
+      float wdy = ws * uWarpSS.z * ((0.06 + 0.42 * wdrip) * wbelow + 0.08);
+      wuv.y += wdy;
       // she stays solid: her own pixels are not moved, and nothing round her is smeared out of her
-      if (unwarpedOf(texture2D(tNormal, uv).a) < 0.5 && unwarpedOf(texture2D(tNormal, wuv).a) < 0.5) uv = wuv;
+      if (unwarpedOf(texture2D(tNormal, uv).a) < 0.5 && unwarpedOf(texture2D(tNormal, wuv).a) < 0.5) { uv = wuv; wSheen = clamp(wdy / (uWarpSS.z * 0.25), 0.0, 1.0) * ws; }
     }
   }
   // --- glitch: tearing bands ---
@@ -706,6 +714,8 @@ void main() {
   uv = (floor(uv * uRes) + 0.5) / uRes;
 
   vec3 c = texture2D(tColor, uv).rgb;
+  // the running surface is wet: a sheen down the drips
+  if (wSheen > 0.001) c = mix(c, c * 1.22 + vec3(0.05, 0.045, 0.04), wSheen * 0.6);
   vec4 nA = texture2D(tNormal, uv);
   vec3 fl = unpackFlags(nA.a);
   vec3 n = nA.xyz * 2.0 - 1.0;

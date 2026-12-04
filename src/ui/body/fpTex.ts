@@ -49,64 +49,87 @@ class Paint {
 /** luminance-ish detail 0..1 to a grey that multiplies the vertex colour */
 const L = (k: number) => { const v = Math.max(0, Math.min(255, Math.round(150 + k * 105))); return (v << 16) | (v << 8) | v; };
 
-/** the food atlas: [0, 1/3) skin, [1/3, 2/3) inside, [2/3, 1] wrapper (coloured, printed) */
+/** the food atlas: [0, 1/3) skin, [1/3, 2/3) inside, [2/3, 1] wrapper (coloured, printed). 160 texels a panel: the
+ *  patterns keep their old sizes (drawn in the 96-texel space X, Y) while grain, pores and specks get finer */
 export function foodAtlas(r: Recipe, seed: number): THREE.CanvasTexture {
-  const S = 96, P = new Paint(S * 3, S);
+  const S = 160, q = S / 96, P = new Paint(S * 3, S);
   const k = r.kind;
+  /** smooth value noise in texels (cell size c), wrapping round the panel so the seam matches; 0..1 */
+  const vn = (x: number, y: number, c: number, sd: number) => {
+    const X = x / c, Y = y / c, xi = Math.floor(X), yi = Math.floor(Y), fx = X - xi, fy = Y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), W = Math.max(1, Math.round(S / c));
+    const h = (a: number, b: number) => hash(((a % W) + W) % W, b, sd);
+    return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+  };
+  const R = (n: number) => Math.max(1, Math.round(n * q));
   // ---- skin
   P.fill(0, 0, S, S, (x, y) => {
-    const n = hash(x, y, seed), n2 = hash(x >> 2, y >> 2, seed + 3);
-    let v = 0.8 + (n2 - 0.5) * 0.22 + (n - 0.5) * 0.1;
+    const X = x / q, Y = y / q;
+    const n = hash(x, y, seed), n2 = vn(x, y, 6 * q, seed + 3), n3 = vn(x, y, 2 * q, seed + 8);
+    let v = 0.8 + (n2 - 0.5) * 0.26 + (n3 - 0.5) * 0.12 + (n - 0.5) * 0.06;
     if (k === 'fruit' || k === 'egg') {
       // streaks down the skin, a blush, and pale lenticel specks
-      const st = Math.sin(x * 0.55 + Math.sin(y * 0.11 + seed) * 2.6);
-      if (st > 0.75) v -= 0.16; else if (st < -0.85) v += 0.08;
-      if (n > 0.975) v = 1.05; else if (n > 0.95 && hash(x + 1, y, seed) > 0.5) v = 0.98;
+      const st = Math.sin(X * 0.55 + Math.sin(Y * 0.11 + seed) * 2.6 + (n2 - 0.5) * 2);
+      if (st > 0.75) v -= (st - 0.75) * 0.6; else if (st < -0.85) v += 0.06;
+      if (n > 0.986) v = 1.05; else if (n > 0.972 && hash(x + 1, y, seed) > 0.5) v = 0.98;
     }
-    else if (k === 'loaf' || k === 'cookie' || k === 'sandwich') { if (n < 0.08) v = 0.42; else if (n > 0.965) v = 1.05; if (hash(x >> 1, y >> 1, seed + 9) > 0.92) v = 1; }
-    else if (k === 'meat') { if (((x + y * 2) % 14) < 2) v = 0.32; if (hash(x >> 1, y, seed + 4) > 0.9) v = 1.05; if (n > 0.975) v = 1.1; }
-    else if (k === 'fish') { const sx = x % 6, sy = (y + ((x / 6) | 0) * 3) % 6; v = sy === 0 || sx === 0 ? 0.7 : 0.92 + (n > 0.9 ? 0.08 : 0); }
-    else if (k === 'bar') { if ((x % 12 === 0) || (y % 9 === 0)) v = 0.62; else if (n > 0.95) v = 0.98; }
-    else if (k === 'cheese') { v = 0.94 + (n - 0.5) * 0.06; }
-    else if (k === 'long') { if (y % 7 === 0 && n > 0.3) v = 0.72; }
-    else if (k === 'weird') v = n > 0.5 ? 1 : 0.6;
-    else if (k === 'can' || k === 'bowl') { const b = hash(x >> 3, y >> 2, seed + 7); v = b > 0.5 ? 0.95 : 0.78; if ((x & 7) === 0 || (y & 3) === 0) v = 0.68; }
+    else if (k === 'loaf' || k === 'cookie' || k === 'sandwich') {
+      // crust: pores, blistered high spots, flour dust, darker baked patches
+      if (n < 0.05) v = 0.45; else if (n > 0.978) v = 1.05;
+      if (vn(x, y, 1.6 * q, seed + 9) > 0.78) v = Math.min(1.05, v + 0.12);
+      v -= Math.max(0, n2 - 0.62) * 0.55;
+    }
+    else if (k === 'meat') {
+      // a seared, fibrous surface with glistening fat
+      const fib = Math.sin((X + Y * 2) * 0.45 + (n2 - 0.5) * 3);
+      if (fib > 0.88) v = 0.38 + (n3 - 0.5) * 0.1;
+      if (vn(x, y, 1.6 * q, seed + 4) > 0.8) v = 1.05;
+      if (n > 0.984) v = 1.1;
+    }
+    else if (k === 'fish') { const sx = X % 6, sy = (Y + ((X / 6) | 0) * 3) % 6; v = sy < 0.9 || sx < 0.9 ? 0.72 : 0.92 + (n > 0.92 ? 0.08 : 0) + (n2 - 0.5) * 0.1; }
+    else if (k === 'bar') { if ((X % 12) < 1 || (Y % 9) < 1) v = 0.62; else if (n > 0.95) v = 0.98; }
+    else if (k === 'cheese') { v = 0.94 + (n2 - 0.5) * 0.08 + (n - 0.5) * 0.03; }
+    else if (k === 'long') { if ((Y % 7) < 1 && n2 > 0.4) v = 0.72; }
+    else if (k === 'weird') v = n2 > 0.5 ? 1 : 0.6;
+    else if (k === 'can' || k === 'bowl') { const b = vn(x, y, 3 * q, seed + 7); v = b > 0.56 ? 0.97 : b > 0.42 ? 0.86 : 0.74; if (n > 0.97) v = 1.05; }
     return L(v);
   });
-  // big marks: cheese eyes, char lines, seeds, bruises, mould
-  for (let i = 0; i < 24; i++) {
+  // big marks: cheese eyes, seeds, bruises, mould
+  for (let i = 0; i < 30; i++) {
     const x = (hash(i, 1, seed) * S) | 0, y = (hash(i, 2, seed) * S) | 0;
-    if (k === 'cheese') P.blob(x, y, 2 + ((i % 3) | 0), L(0.5), i);
-    else if (k === 'fruit' && i < 6) P.blob(x, y, 2, L(0.68), i);
-    else if (k === 'sandwich' && i < 14) P.blob(x, y, 1, 0xf6f0d8, i); // sesame
+    if (k === 'cheese') P.blob(x, y, R(2 + (i % 3)), L(0.5), i);
+    else if (k === 'fruit' && i < 6) P.blob(x, y, R(2), L(0.7), i);
+    else if (k === 'sandwich' && i < 18) P.blob(x, y, R(1), 0xf6f0d8, i); // sesame
   }
-  if (r.bad === 'rotten') for (let i = 0; i < 40; i++) P.blob((hash(i, 5, seed) * S) | 0, (hash(i, 6, seed) * S) | 0, 1 + (i % 3), i % 2 ? 0x9ab868 : 0x5a7a3a, i);
+  if (r.bad === 'rotten') for (let i = 0; i < 44; i++) P.blob((hash(i, 5, seed) * S) | 0, (hash(i, 6, seed) * S) | 0, R(1 + (i % 3)), i % 2 ? 0x9ab868 : 0x5a7a3a, i);
   // ---- inside
   P.fill(S, 0, S, S, (x, y) => {
-    const n = hash(x, y, seed + 11);
-    let v = 0.9 + (n - 0.5) * 0.08;
-    if (k === 'loaf' || k === 'sandwich' || k === 'cookie') { if (hash(x >> 1, y >> 1, seed + 12) > 0.86) v = 0.6; }
-    else if (k === 'meat' || k === 'fish') { if (y % 4 === 0) v = 0.78; if (n > 0.96) v = 1.05; }
-    else if (k === 'fruit' || k === 'long') { if (n > 0.92) v = 1; if (((x * 3 + y * 5) % 23) === 0) v = 0.7; }
-    else if (k === 'bar') { if (hash(x >> 2, y >> 2, seed) > 0.8) v = 1.05; }
+    const X = x / q, Y = y / q;
+    const n = hash(x, y, seed + 11), n2 = vn(x, y, 4 * q, seed + 13);
+    let v = 0.9 + (n - 0.5) * 0.05 + (n2 - 0.5) * 0.1;
+    if (k === 'loaf' || k === 'sandwich' || k === 'cookie') { if (vn(x, y, 1.2 * q, seed + 12) > 0.8) v = 0.6; else if (n > 0.97) v = 0.98; }
+    else if (k === 'meat' || k === 'fish') { if ((Y % 4) < 1) v = 0.8; if (n > 0.97) v = 1.05; }
+    else if (k === 'fruit' || k === 'long') { if (n > 0.94) v = 1; if (((X * 3 + Y * 5) % 23) < 1) v = 0.72; }
+    else if (k === 'bar') { if (vn(x, y, 3 * q, seed) > 0.75) v = 1.05; }
     return L(v);
   });
-  if (k === 'fruit' && r.label.toLowerCase().includes('apple')) for (let i = 0; i < 5; i++) P.blob(S + 30 + i * 8, 48 + (i % 2) * 6, 1, 0x3a2410, i); // pips
+  if (k === 'fruit' && r.label.toLowerCase().includes('apple')) for (let i = 0; i < 5; i++) P.blob(S + R(30 + i * 8), R(48 + (i % 2) * 6), R(1), 0x3a2410, i); // pips
   // ---- wrapper: the issue print
-  const wc = r.wrap;
+  const wc = r.wrap, e = R(12);
   P.fill(S * 2, 0, S, S, (x, y) => {
     const n = hash(x, y, seed + 21);
-    let c = (x >> 2) % 2 ? wc : mix(wc, 0xffffff, 0.12);
-    if (y < 12 || y > S - 12) c = shade(wc, 0.6);
-    if (y === 12 || y === S - 12) c = 0x1a1610;
-    if (n > 0.97) c = mix(c, 0xffffff, 0.5); // crinkle glints
-    if (((x + y) % 31) === 0) c = shade(c, 0.8);
+    let c = ((x / q) >> 2) % 2 ? wc : mix(wc, 0xffffff, 0.12);
+    if (y < e || y > S - e) c = shade(wc, 0.6);
+    if (y === e || y === S - e) c = 0x1a1610;
+    if (n > 0.975) c = mix(c, 0xffffff, 0.5); // crinkle glints
+    if ((((x + y) / q) % 31) < 1) c = shade(c, 0.8);
     return c;
   });
-  P.fill(S * 2 + 8, 30, S - 16, 34, (x, y) => (y === 0 || y === 33 || x === 0 || x === S - 17 ? 0x1a1610 : 0xe8dcb8));
-  P.text(r.kind === 'bar' ? 'RATION' : 'ISSUE', S * 2 + S / 2, 52, 16, 0x2a1a10);
-  P.text('MERIDIAN', S * 2 + S / 2, 61, 8, 0x8a2a1a, 'center', '600');
-  for (let x = 0; x < 30; x += 2) P.fill(S * 2 + 10 + x, S - 22, 1, 7, () => (x % 3 ? 0x1a1610 : 0x3a3020));
+  const bw = S - R(16), bh = R(34);
+  P.fill(S * 2 + R(8), R(30), bw, bh, (x, y) => (y === 0 || y === bh - 1 || x === 0 || x === bw - 1 ? 0x1a1610 : 0xe8dcb8));
+  P.text(r.kind === 'bar' ? 'RATION' : 'ISSUE', S * 2 + S / 2, R(52), R(16), 0x2a1a10);
+  P.text('MERIDIAN', S * 2 + S / 2, R(61), R(8), 0x8a2a1a, 'center', '600');
+  for (let x = 0; x < R(30); x += 2) P.fill(S * 2 + R(10) + x, S - R(22), 1, R(7), () => (x % 3 ? 0x1a1610 : 0x3a3020));
   return P.tex();
 }
 
