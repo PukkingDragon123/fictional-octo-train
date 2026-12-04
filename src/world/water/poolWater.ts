@@ -28,7 +28,7 @@ const STEP = 1 / 30;           // fixed sim step
 const WIN = 30;                // simulated window round the local unit (metres)
 const HS = 400, SS = 110;      // texture encodings: height (byte per metre), slope
 const FLOATERS = new Set(['pl_noodle', 'float_ring']);
-const POOL_ZONES = new Set(['plunge', 'pools']);
+const POOL_ZONES = new Set(['plunge', 'pools', 'hotel']);
 
 interface Sim {
   zone: Zone;

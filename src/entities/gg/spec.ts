@@ -82,14 +82,24 @@ export function dressOf(o: Outfit, app: Appearance, seed: number): Dress {
   return D;
 }
 
-export interface SpecOverrides { bust?: number; makeup?: FaceSpec['makeup']; lipstick?: number; glasses?: FaceSpec['glasses']; hairStyle?: string; hairVolume?: number; badge?: { col: number[]; name: string }; blush?: number; eyeH?: number; eyeW?: number; /** eyes set further apart (the Stalker's copy of a face) */ eyeGap?: number; /** 0..1 balloon the cranium out (applied to the built mesh by HumanRig; Timmy) */ inflate?: number }
+export interface SpecOverrides { bust?: number; makeup?: FaceSpec['makeup']; lipstick?: number; glasses?: FaceSpec['glasses']; hairStyle?: string; hairVolume?: number; badge?: { col: number[]; name: string }; blush?: number; eyeH?: number; eyeW?: number; /** eyes set further apart (the Stalker's copy of a face) */ eyeGap?: number; /** 0..1 balloon the cranium out (applied to the built mesh by HumanRig; Timmy) */ inflate?: number;
+  /** 0..1 a body gone to fat well past 'heavy': a wider trunk, a hanging belly, thick arms and thighs (the Halcyon's Manager) */
+  fat?: number;
+  /** 0..1 pimples and boils over every bit of skin that shows */
+  pimples?: number;
+  /** a shop mannequin: moulded plastic skin with seams at the joints, the face's relief and nothing painted on it */
+  mannequin?: boolean;
+  /** glossy plastic: the skin colour the PVC sheen picks out (the mannequin's shell) */
+  plastic?: number }
 
 /** the full spec for a rig */
 export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: RigCondition, ov: SpecOverrides = {}): GGSpec {
   const fem = app.bodyShape ?? 0.3;
   const b = String(app.build);
-  const w = 1 + (d.bw - 1) * 0.8;
-  const belly = b === 'heavy' ? 0.7 : b === 'stocky' ? 0.35 : b === 'broad' ? 0.12 : 0;
+  const fat = Math.max(0, Math.min(1, ov.fat ?? 0));
+  const w = (1 + (d.bw - 1) * 0.8) * (1 + fat * 0.55);
+  const belly = (b === 'heavy' ? 0.7 : b === 'stocky' ? 0.35 : b === 'broad' ? 0.12 : 0) + fat * 2.4;
+  const mq = !!ov.mannequin;
   const dress = dressOf(o, app, seed);
   if (ov.badge) dress.badge = ov.badge;
   const fh = String(app.facialHair || (app.beard ? 'beard' : 'none'));
@@ -102,10 +112,11 @@ export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: 
     brows: bs, browW: bs === 1 ? 1.45 : bs === 3 ? 0.6 : bs === 4 ? 1.2 : 1, browArch: bs === 2 ? 2 : bs === 0 ? 0.5 : bs === 1 ? 0.6 : fem > 0.5 ? 1.5 : 0.9,
     nose: noseOf(app), mouth: mouthOf(app), ears: app.ears ?? 0,
     lipFull: (mouthOf(app) === 2 ? 0.65 : mouthOf(app) === 3 ? 1.35 : 1) * (0.9 + fem * 0.2),
-    lipstick: ov.lipstick != null ? hex(ov.lipstick) : undefined, blush: ov.blush ?? 0.22 + fem * 0.12,
-    makeup: ov.makeup ?? (fem > 0.65 ? { lash: 0.3 } : undefined),
-    stubble: fh === 'stubble' ? 0.75 : fh === 'beard' || fh === 'goatee' || fh === 'moustache' || fh === 'handlebar' || fh === 'chops' || fh === 'chin_strap' ? 0.35 : fh === 'soul_patch' ? 0.2 : Math.max(0, 0.5 - fem) * 0.3,
-    facial: fh, freckles: app.freckles ?? 0, scars: app.scars ?? 0, age: app.age ?? 0,
+    lipstick: ov.lipstick != null ? hex(ov.lipstick) : undefined, blush: mq ? 0 : ov.blush ?? 0.22 + fem * 0.12,
+    makeup: mq ? undefined : ov.makeup ?? (fem > 0.65 ? { lash: 0.3 } : undefined),
+    stubble: mq ? 0 : fh === 'stubble' ? 0.75 : fh === 'beard' || fh === 'goatee' || fh === 'moustache' || fh === 'handlebar' || fh === 'chops' || fh === 'chin_strap' ? 0.35 : fh === 'soul_patch' ? 0.2 : Math.max(0, 0.5 - fem) * 0.3,
+    facial: mq ? 'none' : fh, freckles: mq ? 0 : app.freckles ?? 0, scars: mq ? 0 : app.scars ?? 0, age: mq ? 0 : app.age ?? 0,
+    pimples: ov.pimples, blank: mq || undefined,
     glasses: ov.glasses ?? gl,
     shape: shapeOf(app), tattoo: app.tattoos?.face, expr: cond.expr || '',
   };
@@ -115,7 +126,7 @@ export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: 
   const fk = dress.feet?.kind ?? 'bare';
   const sole = fk === 'hazmat' ? 0.03 : fk === 'boot' ? 0.03 : fk === 'sneaker' ? 0.024 : fk === 'dress' ? 0.016 : fk === 'slipper' ? 0.016 : fk === 'sock' ? 0.004 : 0.003;
   return {
-    seed, fem, w, mass: d.mass, belly, bust: ov.bust ?? (fem > 0.45 ? 0.55 + (fem - 0.45) * 1.0 : 0), age: app.age ?? 0,
+    seed, fem, w, mass: d.mass, belly, bust: ov.bust ?? (fem > 0.45 ? 0.55 + (fem - 0.45) * 1.0 : 0), age: mq ? 0 : app.age ?? 0,
     skin: hex(app.skin), hair: hairS, face, dress, sole,
   };
 }

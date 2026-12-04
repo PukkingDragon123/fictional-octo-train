@@ -579,6 +579,78 @@ defObj({
   },
 });
 
+// ============================================================ round 33: the house rules (the Manager's own card, src/game/hotelHouse.ts)
+// Four rules, icons only, black enamel on a cream enamel card in a brass frame:
+//   I    the moon, then the bed: be in your own room at night
+//   II   a running figure, barred: never run in the halls
+//   III  the moon, then an open door, barred: never open your door at night
+//   IV   the service bell, then the pool's water, barred: the pool is shut once the bell has gone
+const INK = 0x1c1612, BAR = 0x163a3e;
+/** a pixel bitmap ('#' set) at x, y */
+function bmp(pc: PixelCanvas, x0: number, y0: number, rows: string[], c: number) { rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') pc.set(x0 + x, y0 + y, c); }); }
+function moonIcon(pc: PixelCanvas, cx: number, cy: number, r: number) {
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+    const a = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r, b = Math.hypot(x + 0.5 - (cx + r * 0.5), y + 0.5 - (cy - r * 0.32)) <= r * 0.86;
+    if (a && !b) pc.set(x, y, INK);
+  }
+}
+/** the prohibition: a ring and the bar from upper left to lower right */
+function barred(pc: PixelCanvas, cx: number, cy: number, r: number) {
+  for (let y = Math.floor(cy - r - 2); y <= cy + r + 2; y++) for (let x = Math.floor(cx - r - 2); x <= cx + r + 2; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+    if ((d <= r + 0.6 && d >= r - 0.9) || (d < r && Math.abs(dx - dy) < 1.05)) pc.set(x, y, BAR);
+  }
+}
+const RUNNER = ['......##...', '......##...', '....####...', '...#.##.##.', '..#..##....', '.....##....', '....#..#...', '...#....#..', '..#.....##.', '.##........'];
+const BED = ['#............', '#............', '#.##.........', '#.##.###.....', '#############', '#############', '#...........#', '#...........#'];
+const DOOR_OPEN = ['########', '#......#', '#.###..#', '#.###..#', '#......#', '#.###.##', '#.###.##', '#......#', '#....#.#', '#......#', '#......#', '########'];
+const BELL = ['.....#.....', '....###....', '...#####...', '...#####...', '..#######..', '..#######..', '.#########.', '###########', '.....#.....'];
+const ARROW = ['..#..', '...#.', '#####', '...#.', '..#..'];
+/** the card: cream enamel with a fine crackle, four rows of black enamel pictograms, brass rules between them */
+export function rulesCard(pc: PixelCanvas) {
+  const W = pc.w, H = pc.h;
+  const E = makeRamp(0xefe6cc, 5, { spread: 0.18 });
+  pc.each((x, y) => {
+    const n = ph(x, y, 7701), crack = ph(x >> 1, y, 7702) < 0.04;
+    pc.set(x, y, crack ? E[1] : E[n < 0.15 ? 1 : n < 0.85 ? 2 : 3]);
+  });
+  // an inner keyline and the brass rules between the rows
+  pc.strokeRect(1, 1, W - 2, H - 2, 0x6a5232);
+  const rowH = Math.floor((H - 4) / 4);
+  for (let k = 1; k < 4; k++) for (let x = 4; x < W - 4; x++) { pc.set(x, 2 + k * rowH, x % 7 === 3 ? 0xf2d07a : 0xb08a40); }
+  const cy = (k: number) => 2 + k * rowH + rowH / 2;
+  // I: the moon, then the bed
+  moonIcon(pc, 10, cy(0), 4.2); bmp(pc, 18, Math.round(cy(0)) - 2, ARROW, INK); bmp(pc, 27, Math.round(cy(0)) - 4, BED, INK);
+  // II: running, barred
+  bmp(pc, Math.round(W / 2) - 5, Math.round(cy(1)) - 5, RUNNER, INK); barred(pc, W / 2, cy(1), 6.2);
+  // III: the moon, then an open door, barred
+  moonIcon(pc, 10, cy(2), 4.2); bmp(pc, 28, Math.round(cy(2)) - 6, DOOR_OPEN, INK); barred(pc, 32, cy(2), 6.4);
+  // IV: the bell, then the water, barred
+  bmp(pc, 5, Math.round(cy(3)) - 4, BELL, INK);
+  for (let x = 25; x <= 39; x++) for (const o of [-2, 2]) pc.set(x, Math.round(cy(3) + o + Math.sin(x * 0.95) * 1.3), INK);
+  barred(pc, 32, cy(3), 6.4);
+  // a little brass crest at the top and the four screw heads of the frame
+  for (const [x, y] of [[3, 3], [W - 4, 3], [3, H - 4], [W - 4, H - 4]] as const) { pc.set(x, y, 0x8a6a30); pc.set(x + 1, y, 0xf2d07a); }
+}
+addTextureModule(() => { atlas().add('ht_rules_card', 48, 64, rulesCard); });
+defObj({
+  key: 'ht_rules', name: 'House Rules', height: 1.9, block: 'none', onWall: true, movable: 0, sound: 'metal', hp: 80,
+  desc: 'A cream enamel card in a brass frame, screwed to the wall: four little black pictures and nothing written. Everyone who checks in is shown it. Everyone understands it.',
+  tags: [...T, 'sign', 'wall', 'brass'],
+  variant: (s) => (s.big ? 'big' : 'card'),
+  model: (mb, s) => {
+    const k = s.big ? 1.6 : 1, w = 0.34 * k, h = 0.45 * k, y = s.big ? 1.42 : 1.38, f = 0.026 * k;
+    // (a box's y is its bottom: the card stands from y to y + h, the frame round it)
+    mb.box(0, y - f, -0.474, w + f * 2, h + f * 2, 0.018, 'wood_dark');
+    mb.box(0, y, -0.462, w, h, 0.008, { south: 'ht_rules_card', all: 'white' }, { fit: { south: true }, bevel: false, color: 0xffffff });
+    // the brass frame: four bars and a cap with the house's crest on it
+    mb.box(0, y + h, -0.458, w + f * 2, f, 0.022, 'ht_brass'); mb.box(0, y - f, -0.458, w + f * 2, f, 0.022, 'ht_brass');
+    mb.box(-w / 2 - f / 2, y, -0.458, f, h, 0.022, 'ht_brass'); mb.box(w / 2 + f / 2, y, -0.458, f, h, 0.022, 'ht_brass');
+    mb.box(0, y + h + f, -0.46, 0.09 * k, 0.04 * k, 0.02, 'ht_brass');
+    mb.sphere(0, y + h + f + 0.02 * k, -0.448, 0.012 * k, 6, 4, 'ht_brass', { color: 0xffe0a0 });
+  },
+});
+
 // ============================================================ decals
 // ht_drag (the scuffs the luggage leaves) and ht_spill are plain textures laid with decal()
 void tileFbm;

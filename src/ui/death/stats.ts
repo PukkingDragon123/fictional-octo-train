@@ -111,6 +111,7 @@ export class RunTracker {
       if (/press/i.test(h.by)) return { key: 'press', text: 'Compacted by the Remittance Press', who: 'the Remittance Press' };
       if (/bailiff|band/i.test(h.by)) return { key: 'band', text: 'Detonated by the BAILIFF band', who: 'the BAILIFF band' };
       if (h.by === 'custody') return { key: 'custody', text: 'Died in Meridian custody', who: 'custody' };
+      if (h.by === 'ht_manager') return { key: 'creature', text: 'Eaten alive by the Manager', who: 'the Manager', threat: 5 };
       const sp: any = species(h.by);
       if (sp) {
         const nm = String(sp.name || h.by);

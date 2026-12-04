@@ -72,6 +72,10 @@ export interface FaceSpec {
   tattoo?: string;
   /** baked expression for the condition ('' | 'pain' | 'fear') */
   expr: string;
+  /** 0..1 pimples and boils over the skin (the Halcyon's Manager) */
+  pimples?: number;
+  /** a mannequin's moulded face: the relief only, no eyes, brows or lips painted */
+  blank?: boolean;
 }
 
 export interface HairSpec { style: string; col: number[]; hi: number[]; grey: boolean; part: number; volume: number }

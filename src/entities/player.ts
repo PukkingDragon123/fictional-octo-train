@@ -571,7 +571,7 @@ export class Player {
     // round 24: a sleeper lies on the mattress, not inside the bed (SleepAction sets bedLift; eased up as it lies back)
     const lift = this.sleeping ? (this as { bedLift?: number }).bedLift ?? 0 : 0;
     this.sleepLift += (lift - this.sleepLift) * (1 - Math.exp(-(lift > this.sleepLift ? 2.2 : 7) * dt));
-    this.rig.root.position.set(this.x, this.visY + this.sleepLift, this.z);
+    this.rig.root.position.set(this.x, this.visY + this.sleepLift + ((this as unknown as { heldLift?: number }).heldLift ?? 0), this.z);
     this.rig.root.rotation.y = yaw;
     const lod = lodFor(this);
     // something worth looking at (a few times a second)

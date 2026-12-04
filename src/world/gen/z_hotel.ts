@@ -1,4 +1,4 @@
-// The Halcyon — Third Floor (88×64, depth 3): a grand hotel corridor that runs
+// The Halcyon — Third Floor (88×100, depth 3): a grand hotel corridor that runs
 // all the way round. Patterned teal-and-gold carpet, damask over mahogany, a
 // brass tulip sconce every three metres, a room-service tray outside half the
 // doors, and the same room numbers coming round again.
@@ -13,6 +13,13 @@
 //   the staff core     the middle of the floor, through STAFF doors off the
 //                      north and south arms: the Linen Room with the press, the
 //                      Laundry and Housekeeping
+//   round 33 (the house, src/game/hotelHouse.ts):
+//   the Promenade      off the south arm: marble, palms, the big rules card
+//   the Courtyard Gallery  a long carpeted gallery whose south wall is windows over
+//                      the courtyard: a lightwell far deeper than the hotel is tall,
+//                      a turquoise pool at the bottom in a sun that is not there
+//                      (src/world/hotelCourt.ts builds the view; "Look out" at a window)
+//   the Pool Hall      the indoor pool under a glass roof, shut after the dinner chime
 // z.meta.hotel carries the ring and every door off it for the inhabitant
 // (src/creatures/species/unclaimed.ts): the Unclaimed walks the ring clockwise,
 // rings at the corners, charges down the straights, and knocks at doors.
@@ -23,7 +30,9 @@ import { Furnisher } from './furnish';
 import { Rng } from '../../core/rng';
 import { type Ctx, type Rot, type Side, BACK, arrive, put, force, mount, decal, hh, isOpen, hopperAt } from './weird_kit';
 
-const W = 88, H = 64;
+const W = 88, H = 100;
+/** the south row of guest rooms ends here (the gallery, the courtyard and the pool hall lie south of it) */
+const SY1 = 62;
 const CARPET = 'ht_carpet', ROOMF = 'ht_room', MARBLE = 'ht_marble', HEX = 'ht_hex';
 const P_HALL = 'ht_paper_hall', P_ROOM = 'ht_paper_room', P_LIFT = 'ht_paper_lift', P_BATH = 'ht_paper_bath', P_STAFF = 'ht_paper_staff';
 const C_HALL = 1, C_ROOMS = 2, C_CORE = 3, C_LOBBY = 4;
@@ -31,7 +40,7 @@ const C_HALL = 1, C_ROOMS = 2, C_CORE = 3, C_LOBBY = 4;
 const RX0 = 8, RX1 = 79, RY0 = 8, RY1 = 55, ARM = 3;
 type R = { x0: number; y0: number; x1: number; y1: number };
 /** a door off the ring: the corridor tile in front of it, the step into the room, the room */
-export interface HotelDoor { x: number; y: number; ix: number; iy: number; room: [number, number, number, number]; kind: 'room' | 'open' | 'staff' }
+export interface HotelDoor { x: number; y: number; ix: number; iy: number; room: [number, number, number, number]; kind: 'room' | 'open' | 'staff'; /** a guest room's number */ no?: number }
 
 export function generateHotel(z: Zone, seed: number) {
   const rng = new Rng(seed);
@@ -97,11 +106,13 @@ export function generateHotel(z: Zone, seed: number) {
     const [ix, iy] = at(du, 0);
     const out: [number, number] = dw === 's' ? [ix, iy + 1] : dw === 'n' ? [ix, iy - 1] : dw === 'e' ? [ix + 1, iy] : [ix - 1, iy];
     edge([ix, iy], out, 'door_wood', { open: false });
-    doors.push({ x: out[0], y: out[1], ix: ix - out[0], iy: iy - out[1], room: [r.x0, r.y0, r.x1, r.y1], kind: 'room' });
+    doors.push({ x: out[0], y: out[1], ix: ix - out[0], iy: iy - out[1], room: [r.x0, r.y0, r.x1, r.y1], kind: 'room', no });
     // the brass number on the corridor wall beside the door, a sconce either side
     const side = ({ s: 'n', n: 's', e: 'w', w: 'e' } as const)[dw] as Side;   // the wall the plate hangs on, seen from the corridor tile
     const along = (k: number): [number, number] => (alongX ? [out[0] + k, out[1]] : [out[0], out[1] + k]);
     { const [px, py] = along(1); mount(b, 'ht_number', px, py, side, { n: no }); }
+    // the house rules, inside, on the door wall
+    { const [rx, ry] = at(Wd >= 8 ? 2 : 0, 0); mount(b, 'ht_rules', rx, ry, dw, {}); }
     // a tray left outside the door, now and then
     if (hh(no, 3, 7401) < 0.4) { const [tx, ty] = along(-1); if (isOpen(z, tx, ty)) { put(c, 'ht_tray', tx, ty, 0, {}); if (hh(no, 4, 7402) < 0.3) f.floorItem('note', tx, ty, { lore: 'ht_bill' }); } }
 
@@ -151,7 +162,8 @@ export function generateHotel(z: Zone, seed: number) {
   // north outer rows (doors on their south walls), south outer rows (doors north)
   const NROW: [number, number][] = [[11, 18], [19, 26], [27, 34], [35, 42], [43, 50], [51, 58], [59, 66], [67, 76]];
   NROW.forEach(([x0, x1], k) => guestRoom({ x0, y0: 1, x1, y1: RY0 - 1 }, 's', hh(k, 1, 7410) < 0.15 ? 1 : 0));
-  NROW.forEach(([x0, x1], k) => guestRoom({ x0, y0: RY1 + 1, x1, y1: H - 2 }, 'n', hh(k, 2, 7410) < 0.15 ? 1 : 0));
+  // (the fifth slot of the south row is the Promenade, down to the gallery and the pool)
+  NROW.forEach(([x0, x1], k) => { if (k !== 4) guestRoom({ x0, y0: RY1 + 1, x1, y1: SY1 }, 'n', hh(k, 2, 7410) < 0.15 ? 1 : 0); });
   // west outer column (the Fire Stairs in the middle), east outer column (the Lift Lobby in the middle)
   for (const [y0, y1] of [[11, 18], [19, 26], [35, 42], [43, 52]] as const) guestRoom({ x0: 1, y0, x1: RX0 - 1, y1 }, 'e', hh(y0, 3, 7410) < 0.15 ? 1 : 0);
   for (const [y0, y1] of [[11, 18], [19, 26], [37, 44], [45, 52]] as const) guestRoom({ x0: RX1 + 1, y0, x1: W - 2, y1 }, 'w', hh(y0, 4, 7410) < 0.15 ? 1 : 0);
@@ -181,8 +193,8 @@ export function generateHotel(z: Zone, seed: number) {
   };
   nook(RX0, 3, RX0 + 2, RY0 - 1, 's', 'Ice NW');
   nook(RX1 - 2, 3, RX1, RY0 - 1, 's', 'Ice NE');
-  nook(RX0, RY1 + 1, RX0 + 2, H - 4, 'n', 'Ice SW');
-  nook(RX1 - 2, RY1 + 1, RX1, H - 4, 'n', 'Ice SE');
+  nook(RX0, RY1 + 1, RX0 + 2, SY1 - 2, 'n', 'Ice SW');
+  nook(RX1 - 2, RY1 + 1, RX1, SY1 - 2, 'n', 'Ice SE');
 
   // ============================================================ the Fire Stairs (west) and the way down to the Stairwell
   {
@@ -223,6 +235,7 @@ export function generateHotel(z: Zone, seed: number) {
     put(c, 'plant_potted', r.x0, r.y0, 0, {}); put(c, 'plant_potted', r.x0, r.y1, 0, {});
     put(c, 'reception_desk', r.x0 + 2, r.y1, BACK.s, {});
     mount(b, 'ht_keyrack', r.x0 + 3, r.y1, 's', {});
+    mount(b, 'ht_rules', r.x0 + 5, r.y1, 's', { big: 1 });
     mount(b, 'painting', r.x0 + 3, r.y0, 'n', { v: 2 });
     force(c, 'ht_brass_cart', r.x1 - 1, r.y0, 0, {});
     f.floorItem('note', r.x0 + 4, r.y1 - 1, { lore: 'ht_porter' });
@@ -318,7 +331,9 @@ export function generateHotel(z: Zone, seed: number) {
     if (s === 'w') return !!z.wallW[z.idx(x, y)] && !z.edge(x, y, 1);
     return z.inb(x + 1, y) && !!z.wallW[z.idx(x + 1, y)] && !z.edge(x + 1, y, 1);
   };
-  const wallFree = (x: number, y: number, s: Side) => hasWall(x, y, s) && !z.objectsAt(x, y).some((o) => o.key === 'ht_number' || o.key === 'ht_sconce' || o.key === 'painting' || o.key === 'ht_hose');
+  const wallFree = (x: number, y: number, s: Side) => hasWall(x, y, s) && !z.objectsAt(x, y).some((o) => o.key === 'ht_number' || o.key === 'ht_sconce' || o.key === 'painting' || o.key === 'ht_hose' || o.key === 'ht_rules');
+  // the rules by the fire stairs, where a unit comes in
+  mount(b, 'ht_rules', RX0, 33, 'w', {});
   armTiles.forEach(([x, y, s], i) => {
     const k = (s === 'n' || s === 's') ? x : y;
     if (!wallFree(x, y, s)) return;
@@ -345,6 +360,82 @@ export function generateHotel(z: Zone, seed: number) {
   }
   for (let i = 0; i < 14; i++) { const [x, y] = armTiles[rng.int(0, armTiles.length - 1)]; if (isOpen(z, x, y)) f.floorLoot('ht_floor', x, y); }
 
+  // ============================================================ round 33: the Promenade, the Courtyard Gallery, the Pool Hall
+  const C_POOL = 5;
+  const GX0 = 10, GX1 = 50, GY0 = 64, GY1 = 69;                       // the gallery
+  const PX0 = 51, PX1 = 85, PY0 = 64, PY1 = 96;                       // the pool hall
+  {
+    // the Promenade: down from the south arm through the fifth room slot
+    const r: R = { x0: 43, y0: RY1 + 1, x1: 50, y1: GY0 - 1 };
+    b.fillFloor(r.x0, r.y0, r.x1, r.y1, MARBLE);
+    b.roomWalls(r.x0, r.y0, r.x1, r.y1, 'drywall');
+    b.paper(r.x0, r.y0, r.x1, r.y1, P_LIFT);
+    b.addRoom('Promenade', 'corridor', r.x0, r.y0, r.x1, r.y1, { circuit: C_LOBBY, temp: 21 });
+    for (let x = 45; x <= 48; x++) { b.arch(x, r.y0, 0); b.arch(x, GY0, 0); }
+    for (const [x, y] of [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]] as const) put(c, 'plant_tall', x, y, 0, {});
+    mount(b, 'ht_rules', r.x0, r.y0 + 3, 'w', { big: 1 });
+    mount(b, 'painting', r.x1, r.y0 + 3, 'e', { v: 4 });
+    for (const y of [r.y0 + 1, r.y0 + 5]) { mount(b, 'ht_sconce', r.x0, y, 'w', {}); mount(b, 'ht_sconce', r.x1, y, 'e', {}); }
+    put(c, 'sofa', r.x1, r.y0 + 5, BACK.e, {});
+    force(c, 'ht_chandelier', 46, r.y0 + 3, 0, {});
+    b.light(47, r.y0 + 4, 'lamp', { circuit: C_LOBBY, intensity: 0.75, radius: 5.5, color: 0xffe2b8 });
+  }
+  {
+    // the Courtyard Gallery: windows all along its south wall, over the courtyard
+    b.fillFloor(GX0, GY0, GX1, GY1, MARBLE);
+    b.fillFloor(GX0 + 1, GY0 + 2, GX1 - 1, GY0 + 3, CARPET);
+    b.roomWalls(GX0, GY0, GX1, GY1, 'drywall');
+    b.paper(GX0, GY0, GX1, GY1, P_HALL);
+    b.addRoom('Courtyard Gallery', 'corridor', GX0, GY0, GX1, GY1, { circuit: C_LOBBY, temp: 22 });
+    for (let x = 45; x <= 48; x++) b.arch(x, GY0, 0);
+    for (let x = GX0 + 2; x <= 43; x++) if ((x - GX0) % 4 !== 1) b.window(x, GY1 + 1, 0, { style: 'window_house', curtains: 'open' });
+    for (let x = GX0 + 1; x <= GX1 - 1; x++) {
+      if (x >= 45 && x <= 48) continue;
+      if (x % 3 === 0) mount(b, 'ht_sconce', x, GY0, 'n', {});
+      else if (x % 7 === 2) mount(b, 'painting', x, GY0, 'n', { v: x % 6 });
+    }
+    mount(b, 'ht_rules', GX1 - 1, GY0, 'n', {});
+    // armchairs turned to the windows, a fern between each pair, two chandeliers
+    for (const x0 of [14, 22, 34]) { put(c, 'armchair', x0, GY1 - 1, BACK.n, {}); put(c, 'armchair', x0 + 1, GY1 - 1, BACK.n, {}); put(c, 'plant_potted', x0 + 2, GY1 - 1, 0, {}); }
+    for (const x of [20, 38]) force(c, 'ht_chandelier', x, GY0 + 2, 0, {});
+    // the sun off the courtyard comes in at the windows: warm and very bright
+    for (let x = GX0 + 3; x <= 42; x += 5) b.light(x + 0.5, GY1 + 0.4, 'sky', { circuit: 0, intensity: 0.85, radius: 6.5, y: 2.2, color: 0xfff0d2 });
+    for (let x = GX0 + 4; x <= GX1 - 2; x += 6) b.light(x + 0.5, GY0 + 1.5, 'bulb', { circuit: C_LOBBY, intensity: 0.5, radius: 4.5, color: 0xffe6c0 });
+    // the Guest stands at the window, looking out (src/creatures/species/ht_mannequin.ts)
+    z.meta.hotelGuest = [27.5, GY1 + 0.35];
+    // the courtyard: a lightwell under the windows (nothing to stand on; src/world/hotelCourt.ts dresses it)
+    z.meta.court = { x0: GX0, x1: 44, y0: GY1 + 1, y1: H - 3, depth: 12, sill: GY1 + 1 };
+  }
+  {
+    // the Pool Hall: deck tile under a glass roof, the pool down the middle
+    const DECK = 'tile_pool', SHAL = 'water_shallow', DEEP = 'water_deep';
+    b.fillFloor(PX0, PY0, PX1, PY1, DECK);
+    b.roomWalls(PX0, PY0, PX1, PY1, 'tile');
+    b.paper(PX0, PY0, PX1, PY1, 'wall_pool');
+    b.addRoom('Pool Hall', 'pool_hall', PX0, PY0, PX1, PY1, { circuit: C_POOL, temp: 27 });
+    for (const y of [GY0 + 2, GY0 + 3]) b.door(PX0, y, 1, 'door_glass', { sign: 'pool' });
+    const qx0 = 57, qx1 = 79, qy0 = 70, qy1 = 90;
+    b.fillFloor(qx0, qy0, qx1, qy1, SHAL, -0.2);
+    b.fillFloor(qx0 + 1, qy0 + 1, qx1 - 1, qy1 - 1, SHAL, -0.4);
+    b.fillFloor(qx0 + 1, qy0 + 3, qx1 - 1, qy1 - 3, DEEP, -0.6);
+    for (const lx of [61, 65, 69, 73, 77]) for (let y = qy0 + 3; y < qy1 - 3; y += 4) decal(z, 'decal_parking_line', lx, y + 2, 0.24, 3.6, 0, 0x1c3478, 0.9);
+    for (const x of [qx0 + 3, qx1 - 3]) { b.obj('pool_ladder', x, qy0 + 1, 0); b.obj('pool_ladder', x, qy1 - 1, 2); }
+    for (let i = 0; i < 6; i++) f.anywhere('float_ring', qx0 + 2, qy0 + 3, qx1 - 2, qy1 - 3);
+    // the deck: round columns down both sides, loungers, the lifeguard's stand, towels, palms
+    for (let y = PY0 + 3; y <= PY1 - 2; y += 5) { put(c, 'column_round', qx0 - 3, y, 0, {}); put(c, 'column_round', qx1 + 3, y, 0, {}); }
+    for (let x = qx0; x <= qx1; x += 3) { put(c, 'pool_lounger', x, PY1 - 2, 0, {}); put(c, 'pool_lounger', x, PY0 + 1, 2, {}); }
+    put(c, 'lifeguard_chair', qx1 + 2, 80, 3, {});
+    for (const [x, y] of [[PX0 + 1, PY1], [PX1, PY0 + 3], [PX1, PY1 - 6]] as const) { put(c, 'towel_stack', x, y, 0, {}); f.floorItem('towel_item', x + (x > 70 ? -1 : 1), y); }
+    for (const [x, y] of [[PX0, PY0 + 6], [PX0, PY1], [PX1, PY0], [PX1, PY1], [PX0 + 1, 82], [PX1 - 1, 74]] as const) put(c, 'plant_tall', x, y, 0, {});
+    put(c, 'shower_pool', PX0, PY1 - 8, BACK.w, {});
+    mount(b, 'ht_rules', PX0 + 1, PY0, 'n', {});
+    // the glass roof: daylight all over the water; a warm lamp at each column
+    for (let x = PX0 + 4; x <= PX1 - 2; x += 7) for (let y = PY0 + 4; y <= PY1 - 2; y += 7) b.light(x + 0.5, y + 0.5, 'sky', { circuit: 0, color: 0xe6f6ff, intensity: 0.8, radius: 8.5, y: 5.5 });
+    for (let y = PY0 + 3; y <= PY1 - 2; y += 10) { b.light(qx0 - 2.5, y + 0.5, 'lamp', { circuit: C_POOL, intensity: 0.45, radius: 4, color: 0xffe6c0 }); b.light(qx1 + 3.5, y + 0.5, 'lamp', { circuit: C_POOL, intensity: 0.45, radius: 4, color: 0xffe6c0 }); }
+    for (let i = 0; i < 22; i++) decal(z, rng.pick(['decal_puddle', 'decal_stain_water', 'decal_footprints']), rng.float(PX0 + 1, PX1), rng.float(PY0 + 1, PY1), rng.float(0.6, 1.4), rng.float(0.6, 1.4), rng.float(0, 6), undefined, 0.6);
+    z.meta.hotelPool = [PX0, PY0, PX1, PY1];
+  }
+
   // ============================================================ for the inhabitant
   z.meta.hotel = {
     // the ring's centre line, clockwise on the map (north arm west to east first)
@@ -357,7 +448,7 @@ export function generateHotel(z: Zone, seed: number) {
   b.flag(RX1 - 3, 27, W - 2, 36, TF.NOSPAWN);
 
   // ============================================================ env, power, inhabitants
-  for (const cc of [C_HALL, C_ROOMS, C_CORE, C_LOBBY]) z.power.set(cc, true);
+  for (const cc of [C_HALL, C_ROOMS, C_CORE, C_LOBBY, 5]) z.power.set(cc, true);
   z.env = {
     ...z.env,
     ambient: 0xe2ceb0, ambientI: 0.64, fog: 0x3a2c20, fogNear: 22, fogFar: 52, void: 0x140e0a, temp: 21,

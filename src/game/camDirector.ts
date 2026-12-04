@@ -115,6 +115,8 @@ export class CamDirector {
   private est: Est | null = null;
   private estWait = -1;
   private beat: Beat | null = null;
+  /** round 33: the Manager's eat (src/game/hotelHouse.ts): in close and low on her and the unit, through the death */
+  private dv: { x: number; z: number; t: number; dur: number; side: number } | null = null;
   private orbit = 0;
   private deadT = 0;
   private leaving = 0;
@@ -148,7 +150,7 @@ export class CamDirector {
       this.reveal = null;
       if (this.amp() > 0 && camBeatsAllowed()) this.estWait = 0;
     });
-    bus.on('enterZone', () => { this.spotted.clear(); this.reveal = null; this.cHunt.set(0); this.cPoi.set(0); this.spotP = 0; });
+    bus.on('enterZone', () => { this.spotted.clear(); this.reveal = null; this.dv = null; this.cHunt.set(0); this.cPoi.set(0); this.spotP = 0; });
     // a big inhabitant in sight for the first time on this visit: the low, slow look
     bus.on('creatureSeen', (c: Creature) => {
       const p = local();
@@ -330,8 +332,23 @@ export class CamDirector {
         if (bt.t >= bt.dur + bt.out) this.endBeat(false);
       }
     }
+    // ---- the devour: whatever the setting, she is the shot (comfort keeps it still)
+    const dv = this.dv;
+    if (dv) {
+      dv.t += dt;
+      const Ad = Math.max(0.9, A);
+      const k = sstep(0, 0.35, dv.t) * (1 - sstep(dv.dur, dv.dur + 1.2, dv.t));
+      this.ovX = dv.x; this.ovZ = dv.z; ovW = Math.max(ovW, k);
+      zoom -= 0.34 * k * Ad;
+      pitch -= 13 * k * Ad;
+      if (!this.comfort) yaw += dv.side * (4 + 10 * easeIO(clamp01(dv.t / dv.dur))) * k;
+      lb = Math.max(lb, k);
+      lift = Math.max(lift, 0.95 * k);
+      desat = Math.max(desat, 0.22 * k);
+      if (dv.t > dv.dur + 1.2) this.dv = null;
+    }
     // ---- ease everything (the beats carry their own curves: quick channels so they read)
-    const shot = !!this.beat || !!this.est;
+    const shot = !!this.beat || !!this.est || !!this.dv;
     const tB = shot ? 0.12 : 0.75;
     this.biasX = this.cBX.to(bx, tB, dt); this.biasZ = this.cBZ.to(bz, tB, dt);
     this.zoom = 1 + this.cZoom.to(clamp(zoom, -0.32, 0.45), shot ? 0.1 : 0.55, dt);
@@ -457,7 +474,10 @@ export class CamDirector {
   devReveal(c: Creature) { this.revealed.add(c.id); this.reveal = { c, t: 0, dur: this.cine ? 4.8 : 3.8 }; }
   /** dev: freeze the beat / drift at a moment (screenshots) */
   devHold(t: number) { if (this.beat) this.beat.t = t; if (this.est) this.est.t = t; if (this.reveal) this.reveal.t = t; }
-  get state() { return { beat: this.beat ? { key: this.beat.key, t: +this.beat.t.toFixed(2) } : null, est: this.est ? +this.est.t.toFixed(2) : null, reveal: this.reveal ? +this.reveal.t.toFixed(2) : null, hunt: +this.cHunt.v.toFixed(2), poi: +this.cPoi.v.toFixed(2), down: +this.cDown.v.toFixed(2), run: +this.cRun.v.toFixed(2), zoom: +this.zoom.toFixed(3), sim: +this.simScale.toFixed(2) }; }
+  /** the Manager's eat: hold on (x, z) for dur seconds, in close and low */
+  devour(x: number, z: number, dur = 5.5) { this.endBeat(true); this.est = null; this.reveal = null; this.dv = { x, z, t: 0, dur, side: Math.random() < 0.5 ? -1 : 1 }; }
+
+  get state() { return { devour: this.dv ? +this.dv.t.toFixed(2) : null, beat: this.beat ? { key: this.beat.key, t: +this.beat.t.toFixed(2) } : null, est: this.est ? +this.est.t.toFixed(2) : null, reveal: this.reveal ? +this.reveal.t.toFixed(2) : null, hunt: +this.cHunt.v.toFixed(2), poi: +this.cPoi.v.toFixed(2), down: +this.cDown.v.toFixed(2), run: +this.cRun.v.toFixed(2), zoom: +this.zoom.toFixed(3), sim: +this.simScale.toFixed(2) }; }
 
   // ================================================================ the letterbox
   private paintBars(k: number) {

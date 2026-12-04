@@ -10,6 +10,7 @@ import { defQuest } from '../game/quests';
 import type { QuestX, QuestRuntime, QWhere } from './questRuntime';
 import { has, count } from './missions';
 import type { Zone } from '../world/zone';
+import { houseState } from '../game/hotelHouse';
 
 const Q = () => G.missions?.quests as QuestRuntime | undefined;
 const T = (c: string) => Q()?.tally(c) ?? 0;
@@ -76,3 +77,19 @@ const quest: QuestX = {
   outro: 'The bell stopped for a moment while the press was running. Then it started again, one corner further on.',
 };
 defQuest(quest);
+
+// ================================================================ round 33: the house rules
+// Handed out by the Manager at check-in (src/game/hotelHouse.ts): find the room she gave you, then keep her
+// rules through a night (the morning's lift ding sets 'ht:night' for a unit still standing on the floor).
+const houseRules: QuestX = {
+  key: 'ht_rules', title: 'House Rules', giver: 'THE MANAGER', category: 'side', manual: true, voice: 'radio',
+  desc: 'The Manager has given you a room and its key. Her rules are on the enamel card in every room: in your room by night, never run in her halls, never open your door after dark, out of the pool when the bell goes. Break one and she comes to see you. Break two and she eats you.',
+  objectives: [
+    { id: 'room', text: 'Find your room', check: has('ht:inroom') },
+    { id: 'night', text: 'Keep the house rules through a night', check: has('ht:night') },
+  ],
+  where: () => { const d = houseState().door; return d ? { zone: 'hotel', x: d.x + 0.5, z: d.y + 0.5, label: 'ROOM' } : null; },
+  reward: { rp: 4 },
+  outro: 'Good morning. Breakfast is not served.',
+};
+defQuest(houseRules);

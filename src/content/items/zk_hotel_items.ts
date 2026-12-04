@@ -29,6 +29,20 @@ defItem({
     mb.box(-0.075, 0.004, 0, 0.03, 0.008, 0.01, S_TASSEL);
   },
 });
+// round 33: the key the Manager gives at check-in (src/game/hotelHouse.ts): it opens one door, the room she gave you
+const S_FOB = tex('i_ht_fob', 8, 12, (pc) => { const R = rp(0xc8a050, 5, 0.5); pc.each((x, y) => { const e = Math.abs(x - 3.5) + Math.abs(y - 5.5) * 0.62; pc.set(x, y, e > 3.9 ? 0x5a3a1a : e > 3.2 ? R[3] : (x + y) % 5 === 0 ? R[3] : R[2]); }); pc.set(3, 2, 0x2a1a10); pc.set(4, 2, 0x2a1a10); pc.set(3, 8, 0x9a2a2e); pc.set(4, 8, 0x9a2a2e); }, true);
+defItem({
+  key: 'ht_house_key', name: 'Your Room Key', cat: 'key', weight: 0.12, value: 6, noStack: true, tags: ['key', 'brass', 'hotel', 'mission'],
+  desc: 'A long brass key on a lozenge of brass as big as a hand, a red tassel through the end. The Manager pressed it into your palm herself and closed your fingers round it. It opens one door on the third floor. Be behind it by night.',
+  model: (mb: MB) => {
+    mb.box(0.012, 0.004, 0, 0.07, 0.008, 0.01, S_BRASS);
+    mb.cylinder(-0.03, 0, 0, 0.014, 0.008, 8, S_BRASS);
+    for (const k of [0, 1]) mb.box(0.042 + k * 0.01, 0.004, 0.008, 0.006, 0.008, 0.012, S_BRASS);
+    mb.box(-0.072, 0.003, 0, 0.06, 0.006, 0.04, S_FOB, { fit: true });
+    mb.box(-0.112, 0.004, 0, 0.026, 0.008, 0.008, S_TASSEL);
+    mb.box(-0.13, 0.003, 0, 0.016, 0.006, 0.016, S_TASSEL);
+  },
+});
 defItem({
   key: 'ht_cloche', name: 'Silver Cloche', cat: 'misc', weight: 0.7, value: 55, tags: ['silver', 'hotel', 'antique', 'shiny'],
   desc: 'A domed silver plate cover with a ball handle, polished so well you can see the corridor in it, and yourself, and somebody standing behind you.',

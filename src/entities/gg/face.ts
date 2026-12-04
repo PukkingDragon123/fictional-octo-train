@@ -189,6 +189,19 @@ export class FacePainter {
       }
       if (this.age > 0.6 && h2(i, j, 91) > 0.988 && (y < L.browY - 2 * s || ax > L.hw * 0.5)) tint([150, 100, 72], 0.28);
       if (F.freckles && y > L.eyeY + 2 * s && y < L.noseY + 3 * s && ax < L.hw * 0.72 && h2(i, j, 92) > 0.92) tint([168, 102, 70], 0.45 * F.freckles);
+      if (F.pimples) {
+        // pimples and boils: a few per cell of a coarse grid, an inflamed rim, a yellow head, a blotchy flush round the worst
+        const cs = 3.2 * s, gi = Math.floor(x / cs), gj = Math.floor(y / cs);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ci = gi + di, cj = gj + dj;
+          if (h2(ci, cj, 7341) > 0.28 + 0.5 * F.pimples) continue;
+          const px = (ci + 0.2 + 0.6 * h2(ci, cj, 7342)) * cs, py = (cj + 0.2 + 0.6 * h2(ci, cj, 7343)) * cs;
+          const big = h2(ci, cj, 7344) > 0.8 ? 1.7 : 1, r = (0.7 + 0.5 * h2(ci, cj, 7345)) * s * big;
+          const d = Math.hypot(x - px, y - py);
+          if (d < r * 2.4) tint([196, 92, 84], 0.32 * F.pimples * (1 - d / (r * 2.4)));
+          if (d < r) tint(d < r * 0.45 ? [246, 228, 150] : [176, 58, 58], d < r * 0.45 ? 0.85 : 0.6);
+        }
+      }
       const mk = F.makeup;
       if (mk?.blush) tint(mk.blush, 0.22 * G(ax - L.hw * 0.55, y - (L.eyeY + 6 * s), 5 * s, 3.5 * s));
       if (mk?.highlight) tint([255, 246, 236], mk.highlight * (0.5 * G(dx, y - (L.eyeY + 1 * s), 1.2 * s, 5 * s) + 0.6 * G(ax - L.eyeX, y - (L.eyeY + L.eh + 2.2 * s), L.ew * 0.7, 1 * s)));
@@ -295,9 +308,11 @@ export class FacePainter {
       o[3] = 255;
       const A = tA[q];
       if (A < 0.999) { o[0] = o[0] * A + tB[q * 3]; o[1] = o[1] * A + tB[q * 3 + 1]; o[2] = o[2] * A + tB[q * 3 + 2]; }
-      this.mouth(o, x, y, E);
-      this.brows(o, x, y, i, j, E);
-      this.eye(o, x, y, 1, E); this.eye(o, x, y, -1, E);
+      if (!this.sp.face.blank) {
+        this.mouth(o, x, y, E);
+        this.brows(o, x, y, i, j, E);
+        this.eye(o, x, y, 1, E); this.eye(o, x, y, -1, E);
+      }
       const a = lay[q * 4 + 3];
       if (a > 0) { o[0] += (lay[q * 4] - o[0]) * a; o[1] += (lay[q * 4 + 1] - o[1]) * a; o[2] += (lay[q * 4 + 2] - o[2]) * a; }
       const p = ((B.y + j) * W + B.x + i) * 4;

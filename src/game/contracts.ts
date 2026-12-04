@@ -29,7 +29,7 @@ import type { IconKind } from '../ui/machine/decor';
 
 export type Lane = 'start' | 'easy' | 'hard' | 'prof';
 /** what a contract asks the field for (each counted off one bus event, below) */
-export type Kind = 'haul' | 'scan' | 'sample' | 'nights' | 'retrieve' | 'photo' | 'map' | 'device' | 'freight' | 'trade';
+export type Kind = 'haul' | 'scan' | 'sample' | 'nights' | 'retrieve' | 'photo' | 'map' | 'device' | 'freight' | 'trade' | 'errand' | 'stay';
 export interface Contract {
   key: string; tier: number; lane: Lane; kind: Kind;
   title: string; goal: number;
@@ -78,6 +78,10 @@ const TIERS: [Row, Row][] = [
     ['nights', 'Long Night', 2, 5, 260, 18, ['silver_dollars', 'crystal_decanter'], 'signal_lantern', 'lamp', 'live through {n} nights', 'chip_ear']],
   [['device', 'Field Test', 4, 2, 110, 8, ['circuit_board'], 'battery', 'bolt', 'hold {n} clean scanner locks'],
     ['freight', 'Specimen Haul', 3, 4, 300, 22, ['gold_award', 'camcorder'], 'glow_jar', 'crate', 'freight {n} valuables home', 'tame_mk1']],
+  // round 33, the Halcyon: errands for the Guest on the third floor (src/creatures/species/ht_mannequin.ts), or
+  // nights kept under the Manager's rules (src/game/hotelHouse.ts)
+  [['errand', 'Room Service', 3, 2, 130, 9, ['porcelain_doll'], 'ht_bell', 'key', 'run {n} errands for the Guest'],
+    ['stay', 'House Rules', 2, 5, 320, 24, ['gold_award', 'crystal_decanter'], 'ht_house_key', 'lamp', 'keep {n} nights at the Halcyon', 'chip_steady']],
 ];
 /** the rooms each tier's contract opens when it is paid (src/game/labUnlocks.ts FAC quest ids) */
 export const TIER_ID = (t: number) => 'c' + t;
@@ -334,5 +338,8 @@ bus.on('dishPlated', (p: unknown) => { if (mine(p)) count('trade', 1, undefined,
 bus.on('cropHarvested', (p: unknown) => { if (mine(p)) count('trade', 1, undefined, 'harvest'); });
 bus.on('tamed', (p: unknown) => { if (mine(p)) count('trade', 1, undefined, 'beast'); });
 bus.on('corpseButchered', (p: unknown) => { if (mine(p)) count('trade', 1, undefined, 'beast'); });
+// the Halcyon: the Guest's errands (each once), and the nights kept under the house rules
+bus.on('hotelErrand', (e: { id?: string }) => { if (G?.local) count('errand', 1, 'err:' + (e?.id ?? '')); });
+bus.on('hotelNight', () => { if (G?.local) count('stay'); });
 // the unit lost in the field
 bus.on('death', (p: unknown) => { if (p && p === G?.local) lose(); });
