@@ -83,10 +83,6 @@ export function dressOf(o: Outfit, app: Appearance, seed: number): Dress {
 }
 
 export interface SpecOverrides { bust?: number; makeup?: FaceSpec['makeup']; lipstick?: number; glasses?: FaceSpec['glasses']; hairStyle?: string; hairVolume?: number; badge?: { col: number[]; name: string }; blush?: number; eyeH?: number; eyeW?: number; /** eyes set further apart (the Stalker's copy of a face) */ eyeGap?: number; /** 0..1 balloon the cranium out (applied to the built mesh by HumanRig; Timmy) */ inflate?: number;
-  /** 0..1 a body gone to fat well past 'heavy': a wider trunk, a hanging belly, thick arms and thighs (the Halcyon's Manager) */
-  fat?: number;
-  /** 0..1 pimples and boils over every bit of skin that shows */
-  pimples?: number;
   /** a shop mannequin: moulded plastic skin with seams at the joints, the face's relief and nothing painted on it */
   mannequin?: boolean;
   /** glossy plastic: the skin colour the PVC sheen picks out (the mannequin's shell) */
@@ -96,9 +92,8 @@ export interface SpecOverrides { bust?: number; makeup?: FaceSpec['makeup']; lip
 export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: RigCondition, ov: SpecOverrides = {}): GGSpec {
   const fem = app.bodyShape ?? 0.3;
   const b = String(app.build);
-  const fat = Math.max(0, Math.min(1, ov.fat ?? 0));
-  const w = (1 + (d.bw - 1) * 0.8) * (1 + fat * 0.55);
-  const belly = (b === 'heavy' ? 0.7 : b === 'stocky' ? 0.35 : b === 'broad' ? 0.12 : 0) + fat * 2.4;
+  const w = 1 + (d.bw - 1) * 0.8;
+  const belly = b === 'heavy' ? 0.7 : b === 'stocky' ? 0.35 : b === 'broad' ? 0.12 : 0;
   const mq = !!ov.mannequin;
   const dress = dressOf(o, app, seed);
   if (ov.badge) dress.badge = ov.badge;
@@ -116,7 +111,7 @@ export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: 
     makeup: mq ? undefined : ov.makeup ?? (fem > 0.65 ? { lash: 0.3 } : undefined),
     stubble: mq ? 0 : fh === 'stubble' ? 0.75 : fh === 'beard' || fh === 'goatee' || fh === 'moustache' || fh === 'handlebar' || fh === 'chops' || fh === 'chin_strap' ? 0.35 : fh === 'soul_patch' ? 0.2 : Math.max(0, 0.5 - fem) * 0.3,
     facial: mq ? 'none' : fh, freckles: mq ? 0 : app.freckles ?? 0, scars: mq ? 0 : app.scars ?? 0, age: mq ? 0 : app.age ?? 0,
-    pimples: ov.pimples, blank: mq || undefined,
+    blank: mq || undefined,
     glasses: ov.glasses ?? gl,
     shape: shapeOf(app), tattoo: app.tattoos?.face, expr: cond.expr || '',
   };

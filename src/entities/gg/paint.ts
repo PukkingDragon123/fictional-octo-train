@@ -1020,22 +1020,6 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
         if (col) over(o, col[0] < 60 ? [120, 60, 60] : mixc(skinC, [240, 200, 190], 0.5), 0.65);
       }
     }
-    // the Manager's skin: pimples and boils (an inflamed rim, a yellow head), red blotches between them
-    const pim = sp.face.pimples ?? 0;
-    if (pim > 0 && skinNow) {
-      const q = 46, gx = Math.floor(c.x * q), gy = Math.floor(c.y * q), gz = Math.floor(c.z * q);
-      let best = 9;
-      for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const a = gx + dx, b2 = gy + dy, cc = gz + dz;
-        if (h2(a * 7 + cc, b2 * 13 - cc, 7351) > 0.16 + 0.34 * pim) continue;
-        const px = (a + h2(a, b2 + cc, 7352)) / q, py = (b2 + h2(a + cc, b2, 7353)) / q, pz = (cc + h2(a, cc, 7354)) / q;
-        best = Math.min(best, Math.hypot(c.x - px, c.y - py, c.z - pz) * q);
-      }
-      if (best < 0.5) over(o, best < 0.22 ? [238, 222, 150] : [170, 60, 58], best < 0.22 ? 0.8 : 0.55);
-      else if (best < 1.1) over(o, [186, 92, 82], 0.3 * pim * (1.1 - best));
-      const n = vnoise3(c.x * 18, c.y * 18, c.z * 18, 7355);
-      if (n > 0.68) over(o, [176, 98, 86], (n - 0.68) * 0.9 * pim);
-    }
     // a mannequin's moulded shell: hairline seams where the limbs and the head come off
     if (sp.face.blank && (skinNow || c.mat === 'skin')) {
       const seam = (y0: number, part: boolean) => part && Math.abs(c.y - y0) < c.px * 0.7;

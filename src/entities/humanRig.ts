@@ -749,7 +749,7 @@ export class HumanRig {
       this.gloss.value.set(lin((c >> 16) & 255), lin((c >> 8) & 255), lin(c & 255), this.dims.rest.head[1] / 6.4);
     } else this.gloss.value.w = 0;
     const appKey = JSON.stringify(this.app);
-    const shapeKey = JSON.stringify([D.top?.kind, D.top?.sleeve, D.outer?.kind, D.outer?.sleeve, D.bottom?.kind, D.legsKind, D.feet?.kind, D.hands?.kind, D.hat?.kind, D.mask?.kind, D.back?.kind, D.back?.size, !!D.wrist, D.suit, D.hatFlat, D.badge ? 1 : 0, this.ggOverrides.bust, this.ggOverrides.hairStyle, this.ggOverrides.hairVolume, this.ggOverrides.inflate, this.ggOverrides.fat]);
+    const shapeKey = JSON.stringify([D.top?.kind, D.top?.sleeve, D.outer?.kind, D.outer?.sleeve, D.bottom?.kind, D.legsKind, D.feet?.kind, D.hands?.kind, D.hat?.kind, D.mask?.kind, D.back?.kind, D.back?.size, !!D.wrist, D.suit, D.hatFlat, D.badge ? 1 : 0, this.ggOverrides.bust, this.ggOverrides.hairStyle, this.ggOverrides.hairVolume, this.ggOverrides.inflate]);
     const severed = new Set([...(cond.sev || []), ...coveredParts(cond.cyber)]);
     const gk = this.lod + appKey + shapeKey + [...severed].sort().join(',');
     const { cond: _c, ...looks } = full;

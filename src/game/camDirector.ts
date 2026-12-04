@@ -115,8 +115,8 @@ export class CamDirector {
   private est: Est | null = null;
   private estWait = -1;
   private beat: Beat | null = null;
-  /** round 33: the Manager's eat (src/game/hotelHouse.ts): in close and low on her and the unit, through the death */
-  private dv: { x: number; z: number; t: number; dur: number; side: number } | null = null;
+  /** round 33: the Manager's eat (src/game/hotelHouse.ts): the knockdown shot, held on the unit as she lifts it to her mouth */
+  private dv: { focus: () => { x: number; y: number; z: number }; t: number; dur: number; side: number } | null = null;
   private orbit = 0;
   private deadT = 0;
   private leaving = 0;
@@ -267,11 +267,12 @@ export class CamDirector {
     }
     const leave = this.cLeave.to(this.leaving, 0.35, dt);
     zoom -= 0.08 * leave * A;
-    // ---- knocked down, dead
+    // ---- knocked down, dead (and the Manager's eat: the same low, turning, draining shot, whatever the setting)
     const M = (() => { try { return motionOf(p); } catch { return null; } })();
-    const down = !p.body.dead && (p.body.downed || M?.st === 'fallen' || M?.st === 'getup') && A > 0 && !closeUp;
+    const eaten = !!this.dv && this.dv.t < this.dv.dur;
+    const down = ((!p.body.dead && (p.body.downed || M?.st === 'fallen' || M?.st === 'getup') && A > 0) || eaten) && !closeUp;
     const dk = this.cDown.to(down ? 1 : 0, down ? 0.5 : 1.3, dt);
-    if (down && !this.comfort) this.orbit = Math.min(0.32 * Math.min(1.3, A), this.orbit + dt * 0.13 * A);
+    if (down && !this.comfort) this.orbit = Math.min(0.32 * Math.min(1.3, Math.max(A, eaten ? 1 : 0)), this.orbit + dt * (eaten ? 0.09 : 0.13 * A));
     else if (!p.body.dead) this.orbit = Math.max(0, this.orbit - dt * 0.2);
     pitch -= 8 * dk * A;
     zoom -= 0.05 * dk * A;
@@ -332,19 +333,21 @@ export class CamDirector {
         if (bt.t >= bt.dur + bt.out) this.endBeat(false);
       }
     }
-    // ---- the devour: whatever the setting, she is the shot (comfort keeps it still)
+    // ---- the devour: whatever the setting, the unit in her hands is the shot (comfort keeps it still): low, so she
+    // towers; the look point rides up with the unit to her mouth (the lift may go far past a normal tall inhabitant's)
     const dv = this.dv;
     if (dv) {
       dv.t += dt;
       const Ad = Math.max(0.9, A);
       const k = sstep(0, 0.35, dv.t) * (1 - sstep(dv.dur, dv.dur + 1.2, dv.t));
-      this.ovX = dv.x; this.ovZ = dv.z; ovW = Math.max(ovW, k);
-      zoom -= 0.34 * k * Ad;
-      pitch -= 13 * k * Ad;
-      if (!this.comfort) yaw += dv.side * (4 + 10 * easeIO(clamp01(dv.t / dv.dur))) * k;
+      let f: { x: number; y: number; z: number } | null = null;
+      try { f = dv.focus(); } catch { f = null; }
+      if (f) { this.ovX = f.x; this.ovZ = f.z; ovW = Math.max(ovW, k); lift = Math.max(lift, (f.y - (p.y ?? 0)) * k); }
+      zoom -= 0.16 * k * Ad;
+      pitch -= 10 * k * Ad;
+      if (!this.comfort) yaw += dv.side * (3 + 8 * easeIO(clamp01(dv.t / dv.dur))) * k;
       lb = Math.max(lb, k);
-      lift = Math.max(lift, 0.95 * k);
-      desat = Math.max(desat, 0.22 * k);
+      desat = Math.max(desat, 0.18 * k);
       if (dv.t > dv.dur + 1.2) this.dv = null;
     }
     // ---- ease everything (the beats carry their own curves: quick channels so they read)
@@ -356,7 +359,7 @@ export class CamDirector {
     this.yaw = this.cYaw.to(clamp(yaw, -30, 30), shot ? 0.12 : 0.9, dt) * DEG;
     this.ovW = ovW;
     this.desat = this.cDesat.to(desat, 0.8, dt);
-    this.liftY = this.cLift.to(Math.min(lift, 2.4), shot ? 0.15 : 0.6, dt);
+    this.liftY = this.cLift.to(Math.min(lift, this.dv ? 7 : 2.4), shot ? (this.dv ? 0.3 : 0.15) : 0.6, dt);
     const slow = this.cSim.to(1 - sim, 0.12, dt);
     this.simScale = slow > 0.002 ? 1 - clamp(slow, 0, 0.9) : 1;
     this.letterbox = lb;
@@ -474,8 +477,8 @@ export class CamDirector {
   devReveal(c: Creature) { this.revealed.add(c.id); this.reveal = { c, t: 0, dur: this.cine ? 4.8 : 3.8 }; }
   /** dev: freeze the beat / drift at a moment (screenshots) */
   devHold(t: number) { if (this.beat) this.beat.t = t; if (this.est) this.est.t = t; if (this.reveal) this.reveal.t = t; }
-  /** the Manager's eat: hold on (x, z) for dur seconds, in close and low */
-  devour(x: number, z: number, dur = 5.5) { this.endBeat(true); this.est = null; this.reveal = null; this.dv = { x, z, t: 0, dur, side: Math.random() < 0.5 ? -1 : 1 }; }
+  /** the Manager's eat: the knockdown shot held on focus() (world, its y the height to look at) for dur seconds */
+  devour(focus: () => { x: number; y: number; z: number }, dur = 7) { this.endBeat(true); this.est = null; this.reveal = null; this.dv = { focus, t: 0, dur, side: Math.random() < 0.5 ? -1 : 1 }; }
 
   get state() { return { devour: this.dv ? +this.dv.t.toFixed(2) : null, beat: this.beat ? { key: this.beat.key, t: +this.beat.t.toFixed(2) } : null, est: this.est ? +this.est.t.toFixed(2) : null, reveal: this.reveal ? +this.reveal.t.toFixed(2) : null, hunt: +this.cHunt.v.toFixed(2), poi: +this.cPoi.v.toFixed(2), down: +this.cDown.v.toFixed(2), run: +this.cRun.v.toFixed(2), zoom: +this.zoom.toFixed(3), sim: +this.simScale.toFixed(2) }; }
 

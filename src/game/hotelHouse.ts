@@ -25,8 +25,9 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import { G } from './G';
 import { op } from './ops';
-import { manifest, setMode, sink, managerIn, type Via } from '../creatures/species/ht_manager';
+import { manifest, setMode, sink, managerIn, mouthOf, type Via } from '../creatures/species/ht_manager';
 import { net } from '../creatures/behaviors_b';
+import { lineOfSight } from '../world/collision';
 import { sendLobbyBoy, recallLobbyBoy, lobbyBoyIn } from '../creatures/species/lobby_boy';
 import { playLine, type ChipVoice } from '../social/chipVoice';
 import { createItem } from '../items/factory';
@@ -107,11 +108,14 @@ export const isNight = () => st.checked && st.phase === 'night';
 // ---------------------------------------------------------------- where she comes up
 const FURN: Record<string, number> = { bed_double: 0.55, bed_single: 0.5, armchair: 0.48, sofa: 0.45, dresser: 0.82, reception_desk: 1.0, pool_lounger: 0.4, ht_cart: 0.9, nightstand: 0.6 };
 interface Spot { x: number; z: number; facing: number; via: Via; wd: number; h: number }
-/** a spot about d metres from the unit in direction a: through a wall behind it if there is one, or furniture, or the floor */
-function spotAt(z: Zone, p: Player, a: number, d: number): Spot | null {
+/** the ways out at about d metres from the unit in direction a: a wall behind that tile, furniture on it, its floor, the air over it */
+function spotsAt(z: Zone, p: Player, a: number, d: number): Spot[] {
   const x = p.x + Math.cos(a) * d, y = p.z + Math.sin(a) * d, tx = Math.floor(x), ty = Math.floor(y);
-  if (!z.inb(tx, ty)) return null;
+  if (!z.inb(tx, ty) || !z.floor[z.idx(tx, ty)]) return [];
+  // only where the unit can see it come (not through a wall into the next room)
+  if (!lineOfSight(z, p.x, p.z, tx + 0.5, ty + 0.5)) return [];
   const face = Math.atan2(p.z - y, p.x - x);
+  const out: Spot[] = [];
   // a wall at the back of that tile, on its far side from the unit (north and west read best from the iso eye)
   const walls: [boolean, number, number, number][] = [
     [!!z.wallN[z.idx(tx, ty)] && !z.edge(tx, ty, 0), tx + 0.5, ty + 0.42, Math.PI / 2],            // north wall: she faces south
@@ -119,39 +123,49 @@ function spotAt(z: Zone, p: Player, a: number, d: number): Spot | null {
     [z.inb(tx, ty + 1) && !!z.wallN[z.idx(tx, ty + 1)] && !z.edge(tx, ty + 1, 0), tx + 0.5, ty + 0.58, -Math.PI / 2],
     [z.inb(tx + 1, ty) && !!z.wallW[z.idx(tx + 1, ty)] && !z.edge(tx + 1, ty, 1), tx + 0.58, ty + 0.5, Math.PI],
   ];
-  if (z.floor[z.idx(tx, ty)]) {
-    for (const [has, wx, wy, f] of walls) {
-      if (!has) continue;
-      // the wall must be behind her: she faces the unit's side of it
-      const toward = Math.cos(f) * (p.x - wx) + Math.sin(f) * (p.z - wy);
-      if (toward > 0.3) return { x: wx, z: wy, facing: f, via: 'wall', wd: 0.42, h: 0 };
-    }
-    for (const o of z.objectsAt(tx, ty)) {
-      const h = FURN[o.key];
-      if (h !== undefined) return { x: tx + 0.5, z: ty + 0.5, facing: face, via: 'furn', wd: 0.5, h };
-    }
-    if (z.solid[z.idx(tx, ty)] !== 1) return { x, z: y, facing: face, via: 'floor', wd: 0.5, h: 0 };
+  for (const [has, wx, wy, f] of walls) {
+    if (!has) continue;
+    // the wall must be behind her: she faces the unit's side of it
+    const toward = Math.cos(f) * (p.x - wx) + Math.sin(f) * (p.z - wy);
+    if (toward > 0.3) out.push({ x: wx, z: wy, facing: f, via: 'wall', wd: 0.42, h: 0 });
   }
-  return null;
+  for (const o of z.objectsAt(tx, ty)) {
+    const h = FURN[o.key];
+    if (h !== undefined) { out.push({ x: tx + 0.5, z: ty + 0.5, facing: face, via: 'furn', wd: 0.5, h }); break; }
+  }
+  if (z.solid[z.idx(tx, ty)] !== 1) { out.push({ x, z: y, facing: face, via: 'floor', wd: 0.5, h: 0 }); out.push({ x, z: y, facing: face, via: 'air', wd: 0.5, h: 0 }); }
+  return out;
 }
-function spotNear(z: Zone, p: Player, prefer: number, d: number, wallFirst: boolean): Spot {
-  // scored: up out of a north or west wall reads best from the iso eye (the south and east walls are cut away
-  // near the unit); then furniture; then the floor. A little off for every step away from the wanted direction.
+/** how much each way reads, by what she is doing: 'wall' (the check-in: up out of a north or west wall), 'any' (a
+ *  warning: any of them, a little at random), 'low' (the eat: up out of the floor or a bed behind the unit) */
+type Pref = 'wall' | 'any' | 'low';
+const SCORE: Record<Pref, Record<Via | 'wallSE', number>> = {
+  wall: { wall: 3, wallSE: 0.2, furn: 2.2, air: 1.6, floor: 1 },
+  any: { wall: 2.4, wallSE: 0.2, furn: 2.2, air: 2.0, floor: 1.6 },
+  low: { wall: 1.4, wallSE: 0.1, furn: 2.2, air: 0.8, floor: 2 },
+};
+function spotNear(z: Zone, p: Player, prefer: number, d: number, pref: Pref, only?: Via): Spot {
   let best: Spot | null = null, bs = -1e9;
   for (let i = 0; i < 16; i++) {
     const a = prefer + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4;
-    for (const dd of [d, d * 0.75, d * 1.35]) {
-      const s = spotAt(z, p, a, dd);
-      if (!s) continue;
-      const nw = s.via === 'wall' && (Math.abs(s.facing - Math.PI / 2) < 0.01 || Math.abs(s.facing) < 0.01);
-      let sc = s.via === 'wall' ? (nw ? 3 : 0.2) : s.via === 'furn' ? 2.2 : 1;
-      if (!wallFirst) sc = s.via === 'wall' && !nw ? 0.2 : 1.5;
-      sc -= Math.ceil(i / 2) * (wallFirst ? 0.12 : 0.3) + Math.abs(dd - d) * 0.3;
-      if (sc > bs) { bs = sc; best = s; }
+    for (const dd of [d, d * 0.8, d * 1.25]) {
+      for (const s of spotsAt(z, p, a, dd)) {
+        if (only && s.via !== only) continue;
+        const nw = s.via === 'wall' && (Math.abs(s.facing - Math.PI / 2) < 0.01 || Math.abs(s.facing) < 0.01);
+        let sc = SCORE[pref][s.via === 'wall' && !nw ? 'wallSE' : s.via];
+        if (pref === 'any') sc += Math.random() * 1.2;
+        sc -= Math.ceil(i / 2) * (pref === 'low' ? 0.3 : 0.12) + Math.abs(dd - d) * 0.3;
+        if (sc > bs) { bs = sc; best = s; }
+      }
     }
   }
-  return best ?? { x: p.x + Math.cos(prefer) * 0.6, z: p.z + Math.sin(prefer) * 0.6, facing: prefer + Math.PI, via: 'floor', wd: 0.5, h: 0 };
+  return best ?? { x: p.x + Math.cos(prefer) * d, z: p.z + Math.sin(prefer) * d, facing: prefer + Math.PI, via: 'air', wd: 0.5, h: 0 };
 }
+const upAt = (s: Spot, p: Player, dur: number) => {
+  const c = manifest(ZK, s.x, s.z, s.via === 'wall' ? s.facing : Math.atan2(p.z - s.z, p.x - s.x), s.via, { wd: s.wd, h: s.h, dur, tg: p.id });
+  if (c && s.via === 'wall') c.facing = c.targetFacing = s.facing;
+  return c;
+};
 
 // ---------------------------------------------------------------- the busy sequences
 function run(kind: Busy['kind'], steps: Step[], c: Creature | null = null, rule?: RuleKey) { st.busy = { kind, t: 0, i: 0, steps, c, rule }; }
@@ -192,10 +206,9 @@ function startCheckIn(p: Player, z: Zone) {
   const d = pickRoom(z, p);
   if (!d) { st.checked = true; return; }
   st.no = d.no ?? 300; st.rect = d.room; st.door = doorEdge(d); st.out = [d.x, d.y];
-  const s = spotNear(z, p, p.facing, 1.9, true);
-  const c = manifest(ZK, s.x, s.z, Math.atan2(p.z - s.z, p.x - s.x), s.via, { wd: s.wd, h: s.h, dur: 2.0, tg: p.id });
+  const s = spotNear(z, p, p.facing, 4.4, 'wall');
+  const c = upAt(s, p, 2.4);
   if (!c) { st.checked = true; return; }
-  if (s.via === 'wall') c.facing = c.targetFacing = s.facing;
   let waitT = 0, given = -1;
   // through the unit's own eyes: up at her face while she comes up, talks, and holds out the key
   if (cineEnabled()) {
@@ -203,24 +216,24 @@ function startCheckIn(p: Player, z: Zone) {
       yield k.eyeUp();
       const yaw = Math.atan2(c.z - p.z, c.x - p.x);
       k.face(yaw, 0.7);
-      k.ease('pitch', 16, 0.6, cEase);
+      k.ease('pitch', 6, 0.6, cEase);
       yield k.sleep(1.0);
-      // she rises: the eye comes up with her
-      k.ease('pitch', -11, 1.6, cEase); k.ease('fov', 46, 3.5, cEase);
+      // she comes up: the eye goes up and up with her, and she is still not all in it
+      k.ease('pitch', -34, 2.4, cEase); k.ease('fov', 70, 3.5, cEase);
       yield k.sleep(3.2);
-      // the key on the third hand: down to it, back up to her
+      // the key let down on its fob: down to it, back up to her
       yield k.until(() => (net(c).md === 'give'), 8);
-      k.ease('pitch', 14, 0.9, cEase); k.ease('fov', 40, 0.9, cEase);
+      k.ease('pitch', 8, 0.9, cEase); k.ease('fov', 56, 0.9, cEase);
       yield k.until(() => given >= 0, 12);
       yield k.sleep(0.8);
-      k.ease('pitch', -8, 0.9, cEase); k.ease('fov', 50, 0.9, cEase);
+      k.ease('pitch', -30, 0.9, cEase); k.ease('fov', 68, 0.9, cEase);
       yield k.sleep(1.6);
       k.ease('pitch', 0, 0.7); k.ease('fov', 62, 0.7);
       yield k.sleep(0.7);
     })());
   }
   run('checkin', chain([
-    [2.0, () => { setMode(c, 'talk'); say('Welcome to the Halcyon, dear.', c); }],
+    [2.4, () => { setMode(c, 'talk'); say('Welcome to the Halcyon, dear.', c); }],
     [3.0, () => { setMode(c, 'give'); say(`Room ${st.no}. Take it.`, c); waitT = 0; }],
     // the key on her third hand: the unit takes it (her menu), or she presses it on the unit
     [0.6, () => { waitT += sdt; const taken = !!(c.mem as Record<string, unknown>).keyTaken || waitT > 6 || Math.hypot(p.x - c.x, p.z - c.z) > 7; if (!taken) return false; }],
@@ -260,10 +273,10 @@ export function offend(rule: RuleKey) {
   return true;
 }
 function warn(p: Player, z: Zone, rule: RuleKey) {
-  const s = spotNear(z, p, p.facing, 1.5, true);
-  const c = manifest(ZK, s.x, s.z, Math.atan2(p.z - s.z, p.x - s.x), s.via, { wd: s.wd, h: s.h, dur: 0.9, tg: p.id });
+  // out of nowhere: whichever way is nearest the unit's path (a wall, a bed, the carpet, the air itself)
+  const s = spotNear(z, p, p.facing, 3.6, 'any');
+  const c = upAt(s, p, 0.9);
   if (!c) return;
-  if (s.via === 'wall') c.facing = c.targetFacing = s.facing;
   at('dread_hit', c.x, c.z, 0.9);
   G.camera?.shake?.(0.25, 0.35);
   run('warn', chain([
@@ -275,53 +288,72 @@ function warn(p: Player, z: Zone, rule: RuleKey) {
 
 // ---------------------------------------------------------------- the eat
 let lifted: Player | null = null;
+/** the eat's hold on the unit: from its spot up to her mouth (k 0..1) and kept there through the bites */
+let hold: { c: Creature; p: Player; x0: number; z0: number; k: number; on: boolean } | null = null;
+function holdTick(dt: number) {
+  const h = hold; if (!h) return;
+  if (!h.on) return;
+  h.k = Math.min(1, h.k + dt / 0.9);
+  const e = h.k * h.k * (3 - 2 * h.k);
+  const m = mouthOf(h.c), p = h.p;
+  // the unit's chest at her mouth, a little in front of it
+  const tx = h.x0 + (m.x - h.x0) * e, tz = h.z0 + (m.z - h.z0) * e;
+  const ty = Math.max(0, (m.y - 1.25 - (p.y ?? 0)) * e);
+  p.x += (tx - p.x) * Math.min(1, dt * 14); p.z += (tz - p.z) * Math.min(1, dt * 14);
+  const u = p as unknown as { heldLift: number };
+  u.heldLift = (u.heldLift ?? 0) + (ty - (u.heldLift ?? 0)) * Math.min(1, dt * 14);
+  p.facing = p.targetFacing = Math.atan2(h.c.z - p.z, h.c.x - p.x);
+}
 /** she eats the unit. why: the rule it broke; by: a creature holding it for her (the Lobby Boy) */
 export function devour(p: Player, why: RuleKey, by?: string) {
   const z = zone();
   if (!z || p.body.dead || (st.busy && st.busy.kind === 'eat')) return false;
   st.busy = null;
-  const old = managerIn(ZK); if (old) { /* she was already up: she goes under and comes up again behind the unit */ }
-  // behind the unit from the iso eye's side: north-west of it, so her face is over its shoulder in the shot
-  const s = spotNear(z, p, -Math.PI * 0.75, 0.95, false);
-  const c = manifest(ZK, s.x, s.z, Math.atan2(p.z - s.z, p.x - s.x), s.via, { wd: s.wd, h: s.h, dur: 0.55, tg: p.id });
+  // behind the unit from the iso eye's side (north-west of it), so her face is over it in the shot: up out of the
+  // carpet or a bed (a wall if that is all there is)
+  const s = spotNear(z, p, -Math.PI * 0.75, 3.0, 'low');
+  const c = upAt(s, p, 0.6);
   if (!c) return false;
-  c.facing = c.targetFacing = Math.atan2(p.z - c.z, p.x - c.x);
+  if (s.via !== 'wall') c.facing = c.targetFacing = Math.atan2(p.z - c.z, p.x - c.x);
   // the unit is held: no more walking, no more anything
   p.actions.clear();
   const act = new GrappleAction(p, 'cb_struggle', 30, { x: c.x, z: c.z });
   act.name = 'Eaten';
   p.actions.add(act);
-  const x0 = p.x, z0 = p.z;
-  const dir = (G as unknown as { camera?: { dir?: { devour?: (x: number, z: number, dur: number) => void } } }).camera?.dir;
-  dir?.devour?.((p.x + c.x) / 2, (p.z + c.z) / 2, 5.6);
+  hold = { c, p, x0: p.x, z0: p.z, k: 0, on: false };
+  // the shot: the round-31 knockdown camera, low and turning, held on the unit (and then her mouth) all the way up
+  const dir = (G as unknown as { camera?: { dir?: { devour?: (f: () => { x: number; y: number; z: number }, dur: number) => void } } }).camera?.dir;
+  dir?.devour?.(() => {
+    const u = (p as unknown as { heldLift?: number }).heldLift ?? 0;
+    if (!p.rig?.body?.visible || p.body.dead) { const m = mouthOf(c); return { x: m.x * 0.7 + c.x * 0.3, y: m.y - 0.6, z: m.z * 0.7 + c.z * 0.3 }; }
+    return { x: p.x * 0.75 + c.x * 0.25, y: (p.y ?? 0) + u + 1.2 + u * 0.25, z: p.z * 0.75 + c.z * 0.25 };
+  }, 8.5);
   flat('dread_hit', 1); flat('heartbeat', 0.8);
   G.pr.fx.hurt = Math.min(1, G.pr.fx.hurt + 0.35);
   lifted = p;
   const gore = G.gore as unknown as { jet?: (...a: unknown[]) => void; pool?: (...a: unknown[]) => void; lensNear?: (x: number, z: number, k: number) => void } | undefined;
-  const spray = (n: number) => { try { const dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; gore?.jet?.(KINDS.red, 0xffffff, p.x, 1.2, p.z, dx / l, dz / l, n, 2.6, 1.1, 1.4); } catch { /* gore optional */ } };
-  let liftT = 0;
-  const chomp = (k: string, v = 1) => { at(k, p.x, p.z, v); G.camera?.shake?.(0.3, 0.25); G.pr.fx.hurt = Math.min(1, G.pr.fx.hurt + 0.25); spray(10); };
+  const spray = (n: number) => { try { const dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; gore?.jet?.(KINDS.red, 0xffffff, p.x, (p as unknown as { heldLift?: number }).heldLift ?? 1.2, p.z, dx / l, dz / l, n, 2.6, 1.1, 1.4); } catch { /* gore optional */ } };
+  const chomp = (k: string, v = 1) => { at(k, p.x, p.z, v); G.camera?.shake?.(0.3, 0.25); G.pr.fx.hurt = Math.min(1, G.pr.fx.hurt + 0.25); spray(12); };
   run('eat', chain([
-    [0.55, () => { setMode(c, 'eat'); at('occupant_groan', c.x, c.z, 1); }],
-    // the lift: the unit off its feet, into her arms
-    [0.5, () => { at('dmg_grab', p.x, p.z, 1); flat('limb_scream', 0.8); bus.emit('think', p, 'Her hands. Three of them.'); }],
-    [0.05, () => { liftT += sdt; const k = Math.min(1, liftT / 0.8); (p as unknown as { heldLift: number }).heldLift = k * 0.42; p.x = x0 + (c.x - x0) * 0.32 * k; p.z = z0 + (c.z - z0) * 0.32 * k; p.facing = p.targetFacing = Math.atan2(c.z - p.z, c.x - p.x); if (k < 1) return false; }],
-    [0.25, () => { chomp('bh_crunch'); }],
-    [0.66, () => { chomp('bone_crunch'); flat('limb_scream', 0.7, 0.9); }],
-    [0.66, () => { chomp('gore_squelch'); try { gore?.pool?.(z, p.x, p.z, 1.3, KINDS.red, 0xffffff, 2); } catch { /* gore optional */ } }],
-    [0.66, () => { chomp('bh_chew'); try { gore?.lensNear?.(p.x, p.z, 0.8); } catch { /* gore optional */ } }],
+    [0.6, () => { setMode(c, 'eat'); at('occupant_groan', c.x, c.z, 1); }],
+    // down onto it: three hands round the unit, off its feet, up to the jaw coming down to her chest
+    [0.55, () => { at('dmg_grab', p.x, p.z, 1); flat('limb_scream', 0.8); bus.emit('think', p, 'Her hands. Three of them.'); }],
+    [0.1, () => { hold!.on = true; at('sofa_groan', c.x, c.z, 0.8); }],
+    [1.0, () => { chomp('bh_crunch'); }],
+    [0.6, () => { chomp('bone_crunch'); flat('limb_scream', 0.7, 0.9); }],
+    [0.6, () => { chomp('gore_squelch'); try { gore?.pool?.(z, c.x, c.z, 1.6, KINDS.red, 0xffffff, 2); } catch { /* gore optional */ } }],
+    [0.55, () => { chomp('bh_chew'); try { gore?.lensNear?.(p.x, p.z, 0.8); } catch { /* gore optional */ } }],
     // the swallow: the unit goes in
-    [0.6, () => { at('bh_gulp', c.x, c.z, 1); at('bh_swallow', c.x, c.z, 0.9); try { p.rig.body.visible = false; } catch { /* no rig */ } }],
-    [0.45, () => {
-      (p as unknown as { heldLift: number }).heldLift = 0;
+    [0.25, () => { at('bh_gulp', c.x, c.z, 1); at('bh_swallow', c.x, c.z, 0.9); try { p.rig.body.visible = false; } catch { /* no rig */ } }],
+    [0.5, () => {
       const b = p.body as unknown as { health: number; dead: boolean; downed: boolean; blood: number };
       bus.emit('playerHit', p, 'torso_u', 'bite', { dmg: 999, from: [c.x, c.z], knock: 0, by: 'ht_manager' });
       b.blood = Math.min(b.blood, 5); b.health = 0;
       if (!b.dead) { b.dead = true; b.downed = false; st.eaten = true; bus.emit('houseEaten', { why, by: by ?? null }); bus.emit('death', p); }
-      setMode(c, 'stand');
     }],
-    [3.0, () => { sink(c, 2.2); }],
-    [2.3, () => { /* done */ }],
+    [1.6, () => { setMode(c, 'stand'); }],
+    [1.6, () => { sink(c, 2.4); }],
+    [2.5, () => { hold = null; }],
   ]), c, why);
   return true;
 }
@@ -376,8 +408,9 @@ let sys = false;
 function update(dt: number) {
   const p = G.local;
   if (!p) return;
-  // a lifted unit sets back down if anything ends the eat early
-  if (lifted && (!st.busy || st.busy.kind !== 'eat')) { (lifted as unknown as { heldLift: number }).heldLift = 0; lifted = null; }
+  // a lifted unit sets back down if anything ends the eat early; while it lasts the hold keeps it at her mouth
+  if (lifted && (!st.busy || st.busy.kind !== 'eat') && !(hold && lifted.body.dead)) { (lifted as unknown as { heldLift: number }).heldLift = 0; lifted = null; hold = null; }
+  holdTick(dt);
   if (p.zoneKey !== ZK) return;
   if (p.body.dead) { tickBusy(dt); return; }
   const z = zone(); if (!z) return;
@@ -439,19 +472,18 @@ if (typeof window !== 'undefined' && import.meta.env?.DEV) {
       return true;
     },
     /** a still: she comes up near the unit (via, angle a) and holds mode md at mode-time mt */
-    pose(md: string, mt = 1, via?: Via, a = -Math.PI * 0.75, d = 1.6) {
+    pose(md: string, mt = 1, via?: Via, a = -Math.PI * 0.75, d = 4) {
       const p = G.local, z = zone(); if (!p || !z) return false;
       st.busy = null;
-      let s = spotNear(z, p, a, d, via !== 'floor');
-      if (via === 'floor') s = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, facing: a + Math.PI, via: 'floor', wd: 0.5, h: 0 };
-      const c = manifest(ZK, s.x, s.z, Math.atan2(p.z - s.z, p.x - s.x), s.via, { wd: s.wd, h: s.h, dur: 2, tg: p.id });
+      let s = spotNear(z, p, a, d, via === 'wall' ? 'wall' : 'low', via);
+      if (via === 'floor' || via === 'air') s = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, facing: a + Math.PI, via, wd: 0.5, h: 0 };
+      const c = upAt(s, p, 2);
       if (!c) return false;
-      if (s.via === 'wall') c.facing = c.targetFacing = s.facing;
       setMode(c, md as Parameters<typeof setMode>[1], 2, mt);
       return { x: c.x, z: c.z, via: s.via, facing: c.facing };
     },
     /** a still through the unit's eyes (needs ?cine): she is posed (as pose()) and the eye holds on her face */
-    closeup(md: string, mt = 1, via?: Via, a = -Math.PI / 2, d = 1.5, pitch = -10, fov = 44) {
+    closeup(md: string, mt = 1, via?: Via, a = -Math.PI / 2, d = 4, pitch = -24, fov = 66) {
       const r = (this as { pose: (...x: unknown[]) => { x: number; z: number } | false }).pose(md, mt, via, a, d);
       const p = G.local; if (!r || !p) return false;
       (window as unknown as { __closeEnd?: boolean }).__closeEnd = false;
