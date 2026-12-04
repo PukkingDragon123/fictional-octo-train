@@ -373,12 +373,14 @@ function pieces(mb: ModelBuilder, kind: FoodKind, n: number, at: (i: number) => 
       for (let i = 0; i < 4; i++) { const [x, y, z] = at(i + 20); lump(mb, x, y + 0.012, z, 0.016, 0.012, 0.016, i % 2 ? 'fd_tomato' : 'fd_cuke', { segs: 8, rings: 5 }); } break;
     case 'fruit': for (let i = 0; i < n + 6; i++) { const [x, y, z] = at(i), k = R(i, 5); if (k < 0.5) mb.box(x, y, z, 0.022, 0.02, 0.022, 'fd_fruit', { bevel: 0.004, color: k < 0.25 ? 0xffc890 : 0xe8ffb0 }); else lump(mb, x, y + 0.01, z, 0.011, 0.011, 0.011, k < 0.75 ? 'fd_berry' : 'fd_fruit', { segs: 8, rings: 6, color: k < 0.75 ? 0xffffff : 0x9a6ab8 }); } break;
     case 'noodle': for (let i = 0; i < n; i++) { const [x, y, z] = at(i), a = R(i, 3) * 6; for (let s = 0; s < 3; s++) { const a0 = a + s * 1.1, a1 = a0 + 1.1; capsule(mb, x + Math.cos(a0) * 0.03, y + 0.008, z + Math.sin(a0) * 0.03, x + Math.cos(a1) * 0.03, y + 0.012, z + Math.sin(a1) * 0.03, 0.004, 'fd_noodle', { color: 0xffe0a0 }); } } break;
-    case 'egg': for (let i = 0; i < n * 2 + 3; i++) {
-      // soft scrambled curds: thin moist sheets folded over on themselves, cupped, their edges torn soft
-      const [x, y, z] = at(i), k = 0.75 + R(i, 4) * 0.55, L = 0.024 * k, W = 0.012 * k, f = R(i, 6) * 6, fl = 2.2 + R(i, 7) * 1.6;
-      mb.push(); mb.translate(x, y + 0.004 * k, z); mb.rotateY(R(i, 3) * 6); mb.rotateZ((R(i, 5) - 0.5) * 0.6); mb.rotateX((R(i, 8) - 0.5) * 0.5);
-      lump(mb, 0, 0, 0, L, 0.0028 * k, W, 'fd_egg_curd', { segs: 22, rings: 10, color: R(i, 9) < 0.5 ? 0xffffff : 0xfff0d0,
-        warp: (lx, ly, lz) => [lx + 0.0016 * Math.sin(lz / W * 2.6 + f), ly + 0.0052 * k * Math.sin(lx / L * fl + f) + 0.0042 * k * (lz / W) ** 2 - 0.0026 * k * (lx / L) ** 2, lz + 0.0016 * Math.sin(lx / L * 3.4 + f * 2)] });
+    case 'egg': for (let i = 0; i < n * 3 + 5; i++) {
+      // soft scrambled curds: plump, moist folds of just-set egg heaped on one another, creased where they folded over,
+      // their edges soft and rounded, buttery pale to deep yellow; the later ones ride up on top of the heap
+      const [x, y, z] = at(i), k = 0.62 + R(i, 4) * 0.5, L = 0.016 * k, W = 0.011 * k, T = 0.0046 * k, f = R(i, 6) * 6, fl = 1.4 + R(i, 7) * 1.2;
+      mb.push(); mb.translate(x, y + 0.005 * k + (i > n * 2 ? 0.006 + R(i, 10) * 0.004 : 0), z); mb.rotateY(R(i, 3) * 6); mb.rotateZ((R(i, 5) - 0.5) * 1.1); mb.rotateX((R(i, 8) - 0.5) * 1.0);
+      lump(mb, 0, 0, 0, L, T, W, 'fd_egg_curd', { segs: 18, rings: 10, color: [0xffffff, 0xfff6dc, 0xffe6a8, 0xfff0c4][Math.floor(R(i, 9) * 4)],
+        disp: (th, phi) => 1 + 0.14 * Math.sin(th * 3 + f) * Math.sin(phi * 2) + 0.07 * Math.sin(th * 7 + phi * 5 + f),
+        warp: (lx, ly, lz) => { const u = lx / L, v = lz / W; return [lx + 0.0012 * Math.sin(v * 2.4 + f), ly + 0.006 * k * (1 - u * u) * Math.sin(f + 1) + 0.0045 * k * v * v - 0.003 * k * u * u + 0.0018 * k * Math.sin(u * fl * 3 + f), lz + 0.0018 * Math.sin(u * 3.1 + f * 2)]; } });
       mb.pop();
     } break;
     case 'curry': for (let i = 0; i < n - 3; i++) { const [x, y, z] = at(i); lump(mb, x, y + 0.004, z, 0.018, 0.009, 0.016, 'fd_curry', { segs: 8, rings: 5, color: 0xfff0d8 }); } break;
