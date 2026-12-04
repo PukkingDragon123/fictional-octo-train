@@ -50,7 +50,8 @@ export class DebriefTray {
     this.mats = mats; this.hots = hots;
     this.group.visible = false;
     this.group.add(this.tray(), this.stuff, this.light, this.light.target);
-    this.light.position.set(TRAY.x + 0.1, TRAY.y + 1.3, TRAY.z + 0.35);
+    // (round 32b: from behind and to the left, so the steel, the brass and the notes throw their shine away from the camera)
+    this.light.position.set(TRAY.x - 0.25, TRAY.y + 1.3, TRAY.z - 0.45);
     this.light.target.position.set(TRAY.x, TRAY.y, TRAY.z - 0.05);
     this.light.castShadow = true; this.light.shadow.mapSize.set(512, 512); this.light.shadow.bias = -0.001; this.light.shadow.normalBias = 0.01;
     this.glow.rotation.x = -Math.PI / 2; this.glow.visible = false; this.glow.userData.noGlow = true;
@@ -69,18 +70,29 @@ export class DebriefTray {
     for (const s of [-1, 1]) {
       b.add('metal', cbox(w + 0.02, 0.04, 0.012, 0.004), 0x8e9698, at(x, y + 0.016, z + s * (d / 2 + 0.004)));
       b.add('metal', cbox(0.012, 0.04, d, 0.004), 0x8e9698, at(x + s * (w / 2 + 0.004), y + 0.016, z));
-      b.add('chrome', cbox(w + 0.026, 0.006, 0.02, 0.002), 0xd8dcdc, at(x, y + 0.037, z + s * (d / 2 + 0.004)));
-      b.add('chrome', cbox(0.02, 0.006, d, 0.002), 0xd8dcdc, at(x + s * (w / 2 + 0.004), y + 0.037, z));
+      // (round 32b: the rolled lips in brushed steel, not chrome: they caught the lamps in a white streak)
+      b.add('metal', cbox(w + 0.026, 0.006, 0.02, 0.002), 0xb4babb, at(x, y + 0.037, z + s * (d / 2 + 0.004)));
+      b.add('metal', cbox(0.02, 0.006, d, 0.002), 0xb4babb, at(x + s * (w / 2 + 0.004), y + 0.037, z));
     }
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      b.add('brass', cbox(0.03, 0.044, 0.03, 0.006), 0xd8b060, at(x + sx * (w / 2 + 0.004), y + 0.018, z + sz * (d / 2 + 0.004)));
+      // (round 32b: the corner caps in a satin brass, not mirror: the front pair flared at the camera)
+      b.add('metal', cbox(0.03, 0.044, 0.03, 0.006), 0xb8944c, at(x + sx * (w / 2 + 0.004), y + 0.018, z + sz * (d / 2 + 0.004)));
       b.add('rubber', prism(0.012, 0.014, 8), 0x2a2a2a, at(x + sx * (w / 2 - 0.04), y - 0.012, z + sz * (d / 2 - 0.04)));
     }
     for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) b.add('chrome', bolt(0.004, 0.003), C.steel, at(x + i * (w / 9), y + 0.03, z + s * (d / 2 + 0.011), Math.PI / 2 * s));
-    // the green leather blotter, its stitched brass-cornered edge
-    b.add('leather', cbox(w - 0.05, 0.006, d - 0.05, 0.002), 0x3e6a46, at(x, y + 0.009, z), { rep: 0.14 });
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add('brass', cbox(0.036, 0.004, 0.036, 0.001), 0xe0b860, at(x + sx * (w / 2 - 0.045), y + 0.0125, z + sz * (d / 2 - 0.045), 0, Math.PI / 4));
+    // the green leather blotter (round 32b: a real hide: grain, a saddle-stitched border, the nap rubbed pale where the
+    // pay is counted out, ink and a cup ring, scuffs), its brass corners
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add('metal', cbox(0.036, 0.004, 0.036, 0.001), 0xc09a50, at(x + sx * (w / 2 - 0.045), y + 0.0125, z + sz * (d / 2 - 0.045), 0, Math.PI / 4));
     g.add(b.build(this.mats));
+    const hide = pixTex(leatherCanvas()), bw = w - 0.05, bd = d - 0.05;
+    const blot = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.006, bd), [
+      ...[0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0x24402a, roughness: 0.8 })),
+      new THREE.MeshStandardMaterial({ map: hide, bumpMap: hide, bumpScale: 0.4, roughness: 0.76, metalness: 0, color: 0xd4dcd4 }),
+      new THREE.MeshStandardMaterial({ color: 0x1c3020, roughness: 0.9 }),
+      ...[0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0x24402a, roughness: 0.8 })),
+    ]);
+    blot.position.set(x, y + 0.009, z); blot.receiveShadow = true;
+    g.add(blot);
     // the counters on a brass-footed bar behind the tray: the dollars (a coin on its face), the points (a flask)
     const bar = new FacetBuilder(), cz = z - d / 2 - 0.08, cy = y + 0.002;
     bar.add('brass', cbox(w * 0.92, 0.018, 0.09, 0.005), 0xc8a050, at(x, cy, cz));
@@ -257,7 +269,7 @@ export class DebriefTray {
     g.add(b.build(this.mats));
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32;
     { const c = cv.getContext('2d')!; c.fillStyle = '#1e3a2a'; c.beginPath(); c.fillRect(4, 4, 24, 24); const m = mxIconAnim(icon, 24)?.cv; if (m) c.drawImage(m, 2, 2, 28, 28); }
-    const f = new THREE.Mesh(new THREE.CircleGeometry(0.026, 12), new THREE.MeshStandardMaterial({ map: pixTex(cv), roughness: 0.4, metalness: 0.2 }));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.026, 12), new THREE.MeshStandardMaterial({ map: pixTex(cv), roughness: 0.72, metalness: 0, color: 0xd8d8d0 }));
     f.rotation.x = -Math.PI / 2; f.position.y = 0.0045;
     g.add(f);
     return g;
@@ -269,7 +281,7 @@ export class DebriefTray {
     dt = Math.min(dt, 0.1);
     this.t += dt;
     const t = this.t;
-    this.light.intensity = Math.min(1, t / 0.6) * (this.out >= 0 ? Math.max(0, 1 - this.out / 0.5) : 1) * 2.4;
+    this.light.intensity = Math.min(1, t / 0.6) * (this.out >= 0 ? Math.max(0, 1 - this.out / 0.5) : 1) * 0.8;
     for (const p of this.pieces) {
       if (t < p.t0) continue;
       p.o.visible = true;
@@ -293,7 +305,7 @@ export class DebriefTray {
       const nv = k.to * e;
       if (Math.floor(nv) !== Math.floor(k.v)) { k.tick -= dt; if (k.tick <= 0) { k.tick = 0.06; gameSound('tc_tick', 0.2, 1.1 + Math.random() * 0.2); } }
       k.v = nv;
-      k.lamp.color.setHex(Math.floor(t * 6) % 2 ? 0xffb030 : 0x5a3a10);
+      k.lamp.color.setHex(Math.floor(t * 6) % 2 ? 0xd08a2c : 0x5a3a10);
       if (f >= 1) { k.done = true; k.v = k.to; gameSound('mn_ding', 0.35); k.lamp.color.setHex(0x48dc70); }
       drawDrums(k);
     }
@@ -364,6 +376,52 @@ function noteCanvas(): HTMLCanvasElement {
   c.fillStyle = '#8a6a30'; c.fillRect(30, 12, 5, 5);
   bitText(c, '50', 5, 7, { color: '#2e4a2c', outline: null });
   bitText(c, '50', 58, 13, { color: '#2e4a2c', outline: null, align: 'right' });
+  return cv;
+}
+/** round 32b: the blotter's hide, in pixels (about 4.5 mm each): a bottle-green leather with its grain and pores, a darker
+ *  rolled edge, a saddle stitch in waxed cream thread a finger's width in, the nap rubbed pale and grey in the middle where
+ *  the pay is pushed about, scuffs, an ink blot, the ghost of a cup ring by a corner */
+function leatherCanvas(): HTMLCanvasElement {
+  const W = 148, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const img = c.createImageData(W, H), px = img.data;
+  // a low-frequency mottle (the hide's own unevenness) and the pebble grain over it
+  const mot = (x: number, y: number) => Math.sin(x * 0.11 + Math.sin(y * 0.07) * 2) * 0.5 + Math.sin(y * 0.13 + x * 0.04) * 0.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = (x - W / 2) / (W / 2), ny = (y - H / 2) / (H / 2);
+    // the wear: paler and greyer towards the middle and the front edge, where hands and coins go
+    const wear = Math.max(0, 1 - Math.hypot(nx * 0.9, (ny - 0.25) * 1.25)) * 0.55;
+    // (the hide darker towards its edges, where it was never rubbed)
+    const edge = Math.max(Math.abs(nx), Math.abs(ny)), dark = edge > 0.8 ? (edge - 0.8) * 0.9 : 0;
+    const g = 0.86 + mot(x, y) * 0.12 + (rnd() - 0.5) * 0.22 + ((x * 7 + y * 13) % 5 === 0 ? -0.12 : 0) - dark;
+    let r = 30 * g, gr = 64 * g, b = 40 * g;
+    r += (88 - r) * wear * 0.55; gr += (100 - gr) * wear * 0.55; b += (78 - b) * wear * 0.55;
+    const i = (y * W + x) * 4; px[i] = r; px[i + 1] = gr; px[i + 2] = b; px[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  // pores: dark specks, a few in short creases
+  for (let i = 0; i < 520; i++) { c.fillStyle = 'rgba(12,30,18,0.45)'; c.fillRect((rnd() * W) | 0, (rnd() * H) | 0, 1, 1); }
+  for (let i = 0; i < 26; i++) { const x = rnd() * W, y = rnd() * H, a = rnd() * Math.PI, n = 3 + ((rnd() * 5) | 0); c.fillStyle = 'rgba(14,34,20,0.35)'; for (let k = 0; k < n; k++) c.fillRect((x + Math.cos(a) * k) | 0, (y + Math.sin(a) * k) | 0, 1, 1); }
+  // scuffs: short pale strokes, the nap lifted
+  for (let i = 0; i < 34; i++) { const x = W * 0.2 + rnd() * W * 0.6, y = H * 0.25 + rnd() * H * 0.6, n = 2 + ((rnd() * 6) | 0); c.fillStyle = `rgba(170,184,150,${0.18 + rnd() * 0.22})`; for (let k = 0; k < n; k++) c.fillRect((x + k) | 0, (y + (k > n / 2 ? 1 : 0)) | 0, 1, 1); }
+  // an ink blot (and its splash), a cup ring by the back left corner
+  c.fillStyle = 'rgba(10,16,30,0.75)'; c.fillRect(112, 22, 3, 2); c.fillRect(113, 21, 1, 4); c.fillRect(116, 25, 1, 1); c.fillRect(110, 20, 1, 1);
+  for (let a = 0; a < 40; a++) { const t = (a / 40) * Math.PI * 2; c.fillStyle = a % 7 === 0 ? 'rgba(60,40,20,0.12)' : 'rgba(60,40,20,0.3)'; c.fillRect(Math.round(26 + Math.cos(t) * 8), Math.round(24 + Math.sin(t) * 8), 1, 1); }
+  // the rolled edge: darker, a pale highlight on its crown, the corners rubbed through
+  for (let k = 0; k < 4; k++) { c.fillStyle = k === 1 ? 'rgba(150,170,130,0.35)' : `rgba(8,22,12,${0.5 - k * 0.1})`; c.fillRect(k, k, W - 2 * k, 1); c.fillRect(k, H - 1 - k, W - 2 * k, 1); c.fillRect(k, k, 1, H - 2 * k); c.fillRect(W - 1 - k, k, 1, H - 2 * k); }
+  // the saddle stitch: waxed cream thread, each stitch slanted a pixel, its holes dark at both ends
+  const s = 6;
+  const stitch = (x: number, y: number, hz: boolean) => {
+    c.fillStyle = 'rgba(8,18,10,0.7)'; c.fillRect(x, y, 1, 1); c.fillRect(hz ? x + 3 : x, hz ? y : y + 3, 1, 1);
+    c.fillStyle = '#c4b486'; if (hz) { c.fillRect(x + 1, y, 2, 1); } else { c.fillRect(x, y + 1, 1, 2); }
+    c.fillStyle = 'rgba(240,228,190,0.45)'; c.fillRect(hz ? x + 1 : x, hz ? y : y + 1, 1, 1);
+  };
+  for (let x = s; x < W - s - 3; x += 4) { stitch(x, s, true); stitch(x, H - 1 - s, true); }
+  for (let y = s; y < H - s - 3; y += 4) { stitch(s, y, false); stitch(W - 1 - s, y, false); }
+  // the thread's channel pressed into the hide just inside it
+  c.fillStyle = 'rgba(10,26,14,0.25)'; c.fillRect(s + 2, s + 2, W - 2 * s - 4, 1); c.fillRect(s + 2, H - 3 - s, W - 2 * s - 4, 1); c.fillRect(s + 2, s + 2, 1, H - 2 * s - 4); c.fillRect(W - 3 - s, s + 2, 1, H - 2 * s - 4);
   return cv;
 }
 /** a bundle's side: paper edges, one line per note, a few a shade off */

@@ -111,7 +111,8 @@ const POSES: Record<string, Pose> = {
   dock: P([-0.2, 1.75, 1.55], [-2.05, 0.45, -0.25], 58),
   inward: P([-2.25, 1.7, 2.3], [-0.6, 1.35, -1.6], 64),
   // round 32: down at the dissection table, the contract's pay on its tray (lab/debrief.ts), Dr. Calder across it
-  debrief: P([0.38, 1.55, 0.25], [0.36, 0.98, -0.45], 48),
+  // (round 32b: back a little and higher: the whole tray, its counters and a margin of the table round it in the frame)
+  debrief: P([0.37, 1.68, 0.4], [0.355, 0.99, -0.42], 46),
 };
 
 interface Readout { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; draw: (c: CanvasRenderingContext2D, t: number) => void; every: number; acc: number }
@@ -661,11 +662,12 @@ export class ResearchLab implements StageRoom {
     // the dissection tray (wax-bottomed), pins, a towel, the instrument tray on its stand
     b.add('metal', cbox(0.5, 0.04, 0.62, 0.008), 0x8a9294, at(x, y + 0.045, z - 0.2));
     b.add('rubber', cbox(0.44, 0.012, 0.56, 0.004), 0x2a2a2a, at(x, y + 0.062, z - 0.2));
-    b.add('sponge', cbox(0.3, 0.02, 0.24, 0.01), 0x6a9ab8, at(x + 0.15, y + 0.035, z + 0.55, 0, 0.2));
     b.add('chrome', cbox(0.5, 0.02, 0.32, 0.006), 0xa8a8a8, at(x + 0.78, 1.02, z + 0.3));
     b.add('metal', prism(0.016, 1.02, 6), C.steel, at(x + 0.78, 0.51, z + 0.3));
     for (let i = 0; i < 6; i++) b.add('chrome', cbox(0.16, 0.008, 0.012, 0.003), 0xffffff, at(x + 0.75, 1.035, z + 0.18 + i * 0.045, 0, 0.2 * (i - 2)));
     g.add(b.build(this.mats));
+    // (the towel on its own: it goes with the tray's props while the debrief tray stands on the table)
+    { const tb = new FacetBuilder(); tb.add('sponge', cbox(0.3, 0.02, 0.24, 0.01), 0x6a9ab8, at(x + 0.15, y + 0.035, z + 0.55, 0, 0.2)); const towel = tb.build(this.mats); g.add(towel); this.trayProps.push(towel); }
     // the specimen on the tray: a pale pinned thing, its flap
     const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), new THREE.MeshStandardMaterial({ color: 0xd89a90, roughness: 0.55, flatShading: true }));
     sp.scale.set(1.2, 0.3, 2.0); sp.position.set(x, y + 0.085, z - 0.2); sp.castShadow = true; g.add(sp);
@@ -1059,8 +1061,9 @@ export class ResearchLab implements StageRoom {
     this.pokes.hideNote();
     this.pose = 'debrief';
     this.setTrayProps(false);
+    // (round 32b: the surgical lamp at half: with the tray's own lamp the steel and the notes were blown out)
     const lamp = this.surgOn;
-    this.surgOn = 1;
+    this.surgOn = 0.45;
     try { await this.debrief.play(p, say); } finally { this.setTrayProps(true); this.surgOn = lamp; this.pose = 'room'; }
   }
   get sectionNow() { return this.pose; }
@@ -1160,7 +1163,11 @@ export class ResearchLab implements StageRoom {
     if (!full) return;
     // ---- camera: the benches drive it while a sample is worked (the close-ups get a gentler exposure)
     // (round 25: a touch lower while the lattice is up: its glass, plinths and the console under it, not a glare)
-    this.grade.exposure = damp(this.grade.exposure ?? 1.75, (this.bench && !this.bench.done) || this.talent.inspecting ? 1.3 : this.lattice.active ? 1.5 : 1.75, 4, dt);
+    // (round 32b: and down at the debrief tray: bright, but the steel, the coins and the notes without a glare)
+    this.grade.exposure = damp(this.grade.exposure ?? 1.75, (this.bench && !this.bench.done) || this.talent.inspecting ? 1.3 : this.debrief.active ? 1.22 : this.lattice.active ? 1.5 : 1.75, 4, dt);
+    // (and no lamp shafts or air glow over the tray: from down there the ceiling lamps behind the camera threw a haze on it)
+    this.grade.shaftK = damp(this.grade.shaftK ?? 0.42, this.debrief.active ? 0 : 0.42, 4, dt);
+    this.grade.scatter = damp(this.grade.scatter ?? 0.4, this.debrief.active ? 0.12 : 0.4, 4, dt);
     if (this.bench) { this.bench.update(dt, t); return; }
     this.ptrS.x = damp(this.ptrS.x, this.ptr.x, 3, dt); this.ptrS.y = damp(this.ptrS.y, this.ptr.y, 3, dt);
     this.build = damp(this.build, this.buildT, 3, dt);

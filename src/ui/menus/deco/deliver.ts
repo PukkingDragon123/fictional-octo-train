@@ -68,20 +68,69 @@ const HOME: Record<string, Home[]> = {
 const SLOT: Record<string, [room: MenuRoomId, x: number, z: number, rot: number][]> = {
   // the monitor booth's back corner, beside the CRT wall: the tank's glow next to the feeds
   f_lab_aquarium: [['monitor', -2.25, -1.5, Math.PI / 2]],
-  // the control room, by the clone vat: seen from the vat's view and the door wall's
-  s_lintel: [['research', 2.3, 1.35, -2.17]],
+  // round 32b: the archive's projection table flanked: the Lintel on its plinth to the left, the drawing office's
+  // table to the right (the walk to the cabinets and the projection's orbit stay open; NaN: turned to the camera)
+  s_lintel: [['archive', -0.95, -0.3, NaN]],
+  f_lab_drafting_table: [['archive', 1.6, -0.45, NaN]],
+  // round 32b: unit room 4: a spare gurney parked in the front corner, the sheet turned down for the next unit (the
+  // establishing shot's left foreground); on the right wall, past the room's own N2 line, the copper manifold with the
+  // radiator at its back end, where the opening shot sees it (the chair, the hatch, the crew's places and Dr. Calder's
+  // mark stay clear)
+  f_lab_gurney: [['subject', -1.25, 2.35, 0.95]],
+  f_lab_pipe_manifold: [['subject', 3.21, 1.5, -Math.PI / 2]],
+  f_lab_radiator: [['subject', 3.03, 0.95, -Math.PI / 2]],
+  // round 32b: unit room 4's left side: the specimen fridge and the food fridge side by side in the back corner (the
+  // hub's shot sees them past the technician), the scope cart, the drawing office's plan chest with its drawers to the
+  // chair, the anatomy chart by the gurney; the valve radio at the manifold's front end
+  f_lab_specimen_fridge: [['subject', -2.6, -1.85, 0.35]],
+  d_fridge: [['subject', -2.05, -1.95, 0.3]],
+  f_lab_scope_cart: [['subject', -2.1, -0.75, 0.9]],
+  f_lab_plan_chest: [['subject', -1.72, 0.55, Math.PI / 2]],
+  d_poster: [['subject', -1.9, 1.75, NaN]],
+  f_lab_valve_radio: [['subject', 3.05, 2.05, -Math.PI / 2]],
+  // round 32b: the night shift's coffee in the monitor booth's other back corner, across from the aquarium; the tea
+  // trolley by the control room's airlock, at the talent bench's end; the eye-wash shower by the cold store (out of
+  // the sample fridge's view); the centrifuge in the archive beside the drawing office's table, clear of the cabinets
+  f_lab_coffee_station: [['monitor', 2.25, -1.5, -Math.PI / 2]],
+  f_lab_tea_trolley: [['research', -2.35, 1.05, NaN]],
+  f_lab_safety_shower: [['research', -1.85, -1.9, 0.4]],
+  f_lab_centrifuge: [['archive', 2.85, -0.25, NaN]],
 };
+/** round 32b: the stations' sight lines (the control room's camera at each station, ../rooms/research.ts POSES, to what
+ *  it looks at): nothing is set down between the two, nor where the camera stands (room space, floor x z to x z) */
+const SIGHT: Partial<Record<MenuRoomId, [x0: number, z0: number, x1: number, z1: number][]>> = {
+  research: [
+    [-2.0, -0.8, -3.0, -2.4],     // the sample fridge
+    [1.75, 1.35, 3.4, 1.55],      // the requisition pegboard
+    [0.85, 0.4, 0.85, 2.85],      // the fab bay
+    [0.25, -0.05, 2.6, 0.45],     // the clone vat
+    [2.75, 0.75, 2.95, 2.9],      // the sealed bulkhead
+    [-0.2, 1.55, -1.8, -0.05],    // the delivery dock
+    [-1.2, 1.64, -2.9, 2.2],      // the talent bench
+  ],
+};
+/** round 32b: where a statuette goes when no floor is left for it: on a bench, at its shelf size (room x z, surface) */
+const SHELF: [room: MenuRoomId, x: number, z: number, surf: number][] = [['research', 3.18, -0.55, 1], ['research', -3.2, -0.75, 0], ['subject', -0.98, -0.42, 0]];
+/** a hand-set piece's floor rectangle (room space, axis-aligned: its long side along the wall it is turned from) */
+function slotRect(id: string, x: number, z: number, rot: number, pad = 0): [number, number, number, number] {
+  const it = ITEM.get(id);
+  const w = (it?.w || (it?.r ?? 0.4) * 2) / 2 + pad, d = (it?.d || (it?.r ?? 0.4) * 2) / 2 + pad;
+  const side = Number.isFinite(rot) && Math.abs(Math.sin(rot)) > 0.7;
+  return side ? [x - d, z - w, x + d, z + w] : [x - w, z - d, x + w, z + d];
+}
 /** where people stand (Dr. Calder's marks for each of the room's cameras): nothing is set down on them */
 const STANDS: Partial<Record<MenuRoomId, [number, number][]>> = {
   research: [[1.35, 0.95], [1.2, 0.6], [-1.0, -0.6], [-0.95, 2.75], [-1.75, 1.45]],
   archive: [[1.55, 1.75]],
   subject: [[1.7, 1.5]],
 };
+/** round 32b: the airlock's walk into the control room (../rooms/research.ts DOOR_GAPS: the front wall's way out) */
+const DOOR_WALK: [number, number, number, number] = [-3.3, 1.85, -1.6, 3.3];
 /** what each room shows and must keep in sight: nothing is set down in front of it */
 const KEEP: Partial<Record<MenuRoomId, [x0: number, z0: number, x1: number, z1: number][]>> = {
   // the console and the dissection table's aisle; the containment window and its cupboard; the airlock and the sealed
   // bulkhead in the front wall (the door wall's view) and the walk to them
-  research: [[-1.4, -2.9, 1.4, -0.4], [1.6, -2.6, 3.5, 0.3], [-1.0, 2.0, 1.6, 3.3], [2.1, 1.8, 3.5, 3.3]],
+  research: [[-1.4, -2.9, 1.4, -0.4], [1.6, -2.6, 3.5, 0.3], [-1.0, 2.0, 1.6, 3.3], [2.1, 1.8, 3.5, 3.3], DOOR_WALK],
   // the chair, the unit in it and the floor before it
   subject: [[-1.0, -2.3, 1.0, 1.4]],
   // the five filing cabinets and the walk to them; the display case beside them
@@ -100,8 +149,9 @@ const solid = (mat: THREE.Material | THREE.Material[]) => {
   const m = Array.isArray(mat) ? mat[0] : mat;
   return !!m && m.blending !== THREE.AdditiveBlending && !(m.transparent && !m.depthWrite && m.opacity < 0.5);
 };
-/** the cells (G metres, room space) under anything solid between ankle and head height, and the upgrades' and people's places */
-function occupancy(room: MenuRoom): Uint8Array {
+/** the cells (G metres, room space) under anything solid between ankle and head height (a low piece: up to a little over
+ *  its own top, so a sign or a board on the wall over it is no bar to it, a bench top is), and the upgrades' and people's places */
+function occupancy(room: MenuRoom, top = 2.0): Uint8Array {
   const cells = new Uint8Array(NX * NZ);
   const fill = (x0: number, z0: number, x1: number, z1: number) => {
     const i0 = Math.max(0, Math.floor((x0 - X0) / G)), i1 = Math.min(NX - 1, Math.floor((x1 - X0) / G));
@@ -115,7 +165,7 @@ function occupancy(room: MenuRoom): Uint8Array {
   const toLocal = room.deco.matrixWorld.clone().invert();
   const mw = new THREE.Matrix4(), im = new THREE.Matrix4(), box = new THREE.Box3();
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-  const lo = room.floor.y + 0.06, hi = room.floor.y + 2.0;
+  const lo = room.floor.y + 0.06, hi = room.floor.y + top;
   const mesh = (m: THREE.Mesh) => {
     const g = m.geometry, pos = g.attributes.position as THREE.BufferAttribute | undefined;
     if (!pos) return;
@@ -147,6 +197,12 @@ function occupancy(room: MenuRoom): Uint8Array {
   for (const [x, z] of STANDS[room.id] ?? []) disc(x, z, 0.45);
   for (const [x0, z0, x1, z1] of KEEP[room.id] ?? []) fill(x0, z0, x1, z1);
   if (room.guideSpot) disc(room.guideSpot.pos.x, room.guideSpot.pos.z, 0.45);
+  // (the stations' sight lines; the hand-set places, kept for their pieces with a little room in front of them)
+  for (const [x0, z0, x1, z1] of SIGHT[room.id] ?? []) {
+    disc(x0, z0, 0.5);
+    for (let t = 0; t <= 1; t += 0.04) disc(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.3);
+  }
+  for (const [id, list] of Object.entries(SLOT)) for (const [rm, x, z, rot] of list) if (rm === room.id) fill(...slotRect(id, x, z, rot, 0.15));
   return cells;
 }
 /** round 32: a hand-set place on a door's walk, a mark where Dr. Calder stands, or an upgrade's place */
@@ -186,6 +242,8 @@ function framed(room: MenuRoom, cam: THREE.PerspectiveCamera, x: number, y: numb
   _p.set(x, y + h, z).applyMatrix4(W).project(cam);
   if (_p.y < -0.5) return false;
   _p.set(x, y, z).applyMatrix4(W).project(cam);
+  // (round 32b: nor standing behind the room's menu keys, along the bottom of the picture)
+  if (_p.y < -0.55 && Math.abs(_p.x) < 0.62) return false;
   if (!loose && h > 1.05 && Math.abs(_p.x) < 0.36) return false;
   return !(_p.y < -0.15 && Math.abs(_p.x) < 0.42);
 }
@@ -251,10 +309,10 @@ function homeCam(cam: THREE.Camera, id: MenuRoomId): THREE.PerspectiveCamera {
 }
 // ---------------------------------------------------------------- finding the place
 /** clear of every piece already standing on that floor or shelf */
-function clear(f: Furnisher, id: string, sp: Spot, rect?: number[] | null): boolean {
+function clear(f: Furnisher, id: string, sp: Spot, rect?: number[] | null, mates?: Set<string>): boolean {
   const it = ITEM.get(id)!;
   for (const p of f.list()) {
-    if (p.surf !== sp.surf) continue;
+    if (p.surf !== sp.surf || mates?.has(p.uid)) continue;
     const o = ITEM.get(p.item);
     if (!o || o.under || it.under) continue;
     // (a long piece by its rectangle: the gap from the neighbour's centre to the box's edge)
@@ -290,6 +348,34 @@ function findSpot(f: Furnisher, cam: THREE.PerspectiveCamera, cells: () => Uint8
   // the nearest the camera can see (a few tries: a ray each)
   for (const [sp] of c.slice(0, 12)) if (seen(f.room, cam, sp.x, y + Math.max(0.05, it.h * 0.9), sp.z)) return sp;
   return null;
+}
+
+/** round 32b: a statuette's place on a bench (a floor piece at its shelf size: the furnisher's own fits() keeps floor
+ *  pieces off shelves, so the bench's edges and its neighbours are checked here) */
+function shelfSpot(f: Furnisher, id: string, h: [MenuRoomId, number, number, number]): Spot | null {
+  const it = ITEM.get(id);
+  if (!it) return null;
+  const rc = f.rect(h[3]), s = it.shelf ?? 0.42, m = it.r * s * 0.6;
+  const c: Spot[] = [];
+  for (let x = rc.minX + m; x <= rc.maxX - m + 1e-6; x += 0.05) for (let z = rc.minZ + m; z <= rc.maxZ - m + 1e-6; z += 0.05) c.push({ x, y: rc.y, z, surf: h[3], s });
+  c.sort((a, b) => Math.hypot(a.x - h[1], a.z - h[2]) - Math.hypot(b.x - h[1], b.z - h[2]));
+  // (the bench top bare under it: a ray down at its middle and round its base meets the bench, not a lamp or a rack)
+  f.room.scene.updateMatrixWorld(true);
+  const W = f.room.deco.matrixWorld, d = new THREE.Vector3(0, -1, 0), rb = it.r * s * 0.75;
+  const free = (x: number, z: number) => {
+    _t.set(x, rc.y, z).applyMatrix4(W);
+    const top = _t.y;
+    _ray.set(_t.setY(top + 0.8), d); _ray.far = 0.83; _ray.camera = f.room.camera;
+    for (const q of _ray.intersectObject(f.room.scene, true)) {
+      const m = q.object as THREE.Mesh;
+      if (!m.isMesh || !solid(m.material)) continue;
+      let o: THREE.Object3D | null = m, vis = true;
+      while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
+      if (vis) return q.point.y < top + 0.03;
+    }
+    return true;
+  };
+  return c.find((sp) => clear(f, id, sp) && [[0, 0], [rb, 0], [-rb, 0], [0, rb], [0, -rb]].every(([dx, dz]) => free(sp.x + dx, sp.z + dz))) ?? null;
 }
 
 /** round 30: a piece with no floor near its kept place stands anywhere else in the room the camera sees whole: against
@@ -340,6 +426,27 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
   const run = () => {
     if (busy()) return;
     for (const f of furn.values()) if (!cams.has(f)) cams.set(f, homeCam(f.room.camera, f.room.id));
+    // round 32b: the Lintel left the clone vat's corner of the control room (under the floating keys there) for the
+    // archive: a statue the delivery set there is lifted back into the tray, and set down again below
+    const rf = furn.get('research'), lk = FAC_NODES.find((d) => d.stock === 's_lintel')?.key;
+    const old = rf?.list().find((p) => p.item === 's_lintel' && Math.abs(p.x - 2.3) < 0.01 && Math.abs(p.z - 1.35) < 0.01);
+    if (rf && old && lk && furn.has('archive') && !flag('mv:lintel', false)) { rf.remove(old.uid); rf.save(); setFlag('set:' + lk, false); setFlag('mv:lintel', true); }
+    // (and what the delivery set down across a station's sight line, the sample fridge's above all, or on the airlock's
+    // walk goes back to the tray)
+    if (rf && !flag('mv:sight', false)) {
+      setFlag('mv:sight', true);
+      const [ax0, az0, ax1, az1] = DOOR_WALK;
+      const near = (p: { x: number; z: number }, r: number) => p.x + r > ax0 && p.x - r < ax1 && p.z + r > az0 && p.z - r < az1 || (SIGHT.research ?? []).some(([x0, z0, x1, z1]) => {
+        const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t) < 0.3 + r;
+      });
+      for (const p of rf.list()) {
+        const it = ITEM.get(p.item), node = FAC_NODES.find((d) => d.stock === p.item);
+        if (p.surf >= 0 || !it || it.under || !node || !near(p, it.r * p.s * 0.8)) continue;
+        rf.remove(p.uid); setFlag('set:' + node.key, false);
+      }
+      rf.save();
+    }
     const occs = new Map<Furnisher, Uint8Array>();
     const occOf = (f: Furnisher) => { let o = occs.get(f); if (!o) { o = occupancy(f.room); occs.set(f, o); } return o; };
     for (const d of FAC_NODES) {
@@ -355,12 +462,17 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
       // (the fallback spreads them: the room with the fewest pieces on its floor first)
       const floorN = (rm: MenuRoomId) => furn.get(rm)?.list().filter((q) => q.surf < 0).length ?? 99;
       const rooms = (['research', 'archive', 'subject'] as MenuRoomId[]).sort((a, b) => floorN(a) - floorN(b));
+      const onShelf = (h: (typeof SHELF)[number]) => furn.get(h[0])?.list().filter((q) => q.surf === h[3] && ITEM.get(q.item)?.series === 'stance').length ?? 99;
       type Got = { f: Furnisher; sp: Spot; rot?: number; cam: THREE.PerspectiveCamera } | null;
       const tries: (() => Got)[] = [
         ...(SLOT[id] ?? []).map(([rm, x, z, rot]) => () => {
           const f = furn.get(rm); if (!f || !open(rm)) return null;
           const sp: Spot = { x, y: f.room.floor.y, z, surf: -1, s: 1 };
-          return reserved(f.room, x, z, (ITEM.get(id)?.r ?? 0.4) * 0.8) || !clear(f, id, sp) ? null : { f, sp, rot, cam: cams.get(f)! };
+          // (the pieces set by hand side by side, a gurney under its wall's pipes, are meant to stand together)
+          // (only where they stand at their own hand-set places: one the operator moved elsewhere is cleared like any other)
+          const mates = new Set(f.list().filter((q) => q.item !== id && (SLOT[q.item] ?? []).some((h) => h[0] === rm && Math.abs(h[1] - q.x) < 0.02 && Math.abs(h[2] - q.z) < 0.02)).map((q) => q.uid));
+          if (reserved(f.room, x, z, Math.min(0.5, (ITEM.get(id)?.r ?? 0.4) * 0.6)) || !clear(f, id, sp, null, mates)) return null;
+          return { f, sp, rot: Number.isFinite(rot) ? rot : undefined, cam: cams.get(f)! };
         }),
         ...homes.map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const cam = cams.get(f)!, sp = findSpot(f, cam, () => occOf(f), id, h); return sp ? { f, sp, cam } : null; }),
         ...rooms.flatMap((rm) => [null, ...(ALSO[rm] ?? [])].map((pose) => () => {
@@ -368,6 +480,9 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
           const cam = pose ? poseCam(pose) : cams.get(f)!, w = wallSpot(f, cam, () => occOf(f), id, !!pose, pose ? cams.get(f) : undefined);
           return w ? { f, sp: w.sp, rot: w.rot, cam } : null;
         })),
+        // (a statuette with no floor left: on a bench at its shelf size)
+        // (spread along the benches: the one with the fewest on it first)
+        ...(ITEM.get(id)?.series === 'stance' ? [...SHELF].sort((a, b) => onShelf(a) - onShelf(b)) : []).map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const sp = shelfSpot(f, id, h); return sp ? { f, sp, cam: cams.get(f)! } : null; }),
       ];
       for (const t of tries) {
         let got: Got = null;
