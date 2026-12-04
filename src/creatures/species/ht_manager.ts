@@ -483,7 +483,8 @@ function buildTorso(mb: ModelBuilder) {
   blob(mb, [0.06, -0.18, 0.98], [0.42, 0.48, 0.2], 'mg_skin', { a0: -2.4, a1: 2.4, col: () => 0xe8b8a0 });
 }
 function buildNeck(mb: ModelBuilder) {
-  tube(mb, -0.15, 0.5, (t) => [0.74 - t * 0.12, 0.66 - t * 0.1], 'mg_skin', { segs: 24, rings: 10, disp: (t) => 1 + 0.07 * Math.pow(Math.sin(t * Math.PI * 2.5), 2), col: (t) => tint(0xffffff, 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 2.5))) });
+  // the back and sides only: the front of it is the maw's throat, the dropped jaw and the cheeks hang over it
+  tube(mb, -0.15, 0.5, (t) => [0.74 - t * 0.12, 0.66 - t * 0.1], 'mg_skin', { a0: 1.45, a1: Math.PI * 2 - 1.45, segs: 20, rings: 10, disp: (t) => 1 + 0.07 * Math.pow(Math.sin(t * Math.PI * 2.5), 2), col: (t) => tint(0xffffff, 0.7 + 0.3 * Math.abs(Math.sin(t * Math.PI * 2.5))) });
 }
 /** the maw's line round her face: u (rad round the head, 0 the front) to head local, the corners pulled up and back */
 const MW = 1.42;
@@ -596,6 +597,53 @@ function buildHeadWet(mb: ModelBuilder) {
   for (let i = 0; i < 16; i++) { const u = (ph(i, 1, 8314) - 0.5) * 1.6, q = upPt(u, 0.36 + ph(i, 2, 8314) * 0.16, 0.14); tooth(mb, q, u, 0.07, 0.09 + ph(i, 3, 8314) * 0.06, 0.3, true, (ph(i, 4, 8314) - 0.5) * 0.7, (ph(i, 5, 8314) - 0.5) * 0.7); }
   // the wet on it: beads of light on the gum and the lip
   for (let i = 0; i < 9; i++) { const u = (ph(i, 1, 8321) - 0.5) * 2 * MW * 0.85, q = upPt(u, ph(i, 2, 8321) < 0.5 ? -0.05 : 0.04, 0.03); mb.sphere(q.x, q.y, q.z, 0.012, 5, 4, 'white', { color: 0xfff4f0, emissive: 0.7 } as never); }
+  // the throat: a wet cup behind the tongue going black where it goes down into her
+  blob(mb, [0, -0.36, 0.3], [0.74, 0.76, 0.5], 'mg_throat', { inside: true, a0: Math.PI / 2 - 0.1, a1: Math.PI * 1.5 + 0.1, segs: 22, rings: 14,
+    col: (t, a) => tint(0xffffff, 0.04 + 0.66 * Math.min(1, Math.hypot(angD(a, Math.PI) / 1.5, (t - 0.46) / 0.46) ** 1.5)) });
+  // ridges of wet flesh down the throat's walls, catching the light
+  for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.32, y = -0.1 - ph(i, 1, 8322) * 0.5; mb.sphere(Math.sin(a) * 0.62, y, 0.3 + Math.cos(a) * 0.42, 0.012, 5, 4, 'white', { color: 0xf0c8c4, emissive: 0.5 } as never); }
+}
+/** the cheeks (moved every frame): skin webbed from her face's mouth line down to the dropped jaw's, so the maw is
+ *  one gaping hole with its corners webbed, the web's free edge bowed in; a grid per side, the outer skin or (inside)
+ *  its wet lining */
+const WEB_N = 10, WEB_M = 8;
+function webGeo(inside: boolean): THREE.BufferGeometry {
+  const mb = new ModelBuilder(); mb.setFacets(false);
+  const X = mb as unknown as MBX, T = atlas().get(inside ? 'mg_gum' : 'mg_face');
+  for (const s of [-1, 1]) {
+    const base = X.vertexCount;
+    for (let i = 0; i <= WEB_N; i++) for (let j = 0; j <= WEB_M; j++) {
+      const w = i / WEB_N, v = j / WEB_M;
+      const c = inside ? tint(0xffffff, 0.28 + 0.5 * (1 - v) * (0.5 + 0.5 * Math.sin(Math.PI * w))) : tint(0xffffff, 0.8 + 0.14 * Math.sin(Math.PI * w) * (1 - v) + 0.06 * v);
+      X.vert(0, 0, 0, 0, 0, 1, (v * 0.7) / T.mw, (w * 0.7) / T.mh, c, 1, T, 0, 0);
+    }
+    const flip = (s > 0) !== inside;
+    for (let i = 0; i < WEB_N; i++) for (let j = 0; j < WEB_M; j++) {
+      const a = base + i * (WEB_M + 1) + j, b = a + 1, c = a + WEB_M + 1, d = c + 1;
+      if (flip) X.idx.push(a, c, b, b, c, d); else X.idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = mb.build(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.4, 0.4), 2);
+  return g;
+}
+/** where the mouth line runs past the corners (closed there): the lips' rise falls back to the line */
+const lineY = (u: number) => 0.02 + 0.1 * (Math.abs(u) <= MW ? Math.pow(Math.abs(u) / MW, 2.2) : Math.max(0, 1 - (Math.abs(u) - MW) / 0.3));
+const _wt = new THREE.Vector3(), _wb = new THREE.Vector3();
+function poseWebs(R: MgrRig) {
+  for (const m of R.webs) {
+    const inside = m.material === R.wet, P = m.geometry.getAttribute('position') as THREE.BufferAttribute, ins = inside ? 0.05 : 0;
+    let k = 0;
+    for (const s of [-1, 1]) for (let i = 0; i <= WEB_N; i++) for (let j = 0; j <= WEB_M; j++) {
+      const w = i / WEB_N, v = j / WEB_M, uin = 1.28 - 0.16 * Math.sin(Math.PI * w), u = s * (uin + v * (1.95 - uin));
+      const [rx, rz] = headProf(0), kk = headDisp(0.02, u) - ins;
+      // the top: her upper lip (the arch) or the mouth line past it; the bottom: the same line on the jaw, where it is now
+      _wt.set(Math.sin(u) * rx * kk, lineY(u) + (Math.abs(u) < MW ? arch(u) : 0), Math.cos(u) * rz * kk);
+      _wb.set(Math.sin(u) * rx * kk, lineY(u), Math.cos(u) * rz * kk).sub(JAW0).applyMatrix4(R.jaw.matrix);
+      const p = _wt.lerp(_wb, w), out = Math.sin(Math.PI * w) * (0.06 + 0.05 * (1 - v)) * (inside ? 0.7 : 1);
+      P.setXYZ(k++, p.x + Math.sin(u) * out, p.y, p.z + Math.cos(u) * out);
+    }
+    P.needsUpdate = true; m.geometry.computeVertexNormals();
+  }
 }
 function buildJaw(mb: ModelBuilder) {
   // jaw local = head local - JAW0. The lower face from the maw down to the jowls, open behind; the chins hang under it;
@@ -828,7 +876,7 @@ interface Arm { sh: THREE.Group; el: THREE.Group; wr: THREE.Group; hand: Hand; L
 export interface MgrRig extends Rig {
   ext: THREE.Group; pelvis: THREE.Group; belly: THREE.Group; spine: THREE.Group; chest: THREE.Group; neck: THREE.Group; head: THREE.Group; jaw: THREE.Group;
   armL: Arm; armR: Arm; arm3: Arm;
-  orbs: Eye[]; card: THREE.Group; bigKey: THREE.Group; hole: THREE.Mesh; mouth: THREE.Object3D; spit: Spit[];
+  orbs: Eye[]; card: THREE.Group; bigKey: THREE.Group; hole: THREE.Mesh; mouth: THREE.Object3D; spit: Spit[]; webs: THREE.Mesh[];
   plane: THREE.Plane; mat: THREE.Material; wet: THREE.Material;
   m: Record<string, any>;
 }
@@ -882,7 +930,7 @@ function newRig(): MgrRig {
   const wmesh = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, wet); o.receiveShadow = true; (o as unknown as { clone: () => THREE.Object3D }).clone = () => new THREE.Group(); return o; };
   const head = grp(neck, 0, 0.42, 0.08); head.add(mesh(geo('head', buildHead))); head.add(wmesh(geo('headWet', buildHeadWet)));
   const jaw = grp(head, JAW0.x, JAW0.y, JAW0.z); jaw.add(mesh(geo('jaw', buildJaw))); jaw.add(wmesh(geo('jawWet', buildJawWet)));
-  const mouth = grp(head, 0, -0.15, 0.8);
+  const mouth = grp(head, 0, -0.24, 0.78);
   // the two eyes, too big for her face, wet and real, the lids drawn right back off them; her right one has come out
   // and hangs on its nerve
   const eyes: Eye[] = [];
@@ -932,7 +980,10 @@ function newRig(): MgrRig {
   // the spit: strings from the upper teeth to the lower, stretched across the maw
   const spit: Spit[] = [];
   for (const u of [-1.0, -0.62, -0.24, 0.18, 0.55, 0.95]) { const m = [0, 1, 2].map(() => wmesh(spitGeo())); head.add(...m); spit.push({ u, m, r: 0.009 + Math.abs(u) * 0.004 }); }
-  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, spit, plane, mat, wet, m: {} };
+  // the cheeks webbed between the face and the dropped jaw (their vertices follow the jaw every frame)
+  const webs = [mesh(webGeo(false)), wmesh(webGeo(true))];
+  for (const w of webs) { w.geometry = w.geometry.clone(); w.frustumCulled = false; head.add(w); }
+  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, spit, webs, plane, mat, wet, m: {} };
   return R;
 }
 function buildPooled(): Rig {
@@ -1055,12 +1106,16 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
   // ---- the jaw: down to the chest to take the unit, chomping; a snarl on the warning; a mutter on the talk
   const open = Math.max(lunge * 0.4, lift * 1.0) * (1 - gulp) * (0.55 + 0.45 * (1 - chomp)) + wn * 0.3 * (0.6 + 0.4 * Math.sin(t * 5)) + tk * (1 - wn) * 0.1 * Math.max(0, Math.sin(t * 9));
   const o = sm(ud, 'jo', open, 10, dt);
-  // it hangs open even at rest, a little askew, slowly working as if she were about to say something
-  R.jaw.rotation.set(0.86 + o * 0.42 + 0.04 * Math.sin(t * 0.7), 0, 0.07 + 0.03 * Math.sin(t * 0.37));
-  R.jaw.position.set(JAW0.x, JAW0.y - 0.05 - o * 0.08, JAW0.z + 0.03);
-  R.jaw.scale.set(1 + o * 0.15, 1 + o * 0.3, 1 + o * 0.1);
-  // the spit strings: from the upper teeth to the lower, sagging, stretched as it hangs
+  // it gapes: unhinged and dropped down onto her chest even at rest, a little askew, slowly working as if she were about
+  // to say something; wider still on the eat, snapping up shut on each chomp
+  // (the jaw drops and juts forward out over her collar, so the lower teeth and the tongue stand in the open)
+  const gp = sm(ud, 'gp', 1 - 0.8 * chomp - 0.5 * gulp, 8, dt);
+  R.jaw.rotation.set(0.1 + o * 0.26 + 0.04 * Math.sin(t * 0.7) + (1 - gp) * 0.12, 0, 0.06 + 0.03 * Math.sin(t * 0.37));
+  R.jaw.position.set(JAW0.x, JAW0.y - 0.05 - gp * 0.4 - o * 0.12, JAW0.z + gp * 0.4 + o * 0.05);
+  R.jaw.scale.set(1 + o * 0.05, 1 + o * 0.12, 1 + o * 0.05);
+  // the spit strings: from the upper teeth to the lower, sagging, stretched as it hangs; the cheeks webbed to the jaw
   R.jaw.updateMatrix();
+  poseWebs(R);
   for (const sp of R.spit) {
     const a = upPt(sp.u, 0.1, -0.1), b = grinPt(sp.u, 0.1, 0.02).sub(JAW0).applyMatrix4(R.jaw.matrix);
     // a hanging string: three links on a sag (a catenary-ish dip that grows with its length), thinning in the middle

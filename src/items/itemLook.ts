@@ -21,13 +21,13 @@ import { metalEnv } from '../craft/metal';
 import { itemDef, freshness, type Item } from './item';
 import { DETAIL } from './detailModels';
 
-export const SURF_NAMES = ['matte', 'steel', 'painted steel', 'plastic', 'rubber', 'cloth', 'leather', 'paper', 'wood', 'glass', 'wet tissue', 'dry organic', 'ceramic', 'glow', 'rust'];
+export const SURF_NAMES = ['matte', 'steel', 'painted steel', 'plastic', 'rubber', 'cloth', 'leather', 'paper', 'wood', 'glass', 'wet tissue', 'dry organic', 'ceramic', 'glow', 'rust', 'liquid'];
 
 // first rule that matches the texture name wins
 const RULES: [RegExp, number][] = [
   [/rust/, 14],
   // the realistic food art (src/content/foodArt.ts): glazed china, steel, glossy sauces and meat, dry crumb and crust
-  [/^fd_china|^fd_plate/, 12], [/^fd_steel/, 1], [/^bf_glass|^fd_juice|^fd_water/, 9],
+  [/^fd_china|^fd_plate/, 12], [/^fd_steel/, 1], [/^bf_glass|^fd_juice|^fd_water/, 9], [/^fd_(soup|gravy|oil)/, 15],
   [/^fd_(gravy|curry|soup|sausage|roast|slice|bacon|egg|beans|fruit|berry|tomato|cuke|cream|choc|noodle)/, 10],
   [/^fd_/, 11],
   [/porc|mug|dish_|soap|cameo|pearl|marble/, 12],
@@ -231,6 +231,10 @@ if (lpS == 1.0) {
 } else if (lpS == 11.0) {
   float pr = mix(0.5, lpN(lpP * 480.0), lpAA(480.0));
   lpRough = 0.72 + pr * 0.2; lpC *= 0.85 + pr * 0.25; lpBump = (pr - 0.5) * 0.6;
+} else if (lpS == 15.0) {
+  // a liquid's face: near-mirror smooth, the room standing in it, a slow swell
+  float sw = lpN(lpP * 70.0 + 2.3);
+  lpRough = 0.05 + lpM * 0.05; lpC *= 0.96 + sw * 0.08; lpBump = (sw - 0.5) * 0.25;
 } else if (lpS == 12.0) {
   lpRough = 0.18 + lpM * 0.1; lpC *= 0.98 + lpF * 0.04; lpBump = (lpF - 0.5) * 0.04 - lpSc * 0.2;
 } else {
@@ -300,7 +304,7 @@ export interface PoiAt { at: THREE.Vector3; label: string; note: string }
 const HANDLING: Record<number, string> = {
   1: 'Bare steel, scuffed where hands have been.', 2: 'Painted steel; the paint is wearing through at the edges.', 3: 'Moulded plastic, a little greasy from handling.',
   4: 'Rubber, gone slightly tacky.', 5: 'Woven fibre. It smells of the place.', 6: 'Leather, creased and dark with handling.', 7: 'Paper and card, soft at the corners.',
-  8: 'Wood, the grain raised by damp.', 9: 'Glass. Cold, smudged with prints.', 10: 'Soft and wet to the touch.', 11: 'Dry and organic. It flakes.', 12: 'Glazed. One hairline crack.', 14: 'Rusted through in places.', 0: 'Ordinary. Too ordinary for here.',
+  8: 'Wood, the grain raised by damp.', 9: 'Glass. Cold, smudged with prints.', 10: 'Soft and wet to the touch.', 11: 'Dry and organic. It flakes.', 12: 'Glazed. One hairline crack.', 14: 'Rusted through in places.', 15: 'Still warm. It shivers when you breathe on it.', 0: 'Ordinary. Too ordinary for here.',
 };
 /** what the inspect view marks on an item (model space of its geometry) */
 export function itemPois(it: Item, g: THREE.BufferGeometry | null): PoiAt[] {

@@ -556,8 +556,27 @@ export function generateHotel(z: Zone, seed: number) {
     force(c, 'kc_craft', 19, 115, 0, {});
     for (const [x, y, r] of [[18, 115, FACE.e], [21, 115, FACE.w], [19, 114, FACE.s], [20, 114, FACE.s], [19, 116, FACE.n], [20, 116, FACE.n]] as const) put(c, 'zw_kids_chair', x, y, r, {});
     force(c, 'pg_puppet_booth', 14, KY1, BACK.s, {});
-    // drawings and bunting on every wall
-    for (const [x, y, s, v] of [[9, WY0, 'n', 0], [15, WY0, 'n', 1], [22, WY0, 'n', 3], [KX0, 104, 'w', 2], [KX0, 116, 'w', 1], [KX1, 110, 'e', 0], [KX1, 116, 'e', 3], [20, KY1, 's', 2]] as const) mount(b, 'kc_drawings', x, y, s as Side, { v });
+    // lived in: the road rug with its cars and the garage, beanbags round the television, the toy chest spilling, block
+    // towers, plush heaps, the easel, the dress-up rack and its mirror, the play kitchen, the book corner (its rainbow rug,
+    // cushions and the picture books), a play tent, balloons
+    b.obj('kc_roadrug', 18, 101, 0, {});
+    b.obj('kc_toycars', 19, 102, 0, { v: 0 }); b.obj('kc_toycars', 20, 103, 1, { v: 1 }); force(c, 'kc_toycars', 22, 101, 0, { v: 2 });
+    for (const [x, y, v] of [[10, 102, 0], [14, 102, 1], [12, 103, 4]] as const) force(c, 'kc_beanbag', x, y, FACE.n, { v });
+    force(c, 'kc_beanbag', 20, 112, FACE.w, { v: 2 }); force(c, 'kc_beanbag', 22, 108, FACE.s, { v: 3 });
+    force(c, 'kc_toychest', KX0, 100, BACK.w, {});
+    for (const [x, y, v] of [[16, 102, 0], [23, 106, 2], [9, 110, 1], [18, 112, 0]] as const) b.obj('kc_blocks', x, y, (x % 4) as Rot, { v });
+    force(c, 'kc_plushpile', 24, WY0, BACK.n, {}); force(c, 'kc_plushpile', 10, KY1, BACK.s, {});
+    force(c, 'kc_easel', 23, 114, FACE.w, {});
+    force(c, 'kc_dressup', KX1, 107, BACK.e, {});
+    force(c, 'kc_kitchen', 21, KY1, BACK.s, {});
+    b.obj('kc_rainbowrug', 9, 116, 0, {});
+    force(c, 'kc_bookrack', KX0, 115, BACK.w, {});
+    b.obj('kc_cushions', 9, 117, 0, { v: 0 }); b.obj('kc_cushions', 10, 116, 1, { v: 1 });
+    force(c, 'kc_tent', 23, 117, FACE.w, {});
+    b.obj('kc_balloons', 21, 114, 0, {}); b.obj('kc_balloons', 9, 103, 0, {});
+    // drawings and bunting on every wall: whole walls of them, taped up edge to edge
+    for (const [x, y, s, v] of [[15, WY0, 'n', 1], [16, WY0, 'n', 2], [22, WY0, 'n', 3], [KX0, 118, 'w', 1], [KX1, 110, 'e', 0], [KX1, 116, 'e', 3], [20, KY1, 's', 2], [23, KY1, 's', 0]] as const) mount(b, 'kc_drawings', x, y, s as Side, { v });
+    for (const [x, y, s, v] of [[9, WY0, 'n', 0], [13, WY0, 'n', 1], [KX0, 103, 'w', 2], [KX0, 108, 'w', 0], [KX0, 111, 'w', 1], [KX1, 113, 'e', 1], [KX1, 118, 'e', 2], [11, KY1, 's', 1], [17, KY1, 's', 0]] as const) mount(b, 'kc_drawwall', x, y, s as Side, { v });
     for (const [x, y, s] of [[10, WY0, 'n'], [18, WY0, 'n'], [KX0, 106, 'w'], [KX1, 112, 'e']] as const) mount(b, 'kc_bunting', x, y, s as Side, {});
     // the toys, out on the mats (they will not stay where they are)
     for (const [x, y, v] of [[21, 106, 0], [15, 104, 1], [18, 107, 2], [22, 111, 3], [11, 117, 4], [17, 118, 5], [9, 106, 1]] as const) b.obj('kc_toy', x, y, (x + y) % 4 as Rot, { v });

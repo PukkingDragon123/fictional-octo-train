@@ -240,6 +240,8 @@ addTextureModule(() => {
     for (let i = 0; i < 10; i++) { const x = ph(i, 1, 9313) * 48, y = ph(i, 2, 9313) * 48; dab(pc, x, y, 1.6, 1.2, 0xf0a050, 0.8); wset(pc, x - 1, y - 1, 0xfff0d0); }
     gloss(pc, 8, 10, 7, 0xffe0c8, 0.6); gloss(pc, 30, 34, 5, 0xffe0c8, 0.5);
   }, 0.2, 0.2);
+  // a bead of oil floating on a soup: clear gold, brighter at its rim where the light bends through it
+  A.add('fd_oil', 8, 8, (pc) => pc.each((x, y) => { const d = Math.hypot(x - 3.5, y - 3.5) / 3.6; pc.set(x, y, d > 0.8 ? 0xffd888 : mixHex(0xe89a30, 0xf6c060, d)); }), 0.01, 0.01);
   A.add('fd_gravy', 32, 32, (pc) => { pc.each((x, y) => pc.set(x, y, mixHex(0x3a1a0a, 0x5a2c12, vn(x, y, 6, 32, 32, 9321)))); for (let i = 0; i < 8; i++) gloss(pc, ph(i, 1, 9322) * 32, ph(i, 2, 9322) * 32, 4, 0xc8905a, 0.7); }, 0.16, 0.16);
   A.add('fd_curry', 48, 48, (pc) => {
     pc.each((x, y) => pc.set(x, y, mixHex(0xb8741a, 0xd8962a, vn(x, y, 6, 48, 48, 9331))));
@@ -272,7 +274,9 @@ addTextureModule(() => {
 
 // ------------------------------------------------------------------ smooth shapes
 type MBX = { vert: (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: number, shade: number, r: AtlasRect, emis: number, sway: number) => void; idx: number[]; vertexCount: number };
-export interface BlobOpts { color?: number; emissive?: number; segs?: number; rings?: number; disp?: (th: number, phi: number) => number; uvs?: number; flatBottom?: boolean }
+export interface BlobOpts { color?: number; emissive?: number; segs?: number; rings?: number; disp?: (th: number, phi: number) => number; uvs?: number; flatBottom?: boolean;
+  /** bends the lump in its own space (before it moves to c): a curd folded over itself, a ribbon's wave */
+  warp?: (x: number, y: number, z: number) => [number, number, number] }
 /**
  * A smooth lump (an ellipsoid with radii rx, ry, rz at c, its own smooth normals), the surface pushed in and out by
  * disp(theta, phi); flatBottom squashes the underside onto its base. The texture tiles by its metres-per-repeat.
@@ -286,7 +290,9 @@ export function lump(mb: ModelBuilder, cx: number, cy: number, cz: number, rx: n
       const th = (i / segs) * Math.PI * 2, k = o.disp ? o.disp(th, phi) : 1;
       let y = Math.cos(phi) * ry * k;
       if (o.flatBottom && y < -ry * 0.35) y = -ry * 0.35 - (y + ry * 0.35) * 0.15;
-      row.push(new THREE.Vector3(cx + Math.sin(phi) * Math.cos(th) * rx * k, cy + y, cz + Math.sin(phi) * Math.sin(th) * rz * k));
+      let lx = Math.sin(phi) * Math.cos(th) * rx * k, ly = y, lz = Math.sin(phi) * Math.sin(th) * rz * k;
+      if (o.warp) [lx, ly, lz] = o.warp(lx, ly, lz);
+      row.push(new THREE.Vector3(cx + lx, cy + ly, cz + lz));
     }
     P.push(row);
   }
@@ -367,11 +373,22 @@ function pieces(mb: ModelBuilder, kind: FoodKind, n: number, at: (i: number) => 
       for (let i = 0; i < 4; i++) { const [x, y, z] = at(i + 20); lump(mb, x, y + 0.012, z, 0.016, 0.012, 0.016, i % 2 ? 'fd_tomato' : 'fd_cuke', { segs: 8, rings: 5 }); } break;
     case 'fruit': for (let i = 0; i < n + 6; i++) { const [x, y, z] = at(i), k = R(i, 5); if (k < 0.5) mb.box(x, y, z, 0.022, 0.02, 0.022, 'fd_fruit', { bevel: 0.004, color: k < 0.25 ? 0xffc890 : 0xe8ffb0 }); else lump(mb, x, y + 0.01, z, 0.011, 0.011, 0.011, k < 0.75 ? 'fd_berry' : 'fd_fruit', { segs: 8, rings: 6, color: k < 0.75 ? 0xffffff : 0x9a6ab8 }); } break;
     case 'noodle': for (let i = 0; i < n; i++) { const [x, y, z] = at(i), a = R(i, 3) * 6; for (let s = 0; s < 3; s++) { const a0 = a + s * 1.1, a1 = a0 + 1.1; capsule(mb, x + Math.cos(a0) * 0.03, y + 0.008, z + Math.sin(a0) * 0.03, x + Math.cos(a1) * 0.03, y + 0.012, z + Math.sin(a1) * 0.03, 0.004, 'fd_noodle', { color: 0xffe0a0 }); } } break;
-    case 'egg': for (let i = 0; i < n * 2; i++) { const [x, y, z] = at(i), k = 0.7 + R(i, 4) * 0.6; mb.push(); mb.translate(x, y + 0.003, z); mb.rotateY(R(i, 3) * 6); lump(mb, 0, 0, 0, 0.02 * k, 0.009 * k, 0.015 * k, 'fd_egg_curd', { segs: 12, rings: 6, disp: (th, phi) => 1 + 0.1 * Math.sin(th * 3 + i) * Math.sin(phi * 2) + 0.05 * Math.sin(th * 5 + i * 2) }); mb.pop(); } break;
+    case 'egg': for (let i = 0; i < n * 2 + 3; i++) {
+      // soft scrambled curds: thin moist sheets folded over on themselves, cupped, their edges torn soft
+      const [x, y, z] = at(i), k = 0.75 + R(i, 4) * 0.55, L = 0.024 * k, W = 0.012 * k, f = R(i, 6) * 6, fl = 2.2 + R(i, 7) * 1.6;
+      mb.push(); mb.translate(x, y + 0.004 * k, z); mb.rotateY(R(i, 3) * 6); mb.rotateZ((R(i, 5) - 0.5) * 0.6); mb.rotateX((R(i, 8) - 0.5) * 0.5);
+      lump(mb, 0, 0, 0, L, 0.0028 * k, W, 'fd_egg_curd', { segs: 22, rings: 10, color: R(i, 9) < 0.5 ? 0xffffff : 0xfff0d0,
+        warp: (lx, ly, lz) => [lx + 0.0016 * Math.sin(lz / W * 2.6 + f), ly + 0.0052 * k * Math.sin(lx / L * fl + f) + 0.0042 * k * (lz / W) ** 2 - 0.0026 * k * (lx / L) ** 2, lz + 0.0016 * Math.sin(lx / L * 3.4 + f * 2)] });
+      mb.pop();
+    } break;
     case 'curry': for (let i = 0; i < n - 3; i++) { const [x, y, z] = at(i); lump(mb, x, y + 0.004, z, 0.018, 0.009, 0.016, 'fd_curry', { segs: 8, rings: 5, color: 0xfff0d8 }); } break;
     case 'rice': for (let i = 0; i < 3; i++) { const [x, y, z] = at(i); lump(mb, x, y + 0.004, z, 0.03, 0.012, 0.026, 'fd_rice', { segs: 10, rings: 5 }); } break;
     case 'beans': break;
-    case 'soup': break;
+    case 'soup': for (let i = 0; i < n + 8; i++) {
+      // beads of oil from the cream and the butter, a few big, most small
+      const [x, y, z] = at(i + 40), r = 0.0012 + R(i, 3) ** 2 * 0.0042;
+      lump(mb, x, y + 0.0004, z, r, 0.0005, r * (0.8 + R(i, 4) * 0.3), 'fd_oil', { segs: 12, rings: 4 });
+    } break;
     case 'cake': break;
   }
 }
@@ -417,9 +434,12 @@ export function chinaBowl(mb: ModelBuilder, cx: number, y: number, cz: number, R
 export function portion(mb: ModelBuilder, kind: FoodKind, cx: number, y: number, cz: number, r: number, seed = 1, amount = 1) {
   if (amount <= 0.001) return;
   const F = FOOD[kind], liquid = kind === 'soup' || kind === 'curry';
-  const rr = r * (0.55 + 0.45 * Math.min(1, amount)), h = liquid ? 0 : rr * (kind === 'salad' || kind === 'noodle' ? 0.55 : 0.4);
-  const heap = (x: number, z: number) => { const q = Math.min(1, Math.hypot(x, z) / rr); return liquid ? 0.0012 * Math.sin(x * 60) * Math.sin(z * 50) : h * Math.pow(1 - q * q, 0.7) + 0.002 * Math.sin(x * 71 + seed) * Math.sin(z * 63 - seed); };
-  sheet(mb, cx, y, cz, rr, rr, F.bed, { segs: 14, bump: heap });
+  // (a liquid reaches a little under the china so its climbing edge meets the wall with no gap)
+  const rr = r * (0.55 + 0.45 * Math.min(1, amount)) * (liquid ? 1.03 : 1), h = liquid ? 0 : rr * (kind === 'salad' || kind === 'noodle' ? 0.55 : 0.4);
+  // a liquid's surface lies flat with a slow ripple and climbs the china at its edge (the meniscus)
+  const men = (q: number) => { const t = Math.max(0, Math.min(1, (q - 0.8) / 0.2)); return 0.0034 * t * t * (3 - 2 * t) * t; };
+  const heap = (x: number, z: number) => { const q = Math.min(1, Math.hypot(x, z) / rr); return liquid ? 0.0006 * Math.sin(x * 60 + seed) * Math.sin(z * 50) * (1 - q) + men(q) : h * Math.pow(1 - q * q, 0.7) + 0.002 * Math.sin(x * 71 + seed) * Math.sin(z * 63 - seed); };
+  sheet(mb, cx, y, cz, rr, rr, F.bed, { segs: liquid ? 26 : 14, bump: heap });
   const R = (i: number, k: number) => ph(i, k, 9700 + seed * 37);
   const at = (i: number): [number, number, number] => { const a = R(i, 1) * Math.PI * 2, q = Math.sqrt(R(i, 2)) * rr * 0.72, x = Math.cos(a) * q, z = Math.sin(a) * q; return [cx + x, y + heap(x, z), cz + z]; };
   pieces(mb, kind, Math.max(2, Math.round(6 * Math.min(1, amount))), at, R);

@@ -16,6 +16,7 @@ import { mixHex, ph, type PixelCanvas } from '../../gfx/pixel';
 import { rod, torus, disc } from './b_common';
 import { WZ } from './a_lib';
 import { foodIn, lump, capsule, sheet, openTray, rimFrame, FOOD, type FoodKind } from '../foodArt';
+import { toy } from './zk_hotel_kids';
 
 const T = ['hotel', 'ht'];
 const wrap = (v: number, n: number) => ((v % n) + n) % n;
@@ -572,7 +573,7 @@ defObj({
 });
 defObj({
   key: 'kc_cubby', name: 'Toy Cubbies', w: 2, d: 1, height: 1.05, block: 'solid', movable: 40, sound: 'wood', hp: 220,
-  desc: 'Low birch cubbies painted red, blue, yellow and green, a toy in every hole: building blocks, a plush rabbit, a xylophone, stacking rings, a wooden train, a ball. Everything is put away. Nobody put it away.',
+  desc: 'Low birch cubbies painted red, blue, yellow and green, every hole stuffed: blocks and a ball, a plush bear and a car, a xylophone and picture books, stacking rings, a drum, a wooden dinosaur, more plush animals; more on top and spilled out at the foot. Everything is where a child left it.',
   tags: [...T, 'kids', 'shelf', 'toys'],
   container: { name: 'Toy Cubbies', kind: 'shelf', capacity: 12, loot: 'toy_box' },
   model: (mb) => {
@@ -582,18 +583,19 @@ defObj({
     mb.box(0, 0.5, z, 1.86, 0.03, 0.42, 'kc_birch');
     for (let i = 0; i <= 4; i++) mb.box(-0.93 + i * 0.465, 0, z, 0.03, 1.02, 0.42, 'kc_birch');
     mb.box(0, 0, WZ + 0.02, 1.9, 1.02, 0.02, 'kc_birch', { color: 0xe8d8c0 });
+    // every hole stuffed: two or three toys crammed in each, the overflow on top and spilled at the foot
+    const H: [number, number, number][][] = [
+      [[2, -0.06, 0], [3, 0.1, 0.06]], [[0, -0.08, -0.02], [1, 0.1, 0.08]], [[8, 0, -0.03], [4, 0.02, 0.1]], [[5, -0.1, -0.02], [10, 0.09, 0.04]],
+      [[6, -0.08, 0], [7, 0.1, 0.06]], [[20, -0.1, 0], [30, 0.1, 0.03]], [[14, -0.1, -0.04], [12, 0.08, 0], [21, 0.0, 0.12]], [[13, -0.08, 0.02], [40, 0.1, -0.02]],
+    ];
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
       const x = -0.7 + c * 0.465, y = 0.04 + r * 0.5, k = r * 4 + c;
       mb.box(x, y, WZ + 0.035, 0.43, 0.45, 0.01, cols[(c + r) % 4], { bevel: false });
-      if (k === 0) for (let i = 0; i < 6; i++) mb.box(x - 0.12 + (i % 3) * 0.09, y + Math.floor(i / 3) * 0.08, z + 0.02, 0.08, 0.08, 0.08, cols[i % 4], { bevel: 0.008 });
-      else if (k === 1) { lump(mb, x, y + 0.13, z, 0.1, 0.12, 0.08, 'kc_plush', { segs: 10, rings: 8 }); lump(mb, x, y + 0.3, z, 0.07, 0.07, 0.06, 'kc_plush', { segs: 10, rings: 8 }); for (const sx of [-1, 1]) capsule(mb, x + sx * 0.03, y + 0.34, z, x + sx * 0.05, y + 0.45, z - 0.01, 0.022, 'kc_plush'); }
-      else if (k === 2) { for (let i = 0; i < 6; i++) mb.box(x - 0.12 + i * 0.05, y + 0.05, z + 0.02, 0.04, 0.01, 0.18 - i * 0.015, cols[i % 4], { bevel: false }); mb.box(x, y, z + 0.02, 0.34, 0.05, 0.22, 'kc_birch'); }
-      else if (k === 3) { mb.cylinder(x, y, z, 0.012, 0.32, 6, 'kc_birch'); for (let i = 0; i < 5; i++) torus(mb, x, y + 0.03 + i * 0.05, z, 0.12 - i * 0.018, 0.024, 14, 6, cols[i % 4]); }
-      else if (k === 4) { mb.box(x - 0.08, y, z, 0.14, 0.1, 0.08, 'kc_wood_r', { bevel: 0.01 }); mb.box(x - 0.1, y + 0.1, z, 0.06, 0.06, 0.06, 'kc_wood_r'); mb.box(x + 0.09, y, z, 0.12, 0.08, 0.08, 'kc_wood_b', { bevel: 0.01 }); for (const dx of [-0.12, -0.04, 0.05, 0.13]) mb.cylinderZ(x + dx, y + 0.02, z + 0.045, 0.022, 0.01, 10, 'plastic_black', { caps: true }); }
-      else if (k === 5) lump(mb, x, y + 0.12, z, 0.12, 0.12, 0.12, 'kc_wood_y', { segs: 14, rings: 10, color: 0xffffff });
-      else if (k === 6) { for (let i = 0; i < 3; i++) lump(mb, x - 0.1 + i * 0.1, y + 0.05, z, 0.045, 0.05, 0.045, 'kc_plush_b', { segs: 8, rings: 6 }); }
-      else { mb.box(x, y, z, 0.3, 0.18, 0.26, 'kc_wood_g', { bevel: 0.01 }); mb.box(x, y + 0.18, z, 0.32, 0.02, 0.28, 'kc_wood_y'); }
+      for (const [t, dx, dz] of H[k]) toy(mb, x + dx, y + 0.005, z + dz, t, (t * 0.7) % 1 - 0.5);
     }
+    // on top: a plush rabbit, the drum, a stack of books; at the foot: a ball, a car and a block that got away
+    toy(mb, -0.62, 1.04, z, 10, 0.3); toy(mb, -0.1, 1.04, z, 6, 0); toy(mb, 0.45, 1.04, z, 24, 0.2);
+    toy(mb, 0.82, 0, WZ + 0.62, 3, 0); toy(mb, 0.4, 0, WZ + 0.58, 11, 1.2); toy(mb, -0.5, 0, WZ + 0.6, 2, 0.4);
   },
 });
 defObj({
