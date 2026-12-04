@@ -396,7 +396,7 @@ defObj({
   tags: [...T, 'light', 'wall', 'brass'],
   disassemble: { tools: ['#screwdriver'], time: 4, skill: 'electrical', yields: [['wire', 1, 1], ['scrap_metal', 0, 1]] },
   model: (mb) => {
-    mb.box(0, 1.62, -0.47, 0.12, 0.2, 0.03, 'ht_brass');                       // the back plate
+    mb.box(0, 1.62, -0.425, 0.12, 0.2, 0.03, 'ht_brass');                      // the back plate
     mb.cylinderZ(0, 1.72, -0.36, 0.018, 0.2, 6, 'ht_brass', { caps: true });     // the arm
     mb.cylinder(0, 1.7, -0.26, 0.03, 0.06, 8, 'ht_brass');                      // the cup
     mb.cylinder(0, 1.76, -0.26, 0.05, 0.16, 10, 'glass', { rTop: 0.1, color: 0xfff0d8, emissive: 0.9, caps: true });
@@ -409,8 +409,9 @@ defObj({
   variant: (s) => String(s.n ?? 300),
   model: (mb, s) => {
     const n = String(s.n ?? 300).padStart(3, '0').slice(-3);
-    mb.box(0, 1.46, -0.47, 0.34, 0.16, 0.025, 'ht_brass');
-    for (let k = 0; k < 3; k++) mb.box(-0.1 + k * 0.1, 1.48, -0.455, 0.085, 0.12, 0.012, { south: 'ht_digit_' + n[k], all: 'plastic_black' }, { fit: { south: true }, bevel: false });
+    // on the wall face (-0.44 in model space; 0.12 m walls), not sunk in it
+    mb.box(0, 1.46, -0.4275, 0.34, 0.16, 0.025, 'ht_brass');
+    for (let k = 0; k < 3; k++) mb.box(-0.1 + k * 0.1, 1.48, -0.409, 0.085, 0.12, 0.012, { south: 'ht_digit_' + n[k], all: 'plastic_black' }, { fit: { south: true }, bevel: false });
   },
 });
 defObj({
@@ -431,7 +432,7 @@ defObj({
   key: 'ht_liftpanel', name: 'Lift Call Panel', height: 1.8, block: 'none', onWall: true, movable: 0, sound: 'metal', hp: 200,
   desc: 'A brass panel with the floor dial over it. The up button is lit. The needle is stuck between 3 and 4, where it has always been.',
   tags: [...T, 'wall', 'brass'],
-  model: (mb) => { mb.box(0, 1.0, -0.46, 0.26, 0.5, 0.04, { south: 'ht_liftpanel', all: 'ht_brass' }, { fit: { south: true }, emissive: 0.15 }); },
+  model: (mb) => { mb.box(0, 1.0, -0.42, 0.26, 0.5, 0.04, { south: 'ht_liftpanel', all: 'ht_brass' }, { fit: { south: true }, emissive: 0.15 }); },
 });
 
 defObj({
@@ -641,13 +642,14 @@ defObj({
   model: (mb, s) => {
     const k = s.big ? 1.6 : 1, w = 0.34 * k, h = 0.45 * k, y = s.big ? 1.42 : 1.38, f = 0.026 * k;
     // (a box's y is its bottom: the card stands from y to y + h, the frame round it)
-    mb.box(0, y - f, -0.474, w + f * 2, h + f * 2, 0.018, 'wood_dark');
-    mb.box(0, y, -0.462, w, h, 0.008, { south: 'ht_rules_card', all: 'white' }, { fit: { south: true }, bevel: false, color: 0xffffff });
+    // on the wall face (-0.44 in model space; 0.12 m walls), not sunk in it
+    mb.box(0, y - f, -0.431, w + f * 2, h + f * 2, 0.018, 'wood_dark');
+    mb.box(0, y, -0.418, w, h, 0.008, { south: 'ht_rules_card', all: 'white' }, { fit: { south: true }, bevel: false, color: 0xffffff });
     // the brass frame: four bars and a cap with the house's crest on it
-    mb.box(0, y + h, -0.458, w + f * 2, f, 0.022, 'ht_brass'); mb.box(0, y - f, -0.458, w + f * 2, f, 0.022, 'ht_brass');
-    mb.box(-w / 2 - f / 2, y, -0.458, f, h, 0.022, 'ht_brass'); mb.box(w / 2 + f / 2, y, -0.458, f, h, 0.022, 'ht_brass');
-    mb.box(0, y + h + f, -0.46, 0.09 * k, 0.04 * k, 0.02, 'ht_brass');
-    mb.sphere(0, y + h + f + 0.02 * k, -0.448, 0.012 * k, 6, 4, 'ht_brass', { color: 0xffe0a0 });
+    mb.box(0, y + h, -0.425, w + f * 2, f, 0.022, 'ht_brass'); mb.box(0, y - f, -0.425, w + f * 2, f, 0.022, 'ht_brass');
+    mb.box(-w / 2 - f / 2, y, -0.425, f, h, 0.022, 'ht_brass'); mb.box(w / 2 + f / 2, y, -0.425, f, h, 0.022, 'ht_brass');
+    mb.box(0, y + h + f, -0.426, 0.09 * k, 0.04 * k, 0.02, 'ht_brass');
+    mb.sphere(0, y + h + f + 0.02 * k, -0.414, 0.012 * k, 6, 4, 'ht_brass', { color: 0xffe0a0 });
   },
 });
 
