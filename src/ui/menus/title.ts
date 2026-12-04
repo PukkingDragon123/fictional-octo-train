@@ -71,20 +71,21 @@ import { pixSprite } from '../floatIcon';
 import { LabDoors } from './lab/doors';
 import { FrontEnd } from './front/front';
 import type { Reel } from '../../game/opening/reel';
-import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, nextRoomQuest, type FacKey } from '../../game/labUnlocks';
-import { syncRoomQuests } from '../../game/reqQuests';
+import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, type FacKey } from '../../game/labUnlocks';
+import { deferInstall, releaseInstall } from '../bandos/install';
+import { settle, pendingDebrief, debriefShown, active as activeContract, progress as contractProgress } from '../../game/contracts';
 import { installQuestTracker, trackerTick } from '../questTracker';
 
 // round 18: the keys' icons are detailed 2D pixel art (deco/pixIcons.ts), bigger, the hot frame lit under the pointer
 const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', free: 'reel', coop: 'radio', load: 'clipboard', controls: 'joystick', about: 'dossier' };
 // round 21: the rooms' keys (labIcons.ts adds the lattice, the balance, the flask, the spool, the CRT and the cabinet)
 const ACT_ICON: Record<string, IconKind> = {
-  tree: 'lattice', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
+  tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
-  tree: 'Research', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
+  tree: 'Research', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
 };
 
@@ -260,9 +261,8 @@ class TitleRoom {
     this.building = false;
     this.readyRes();
     this.labRes();
-    // a run may have finished a room quest (veteran counts runs): open what is due and play it in
-    syncRoomQuests();
-    void this.playReveals();
+    // round 32: back from the field with a contract done: the lab pays on the tray, then the rooms it opened play in
+    void this.debrief().then((shown) => { if (!shown) void this.playReveals(); });
   }
   /** the booth's tubes carry a feed only for rooms that are open (a sealed room's tube is snow) */
   private liveFeeds() {
@@ -282,16 +282,16 @@ class TitleRoom {
     // the sealed door: Dr. Calder says what opens the next room (a quest, or the lattice)
     doors.onSealed = () => {
       if (doors.busy || this.moving) return;
-      const n = nextSealed(), q = nextRoomQuest();
+      const n = nextSealed(), c = activeContract();
       sfx('error', 0.35); gameSound('metal_clank', 0.4);
-      if (n?.quest && q) calderNow(`Sealed. ${q.text}${q.goal > 1 ? ` (${q.progress} of ${q.goal})` : ''}, and I can get it opened.`);
+      if (n?.quest) calderNow(c ? `Sealed. Close ${c.title} and I can get it opened.` : 'Sealed. Take a contract and close it, and I can get it opened.');
       else if (n?.node) calderNow('Sealed. That one opens from the facility deck on the lattice. It costs stores.');
       else calderNow('Sealed. Not yet.');
     };
     this.wkeys.dataset.decoHide = '';
     onFac(() => { void this.playReveals(); if (this.view === 'monitor') this.buildFeedButtons(); });
     // keep trying while something is in the way (a panel, the lattice, the creator, the menu)
-    setInterval(() => { if (pendingReveal().length) void this.playReveals(); }, 2000);
+    setInterval(() => { if (pendingDebrief() || contractProgress().achieved) void this.debrief(); else if (pendingReveal().length) void this.playReveals(); }, 2000);
     installQuestTracker();
     setInterval(() => { try { trackerTick(); } catch { /* not up yet */ } }, 250);
   }
@@ -331,9 +331,44 @@ class TitleRoom {
   }
   /** rooms opened since the hub last looked: each one is played in at the sealed door (the boards, the lights, her line) */
   private revealing = false;
+  // ================================================================== round 32: the debrief (lab/debrief.ts)
+  private debriefing = false;
+  /** a field contract done: the lab pays it (src/game/contracts.ts settle) and the tray on the dissection table shows
+   *  the pay; the rooms it opened play in after. Resolves true when a tray was shown */
+  async debrief(): Promise<boolean> {
+    const lab = this.research;
+    if (this.debriefing || this.revealing || !lab || !this.live || this.mode !== 'hub') return false;
+    this.debriefing = true;
+    let staged = false, shown = false;
+    // (a rare node in the pay uploads after the tray, not over it: ui/bandos/install.ts)
+    deferInstall(180000);
+    try {
+      const pay = settle();
+      if (!pay) return false;
+      // (after the way in, and never over a panel, the lattice, the tour or a bench)
+      const busy = () => isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || !!lab.bench || lab.talent.active || lab.sectionNow === 'inward' || !!document.querySelector('.ptm, .ps2');
+      for (let k = 0; k < 600 && busy(); k++) await new Promise((r) => setTimeout(r, 200));
+      if (busy()) return false;
+      if (this.view !== HOME) await this.go(HOME);
+      staged = true;
+      this.root.classList.add('revealing');
+      this.hud.hidden = true;
+      await lab.playDebrief(pay, (line) => calderNow(line));
+      debriefShown();
+      shown = true;
+    } catch (e) { console.warn('hub debrief', e); }
+    finally {
+      this.debriefing = false;
+      releaseInstall();
+      if (staged) { this.root.classList.remove('revealing'); this.hud.hidden = false; this.buildHud(); }
+      // the rooms the contract opened play in now
+      if (shown) setTimeout(() => void this.playReveals(), 300);
+    }
+    return shown;
+  }
   private async playReveals() {
     const d = this.doors;
-    if (this.revealing || !d || !this.live || this.mode !== 'hub') return;
+    if (this.revealing || this.debriefing || pendingDebrief() || !d || !this.live || this.mode !== 'hub') return;
     const pend = pendingReveal();
     if (!pend.length) return;
     if (isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
@@ -419,7 +454,7 @@ class TitleRoom {
     void this.doors?.admit();
     sfx('hum', 0.5);
     this.buildHud();
-    void this.playReveals();
+    void this.debrief().then((shown) => { if (!shown) void this.playReveals(); });
   }
   /** New Game: the opening (the first time), then in */
   private async newFromMenu() {
@@ -488,7 +523,7 @@ class TitleRoom {
     lab.onPanel = (w, key) => {
       if (this.view !== 'research' || lab.bench) return;
       sfx('open', 0.6);
-      if (w === 'tree') { this.root.classList.add('benching'); this.hud.hidden = true; openTree({ onClose: () => { lab.unfocus(); this.root.classList.remove('benching'); this.hud.hidden = false; this.buildHud(); } }); return; }
+      if (w === 'tree') { this.root.classList.add('benching'); this.hud.hidden = true; openTree({ branch: key, onClose: () => { lab.unfocus(); this.root.classList.remove('benching'); this.hud.hidden = false; this.buildHud(); } }); return; }
       if (w === 'codex') openCodex(ph); else if (w === 'entry' && key) openEntry(ph, key); else if (w === 'fridge') openFridge(ph); else if (w === 'req') openReq(ph); else openFile(ph);
     };
     // the archive: its floating words ride the root; it borrows the stage's projection and pointer

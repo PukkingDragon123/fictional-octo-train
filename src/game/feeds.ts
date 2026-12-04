@@ -233,6 +233,8 @@ class FeedRender {
         const hh = Math.max(8, (ht * f) / d * 0.62), hw = Math.max(7, hh * 0.75);
         const sx = Math.round((_v.x * 0.5 + 0.5) * W), sy = Math.round((0.5 - _v.y * 0.5) * H);
         const l = Math.max(3, Math.round(hw * 0.35));
+        // caught on the main feed: the field contracts count it (src/game/contracts.ts 'photo')
+        if (!this.small) bus.emit('feedSighted', { id: k.id, key: k.sp?.key });
         for (const [ax, ay, dx, dy] of [[-1, -1, 1, 1], [1, -1, -1, 1], [-1, 1, 1, -1], [1, 1, -1, -1]]) {
           const px = Math.round(sx + ax * hw), py = Math.round(sy + ay * hh);
           x.fillRect(dx > 0 ? px : px - l, py, l, 1);

@@ -72,6 +72,12 @@ import { mxFrame, panelSpec, type MxFrame } from '../../machine/kit';
 import { mxOk } from '../../machine/core';
 import { Toggle } from '../monitor/props';
 import '../../crt/crt.css';
+// round 32: the field contracts' deck (src/game/contracts.ts through research/contractDeck.ts)
+import { K_BRANCH, isK, kNodes, kLanes, kOf, kState, kTier, kShot } from './contractDeck';
+import { accept, canAccept, progress as kProgress, type CState } from '../../../game/contracts';
+import { dollars } from '../../../game/economy/money';
+import { researchNode } from '../../../game/research';
+import { mxIconAnim } from '../../machine/decor';
 
 const HEADER = 0.12, FOOT = 0.075, LABEL_W = 0.46, PPM = 440;
 /** round 25: the bay on the rig's right: the action feed's monitor, the trade's readout, the 3D mode toggle */
@@ -79,12 +85,14 @@ const BAY_W = 1.0;
 /** the two decks of branches on the console: the trades (professions) and the lab's research */
 const isProf = (k: string) => k.startsWith('p_');
 /** round 27: three decks: the trades (0), the lab's research (1), the facility's upgrades (2) */
-const deckOf = (k: string) => (k.startsWith('p_') ? 0 : isFacBranch(k) ? 2 : 1);
+const deckOf = (k: string) => (k.startsWith('p_') ? 0 : isFacBranch(k) ? 2 : isK(k) ? 3 : 1);
 /** round 30: a paged deck (the lab's decor): its later pages have no key of their own, the first page's key turns them,
  *  and its sockets show no names (only the costs): the hovered or selected piece is named in full */
 const isPage = (k: string) => pageOf(k) !== k;
 const paged = (k: string) => BRANCHES.some((b) => b.key !== k && pageOf(b.key) === pageOf(k));
-const DECKS = [{ word: 'TRADES', name: 'Trades', icon: 'club' as IconKind, aria: 'The trades' }, { word: 'LAB', name: 'Lab', icon: 'lattice' as IconKind, aria: "The lab's research" }, { word: 'FACILITY', name: 'Facility', icon: 'bunk' as IconKind, aria: "The facility's upgrades" }];
+const DECKS = [{ word: 'TRADES', name: 'Trades', icon: 'club' as IconKind, aria: 'The trades' }, { word: 'LAB', name: 'Lab', icon: 'lattice' as IconKind, aria: "The lab's research" }, { word: 'FACILITY', name: 'Facility', icon: 'bunk' as IconKind, aria: "The facility's upgrades" },
+  // round 32: the field contracts (quest, survive, get paid, research)
+  { word: 'FIELD', name: 'Contracts', icon: 'compass' as IconKind, aria: 'The field contracts' }];
 /** round 27: the hopper on the reader's flank (head-local): where the stores are fed in */
 const HOP = new THREE.Vector3(-0.17, 0.2, 0.0);
 const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
@@ -341,8 +349,9 @@ export class TreeLattice {
     }
     // a stencilled RESEARCH plate under the slot
     const pc = document.createElement('canvas'); pc.width = 96; pc.height = 22;
-    { const c = pc.getContext('2d')!; c.fillStyle = '#c8261e'; c.fillRect(0, 0, 96, 22); c.fillStyle = '#7a140e'; c.fillRect(0, 20, 96, 2); bitText(c, 'RESEARCH', 48, 3, { color: '#fff0e0', outline: null, align: 'center' }); }
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.023), new THREE.MeshBasicMaterial({ map: canvasTex(pc), toneMapped: false }));
+    this.plate = { cv: pc, tex: canvasTex(pc), word: '' };
+    this.paintPlate('RESEARCH');
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.023), new THREE.MeshBasicMaterial({ map: this.plate.tex, toneMapped: false }));
     lab.position.set(0.25, -0.19, 0.0); lab.rotation.y = 0; lab.position.z = 0.041; lab.userData.noGlow = true;
     this.head.add(lab);
     this.group.add(this.head);
@@ -352,6 +361,18 @@ export class TreeLattice {
     return mast;
   }
   private park() { return { x: this.X1 - 0.26, y: this.o.railY - 0.26 }; }
+  /** the lever's stencilled plate: RESEARCH, or (round 32) ACCEPT on the contract deck */
+  private plate: { cv: HTMLCanvasElement; tex: THREE.CanvasTexture; word: string } | null = null;
+  private paintPlate(word: string) {
+    const p = this.plate;
+    if (!p || p.word === word) return;
+    p.word = word;
+    const c = p.cv.getContext('2d')!;
+    c.fillStyle = word === 'ACCEPT' ? '#c89a20' : '#c8261e'; c.fillRect(0, 0, 96, 22);
+    c.fillStyle = word === 'ACCEPT' ? '#6a4a10' : '#7a140e'; c.fillRect(0, 20, 96, 2);
+    bitText(c, word, 48, 3, { color: word === 'ACCEPT' ? '#1a1004' : '#fff0e0', outline: null, align: 'center' });
+    p.tex.needsUpdate = true;
+  }
 
   /** the current deck's branches as keys on the console's left (two rows of up to five), the DECK key that swaps the
    *  trades for the lab's research, and LOG OFF on its right; rebuilt when branches are added or the deck turns */
@@ -400,7 +421,7 @@ export class TreeLattice {
   }
   /** the next deck that has branches (the DECK key turns to it) */
   private nextDeck(): number {
-    for (let d = 1; d <= 3; d++) { const k = (this.deck + d) % 3; if (BRANCHES.some((b) => deckOf(b.key) === k)) return k; }
+    for (let d = 1; d <= DECKS.length; d++) { const k = (this.deck + d) % DECKS.length; if (BRANCHES.some((b) => deckOf(b.key) === k)) return k; }
     return this.deck;
   }
   private paintKeys() {
@@ -415,12 +436,13 @@ export class TreeLattice {
 
   /** a branch's sockets, models, conduits (built the first time it is shown) */
   private buildBranch(br: Branch): BranchV {
-    const ns = treeNodes(br);
-    const rows = [...new Set([...treeLanes(br).map((l) => l.row), ...ns.map((n) => n.row)])].filter((r) => ns.some((n) => n.row === r)).sort((a, b) => a - b);
+    const ns = nodesOf(br), laneDefs = lanesOf(br);
+    const rows = [...new Set([...laneDefs.map((l) => l.row), ...ns.map((n) => n.row)])].filter((r) => ns.some((n) => n.row === r)).sort((a, b) => a - b);
     const nc = Math.max(1, ...ns.map((n) => n.col + 1)), nl = Math.max(1, rows.length);
     const L0 = this.X0 + LABEL_W, R0 = this.X1 - BAY_W - 0.05, T0 = this.Y1 - HEADER - 0.025, B0 = this.Y0 + FOOT + 0.02;
     // (round 27: the facility's upgrades stand on the trades' plinths too: big models want a drum to stand on)
-    const trade = isProf(br) || isFacBranch(br);
+    // (round 32: the field contracts stand on the trades' plinths too)
+    const trade = isProf(br) || isFacBranch(br) || isK(br);
     // (a trade's grid keeps a strip free at the foot: the bottom row's names sit under its plinths)
     const B1 = B0 + (trade ? 0.075 : 0);
     const colW = Math.min(0.52, (R0 - L0) / nc), rowH = Math.min(trade ? 0.42 : 0.34, (T0 - B1) / nl);
@@ -435,7 +457,7 @@ export class TreeLattice {
     const fb = new FacetBuilder();
     const frameGeo = squareRing(s, s * 0.09);
     const cageGeo = cage(trade ? s * 0.85 : s);
-    const lanes = rows.map((r, li) => ({ row: r, label: treeLanes(br).find((l) => l.row === r)?.label ?? '', y: gy - (li + 0.5) * rowH }));
+    const lanes = rows.map((r, li) => ({ row: r, label: laneDefs.find((l) => l.row === r)?.label ?? '', y: gy - (li + 0.5) * rowH }));
     const nodes: NodeV[] = [];
     for (const n of ns) {
       const li = rows.indexOf(n.row);
@@ -460,7 +482,7 @@ export class TreeLattice {
         emit.rotation.x = -Math.PI / 2; emit.position.set(px, base + 0.0125, z1); emit.userData.noGlow = true;
         cy = base + s * 0.36; pz = z1;
         hold = new THREE.Group(); hold.position.set(px, cy + s * 0.05, pz);
-        ex.root.scale.setScalar(s * (big ? 0.95 : 0.8));
+        ex.root.scale.setScalar(s * (big || isK(br) ? 0.95 : 0.8));
         cg = new THREE.Mesh(cageGeo, this.cageMat);
         cg.position.set(px, base + 0.03, z1 + s * 0.34); cg.castShadow = false;
         hit = new THREE.Mesh(new THREE.BoxGeometry(s * 1.05, s * 1.15, depth + 0.3), this.hitMat);
@@ -542,12 +564,14 @@ export class TreeLattice {
     if (!bv) return;
     this.dirty = false;
     for (const v of bv.nodes) {
+      if (isK(v.n.branch)) { v.vis = K_VIS[kState(v.n)]; continue; }
       const st = nodeState(v.n), r = rankOf(v.n);
       v.vis = r >= v.n.ranks ? 'max' : st === 'open' ? 'open' : r > 0 ? 'owned' : st === 'poor' ? 'poor' : st === 'locked' ? 'locked' : 'open';
     }
     for (const L of bv.links) {
-      const fed = rankOf(L.from.n) > 0;
-      L.lit = fed && rankOf(L.to.n) > 0 ? 3 : fed && L.to.vis === 'open' ? 2 : fed ? 1 : 0;
+      const fed = owns(L.from.n);
+      // (a contract barred by another taken at its tier: its run goes dead)
+      L.lit = fed && owns(L.to.n) ? 3 : fed && L.to.vis === 'open' ? 2 : fed && !(isK(L.to.n.branch) && L.to.vis === 'locked') ? 1 : 0;
     }
     this.drawBoard();
   }
@@ -593,18 +617,19 @@ export class TreeLattice {
       // each socket's name under it, coloured by its state
       const trade = isProf(bv.key) || isFacBranch(bv.key);
       // a trade's names share one size on one line: the largest that fits every name in its column
-      const quiet = paged(bv.key);
+      const quiet = paged(bv.key) || isK(bv.key);
       const tk = [2, 1.75, 1.5].find((q) => bv.nodes.every((v) => bitMeasure(v.n.title.toUpperCase()) <= (bv.colW * PPM - 6) / q)) ?? 1.5;
       for (const v of bv.nodes) {
         // round 25: the names readable from the console: the trades' at twice the size on one line, the lab's at one
         // and a half on up to two lines (a word too long for the column is cut)
         const k = trade ? tk : 1.5;
         // (a trade's name sits under its plinth's drum, clear of it even seen from above the rig)
-        const [x, y] = this.toPx(v.p.x, trade ? v.p.y - v.s * 0.36 - 0.095 : v.p.y - v.s * 0.5 - 0.006);
+        const [x, y] = this.toPx(v.p.x, trade ? v.p.y - v.s * 0.36 - (isK(bv.key) ? 0.15 : 0.095) : v.p.y - v.s * 0.5 - 0.006);
         const col = v.vis === 'max' || v.vis === 'owned' ? '#7aff9a' : v.vis === 'open' ? '#ffd890' : v.vis === 'poor' ? '#c8a060' : '#8aa894';
         if (quiet) {
           // a paged deck names only the piece under the pointer or picked, whole, on one line (kept on the glass)
-          if (v === this.sel || v === this.focused || v.hover) {
+          // (round 32: a contract's name rides the lit strip over the rig instead: the plinths' struts never cut it)
+          if (!isK(bv.key) && (v === this.sel || v === this.focused || v.hover)) {
             const t = v.n.title.toUpperCase(), w = bitMeasure(t) * 2, [gl] = this.toPx(this.X0 + LABEL_W, 0), [gr] = this.toPx(this.X1 - BAY_W - 0.05, 0);
             const cx = Math.max(gl + w / 2 + 4, Math.min(gr - w / 2 - 4, x));
             c.save(); c.translate(Math.round(cx), Math.round(y)); c.scale(2, 2); bitText(c, t, 0, 0, { color: col, outline: '#020403', align: 'center' }); c.restore();
@@ -613,6 +638,8 @@ export class TreeLattice {
           const lines = fitLines(v.n.title.toUpperCase(), (bv.colW * PPM - 6) / k, trade ? 1 : 2);
           lines.forEach((ln, i) => { c.save(); c.translate(Math.round(x), Math.round(y + i * 14 * k)); c.scale(k, k); bitText(c, ln, 0, 0, { color: col, outline: '#020403', align: 'center' }); c.restore(); });
         }
+        // round 32: a contract shows what it pays and how dangerous it is: icons and numbers down its cell's right edge
+        if (isK(bv.key)) { this.kTag(c, v, bv); continue; }
         const rank = v.n.ranks > 1 ? `${rankOf(v.n)}/${v.n.ranks}` : rankOf(v.n) ? 'OWNED' : `${v.n.costs[rankPlanned(v.n)] ?? '-'} RP`;
         // (a trade's beside its plinth on the right, clear of the exhibit; a lab socket's on its plate's corner)
         const rc = v.vis === 'open' ? '#ffb030' : '#7a9a82';
@@ -671,6 +698,9 @@ export class TreeLattice {
     const st = codexStats();
     const right = `${researchPoints()} RP  ·  CODEX ${st.pct}%`;
     bitText(c, right, W - 12, 8, { color: '#6aff8e', outline: null, scale: 2, align: 'right' });
+    // round 32: on the contract deck the strip names the contract under the pointer (or picked), whole, in amber
+    const kv = isK(BRANCHES[this.bi]?.key ?? '') && this.active ? this.focused ?? this.sel : null;
+    if (kv && !this.flashMsg) bitText(c, kv.n.title.toUpperCase(), 12, 8, { color: kState(kv.n) === 'done' ? '#7aff9a' : '#ffd890', outline: null, scale: 2 });
     if (this.flashMsg) {
       let msg = this.flashMsg.text;
       const room = W - 12 - bitMeasure(right) * 2 - 40;
@@ -729,6 +759,8 @@ export class TreeLattice {
     if (!v) {
       bitText(c, 'STANDBY', W / 2, H / 2 - 24, { color: '#7aff9a', outline: null, scale: 2, align: 'center' });
       bitText(c, 'PICK A NODE ON THE LATTICE', W / 2, H / 2 + 14, { color: '#4aa86a', outline: null, align: 'center' });
+    } else if (isK(v.n.branch)) {
+      this.drawKFile(c, v, W, H);
     } else {
       const n = v.n, st = nodeState(n), r = rankOf(n), rp = rankPlanned(n);
       const lane = this.cur?.lanes.find((l) => l.row === n.row)?.label ?? '';
@@ -784,6 +816,104 @@ export class TreeLattice {
     c.fillStyle = 'rgba(0,0,0,0.25)';
     for (let yy = 0; yy < H; yy += 2) c.fillRect(0, yy, W, 1);
     this.headTex.needsUpdate = true;
+  }
+
+  // ================================================================== round 32: the contract deck
+  private kIcons = new Map<string, CanvasImageSource | null>();
+  /** a pixel icon for the deck's numbers and the reader's file: a machine-kit model (coin, flask, skull...) or an item */
+  private kIcon(k: string): CanvasImageSource | null {
+    if (this.kIcons.has(k)) return this.kIcons.get(k)!;
+    if (k.startsWith('item:')) {
+      const img = new Image();
+      this.kIcons.set(k, null);
+      img.onload = () => { this.kIcons.set(k, img); this.headDirty = true; };
+      try { img.src = itemIcon(k.slice(5), '', 28); } catch { /* no icon */ }
+      return null;
+    }
+    const ic = mxIconAnim(k as IconKind, 22)?.cv ?? null;
+    this.kIcons.set(k, ic);
+    return ic;
+  }
+  /** a contract's numbers on the glass, down its cell's right edge: the pay (coin), the research points (flask), the danger (skull) */
+  private kTag(c: CanvasRenderingContext2D, v: NodeV, bv: BranchV) {
+    const k = kOf(v.n);
+    if (!k) return;
+    const st = kState(v.n), dim = st === 'barred' || st === 'hidden', paid = st === 'done';
+    // a column just right of the plinth's drum, level with the exhibit: coin and the dollars, flask and the points,
+    // skull and the danger (big enough to read from the console)
+    // (all three above the conduit that runs out of the plinth at its middle)
+    const [x0, y0] = this.toPx(v.p.x + v.s * 0.47, v.p.y + v.s * 0.5 + 0.075);
+    const IC = 22, step = 26;
+    const rows: [string, string, string][] = [['coin', String(k.cash), '#ffd060'], ['flask', String(k.rp), '#8affc0'], ['skull', String(k.danger), DANGER_COL[k.danger] ?? '#ff4a3a']];
+    c.save();
+    if (dim) c.globalAlpha = 0.45;
+    rows.forEach(([ic, txt, col], i) => {
+      const yy = Math.round(y0 + i * step), ix = Math.round(x0);
+      const im = this.kIcon(ic);
+      if (im) c.drawImage(im, ix - 3, yy - 3, IC + 6, IC + 6); else { c.fillStyle = col; c.fillRect(ix + 5, yy + 5, IC - 10, IC - 10); }
+      c.save(); c.translate(ix + IC + 3, yy + IC / 2 - 7); c.scale(2, 2);
+      bitText(c, txt, 0, 0, { color: paid && i < 2 ? '#7aff9a' : col, outline: '#020403' });
+      c.restore();
+    });
+    c.restore();
+  }
+  /** the reader's file for a contract: its name, its lane and tier, where it stands, what the field must do, the pay */
+  private drawKFile(c: CanvasRenderingContext2D, v: NodeV, W: number, H: number) {
+    const k = kOf(v.n);
+    if (!k) return;
+    const st = kState(v.n), p = kProgress();
+    const lane = this.cur?.lanes.find((l) => l.row === v.n.row)?.label ?? '';
+    bitText(c, `FLD-${kTier(k)}`, W - 10, 6, { color: '#8a6a30', outline: null, align: 'right' });
+    c.fillStyle = '#ffb848'; c.fillRect(10, 24, W - 20, 1);
+    const title = k.title.toUpperCase();
+    bitText(c, title, 10, 30, { color: '#fff4d8', outline: '#060302', scale: 2, maxW: (W - 20) / 2 });
+    let y = 30 + 30 * Math.max(1, Math.ceil((bitMeasure(title) * 2) / (W - 20))) + 2;
+    bitText(c, `${(k.lane === 'start' ? 'First' : lane).toUpperCase()} · TIER ${kTier(k)}`, 10, y, { color: '#8ac89a', outline: null }); y += 18;
+    const status = st === 'open' ? 'OPEN' : st === 'active' ? (p.achieved ? 'DONE · COME HOME' : `IN THE FIELD · ${p.n}/${k.goal}`) : st === 'done' ? 'PAID' : st === 'barred' ? 'BARRED' : 'SEALED';
+    const scol = st === 'open' ? '#ffd040' : st === 'done' || (st === 'active' && p.achieved) ? '#7aff9a' : st === 'active' ? '#ffb030' : '#ff6a4a';
+    c.fillStyle = scol; c.fillRect(10, y + 2, 6, 12);
+    bitText(c, status, 22, y, { color: scol, outline: null, maxW: W - 32 }); y += 20;
+    bitText(c, k.ask.toUpperCase(), 10, y, { color: '#e8dcb8', outline: null, maxW: W - 20 });
+    y += 15 * Math.max(1, Math.ceil(bitMeasure(k.ask.toUpperCase()) / (W - 20))) + 6;
+    c.fillStyle = 'rgba(255,184,72,0.4)'; c.fillRect(10, y - 2, W - 20, 1); y += 6;
+    // the pay: icons and numbers (the dollars, the points, the danger), then the valuables, a rare node, the trade's XP
+    let x = 12;
+    const put = (ic: string, txt: string, col: string) => {
+      const im = this.kIcon(ic);
+      if (im) c.drawImage(im, x, y, 28, 28); else { c.fillStyle = col; c.fillRect(x + 6, y + 6, 16, 16); }
+      x += 31;
+      if (txt) { bitText(c, txt, x, y + 7, { color: col, outline: null, scale: 2 }); x += bitMeasure(txt) * 2 + 14; }
+    };
+    put('coin', String(k.cash), '#ffd060'); put('flask', String(k.rp), '#8affc0'); put('skull', String(k.danger), DANGER_COL[k.danger] ?? '#ff4a3a');
+    y += 36; x = 12;
+    for (const it of k.items) put('item:' + it, '', '#c8a060');
+    if (k.node && researchNode(k.node)) put('plug', '', '#9ac8ff');
+    if (k.prof && k.xp) put(BRANCH_ICON['p_' + k.prof] ?? 'gear', '+' + k.xp, '#ffb030');
+    const blink = Math.floor(this.t * 2) % 2 === 0;
+    c.fillStyle = st === 'open' ? (blink ? '#ffb030' : '#5a3a10') : '#1a120a'; c.fillRect(8, H - 24, W - 16, 18);
+    bitText(c, st === 'open' ? 'PULL THE LEVER  ·  TAKE IT' : st === 'active' ? (p.achieved ? 'BACK TO THE LAB TO GET PAID' : 'OUT THROUGH THE AIRLOCK') : st === 'done' ? 'PAID IN FULL' : 'NOT AVAILABLE', W / 2, H - 23, { color: st === 'open' ? '#1a0c02' : '#6a5a40', outline: null, align: 'center' });
+  }
+  /** the lever on a contract: take it (the rest of its tier is barred), or the reader says why not */
+  private pullK(v: NodeV) {
+    const k = kOf(v.n);
+    if (!k) return;
+    this.leverT = 1;
+    sfx('lever', 0.9);
+    const st = kState(v.n);
+    if (st !== 'open' || !canAccept(k.key)) {
+      v.deny = 1;
+      const p = kProgress();
+      this.headMsg = st === 'active' ? { text: p.achieved ? 'COME HOME' : `${p.n}/${k.goal}`, col: '#ffb030', t: 1.4 } : { text: st === 'done' ? 'PAID' : st === 'barred' ? 'BARRED' : 'SEALED', col: st === 'done' ? '#7aff9a' : '#ff6a4a', t: 1.4 };
+      setTimeout(() => { sfx('error', 0.6); gameSound('buzzer', 0.35); }, 140);
+      this.headDirty = true;
+      return;
+    }
+    if (!accept(k.key)) { sfx('error', 0.6); return; }
+    this.land(v, 'ACCEPTED');
+    // the cages drop on the rest of the tier
+    setTimeout(() => gameSound('metal_clank', 0.5), 420);
+    (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(`${k.title}. ${cap1(k.ask)}, then come home.`);
+    this.announce(true);
   }
 
   // ================================================================== opening, closing
@@ -906,6 +1036,7 @@ export class TreeLattice {
     const v = this.focused ?? this.sel;
     if (!v || !this.active) return;
     if (!this.focused) { this.focusNode(v); return; }
+    if (isK(v.n.branch)) { this.pullK(v); return; }
     this.leverT = 1;
     sfx('lever', 0.9);
     const st = nodeState(v.n);
@@ -930,14 +1061,14 @@ export class TreeLattice {
     this.announce(true);
   }
   /** the node lights: the charge down its runs, the stamp (after the hopper has taken the stores) */
-  private land(v: NodeV) {
+  private land(v: NodeV, word = 'RESEARCHED') {
     v.burst = 1;
     // the charge: down every run into the node first, then out of it to the nodes it feeds (each flashes as it lands)
     for (const L of this.cur?.links ?? []) {
       if (L.to === v) { L.charge = 0; L.ping = false; }
       else if (L.from === v) { L.charge = -0.55; L.ping = true; }
     }
-    this.headMsg = { text: 'RESEARCHED', col: '#7aff9a', t: 1.6 };
+    this.headMsg = { text: word, col: '#7aff9a', t: 1.6 };
     setTimeout(releaseInstall, 700);
     setTimeout(() => { sfx('stamp'); gameSound('cy_thunk', 0.6); }, 120);
     setTimeout(() => { sfx('relay', 0.7); gameSound('cy_powerup', 0.5); }, 320);
@@ -1010,6 +1141,14 @@ export class TreeLattice {
     const v = this.focused ?? this.sel;
     if (!this.live || !this.btn) return;
     if (!v) { this.btn.setAttribute('aria-label', 'Research lattice'); return; }
+    const kc = kOf(v.n);
+    if (kc) {
+      const ks = kState(v.n), word = ks === 'open' ? 'open: Enter or R to take it' : ks === 'active' ? 'taken, in the field' : ks === 'done' ? 'paid' : ks === 'barred' ? 'barred, another was taken at this tier' : 'sealed until the tier before is closed';
+      const s = `${kc.title}: ${kc.ask}. Pays ${kc.cash} dollars and ${kc.rp} research points${kc.items.length ? ' and ' + kc.items.length + ' valuables' : ''}. Danger ${kc.danger} of 5. ${word}`;
+      this.btn.setAttribute('aria-label', s);
+      this.live.textContent = s;
+      return;
+    }
     const st = nodeState(v.n), r = rankPlanned(v.n);
     const s = `${v.n.title}: rank ${rankOf(v.n)} of ${v.n.ranks}, ${st === 'open' ? `research for ${v.n.costs[r]} points` : st === 'max' ? 'complete' : st === 'poor' ? `needs ${v.n.costs[r]} points` : 'locked'}`;
     this.btn.setAttribute('aria-label', s + (this.focused === v ? '. Enter or R to research.' : '. Enter to inspect.'));
@@ -1022,7 +1161,7 @@ export class TreeLattice {
     syncTree();
     const curKey = this.cur?.key;
     for (const [k, bv] of [...this.branches]) {
-      const ns = treeNodes(k);
+      const ns = nodesOf(k);
       if (ns.length === bv.nodes.length && ns.every((n, i) => bv.nodes[i]?.n === n)) continue;
       this.group.remove(bv.root);
       const keys = new Set(bv.nodes.map((v) => v.hot.key));
@@ -1056,6 +1195,7 @@ export class TreeLattice {
     const br = BRANCHES[i].key;
     const dk = deckOf(br);
     if (dk !== this.deck) { this.deck = dk; this.consoleKeys(); }
+    this.paintPlate(dk === 3 ? 'ACCEPT' : 'RESEARCH');
     if (this.cur) this.cur.root.visible = false;
     this.cur = this.branches.get(br) ?? this.buildBranch(br);
     this.cur.root.visible = true;
@@ -1164,7 +1304,8 @@ export class TreeLattice {
     if (!br) return;
     const pd = branchProf(br.key);
     const pp = pd ? profProgress(pd.key as ProfKey) : null;
-    const sig = br.key + ':' + (pp ? `${pp.level}:${Math.floor(pp.xp)}` : researchPoints());
+    const kd = isK(br.key);
+    const sig = br.key + ':' + (pp ? `${pp.level}:${Math.floor(pp.xp)}` : kd ? 'd' + dollars() : researchPoints());
     if (sig === this.readSig) return;
     this.readSig = sig;
     const c = this.readCv.getContext('2d')!, W = this.readCv.width, H = this.readCv.height;
@@ -1183,6 +1324,10 @@ export class TreeLattice {
       c.fillStyle = g; c.fillRect(bx, by, Math.round(bw * f), bh);
       c.fillStyle = 'rgba(255,240,200,0.35)'; c.fillRect(bx, by, Math.round(bw * f), 3);
       bitText(c, pp.level >= 10 ? 'MAX' : `${Math.floor(pp.xp)}/${pp.need}`, bx + bw, 26, { color: '#ffb030', outline: null, scale: 2, align: 'right' });
+    } else if (kd) {
+      // round 32: the contract deck: the operator's dollars, what the contracts pay into
+      bitText(c, '$', 20, 34, { color: '#ffb030', outline: null, scale: 3 });
+      seg7(c, String(Math.min(99999, dollars())).padStart(5, ' '), 52, 18, 24, 58);
     } else {
       seg7(c, String(Math.min(9999, researchPoints())).padStart(4, ' '), 52, 18, 24, 58);
       bitText(c, 'RP', W - 14, 52, { color: '#c87a20', outline: null, scale: 2, align: 'right' });
@@ -1223,7 +1368,7 @@ export class TreeLattice {
   // ================================================================== frame
   update(dt: number, t: number, full: boolean) {
     this.t = t;
-    if (this.cur && this.sel !== this.namedSel && paged(this.cur.key)) { this.namedSel = this.sel; this.dirty = true; }
+    if (this.cur && this.sel !== this.namedSel && (paged(this.cur.key) || isK(this.cur.key))) { this.namedSel = this.sel; this.dirty = true; }
     if (this.dirty) this.applyState();
     const bv = this.cur;
     // hots: only while the rig is up, not while the rig swaps branches
@@ -1307,7 +1452,7 @@ export class TreeLattice {
     // round 25: the action feed follows the node under the pointer (or the inspected one); the readout and the toggle
     if (this.active && this.preview) {
       const fv1 = this.focused ?? this.sel;
-      if (fv1 && fv1.n !== this.shown && !this.swap) { this.shown = fv1.n; this.preview.show(shotFor(fv1.n)); }
+      if (fv1 && fv1.n !== this.shown && !this.swap) { this.shown = fv1.n; this.preview.show(isK(fv1.n.branch) ? kShot(fv1.n) : shotFor(fv1.n)); }
       this.preview.update(dt, t);
     }
     if (full || this.active) { this.drawReadout(); this.tog3d.update(dt); }
@@ -1334,7 +1479,7 @@ export class TreeLattice {
     this.leverT = Math.max(0, this.leverT - dt * 2.4);
     this.leverA = damp(this.leverA, this.leverT > 0.55 ? 1 : 0, 16, dt);
     this.lever.rotation.x = 0.35 + this.leverA * 1.5;
-    this.headLamp.color.setHex(this.headMsg?.col === '#ff6a4a' ? (Math.floor(t * 8) % 2 ? 0xff2a1a : 0x2a0806) : fv && nodeState(fv.n) === 'open' ? (Math.floor(t * 2) % 2 ? 0xffb030 : 0x3a2008) : 0x40ff60);
+    this.headLamp.color.setHex(this.headMsg?.col === '#ff6a4a' ? (Math.floor(t * 8) % 2 ? 0xff2a1a : 0x2a0806) : fv && (isK(fv.n.branch) ? kState(fv.n) === 'open' : nodeState(fv.n) === 'open') ? (Math.floor(t * 2) % 2 ? 0xffb030 : 0x3a2008) : 0x40ff60);
     if (this.headMsg) { this.headMsg.t -= dt; if (this.headMsg.t <= 0) { this.headMsg = null; this.headDirty = true; } }
     // console keys dip when pressed
     for (const k of this.keys) { k.dip = Math.max(0, k.dip - dt * 4); k.cap.position.y = 0.026 - k.dip * 0.012; }
@@ -1353,7 +1498,17 @@ const BRANCH_ICON: Record<string, IconKind> = {
   p_combat: 'club', p_medic: 'medkit', p_engineer: 'wrench', p_scavenger: 'crate', p_cook: 'pot', p_botanist: 'sprout', p_handler: 'pail', p_researcher: 'flask',
   design: 'boot', recipe: 'clipboard', build: 'blueprint', matter: 'spool', device: 'compass', farm: 'sprout', chip: 'plug', talent: 'scale', limb: 'gear',
   ...Object.fromEntries(FAC_BRANCHES.map((b) => [b.key, b.icon as IconKind])),
+  [K_BRANCH]: 'compass',
 };
+// round 32: the contract deck reads its nodes and lanes from the contracts (research/contractDeck.ts)
+const nodesOf = (br: Branch) => (isK(br) ? kNodes() : treeNodes(br));
+const lanesOf = (br: Branch) => (isK(br) ? kLanes() : treeLanes(br));
+/** a node held: a rank researched, a contract paid */
+const owns = (n: TreeNode) => (isK(n.branch) ? kState(n) === 'done' : rankOf(n) > 0);
+/** a contract's state as a socket's: paid green, taken or open amber, barred caged, the next tier dim */
+const K_VIS: Record<CState, Vis> = { done: 'owned', active: 'open', open: 'open', barred: 'locked', hidden: 'poor' };
+const DANGER_COL = ['#7a9a82', '#9ad87a', '#d8d070', '#ffb030', '#ff7a4a', '#ff4a3a'];
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** round 27: a pressed brick of matter as a pixel icon (3/4 view: lit top, the face, the shaded side, a dark rim) */
 function brickIcon(c: CanvasRenderingContext2D, hex: string) {
   const base = parseInt(hex.slice(1), 16), sh = (k: number) => { const r = Math.min(255, ((base >> 16) & 255) * k), g = Math.min(255, ((base >> 8) & 255) * k), b = Math.min(255, (base & 255) * k); return `rgb(${r | 0},${g | 0},${b | 0})`; };

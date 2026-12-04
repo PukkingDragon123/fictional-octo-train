@@ -17,8 +17,6 @@ import { addStat, stat } from './profile';
 import { gateNode, researchNode } from './research';
 import { voss } from './debt/voice';
 import { objDef } from '../world/objects';
-import { itemDef } from '../items/item';
-import { roomQuest, roomQuestLive, roomQuestDone, ROOM_QUESTS, facDef } from './labUnlocks';
 
 export interface ReqProgress { id: string; node: string; title: string; text: string; progress: number; goal: number; done: boolean }
 interface ReqDef { id: string; node: string; title: string; text: string; goal: number }
@@ -68,32 +66,7 @@ export function reqBump(id: string, n = 1) {
     voss(`Logged: ${d.title}. ${nt ? cap(nt) + ' is cleared for research.' : 'The lab has it.'}`);
   } else G?.audio?.ui?.('band_tick', 0.25);
 }
-// ---------------------------------------------------------------- round 28: the room quests (src/game/labUnlocks.ts)
-// A chain that opens the facility one room at a time; each counts only once the one before it is done.
-export function roomBump(id: string, n = 1) {
-  if (n <= 0 || !roomQuestLive(id)) return;
-  const q = roomQuest(id);
-  if (!q || q.done || id === 'veteran') return;
-  addStat(K(id), Math.min(n, q.goal - q.progress));
-  const v = roomQuest(id)!;
-  bus.emit('reqQuest', { id, node: '', title: v.title, text: v.text, progress: v.progress, goal: v.goal, done: v.done });
-  if (v.done) { G?.audio?.ui?.('questDone', 0.6); roomsFor(id); } else G?.audio?.ui?.('band_tick', 0.25);
-}
-function roomsFor(id: string) {
-  const opened = roomQuestDone(id);
-  if (opened.length && G?.local) voss(`Logged: ${roomQuest(id)?.title}. ${opened.map((k) => facDef(k).name).join(' and ')} open when you get back.`);
-  // the next quest in the chain may already be done (veteran counts runs)
-  syncRoomQuests();
-}
-/** every room quest that is done opens its rooms (a run started, the hub loaded) */
-export function syncRoomQuests() { for (const q of ROOM_QUESTS) { const v = roomQuest(q.id)!; if (!v.done || !roomQuestLive(q.id)) break; if (roomQuestDone(q.id).length) bus.emit('reqQuest', { id: q.id, node: '', title: v.title, text: v.text, progress: v.progress, goal: v.goal, done: true }); } }
-bus.on('meridianRun', () => syncRoomQuests());
-// a valuable home: freighted up the seam to the dock, or fed to the press
-bus.on('freighted', (e: { n?: number; by?: string }) => { if ((e?.n ?? 0) > 0 && mine(e.by || undefined)) roomBump('haul_home'); });
-bus.on('deposited', (e: { by?: string; keys?: string[] }) => { if (mine(e.by) && (e.keys ?? []).some((k) => { try { return (itemDef(k).tags || []).includes('valuable'); } catch { return false; } })) roomBump('haul_home'); });
-// three different inhabitants scanned
-const censused = new Set<string>();
-bus.on('scanEntry', (e: { kind: string; key: string }) => { if (e.kind !== 'creature' || censused.has(e.key)) return; censused.add(e.key); roomBump('census'); });
+// round 32: the room chain moved to the field contracts (src/game/contracts.ts); this file still says when a night passed
 let nightSeen = false;
 
 const cap = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
@@ -172,6 +145,6 @@ export function reqTick(dt: number) {
   }
   // a night survived: the clock went through the small hours and out the other side with the unit standing
   const hod = (G as unknown as { clock?: { hourOfDay: number } }).clock?.hourOfDay;
-  if (hod !== undefined) { if (hod >= 22 || hod < 4) nightSeen = true; else if (nightSeen && hod >= 6 && hod < 10) { nightSeen = false; roomBump('night_shift'); } }
+  if (hod !== undefined) { if (hod >= 22 || hod < 4) nightSeen = true; else if (nightSeen && hod >= 6 && hod < 10) { nightSeen = false; bus.emit('nightSurvived'); } }
   if (campT <= 0) { campT = 3; if (stat(K('lights_on')) < 1 && poweredCamp()) reqBump('lights_on'); }
 }

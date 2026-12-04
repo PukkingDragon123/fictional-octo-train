@@ -13,7 +13,7 @@ import { G } from '../../game/G';
 import { sfx } from '../menus/sfx';
 import { mxOk } from '../machine/core';
 import { mxIconAnim, type IconKind } from '../machine/decor';
-import { BRANCHES, treeNodes, treeNode, treeLanes, rankOf, nodeState, stage, confirmPlan, clearPlan, researchFor, syncTree, type TreeNode } from '../../game/unitTree';
+import { BRANCHES as ALL_BRANCHES, treeNodes, treeNode, treeLanes, rankOf, nodeState, stage, confirmPlan, clearPlan, researchFor, syncTree, type TreeNode } from '../../game/unitTree';
 import { researchPoints } from '../../game/research';
 import type { QuestRuntime } from '../../missions/questRuntime';
 import type { WinApi } from './bandos';
@@ -80,6 +80,8 @@ export function buildSkillTree(host: HTMLElement, o: { lab: boolean; onClose?: (
   const main = el('div', 'st-main');
   main.append(board, side);
   host.append(head, main);
+  // (round 32: only the research's branches: the contract deck lives on the 3D lattice)
+  const BRANCHES = ALL_BRANCHES.filter((b) => treeNodes(b.key).length);
   let branch = BRANCHES[0]?.key ?? '';
   let sel: string | null = null;
   let nodes: NodeEl[] = [];

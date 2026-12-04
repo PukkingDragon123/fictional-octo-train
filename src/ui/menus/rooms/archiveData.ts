@@ -162,7 +162,7 @@ function research(): ArchiveFile[] {
     pages: [
       { h: 'The programme', lines: [`Units deployed: ${f.runs}. Units lost: ${deathCount()}.`, `Research points banked: ${researchPoints()}.`, f.killers.length ? `Recent losses: ${f.killers.slice(-3).join(', ')}.` : 'No losses on file.'] },
       { h: 'The codex', lines: [`Discovered ${st.discovered} of ${st.total}. Sampled ${st.sampled}. Complete ${st.complete}.`, `Overall research ${st.pct}%.`, `${st.samples} sample${st.samples === 1 ? '' : 's'} in the cold store.`] },
-      { h: 'The research tree', lines: BRANCHES.map((b) => { const ns = treeNodes(b.key); const o = ns.filter((n) => rankOf(n) > 0).length; return `${b.name}: ${o} of ${ns.length} researched.`; }) },
+      { h: 'The research tree', lines: BRANCHES.filter((b) => treeNodes(b.key).length).map((b) => { const ns = treeNodes(b.key); const o = ns.filter((n) => rankOf(n) > 0).length; return `${b.name}: ${o} of ${ns.length} researched.`; }) },
     ],
     model: { kind: 'medal', color: 0xffd070 },
   });

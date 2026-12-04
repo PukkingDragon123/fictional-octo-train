@@ -1,5 +1,7 @@
 import { Game, GameSystem } from './game';
 import { G } from './G';
+// round 32: the field contracts count the run's events from the start (src/game/contracts.ts)
+import './contracts';
 import { SurvivalSystem } from '../survival/survivalSystem';
 import { Player } from '../entities/player';
 import { Appearance, randomAppearance } from '../entities/humanRig';

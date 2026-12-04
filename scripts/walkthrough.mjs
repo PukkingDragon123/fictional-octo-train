@@ -16,7 +16,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 46;
+const EXPECT = 48;
 
 async function session() {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -170,6 +170,17 @@ const step = async (page, name, fn, arg) => {
     await T.until(() => T.has('contract:first_deposit'), 120000, 'first deposit');
     await T.done('first_haul');
     return T.g.debt.state();
+  });
+  // round 32: the field contracts (src/game/contracts.ts): a new operator's first contract is Haul Home, and the
+  // valuable just fed to the hopper is the field's work done (the lab pays when the unit is back: the hub's step below)
+  await step(page, 'contract: the deposit closes the first field contract (Haul Home); the tracker carries it', async () => {
+    const T = window.T;
+    const C = await import('/src/game/contracts.ts');
+    await T.until(() => C.progress().achieved, 30000, 'contract achieved');
+    const v = C.activeView();
+    if (v?.key !== 'k1_start') throw new Error('not the first contract: ' + v?.key);
+    await T.until(() => /Haul Home/.test(document.querySelector('.qtk')?.getAttribute('aria-label') || document.querySelector('.qtk')?.textContent || ''), 30000, 'tracker');
+    return { contract: v.title, count: `${v.progress}/${v.goal}`, achieved: v.achieved };
   });
   await step(page, 'item menu offers "Deposit" at a hopper', async () => {
     const T = window.T;
@@ -502,7 +513,7 @@ if (!mainOnly) {
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
   await page.goto(base + '/?notour&labintro=0&hub');
-  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; the first quest opens the dock and the press', async () => {
+  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; the first contract, paid on the tray, opens the dock and the press', async () => {
     const until = async (fn, ms = 300000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
     await until(() => window.__title?.mode === 'hub' && window.__title.research && window.__title.doors, 300000, 'hub');
     const T = window.__title;
@@ -515,11 +526,44 @@ if (!mainOnly) {
     T.section('door');
     await until(() => keys().join() === 'exit,fac:unit,sec:room', 20000, 'the door wall');
     T.section('room');
-    const R = await import('/src/game/reqQuests.ts');
-    R.roomBump('haul_home');
-    if (!L.facOpen('dock') || !L.facOpen('press')) throw new Error('the quest did not open the rooms');
+    // round 32: the first contract is taken for a new operator; its field work done (the main chain does it for real,
+    // at the hopper), the unit back: the lab pays on the debrief tray (dollars, points), then the rooms play in
+    const C = await import('/src/game/contracts.ts'), M = await import('/src/game/economy/money.ts'), RS = await import('/src/game/research.ts');
+    if (C.activeKey() !== 'k1_start') throw new Error('the first contract was not taken: ' + C.activeKey());
+    const d0 = M.dollars(), rp0 = RS.researchPoints();
+    if (!C.devAchieve()) throw new Error('the contract did not complete');
+    // (the hub's own watch may start the tray first: either way it plays once)
+    void T.debrief();
+    await until(() => T.research.debrief.active, 60000, 'the tray');
+    const pieces = T.research.debrief.pieces.length;
+    await until(() => !T.research.debrief.active && !C.pendingDebrief(), 180000, 'the tray done');
+    const paid = [M.dollars() - d0, RS.researchPoints() - rp0];
+    if (paid[0] !== 60 || paid[1] !== 3) throw new Error('not paid: ' + paid.join(' / '));
+    if (!L.facOpen('dock') || !L.facOpen('press')) throw new Error('the contract did not open the rooms');
     await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:dock') && keys().includes('fac:press'), 300000, 'the reveal');
-    return { start, keys: keys0, after: L.openRooms().join(), keysAfter: keys().join(), next: L.nextRoomQuest()?.id };
+    return { start, keys: keys0, paid, pieces, after: L.openRooms().join(), keysAfter: keys().join(), tier: C.currentTier() };
+  });
+  // round 32: the contract tree on the lattice's fourth deck: tier II offers the easy, the profession and the hard
+  // contract; the lever takes one and the other two are barred; the deck's key is on the lab's bar
+  await step(page, 'hub: the contract deck offers easy, profession and hard; taking the hard one bars the others', async () => {
+    const until = async (fn, ms = 120000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    const T = window.__title, C = await import('/src/game/contracts.ts');
+    const keys = () => [...document.querySelectorAll('.mr-hud .mr-bar [data-k]')].map((b) => b.dataset.k);
+    if (!T.research.actions.some((a) => a.key === 'contracts')) throw new Error('no contracts key: ' + T.research.actions.map((a) => a.key).join());
+    T.research.actions.find((a) => a.key === 'contracts').run();
+    const lat = T.research.lattice;
+    await until(() => lat.active && lat.cur?.key === 'k_field', 60000, 'the deck');
+    const tier = lat.cur.nodes.filter((v) => /^k2_/.test(v.n.key));
+    if (tier.map((v) => v.n.key).sort().join() !== 'k2_easy,k2_hard,k2_prof' || !tier.every((v) => v.vis === 'open')) throw new Error('tier II: ' + tier.map((v) => v.n.key + ':' + v.vis).join());
+    const hard = tier.find((v) => v.n.key === 'k2_hard');
+    hard.hot.press(); hard.hot.press();
+    await until(() => C.activeKey() === 'k2_hard', 20000, 'taken');
+    lat.refresh();
+    await until(() => tier.filter((v) => v.vis === 'locked').length === 2, 20000, 'barred');
+    const st = Object.fromEntries(['k2_easy', 'k2_prof', 'k2_hard'].map((k) => [k, C.cState(k)]));
+    lat.close();
+    await until(() => !lat.active, 20000, 'closed');
+    return { states: st, pay: C.contract('k2_hard').cash, danger: C.contract('k2_hard').danger, keys: keys().join() };
   });
   await page.context().close();
 }

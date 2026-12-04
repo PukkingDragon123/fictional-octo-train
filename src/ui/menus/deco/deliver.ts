@@ -62,6 +62,15 @@ const HOME: Record<string, Home[]> = {
   d_moth: [['research', 3.18, -1.2, 1], ['monitor', -0.45, -0.75, 0]],
   d_bobble: [['monitor', 0.45, -0.75, 0], ['archive', -2.4, 1.4, 0]],
 };
+/** round 32: hand-set places, tried before the search, for the pieces the rooms' free floor could not take: each one
+ *  art-directed (a corner of the monitor booth beside the CRT wall, the archive's back corner, a wall run) and checked
+ *  against the doors, Dr. Calder's marks and the upgrades' places like any other (room space; rot: the way it faces) */
+const SLOT: Record<string, [room: MenuRoomId, x: number, z: number, rot: number][]> = {
+  // the monitor booth's back corner, beside the CRT wall: the tank's glow next to the feeds
+  f_lab_aquarium: [['monitor', -2.25, -1.5, Math.PI / 2]],
+  // the control room, by the clone vat: seen from the vat's view and the door wall's
+  s_lintel: [['research', 2.3, 1.35, -2.17]],
+};
 /** where people stand (Dr. Calder's marks for each of the room's cameras): nothing is set down on them */
 const STANDS: Partial<Record<MenuRoomId, [number, number][]>> = {
   research: [[1.35, 0.95], [1.2, 0.6], [-1.0, -0.6], [-0.95, 2.75], [-1.75, 1.45]],
@@ -140,6 +149,13 @@ function occupancy(room: MenuRoom): Uint8Array {
   if (room.guideSpot) disc(room.guideSpot.pos.x, room.guideSpot.pos.z, 0.45);
   return cells;
 }
+/** round 32: a hand-set place on a door's walk, a mark where Dr. Calder stands, or an upgrade's place */
+function reserved(room: MenuRoom, x: number, z: number, r: number): boolean {
+  for (const d of FAC_NODES) if (d.room === room.id) for (const [ux, uz] of UPGRADE_SPOTS[d.key] ?? []) if (Math.hypot(ux - x, uz - z) < 0.6 + r) return true;
+  for (const [sx, sz] of STANDS[room.id] ?? []) if (Math.hypot(sx - x, sz - z) < 0.45 + r) return true;
+  if (room.guideSpot && Math.hypot(room.guideSpot.pos.x - x, room.guideSpot.pos.z - z) < 0.45 + r) return true;
+  return false;
+}
 /** is the disc of radius r round x, z bare? */
 function bare(cells: Uint8Array, x: number, z: number, r: number): boolean {
   const i0 = Math.floor((x - r - X0) / G), i1 = Math.floor((x + r - X0) / G), k0 = Math.floor((z - r - Z0) / G), k1 = Math.floor((z + r - Z0) / G);
@@ -209,7 +225,9 @@ const REST: Partial<Record<MenuRoomId, [pos: [number, number, number], look: [nu
  *  POSES.door; unit room 4's opening wide shot): what the first cannot fit is set down where these see it whole */
 const ALSO: Partial<Record<MenuRoomId, [pos: [number, number, number], look: [number, number, number], fov: number][]>> = {
   // (and the views at its stations: the clone vat by the right wall, the talent bench by the door: POSES.clone / talent)
-  research: [[[0.27, 1.8, -0.7], [0.27, 1.2, 3.2], 64], [[0.25, 1.62, -0.05], [2.88, 1.3, 0.48], 56], [[-1.3, 1.6, 0.5], [-3.3, 0.95, 2.3], 52]],
+  research: [[[0.27, 1.8, -0.7], [0.27, 1.2, 3.2], 64], [[0.25, 1.62, -0.05], [2.88, 1.3, 0.48], 56], [[-1.3, 1.6, 0.5], [-3.3, 0.95, 2.3], 52],
+    // round 32: the delivery dock's view along the left wall, and the sealed bulkhead's (POSES.dock / sealed)
+    [[-0.2, 1.75, 1.55], [-2.05, 0.45, -0.25], 58], [[2.75, 1.6, 0.75], [3.0, 1.15, 3.2], 58]],
   // unit room 4 from where every visit starts, the wide end of its shot (../room3d.ts shotTarget 'title' at k = 0)
   subject: [[[2.87, 2.68, 5.39], [0.15, 1.05, -0.05], 44]],
 };
@@ -339,6 +357,11 @@ export function installDelivery(furn: Map<MenuRoomId, Furnisher>, busy: () => bo
       const rooms = (['research', 'archive', 'subject'] as MenuRoomId[]).sort((a, b) => floorN(a) - floorN(b));
       type Got = { f: Furnisher; sp: Spot; rot?: number; cam: THREE.PerspectiveCamera } | null;
       const tries: (() => Got)[] = [
+        ...(SLOT[id] ?? []).map(([rm, x, z, rot]) => () => {
+          const f = furn.get(rm); if (!f || !open(rm)) return null;
+          const sp: Spot = { x, y: f.room.floor.y, z, surf: -1, s: 1 };
+          return reserved(f.room, x, z, (ITEM.get(id)?.r ?? 0.4) * 0.8) || !clear(f, id, sp) ? null : { f, sp, rot, cam: cams.get(f)! };
+        }),
         ...homes.map((h) => () => { const f = furn.get(h[0]); if (!f || !open(h[0])) return null; const cam = cams.get(f)!, sp = findSpot(f, cam, () => occOf(f), id, h); return sp ? { f, sp, cam } : null; }),
         ...rooms.flatMap((rm) => [null, ...(ALSO[rm] ?? [])].map((pose) => () => {
           const f = furn.get(rm); if (!f || !open(rm)) return null;

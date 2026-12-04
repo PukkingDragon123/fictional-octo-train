@@ -12,7 +12,8 @@ import type { QuestRuntime } from '../missions/questRuntime';
 import { mxIconAnim, type IconKind } from './machine/decor';
 import { creditSlot } from './creditIcon';
 import { bus } from '../core/events';
-import { nextRoomQuest, facDef, type FacKey } from '../game/labUnlocks';
+import { facDef, type FacKey } from '../game/labUnlocks';
+import { activeView, contract } from '../game/contracts';
 
 // round 21: the icons lead: a little 3D model of what the step asks for (a crate to carry, a lens to search, the press,
 // a boot to go somewhere...) turns in front of the line, and sways when the step changes
@@ -55,9 +56,9 @@ const WATCH = sprite([
 ], { k: '#1a1206', w: '#f2ead0' });
 
 let el: HTMLDivElement | null = null;
-let flash: { title: string; step?: string; tone?: string; until: number } | null = null;
+let flash: { title: string; step?: string; tone?: string; icon?: IconKind; until: number } | null = null;
 /** a word about a job for a few seconds (a new one, a step done, complete, filed), then back to the tracked job */
-export function trackerFlash(c: { title: string; step?: string; tone?: string }, secs = 3.4) { flash = { ...c, until: performance.now() + secs * 1000 }; }
+export function trackerFlash(c: { title: string; step?: string; tone?: string; icon?: IconKind }, secs = 3.4) { flash = { ...c, until: performance.now() + secs * 1000 }; }
 export function installQuestTracker() {
   if (el) return;
   el = document.createElement('div');
@@ -89,6 +90,13 @@ export function installQuestTracker() {
   let sig = '', acc = 0, last = performance.now();
   // round 28: a room of the facility opened (src/game/labUnlocks.ts): its name flashes on the line
   bus.on('facOpened', (keys: FacKey[]) => { if (keys?.length) trackerFlash({ title: keys.map((k) => facDef(k).name).join(' · '), step: 'open', tone: 'ok' }, 4); });
+  // round 32: the field contract (src/game/contracts.ts) taken, done in the field, lost with a unit
+  bus.on('contract', (e: { key: string; progress: number; goal: number; step: string }) => {
+    const c = contract(e?.key ?? '');
+    if (!c || !G?.local) return;
+    if (e.step === 'achieved') trackerFlash({ title: c.title, step: `${e.goal}/${e.goal}`, tone: 'ok', icon: 'coin' }, 4.5);
+    else if (e.step === 'accepted') trackerFlash({ title: c.title, step: `0/${c.goal}`, icon: c.icon });
+  });
   tickFn = () => {
     const now = performance.now(); acc += now - last; last = now;
     if (acc < 250) return;
@@ -96,8 +104,14 @@ export function installQuestTracker() {
     const q = (G?.missions as unknown as { quests?: QuestRuntime } | undefined)?.quests;
     const k = q?.focus?.() ?? null;
     let v = k ? q!.view(k) : null;
-    // nothing tracked: the room quest chain (the next room of the facility to open)
-    if (!v || v.status === 'done') { const r = nextRoomQuest(); if (r) v = { title: r.title, status: 'active', objectives: [{ text: r.goal > 1 ? `${r.text} ${r.progress}/${r.goal}` : r.text, done: false }] } as unknown as typeof v; }
+    // round 32: the field contract leads the line (the game's loop: src/game/contracts.ts), unless a tracked job runs
+    // against the clock; its own model, its name, the count (green once the field's work is done: go home, get paid)
+    const cv = activeView();
+    let cIcon: IconKind | null = null, cOk = false;
+    if (cv && (!v || v.status === 'done' || trackerTimeLeft() === null)) {
+      v = { title: cv.title, status: 'active', objectives: [{ text: `${cv.progress}/${cv.goal}`, done: false }] } as unknown as typeof v;
+      cIcon = cv.achieved ? 'coin' : cv.icon; cOk = cv.achieved;
+    }
     const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
     const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
@@ -111,7 +125,7 @@ export function installQuestTracker() {
       const ft = flash.step ? tally(flash.step) : '';
       el!.setAttribute('aria-label', flash.title + (flash.step ? '. ' + clean(flash.step) : ''));
       el!.innerHTML = `<span class="qtk-i"></span><img class="qtk-l" src="${flash.tone === 'ok' ? LAMP_G : LAMP}" alt=""><b>${esc(flash.title)}</b>${ft ? `<em>${coins(esc(ft))}</em>` : ''}`;
-      lead(flash.step ? stepIcon(flash.step) : flash.tone === 'ok' ? 'key' : 'clipboard');
+      lead(flash.icon ?? (flash.step ? stepIcon(flash.step) : flash.tone === 'ok' ? 'key' : 'clipboard'));
       return;
     }
     if (el!.classList.contains('flash')) el!.className = 'qtk lp-track' + (el!.classList.contains('on') ? ' on' : '');
@@ -120,16 +134,17 @@ export function installQuestTracker() {
     el!.classList.toggle('on', !hide);
     if (!v) return;
     const step = v.objectives.find((o) => !o.done && !o.optional) ?? v.objectives.find((o) => !o.done);
-    const left = trackerTimeLeft();
+    const left = cIcon ? null : trackerTimeLeft();
     const mm = left === null ? '' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
-    const s = [v.title, step?.text ?? '', mm, left !== null && left < 120 ? 1 : 0].join('|');
+    const s = [v.title, step?.text ?? '', mm, left !== null && left < 120 ? 1 : 0, cIcon ?? '', cOk ? 1 : 0].join('|');
     if (s === sig) return;
     sig = s;
+    el!.classList.toggle('t-ok', cOk);
     // (round 30: the step's model leads the line, then the job's name and only the step's count: no hint words)
     const tl = step ? tally(step.text) : '';
     el!.setAttribute('aria-label', v.title + (step ? '. ' + clean(step.text) : ''));
     el!.innerHTML = `<span class="qtk-i"></span><b>${esc(v.title)}</b>${tl ? `<em>${coins(esc(tl))}</em>` : ''}${mm ? `<span class="qtk-t${left! < 120 ? ' late' : ''}"><img src="${WATCH}" alt="">${mm}</span>` : ''}`;
-    lead(stepIcon(step?.text ?? v.title));
+    lead(cIcon ?? stepIcon(step?.text ?? v.title));
   };
   G?.addSystem?.({ name: 'questTracker', update: () => tickFn?.() });
 }

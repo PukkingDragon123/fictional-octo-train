@@ -294,6 +294,15 @@ export function syncTree() {
   const keep = treeCategories().filter((c) => NODES.some((n) => n.branch === c.key));
   BRANCHES.length = 0;
   for (const c of keep) BRANCHES.push({ key: c.key, name: c.name, sub: c.sub, code: c.code });
+  BRANCHES.push(...EXTRA);
+}
+/** round 32: branches the lattice draws from elsewhere (the field contracts' deck, src/ui/menus/research/contractDeck.ts):
+ *  kept after the research's, their nodes are the owner's own (treeNodes has none of them) */
+const EXTRA: { key: Branch; name: string; sub: string; code: string }[] = [];
+export function extraBranch(b: { key: Branch; name: string; sub: string; code: string }) {
+  if (EXTRA.some((x) => x.key === b.key)) return;
+  EXTRA.push(b);
+  if (!BRANCHES.some((x) => x.key === b.key)) BRANCHES.push(b);
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const titleCase = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : s);
