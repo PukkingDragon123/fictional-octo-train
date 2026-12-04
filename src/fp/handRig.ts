@@ -15,7 +15,10 @@ import * as THREE from 'three';
 export type F3 = [number, number, number];
 export type HandPose =
   | 'relaxed' | 'open' | 'fist' | 'grip' | 'point' | 'pinch' | 'cup' | 'press' | 'claw' | 'flat'
-  | 'tongs' | 'ladle' | 'spoon' | 'plate' | 'bowl' | 'can' | 'bottle' | 'mug' | 'apple' | 'swab' | 'button' | 'pull' | 'card' | 'vial' | 'bag';
+  | 'tongs' | 'ladle' | 'spoon' | 'plate' | 'bowl' | 'can' | 'bottle' | 'mug' | 'apple' | 'swab' | 'button' | 'pull' | 'card' | 'vial' | 'bag'
+  // gestures and the hands' other work
+  | 'thumbsup' | 'peace' | 'three' | 'four' | 'ok' | 'knock' | 'reach' | 'hook' | 'knob' | 'valve' | 'jar' | 'key' | 'flick'
+  | 'scratch' | 'type' | 'brace' | 'torch' | 'torchClick' | 'lens' | 'beckon' | 'stop' | 'drum0' | 'drum1' | 'drum2' | 'drum3' | 'drum4' | 'tense';
 export interface PoseDef {
   f: [F3, F3, F3, F3];
   spread: number;
@@ -187,7 +190,38 @@ export const HAND_POSES: Record<HandPose, PoseDef> = {
   card: pinchPose([[0.2, 0.24, 0.12], [0.3, 0.3, 0.15], [0.42, 0.4, 0.2], [0.55, 0.5, 0.25]], 0.12, 0.004, [0.9, 0.1, 0.1]),
   vial: W({ kind: 'cyl', r: 0.011 }, 0.04, [0.95, 0.35, 0.3], { at: cylAt(0.011), life: 0.12 }),
   bag: W({ kind: 'cyl', r: 0.006, dy: 0.01 }, 0.02, [1.0, 0.5, 0.45], { at: cylAt(0.006, 0.01), life: 0.12 }),
+  // ---- gestures
+  thumbsup: P([1.45, 1.7, 0.95], [1.5, 1.74, 0.95], [1.54, 1.7, 0.95], [1.58, 1.64, 0.95], 0, [0.05, -0.12, -0.2], { at: [0.004, 0.084, 0.026], life: 0.15 }),
+  peace: P([0.04, 0.05, 0.03], [0.03, 0.04, 0.03], [1.4, 1.65, 0.95], [1.5, 1.6, 0.92], 0.95, [1.08, 0.5, 0.42], { at: 'tip', life: 0.2 }),
+  three: P([0.04, 0.05, 0.03], [0.03, 0.04, 0.03], [0.05, 0.05, 0.03], [1.5, 1.62, 0.92], 0.85, [1.2, 0.55, 0.45], { at: 'tip', life: 0.2 }),
+  four: P([0.04, 0.05, 0.03], [0.03, 0.04, 0.03], [0.05, 0.05, 0.03], [0.07, 0.07, 0.04], 0.8, [1.3, 0.62, 0.5], { at: 'tip', life: 0.2 }),
+  ok: pinchPose([[0.72, 0.92, 0.55], [0.12, 0.14, 0.08], [0.16, 0.18, 0.1], [0.22, 0.22, 0.12]], 0.75, 0.002, [1.0, 0.35, 0.3], { life: 0.2 }),
+  knock: P([1.5, 1.75, 0.95], [1.55, 1.78, 0.95], [1.58, 1.74, 0.95], [1.6, 1.68, 0.95], 0, [1.0, 0.5, 0.5], { at: [0.004, 0.096, 0.012], wrist: [0.18, 0], life: 0.05 }),
+  reach: P([0.14, 0.18, 0.1], [0.12, 0.16, 0.1], [0.14, 0.18, 0.1], [0.18, 0.2, 0.12], 1.25, [0.15, 0.05, 0.05], { life: 0.35 }),
+  hook: W({ kind: 'cyl', r: 0.017 }, 0.02, [0.25, 0.12, 0.1], { at: cylAt(0.017), life: 0.1 }),
+  knob: W({ kind: 'ball', r: 0.03, c: [0.002, 0.08, 0.0142 + PAD + 0.026] }, 0.7, [0.85, 0.28, 0.25], { at: [0.002, 0.08, 0.0142 + PAD + 0.026], life: 0.1 }),
+  valve: W({ kind: 'cyl', r: 0.011, dy: 0.0 }, 0.12, [0.95, 0.45, 0.4], { at: cylAt(0.011, 0.0), life: 0.1 }),
+  jar: W({ kind: 'ball', r: 0.048, c: [0.0, 0.09, 0.0142 + PAD + 0.03] }, 1.1, [0.7, 0.3, 0.3], { at: [0.0, 0.09, 0.0142 + PAD + 0.03], life: 0.1 }),
+  key: P([0.95, 1.05, 0.6], [1.2, 1.4, 0.8], [1.35, 1.5, 0.85], [1.45, 1.5, 0.85], 0.05, [0.5, 0.22, 0.18], { at: 'thumb', life: 0.1 }),
+  flick: pinchPose([[0.95, 1.3, 0.85], [0.25, 0.35, 0.2], [0.3, 0.4, 0.22], [0.38, 0.44, 0.25]], 0.2, 0.004, [1.0, 0.45, 0.4], { life: 0.1 }),
+  scratch: P([0.45, 0.95, 0.75], [0.42, 1.0, 0.8], [0.46, 0.98, 0.78], [0.5, 0.95, 0.75], 0.35, [0.45, 0.2, 0.2], { at: 'tip', life: 0.2 }),
+  type: P([0.28, 0.38, 0.22], [1.05, 1.35, 0.8], [1.2, 1.4, 0.82], [1.3, 1.4, 0.8], 0.05, [0.82, 0.38, 0.3], { at: 'tip', life: 0.15 }),
+  brace: P([0.06, 0.1, 0.05], [0.05, 0.09, 0.05], [0.07, 0.1, 0.06], [0.1, 0.12, 0.07], 0.95, [0.1, 0.05, 0.05], { at: [0.0, 0.05, 0.012], wrist: [-0.55, 0], life: 0.1 }),
+  torch: W({ kind: 'cyl', r: 0.016, dy: -0.004 }, 0.05, [0.55, 0.08, 0.02], { at: cylAt(0.016, -0.004), life: 0.1 }),
+  torchClick: W({ kind: 'cyl', r: 0.016, dy: -0.004 }, 0.05, [0.62, 0.32, 0.3], { at: cylAt(0.016, -0.004), life: 0.1 }),
+  lens: W({ kind: 'cyl', r: 0.012 }, 0.05, [0.95, 0.35, 0.3], { at: cylAt(0.012), life: 0.1 }),
+  beckon: P([0.9, 1.3, 0.8], [1.3, 1.6, 0.95], [1.42, 1.62, 0.95], [1.52, 1.56, 0.92], 0.06, [0.88, 0.42, 0.32], { at: 'tip', life: 0.2 }),
+  stop: P([0.0, 0.02, 0.01], [0.0, 0.02, 0.01], [0.02, 0.03, 0.02], [0.04, 0.04, 0.03], 0.35, [0.05, 0.02, 0.02], { at: [0.0, 0.06, 0.012], wrist: [-0.45, 0], life: 0.15 }),
+  // finger drumming: the fingers down in turn, little to index (drum0 all up)
+  drum0: P([0.2, 0.25, 0.12], [0.22, 0.28, 0.14], [0.25, 0.3, 0.15], [0.3, 0.32, 0.16], 0.3, [0.3, 0.12, 0.1], { life: 0.1 }),
+  drum1: P([0.2, 0.25, 0.12], [0.22, 0.28, 0.14], [0.25, 0.3, 0.15], [0.75, 0.42, 0.22], 0.3, [0.3, 0.12, 0.1], { life: 0.1 }),
+  drum2: P([0.2, 0.25, 0.12], [0.22, 0.28, 0.14], [0.72, 0.42, 0.2], [0.3, 0.32, 0.16], 0.3, [0.3, 0.12, 0.1], { life: 0.1 }),
+  drum3: P([0.2, 0.25, 0.12], [0.7, 0.4, 0.2], [0.25, 0.3, 0.15], [0.3, 0.32, 0.16], 0.3, [0.3, 0.12, 0.1], { life: 0.1 }),
+  drum4: P([0.68, 0.38, 0.18], [0.22, 0.28, 0.14], [0.25, 0.3, 0.15], [0.3, 0.32, 0.16], 0.3, [0.3, 0.12, 0.1], { life: 0.1 }),
+  tense: P([0.6, 0.95, 0.75], [0.58, 1.0, 0.8], [0.62, 1.0, 0.8], [0.66, 0.98, 0.78], 1.15, [0.4, 0.35, 0.35], { life: 0.05 }),
 };
+/** a pose from its joints (for clips that need their own) */
+export const poseOf = P;
 const gripCache = new Map<string, PoseDef>();
 /** a grip that fits a thing's size: a handle or can of radius r ('cyl'), a ball of radius r ('ball') */
 export function gripFor(kind: 'cyl' | 'ball', r: number): PoseDef {
@@ -241,17 +275,21 @@ function material(look: HandLook): THREE.MeshPhysicalMaterial {
   if (look.kind === 'work') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.9, sheen: 0.6, sheenRoughness: 0.8, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.4), map: tex, bumpMap: tex, bumpScale: 1.2, emissive: c.clone().multiplyScalar(0.06) });
   // rubber: a lifted near-black for the suit's gloves so they read under the lights, a clear sheen on top
   // (the suit's gloves are charcoal butyl rubber: a neutral grey-black, lifted so the form reads under any light)
-  if (look.kind === 'hazmat') c.setHex(0x3a3e44);
+  // (a cool lift, not the colour's own: warm room light on a near-black turns it to varnished wood, the rubber's
+  // cool grazing sheen and broad soft gloss keep it rubber)
+  if (look.kind === 'hazmat') c.setHex(0x2b2f35);
   else if (look.kind === 'leather') c.multiplyScalar(1.55);
+  const lth = look.kind === 'leather';
   return new THREE.MeshPhysicalMaterial({
-    color: c, vertexColors: true, map: tex, roughness: look.kind === 'leather' ? 0.55 : 0.42, metalness: 0,
-    clearcoat: look.kind === 'leather' ? 0.25 : 0.7, clearcoatRoughness: 0.26, sheen: 0.45, sheenRoughness: 0.4, sheenColor: new THREE.Color(0x8c98a8),
-    specularIntensity: 0.8, bumpMap: tex, bumpScale: 0.5, emissive: c.clone().multiplyScalar(0.12),
+    color: c, vertexColors: true, map: tex, roughness: lth ? 0.55 : 0.5, metalness: 0,
+    clearcoat: lth ? 0.25 : 0.55, clearcoatRoughness: 0.38, sheen: lth ? 0.45 : 0.95, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xa4b2c6),
+    specularIntensity: 0.9, specularColor: new THREE.Color(0xdde6f2), bumpMap: tex, bumpScale: 0.5,
+    emissive: lth ? c.clone().multiplyScalar(0.12) : new THREE.Color(0x0b0f15),
   });
 }
 
 // ---------------------------------------------------------------- the mesh
-const NR = 14;
+const NR = 20;
 interface RingSpec {
   y: number; hx: number; hz: number; cz?: number; cx?: number;
   /** two bones and the second's weight (smooth skin across a joint); the tube's own bone when omitted */
@@ -323,8 +361,11 @@ class Geo {
 function digit(len: F3, w0: number, t0: number, bones: [number, number, number, number], base: boolean, fat = 0): RingSpec[] {
   const J = [0, len[0], len[0] + len[1]], end = len[0] + len[1] + len[2];
   const wAt = (y: number) => {
-    let k = y < J[1] ? lerp(1, 0.95, y / J[1]) : y < J[2] ? lerp(0.95, 0.88, (y - J[1]) / len[1]) : lerp(0.88, 0.84, clamp((y - J[2]) / len[2], 0, 1));
-    k += 0.045 * (gauss((y - J[1]) / (0.5 * w0)) + gauss((y - J[2]) / (0.45 * w0)));
+    // tapering from the root to the tip, the joints only a touch proud (a finger, not a string of beads)
+    let k = y < J[1] ? lerp(1, 0.92, y / J[1]) : y < J[2] ? lerp(0.92, 0.85, (y - J[1]) / len[1]) : lerp(0.85, 0.8, clamp((y - J[2]) / len[2], 0, 1));
+    k += 0.026 * (gauss((y - J[1]) / (0.5 * w0)) + gauss((y - J[2]) / (0.45 * w0)));
+    // the fingertip's pad: fuller just past the middle of the last phalanx
+    k += 0.035 * gauss((y - J[2] - len[2] * 0.62) / (len[2] * 0.35));
     if (fat) k *= 1 + fat * gauss((y - 0.006) / 0.014);
     return k;
   };
@@ -340,17 +381,19 @@ function digit(len: F3, w0: number, t0: number, bones: [number, number, number, 
     const k = wAt(Math.max(0, Math.min(end, y))) * sc, seg = y < J[1] ? 0 : y < J[2] ? 1 : 2;
     // the back of each joint rides up into a knuckle
     const kn = 0.07 * t0 * (gauss((y - J[1]) / (0.45 * w0)) + gauss((y - J[2]) / (0.4 * w0)));
-    out.push({ y, hx: w0 * k, hz: t0 * k, cz: -kn + czx, b: skin(y), seg, ly: y - J[seg] });
+    // (the pad swells on the palm side, the nail side stays flat)
+    const pd = 0.1 * t0 * gauss((y - J[2] - len[2] * 0.6) / (len[2] * 0.38));
+    out.push({ y, hx: w0 * k, hz: t0 * k + pd * 0.5, cz: -kn + czx + pd * 0.5, b: skin(y), seg, ly: y - J[seg] });
   };
   const back = w0 * (fat ? 1.3 : 0.62);
   for (const a of [78, 58, 36, 16]) { const r = (a * Math.PI) / 180; ring(-back * Math.sin(r), Math.cos(r)); }
   const ys = new Set<number>();
-  const n = Math.ceil(end / 0.0032);
+  const n = Math.ceil(end / 0.0024);
   for (let i = 0; i <= n; i++) ys.add(Math.round((end * i) / n * 1e5) / 1e5);
-  for (const j of [J[1], J[2]]) for (const d of [-0.0035, -0.0015, 0.0015, 0.0035]) ys.add(Math.round((j + d) * 1e5) / 1e5);
+  for (const j of [J[1], J[2]]) for (const d of [-0.0035, -0.002, -0.0008, 0.0008, 0.002, 0.0035]) ys.add(Math.round((j + d) * 1e5) / 1e5);
   [...ys].sort((p, q) => p - q).forEach((y) => ring(y, 1));
   const cap = w0 * 0.84 * 0.95;
-  for (const a of [14, 30, 46, 62, 76]) {
+  for (const a of [10, 22, 34, 46, 58, 70, 80]) {
     const r = (a * Math.PI) / 180, last = out[out.length - 1];
     out.push({ ...last, y: end + cap * Math.sin(r), hx: w0 * 0.84 * Math.cos(r) ** 0.85, hz: t0 * 0.84 * Math.cos(r), cz: -t0 * 0.18 * Math.sin(r), ly: end - J[2] + cap * Math.sin(r) });
   }
@@ -389,6 +432,12 @@ export class HandRig {
   private fidget = 3 + Math.random() * 4; private fidT = -1; private fidKind = 0;
   private prevP = new THREE.Vector3(); private vel = new THREE.Vector3(); private acc = new THREE.Vector3(); private seen = false;
   private lag = new THREE.Vector3(); private lagV = new THREE.Vector3();
+  /** the fingers open and spread before they close on something (anticipation) */
+  private pre = 0;
+  /** contact: the pads pressed flat on what the hand holds (a spring: it bites, then settles) */
+  private comp = 0; private compV = 0;
+  /** extra wrist (flex, deviation) the arm's clips add */
+  wristAdd: [number, number] = [0, 0];
 
   constructor(look: HandLook) {
     this.look = look;
@@ -426,8 +475,8 @@ export class HandRig {
   /** the hand's geometry in its bind pose (every joint straight, the thumb along +Y from its root) */
   private build(look: HandLook): THREE.BufferGeometry {
     const G = new Geo(), bare = look.kind === 'bare';
-    const pad = bare ? 0 : look.kind === 'hazmat' ? 0.0022 : look.kind === 'work' ? 0.0018 : 0.0009;
-    const sc = bare ? 1 : 1.03;
+    const pad = bare ? 0 : look.kind === 'hazmat' ? 0.0016 : look.kind === 'work' ? 0.0015 : 0.0008;
+    const sc = bare ? 1 : 1.02;
     // tints (multipliers on the material colour): creases dark, worn pads and knuckles pale, the bare hand's nails
     const nail: F3 = [1.18, 1.04, 1.02], edge: F3 = [1.32, 1.26, 1.2], palmSide: F3 = bare ? [1.05, 0.97, 0.95] : [1.02, 1.02, 1.02];
     const fingTint = (len: F3, w: number) => (x: number, y: number, z: number, side: number, r: RingSpec): F3 => {
@@ -511,6 +560,33 @@ export class HandRig {
       return [k, k, k];
     };
     G.tube(0, at.set(0, 0, 0), prings, 2.8, palmTint, palmWarp, 0);
+    // a glove's gauntlet: the rubber flares off the wrist over the sleeve and ends in a rolled rim, rucked in soft
+    // folds round the wrist where it bunches
+    if (!bare) {
+      const long = look.kind === 'hazmat' || look.kind === 'rubber';
+      const y1 = long ? -0.1 : -0.055;
+      const CUFF: RingSpec[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const k = i / 12, y = -0.026 + (y1 + 0.026) * k, fl = Math.pow(k, 1.6);
+        CUFF.push({ y, hx: (0.0262 + 0.0115 * fl) * sc + pad, hz: (0.0172 + 0.0105 * fl) * sc + pad, cz: -0.0006 * k });
+      }
+      // the rolled rim: out over the edge and back in under it
+      CUFF.push({ y: y1 - 0.003, hx: (0.0392) * sc + pad, hz: (0.0292) * sc + pad }, { y: y1 - 0.0065, hx: 0.0372 * sc + pad, hz: 0.0272 * sc + pad }, { y: y1 - 0.0075, hx: 0.033 * sc, hz: 0.023 * sc });
+      const cuffWarp = (v: THREE.Vector3) => {
+        // soft lengthwise folds bunched at the wrist, fading down the gauntlet
+        const a = Math.atan2(v.z, v.x), k = smooth((-v.y - 0.024) / 0.012) * (1 - 0.6 * smooth((-v.y - 0.05) / 0.04));
+        const f = 1 + k * (0.045 * Math.sin(a * 7 + v.y * 60) + 0.025 * Math.sin(a * 11 - v.y * 140 + 1.3));
+        v.x *= f; v.z *= f;
+      };
+      const cuffTint = (x: number, y: number, z: number): F3 => {
+        const a = Math.atan2(z, x);
+        let k = 0.97 + 0.06 * Math.sin(a * 7 + y * 60);
+        if (y < y1 - 0.001) k *= 1.12; // the rim's edge, worn pale
+        if (Math.abs(y + 0.032) < 0.0014) k *= 0.8;
+        return [k, k, k];
+      };
+      G.tube(0, at.set(0, 0, 0), CUFF, 2.4, cuffTint, cuffWarp, 0.6);
+    }
     return G.geometry();
   }
 
@@ -524,8 +600,8 @@ export class HandRig {
     this.mesh.material = this.mat = material(look);
   }
 
-  /** ease toward a pose (instant snaps) */
-  pose(d: PoseDef, instant = false) {
+  /** ease toward a pose (instant snaps; dur overrides the blend's own length) */
+  pose(d: PoseDef, instant = false, dur?: number) {
     if (instant) {
       this.target = d; vecOf(d, this.S); vecOf(d, this.to); this.el = this.dur = 1; this.bump = 0;
       this.apply(this.S, false); this.anchors(); this.at.copy(this.liveAt(d));
@@ -539,8 +615,11 @@ export class HandRig {
     this.atFrom.copy(this.at);
     // closing on something new from a grip: the hand opens a little on the way (a re-grip)
     this.bump = closure(this.target) > 0.45 && closure(d) > 0.45 && diff > 1.2 ? 1 : 0;
-    this.closing = closure(d) > (this.from[1] + this.from[4] + this.from[7] + this.from[10]) / 4;
-    this.dur = clamp(0.16 + diff * 0.035, 0.18, 0.42) + this.bump * 0.08;
+    const c0 = (this.from[1] + this.from[4] + this.from[7] + this.from[10]) / 4;
+    this.closing = closure(d) > c0;
+    // from a loose hand onto a grip: the fingers open and spread on the way in, then close
+    this.pre = !this.bump && closure(d) > 0.55 && c0 < 0.6 && (d.life ?? 0.3) < 0.3 ? 1 : 0;
+    this.dur = dur ?? clamp(0.16 + diff * 0.035, 0.18, 0.42) + this.bump * 0.08 + this.pre * 0.12;
     this.el = 0;
     this.target = d;
   }
@@ -598,16 +677,23 @@ export class HandRig {
     dt = Math.min(dt, 0.1);
     this.t += dt;
     // blend (each finger a beat behind the one before as the hand closes)
-    if (this.el < this.dur + 0.12) {
+    if (this.el < this.dur + 0.75) {
       this.el += dt;
       const sgn = this.closing ? 1 : -1;
+      // the anticipation: open and spread through the first half of the move
+      const pa = this.pre ? Math.sin(Math.PI * clamp(this.el / (this.dur * 0.55), 0, 1)) : 0;
       for (let i = 0; i < NS; i++) {
-        const f = i < 12 ? Math.floor(i / 3) : -1;
-        const delay = f >= 0 ? (sgn > 0 ? f : 3 - f) * 0.03 : i < 16 ? 0.0 : 0;
+        const f = i < 12 ? Math.floor(i / 3) : -1, j = i % 3;
+        // each finger a beat behind the next (the little finger leads a closing hand, the index an opening one)
+        const delay = f >= 0 ? (sgn > 0 ? 3 - f : f) * 0.035 : i === 13 ? (sgn > 0 ? 0.06 : 0) : 0;
         const e = smooth((this.el - delay) / this.dur);
         let v = lerp(this.from[i], this.to[i], e);
         if (this.bump) { const b = Math.sin(Math.PI * e); if (i < 12) v -= b * 0.5; else if (i === 13) v -= b * 0.35; else if (i === 12) v += b * 0.2; }
-        // a closing grip squeezes a touch past and settles
+        else if (pa > 0) { if (i < 12) v -= pa * (j === 0 ? 0.32 : 0.22) * (1 - e); else if (i === 12) v += pa * 0.5 * (1 - e); else if (i === 13) v -= pa * 0.3 * (1 - e); else if (i === 14) v -= pa * 0.2 * (1 - e); }
+        // past the end the joint overshoots and settles: a closing grip squeezes in and gives back, an opening hand
+        // flicks a touch past straight
+        const tau = this.el - delay - this.dur;
+        if (i < 16 && tau > 0) { const amp = i < 12 ? (sgn > 0 ? 0.075 : 0.05) * (j === 0 ? 1 : 0.7) : 0.04; v += sgn * amp * Math.exp(-6.5 * tau) * Math.sin(15 * tau); }
         else if (i < 12 && sgn > 0) v += 0.05 * Math.sin(Math.PI * e) * e;
         this.S[i] = v;
       }
@@ -639,9 +725,18 @@ export class HandRig {
     const life = this.target.life ?? 0.3;
     if (this.fidT >= 0) { this.fidT += dt; if (this.fidT > 1.3) { this.fidT = -1; this.fidget = 4 + Math.random() * 6; } }
     else if (life >= 0.8 && (this.fidget -= dt) <= 0) { this.fidT = 0; this.fidKind = Math.floor(Math.random() * 3); }
-    this.wristFlex = this.S[16] + (life > 0.5 ? 0.025 * Math.sin(this.t * 0.9) : 0);
-    this.wristDev = this.S[17];
+    // contact: once a grip has closed the pads press flat on what they hold (a quick bite past, then the hold)
+    const cl = closure(this.target), held = this.closing && life < 0.3 && cl > 0.45 && this.el > this.dur * 0.85 ? clamp(cl / 1.3, 0.3, 1) : 0;
+    this.compV += (-(22 * 22) * (this.comp - held) - 2 * 0.38 * 22 * this.compV) * Math.min(dt, 1 / 30);
+    this.comp = clamp(this.comp + this.compV * Math.min(dt, 1 / 30), -0.2, 1.4);
+    // the wrist: a loose hand's breath, and the hand's weight (it trails the arm's moves and swings past when they stop)
+    const loose = 1 - clamp(cl / 1.2, 0, 0.7);
+    this.wristFlex = this.S[16] + (life > 0.5 ? 0.025 * Math.sin(this.t * 0.9) : 0.008 * Math.sin(this.t * 0.9)) + this.lag.z * 0.55 * loose + this.wristAdd[0];
+    this.wristDev = this.S[17] - this.lag.x * 0.4 * loose + this.wristAdd[1];
     this.apply(this.S, true);
+    const c = Math.max(0, this.comp);
+    for (let f = 0; f < 4; f++) this.fb[f][2].scale.set(1 + 0.05 * c, 1, 1 - 0.12 * c);
+    this.tb[2].scale.set(1 + 0.05 * c, 1, 1 - 0.12 * c);
   }
 
   dispose() {

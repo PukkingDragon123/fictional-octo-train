@@ -24,7 +24,7 @@ import { itemDef, freshness, type Item, type FluidType } from '../../items/item'
 import { punch, shake } from '../../gfx/juice';
 import { mix, shade } from './pix';
 import type { BodyHud } from './bodyHud';
-import { FoodModel, type Kind, type Recipe } from './foodMesh';
+import { FoodModel, formFor, type Kind, type Recipe } from './foodMesh';
 import { propTex } from './fpTex';
 import { gem, fbox, jitter, fcapsule } from '../touch/facet';
 import { closeMesh, steelMat } from '../../fp/closeMesh';
@@ -104,6 +104,8 @@ function recipe(it: Item): Recipe {
     crunchy: /apple|carrot|cracker|biscuit|cookie|chip|toast|granola|bar\b|ration|cucumber|corn|nut/.test(s) || burnt || kind === 'bar' || kind === 'cookie',
     juicy: kind === 'fruit' || kind === 'meat' || kind === 'fish' || kind === 'long',
     hot: cooked && (it.age ?? 99) < 1.5, bad, label: d.name,
+    // the real food it is, from its key and its name together
+    form: formFor(s, kind, cooked),
   };
 }
 

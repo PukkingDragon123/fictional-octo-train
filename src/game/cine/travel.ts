@@ -161,9 +161,12 @@ function* departure(c: Cine, x: Ctx): Script {
       c.cam.pitch = 2;
       c.sfx('step_metal', 0.6);
       yield c.fade(0, 0.3);
+      // the gate hauled across by hand, the floor's button pressed
+      c.move('gate');
       yield c.sleep(0.35);
       c.sfx('tc_ratchet', 0.7);
       yield c.tw(0.65, (k) => cab.gate(ease(k)));
+      c.move('press');
       c.sfx('coach_doors', 0.75);
       yield c.tw(0.85, (k) => cab.doors(1 - ease(k)));
       c.sfx('metal_clank', 0.9); c.cam.shake = 1.4; c.ease('shake', 0.35, 0.3);
@@ -186,6 +189,8 @@ function* departure(c: Cine, x: Ctx): Script {
       const f = p.facing, bx = p.x, by = p.y ?? 0, bz = p.z;
       atUnit(sh.group, p); c.add(sh.group); c.isolated = true;
       c.cam.pitch = up ? -8 : 22;
+      // hand over hand up a ladder; a hand on the rail down a stair
+      c.move(x.portal?.kind === 'ladder' ? 'ladder' : 'rail', { loop: true });
       yield c.fade(0, 0.28);
       let step = -1;
       const dur = 3.1;
@@ -218,6 +223,7 @@ function* departure(c: Cine, x: Ctx): Script {
       const f = p.facing, bx = p.x, by = p.y ?? 0, bz = p.z;
       atUnit(dc.group, p); c.add(dc.group); c.isolated = true;
       c.cam.pitch = 6; c.cam.height = 0.5;
+      c.move('crawl', { loop: true });
       yield c.fade(0, 0.28);
       const dur = 3.2;
       let last = 0;
@@ -247,6 +253,7 @@ function* departure(c: Cine, x: Ctx): Script {
       c.sfx('seam_ripple', 0.7);
       yield c.tw(0.9, (k) => { u.uA.value = (u.uWall.value ? 1 : 0.9) * ease(k); u.uTouch.value = 0.12 * k; });
       yield c.sleep(0.35);
+      c.move('fend');
       c.sfx('arv_squelch', 0.8);
       const fx = Math.cos(yaw), fz = Math.sin(yaw), x0 = p.x, z0 = p.z;
       // a step in: the surface swells round the face
@@ -270,6 +277,8 @@ function* departure(c: Cine, x: Ctx): Script {
       dd.group.position.set(spot.x, p.y ?? 0, spot.z);
       dd.group.rotation.y = -yaw;
       if (d) c.add(dd.group);
+      // a hand flat on the door, pushing it open
+      c.move('push');
       yield c.sleep(0.6);
       c.sfx('door_open', 0.8); c.sfx('wood_creak', 0.5, 0.85);
       yield c.tw(1.1, (k) => dd.open(easeOut(k)));

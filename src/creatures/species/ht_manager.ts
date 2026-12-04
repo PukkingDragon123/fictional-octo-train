@@ -655,7 +655,8 @@ function buildNose(mb: ModelBuilder) {
       // waxy skin, flushed raw round the holes, going to black down them
       let c = mixHex(0xffffff, 0xd8907c, Math.min(0.7, rim * 0.6 + pit * 0.5));
       c = mixHex(c, 0x6a2a22, Math.min(1, pit * 1.3));
-      cr.push(tint(c, 1 - 0.95 * Math.pow(pit, 0.75)));
+      // (dark down there, not black: what is wedged in a hole shows against its wall)
+      cr.push(tint(c, 1 - 0.8 * Math.pow(pit, 0.9)));
     }
     P.push(row); C.push(cr);
   }
@@ -676,7 +677,7 @@ function buildNose(mb: ModelBuilder) {
 }
 /** a coarse nose hair: a tapered bristle up local +y, bent toward +x, dark at the root, grey at the tip */
 const hairGeo = (L: number, bend: number) => geo('nhair' + L + bend, (mb) => {
-  loft(mb, (t) => t * L, (t) => { const r = 0.0062 * (1 - t * 0.82); return [r, r]; }, 'mg_hair', { segs: 5, rings: 7, cxz: (t) => [bend * t * t, 0.004 * Math.sin(t * 5)], col: (t) => mixHex(0x2a221c, 0x9a9184, t * t) });
+  loft(mb, (t) => t * L, (t) => { const r = 0.0044 * (1 - t * 0.85); return [r, r]; }, 'mg_hair', { segs: 5, rings: 8, cxz: (t) => [bend * t * t, 0.003 * Math.sin(t * 6)], col: (t) => mixHex(0x1e1814, 0x8a8174, t * t) });
 });
 /** a little shop mannequin (1 unit tall, up +y, its blank face toward +z): pale jointed plastic, the legs (deeper in
  *  the hole) in shadow; its head is its own part (it turns) */
@@ -717,29 +718,31 @@ function buildNoseLife(head: THREE.Group, mesh: (g: THREE.BufferGeometry) => THR
     const { n } = nosePt(H.u, H.v);
     // the face's own axes at the hole: across and up its surface
     const tu = noseBase(H.u + 0.01, H.v).sub(noseBase(H.u - 0.01, H.v)).normalize(), tv = n.clone().cross(tu).normalize();
-    // the hairs: from the wall just inside the rim, out and splayed
-    const NH = 10;
+    // the hairs: coarse and curled, growing out of the wall inside the rim, bristling up out of the hole (a few
+    // across it)
+    const NH = 18;
     for (let k = 0; k < NH; k++) {
-      const phi = (k / NH) * Math.PI * 2 + ph(k, 1, 7700 + hi) * 0.5, rr = H.r * (0.8 + ph(k, 2, 7700 + hi) * 0.12);
+      const phi = (k / NH) * Math.PI * 2 + ph(k, 1, 7700 + hi) * 0.5, rr = H.r * (0.62 + ph(k, 2, 7700 + hi) * 0.3);
       const u = H.u + Math.cos(phi) * rr, v = H.v + Math.sin(phi) * rr, { p } = nosePt(u, v);
       const out = tu.clone().multiplyScalar(Math.cos(phi)).addScaledVector(tv, Math.sin(phi));
-      const dir = n.clone().multiplyScalar(0.8 + ph(k, 3, 7700 + hi) * 0.4).addScaledVector(out, 0.45 + ph(k, 4, 7700 + hi) * 0.5).normalize();
+      const dir = n.clone().multiplyScalar(0.9 + ph(k, 3, 7700 + hi) * 0.3).addScaledVector(out, k % 5 === 0 ? -0.35 : 0.08 + ph(k, 4, 7700 + hi) * 0.36).normalize();
       Ya.copy(dir); Xa.copy(out).addScaledVector(dir, -out.dot(dir)).normalize(); Za.crossVectors(Xa, Ya);
       const g = new THREE.Group(); g.position.copy(p).addScaledVector(dir, -0.01);
       g.quaternion.setFromRotationMatrix(m.makeBasis(Xa, Ya, Za));
-      const L = [0.1, 0.13, 0.16][k % 3], bend = [0.03, 0.05, -0.02][(k + hi) % 3];
+      const L = [0.06, 0.085, 0.105, 0.075][k % 4] * (0.85 + ph(k, 7, 7700 + hi) * 0.3), bend = [0.025, 0.04, -0.02, 0.012][(k + hi) % 4];
       g.add(mesh(hairGeo(L, bend)));
       head.add(g);
       life.hairs.push({ g, q: g.quaternion.clone(), ph: ph(k, 5, 7700 + hi) * 6.28, amp: 0.08 + ph(k, 6, 7700 + hi) * 0.1 });
     }
     // the mannequin wedged in the hole: on a slant, its back to the wall, its face to the opening, its feet in the dark
-    const lean = [0.7, -0.55, 0.5][hi], side = [0.3, -0.6, 0.8][hi];
+    const lean = [0.34, -0.3, 0.28][hi], side = [0.3, -0.6, 0.8][hi];
     const up = n.clone().multiplyScalar(0.62).addScaledVector(tv.clone().multiplyScalar(Math.cos(side)).addScaledVector(tu, Math.sin(side)), lean).normalize();
     const front = n.clone().addScaledVector(up, -n.dot(up)).normalize(), xr = up.clone().cross(front).normalize();
     const g = new THREE.Group();
-    const S = 0.145, { p: c } = nosePt(H.u, H.v);
-    // its feet down the hole, its head a little under the rim
-    g.position.copy(c).addScaledVector(up, -S * 0.86).addScaledVector(n, -0.018);
+    const S = 0.14, { p: c } = nosePt(H.u, H.v);
+    // its feet down the hole, its head and shoulders up near the rim (the pit's floor is PIT_D + a bowl down)
+    const lip = c.clone().addScaledVector(n, PIT_D + 0.03);
+    g.position.copy(lip).addScaledVector(n, -0.045).addScaledVector(up, -S * 0.93);
     g.quaternion.setFromRotationMatrix(m.makeBasis(xr, up, front));
     g.scale.setScalar(S);
     g.add(mesh(manniGeo()));

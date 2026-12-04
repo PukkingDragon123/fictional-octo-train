@@ -342,6 +342,7 @@ class Arrival implements GameSystem {
     const arms = fpArmsFor(this.p);
     arms.left.dispose();
     this.arm = arms.right;
+    this.arm.idle = false;
     this.arm.reach = cine.camera;
     this.arm.root.traverse((o) => { o.castShadow = true; (o as THREE.Mesh).receiveShadow = true; });
     this.arm.pose('relaxed', true);

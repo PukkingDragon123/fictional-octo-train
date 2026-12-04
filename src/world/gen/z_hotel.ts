@@ -533,7 +533,9 @@ export function generateHotel(z: Zone, seed: number) {
   }
   {
     // the Kids' Club: foam mats, a ball pit, the slide, cubbies of toys, drawings taped up, the cartoon on the television
-    b.fillFloor(KX0, WY0, KX1, KY1, 'bx_mat');
+    // a soft kids' carpet, the foam play mat only under the block corner
+    b.fillFloor(KX0, WY0, KX1, KY1, 'carpet_kids');
+    b.fillFloor(KX0 + 1, 109, KX0 + 4, 112, 'bx_mat');
     b.roomWalls(KX0, WY0, KX1, KY1, 'drywall');
     b.paper(KX0, WY0, KX1, KY1, 'bx_paper_party');
     b.addRoom("Kids' Club", 'playroom', KX0, WY0, KX1, KY1, { circuit: C_LOBBY, temp: 23 });
@@ -574,6 +576,9 @@ export function generateHotel(z: Zone, seed: number) {
     b.obj('kc_cushions', 9, 117, 0, { v: 0 }); b.obj('kc_cushions', 10, 116, 1, { v: 1 });
     force(c, 'kc_tent', 23, 117, FACE.w, {});
     b.obj('kc_balloons', 21, 114, 0, {}); b.obj('kc_balloons', 9, 103, 0, {});
+    // fairy lights and paper lanterns looped under the ceiling; a rocking horse by the book corner
+    for (const [x, y, r] of [[12, 104, 0], [19, 106, 0], [13, 112, 1], [19, 116, 0]] as const) b.obj('kc_lanterns', x, y, r as Rot, {});
+    force(c, 'kc_horse', 13, 117, FACE.e, {});
     // drawings and bunting on every wall: whole walls of them, taped up edge to edge
     for (const [x, y, s, v] of [[15, WY0, 'n', 1], [16, WY0, 'n', 2], [22, WY0, 'n', 3], [KX0, 118, 'w', 1], [KX1, 110, 'e', 0], [KX1, 116, 'e', 3], [20, KY1, 's', 2], [23, KY1, 's', 0]] as const) mount(b, 'kc_drawings', x, y, s as Side, { v });
     for (const [x, y, s, v] of [[9, WY0, 'n', 0], [13, WY0, 'n', 1], [KX0, 103, 'w', 2], [KX0, 108, 'w', 0], [KX0, 111, 'w', 1], [KX1, 113, 'e', 1], [KX1, 118, 'e', 2], [11, KY1, 's', 1], [17, KY1, 's', 0]] as const) mount(b, 'kc_drawwall', x, y, s as Side, { v });

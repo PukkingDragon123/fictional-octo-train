@@ -419,6 +419,7 @@ export class Intro implements GameSystem {
     root.add(this.me.root);
     // your own forearms and hands: the shared first-person arms (src/fp/hands.ts), riding the double's elbows
     const arms = fpArmsFor(p);
+    arms.left.idle = arms.right.idle = false; // (scripted: no fidgets of their own)
     for (const [arm, side] of [[arms.left, 'L'], [arms.right, 'R']] as [FpArm, 'L' | 'R'][]) {
       const farm = this.me.j[side === 'L' ? 'farmL' : 'farmR'];
       const hold = new THREE.Group();

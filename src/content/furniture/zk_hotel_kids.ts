@@ -666,3 +666,65 @@ defObj({
     }
   },
 });
+defObj({
+  key: 'kc_lanterns', name: 'Paper Lanterns', w: 3, height: 2.5, block: 'none', movable: 0, sound: 'paper', flammable: 1, hp: 4,
+  desc: 'A string of fairy lights looped across the room under the ceiling, paper lanterns hung off it in sherbet colours, glowing. Somebody stuck a paper star on one with a plaster.',
+  tags: [...T, 'kids', 'party', 'cozy', 'light'],
+  model: (mb) => {
+    mb.setFacets(false);
+    // the string: a sagging loop across three tiles, a warm bead of light every hand's width along it
+    const L = 1.45, Y = 2.46, sag = 0.2, at = (u: number): [number, number] => [-L + u * 2 * L, Y - sag * (1 - (2 * u - 1) ** 2)];
+    for (let i = 0; i < 16; i++) { const [x0, y0] = at(i / 16), [x1, y1] = at((i + 1) / 16); rod(mb, x0, y0, 0, x1, y1, 0, 0.004, 3, 'white', { color: 0x2a2a24 }); }
+    for (let i = 1; i < 24; i++) { const [x, y] = at(i / 24); mb.sphere(x, y - 0.012, 0, 0.011, 6, 4, 'white', { color: [0xfff0c0, 0xffd890, 0xffe8b0][i % 3], emissive: 1 } as never); }
+    // the lanterns: ribbed paper globes with their wire rims, hung a little lower each on its thread
+    const LAN: [number, number, number][] = [[0.16, 0xffb070, 0.13], [0.36, 0xff9aa8, 0.1], [0.62, 0xfff0a8, 0.12], [0.84, 0x9ad8f0, 0.1]];
+    LAN.forEach(([u, c, r], i) => {
+      const [x, y] = at(u), drop = 0.1 + (i % 2) * 0.08, cy = y - drop - r;
+      rod(mb, x, y, 0, x, cy + r * 0.92, 0, 0.003, 3, 'white', { color: 0xf0ece0 });
+      lump(mb, x, cy, 0, r, r * 0.9, r, 'white', { segs: 20, rings: 12, color: c, emissive: 0.75, disp: (th) => 1 - 0.05 * Math.abs(Math.sin(th * 7)) ** 0.6 });
+      mb.cylinder(x, cy + r * 0.86, 0, r * 0.42, 0.016, 12, 'white', { color: 0x3a3a34, caps: true });
+      mb.cylinder(x, cy - r * 0.9, 0, r * 0.36, 0.012, 12, 'white', { color: 0x3a3a34, caps: true });
+      if (i === 1) { mb.push(); mb.translate(x + r * 0.7, cy + 0.01, r * 0.7); mb.rotateY(0.78); mb.box(0, 0, 0, 0.05, 0.05, 0.003, 'white', { color: 0xf8e060, bevel: false }); mb.pop(); }
+    });
+    // paper bunting between the lanterns: little triangles, every colour of crayon
+    for (let i = 0; i < 12; i++) {
+      const u = 0.04 + i * 0.08; if (LAN.some(([lu]) => Math.abs(lu - u) < 0.05)) continue;
+      const [x, y] = at(u);
+      mb.quadRaw([[x - 0.045, y - 0.006, 0.002], [x + 0.045, y - 0.006, 0.002], [x, y - 0.1, 0.002], [x, y - 0.1, 0.002]], [[0, 1], [1, 1], [0.5, 0], [0.5, 0]], 'white', CRAY[i % CRAY.length]);
+      mb.quadRaw([[x, y - 0.1, -0.002], [x, y - 0.1, -0.002], [x + 0.045, y - 0.006, -0.002], [x - 0.045, y - 0.006, -0.002]], [[0.5, 0], [0.5, 0], [1, 1], [0, 1]], 'white', CRAY[i % CRAY.length]);
+    }
+  },
+  light: { color: 0xffcf98, intensity: 0.45, radius: 3.4, y: 2.1, kind: 'lamp', power: true },
+});
+defObj({
+  key: 'kc_horse', name: 'Rocking Horse', height: 0.95, block: 'low', sit: true, movable: 9, sound: 'wood', flammable: 0.8, hp: 60,
+  desc: 'A dapple-grey rocking horse on red rockers, its yarn mane loved thin, a red leather saddle, glass eyes. It rocks a little when nobody is near it.',
+  tags: [...T, 'toy', 'kids', 'wood'],
+  model: (mb) => {
+    mb.setFacets(false);
+    // the rockers: two bows of red-painted wood, slats across them
+    for (const z of [-0.15, 0.15]) for (let i = 0; i < 10; i++) {
+      const x0 = -0.52 + i * 0.104, x1 = x0 + 0.104, y = (x: number) => 0.035 + 0.11 * (x / 0.52) ** 2;
+      rod(mb, x0, y(x0), z, x1, y(x1), z, 0.022, 6, 'kc_wood_r');
+    }
+    for (const x of [-0.36, 0, 0.36]) mb.box(x, 0.04 + 0.11 * (x / 0.52) ** 2 + 0.012, 0, 0.06, 0.02, 0.34, 'kc_birch', { bevel: 0.005 });
+    // the legs, splayed, then the dapple body, the neck and the head
+    for (const [x, z, bx] of [[-0.3, -0.14, -0.2], [-0.3, 0.14, -0.2], [0.3, -0.14, 0.18], [0.3, 0.14, 0.18]] as const) capsule(mb, x, 0.04 + 0.11 * (x / 0.52) ** 2 + 0.02, z, bx, 0.47, z * 0.45, 0.026, 'white', { color: 0xeae4da });
+    const grey = 0xf0ebe2;
+    lump(mb, 0, 0.53, 0, 0.3, 0.12, 0.12, 'white', { segs: 22, rings: 12, color: grey });
+    for (let i = 0; i < 14; i++) { const a = ph(i, 1, 8901) * Math.PI * 2, x = (ph(i, 2, 8901) - 0.5) * 0.48; mb.sphere(x, 0.53 + Math.sin(a) * 0.11, Math.cos(a) * 0.115, 0.022 + ph(i, 3, 8901) * 0.014, 6, 4, 'white', { color: 0x9a9890 }); }
+    capsule(mb, 0.22, 0.58, 0, 0.36, 0.82, 0, 0.075, 'white', { color: grey });
+    mb.push(); mb.translate(0.45, 0.82, 0); mb.rotateZ(-0.55);
+    lump(mb, 0, 0, 0, 0.13, 0.065, 0.062, 'white', { segs: 16, rings: 10, color: grey });
+    mb.sphere(0.12, -0.005, 0, 0.05, 10, 8, 'white', { color: 0x5a5650 });
+    mb.pop();
+    for (const z of [-0.035, 0.035]) { mb.sphere(0.43, 0.88, z * 1.6, 0.014, 8, 6, 'white', { color: 0x1a1210 }); lump(mb, 0.4, 0.95, z, 0.016, 0.04, 0.012, 'white', { segs: 8, rings: 6, color: grey }); }
+    // a yarn mane loved thin, the yarn tail, the saddle and its reins
+    for (let i = 0; i < 9; i++) { const k = i / 8, x = 0.2 + k * 0.2, y = 0.66 + k * 0.26; lump(mb, x - 0.025, y, 0, 0.03, 0.035, 0.03, 'white', { segs: 8, rings: 6, color: i % 2 ? 0x6a3a1a : 0x7a4626 }); }
+    for (let i = 0; i < 6; i++) rod(mb, -0.3, 0.56, (i - 2.5) * 0.01, -0.42 - (i % 3) * 0.02, 0.3 + (i % 2) * 0.04, (i - 2.5) * 0.02, 0.008, 4, 'white', { color: 0x6a3a1a });
+    mb.box(-0.02, 0.655, 0, 0.2, 0.03, 0.27, 'white', { color: 0xb02424, bevel: 0.01 });
+    mb.box(0.06, 0.68, 0, 0.03, 0.04, 0.14, 'white', { color: 0x8a1818, bevel: 0.006 });
+    for (const z of [-0.14, 0.14]) { rod(mb, -0.02, 0.65, z, -0.02, 0.44, z * 1.05, 0.004, 3, 'white', { color: 0x3a2418 }); mb.box(-0.02, 0.43, z * 1.05, 0.05, 0.01, 0.02, 'white', { color: 0xb8b0a0 }); }
+    for (const z of [-0.05, 0.05]) rod(mb, 0.55, 0.78, z, 0.1, 0.69, z * 2, 0.004, 3, 'white', { color: 0x3a2418 });
+  },
+});

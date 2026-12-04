@@ -34,14 +34,15 @@ export function formFor(s: string, kind: Kind, cooked: boolean): Form {
   if (kind === 'can') return /bean|chili/.test(s) ? 'beans' : /soup|stew|broth/.test(s) ? 'soup' : /peach|fruit|pear/.test(s) ? 'peaches' : /corn/.test(s) ? 'corncan'
     : /tuna|fish|sardine/.test(s) ? 'tuna' : /spam|luncheon/.test(s) ? 'loafmeat' : 'chunks';
   if (kind === 'bowl') return /soup|stew|broth|chili|curry/.test(s) ? 'soup' : 'mush';
+  // (made things first: an apple pie is a pie, banana bread a loaf, a fish sandwich a sandwich)
   const T: [RegExp, Form][] = [
+    [/burger/, 'burger'], [/sandwich|\bsub\b/, 'sandwich'], [/pizza/, 'pizza'], [/bagel/, 'bagel'], [/donut|doughnut/, 'donut'],
+    [/muffin|cupcake/, 'muffin'], [/cake|\bpie\b|\btart\b|crumble|brownie|petit/, 'cake'], [/baguette/, 'baguette'], [/bread|loaf/, 'loaf'],
+    [/\bbun\b|\broll\b/, 'bun'], [/cracker|wafer/, 'cracker'], [/cookie|biscuit/, 'cookie'], [/pastry|croissant/, 'pastry'],
+    [/chocolate/, 'chocolate'], [/candy bar|nougat|toffee|fudge/, 'candybar'], [/granola|protein|energy bar|ration|\bbar\b/, 'granola'],
     [/banana/, 'banana'], [/carrot/, 'carrot'], [/cucumber|zucchini/, 'cucumber'], [/\bcorn\b/, 'corn'],
     [/pineapple/, 'blob'], [/apple/, 'apple'], [/\bpears?\b/, 'pear'], [/orange|tangerine|mandarin|lemon|lime|grapefruit/, 'citrus'], [/peach|apricot|plum|nectarine/, 'peach'],
-    [/tomato/, 'tomato'], [/potato/, 'potato'], [/onion/, 'onion'],
-    [/burger/, 'burger'], [/sandwich|\bsub\b/, 'sandwich'], [/pizza/, 'pizza'], [/bagel/, 'bagel'], [/donut|doughnut/, 'donut'],
-    [/slice|toast/, 'slice'], [/baguette/, 'baguette'], [/muffin|cupcake/, 'muffin'], [/\bbun\b|\broll\b/, 'bun'], [/bread|loaf/, 'loaf'],
-    [/cake|\bpie\b|brownie|petit/, 'cake'], [/cracker|wafer/, 'cracker'], [/cookie|biscuit/, 'cookie'], [/pastry|croissant/, 'pastry'],
-    [/chocolate/, 'chocolate'], [/candy bar|nougat|toffee|fudge/, 'candybar'], [/granola|protein|energy bar|ration|\bbar\b/, 'granola'],
+    [/tomato/, 'tomato'], [/potato/, 'potato'], [/onion/, 'onion'], [/slice|toast/, 'slice'],
     [/cheese/, 'cheese'], [/\begg/, cooked ? 'scramble' : 'egg'],
     [/sausage|hot ?dog|frank/, 'sausage'], [/bacon/, 'bacon'], [/jerky|strips/, 'jerky'], [/breast|fillet/, 'steak'], [/drumstick|chicken|bird|frog|\bleg\b|\bwing/, 'drumstick'],
     [/heart|liver|kidney|organ|offal|lung/, 'organ'], [/steak|chop|patty|venison|haunch|shank|\bcut\b|\brib|\bham\b|mutton|meat|fat\b/, 'steak'],

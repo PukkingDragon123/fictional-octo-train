@@ -226,6 +226,8 @@ function startCheckIn(p: Player, z: Zone) {
       yield k.until(() => (net(c).md === 'give'), 8);
       k.ease('pitch', 8, 0.9, cEase); k.ease('fov', 56, 0.9, cEase);
       yield k.until(() => given >= 0, 12);
+      // the unit's own hand goes out and takes it
+      k.move('reach');
       yield k.sleep(0.8);
       k.ease('pitch', -30, 0.9, cEase); k.ease('fov', 68, 0.9, cEase);
       yield k.sleep(1.6);

@@ -25,7 +25,8 @@ import { G } from '../G';
 import { bus } from '../../core/events';
 import type { Player } from '../../entities/player';
 import type { Action } from '../../core/input';
-import { fpClaim, fpRelease, fpOwner } from '../../fp/fp';
+import { fpClaim, fpRelease, fpOwner, fpGroup } from '../../fp/fp';
+import { fpArmsFor, fpLightRig, playClip, type FpArm } from '../../fp/hands';
 import { eyeActive } from '../../fp/eye';
 import { skipPlate, pollPadSkip, padConnected, type SkipPlate } from '../introKit/skip';
 
@@ -144,6 +145,8 @@ export class Cine {
   private claimed = false;
   private fovWas = 62;
   private sys = 'cine:' + (++seq);
+  /** the unit's own hands, once a move asks for them: low out of the frame till one brings a hand up */
+  private hands: { left: FpArm; right: FpArm; rig: THREE.Group } | null = null;
 
   constructor(public opts: CineOpts, script: (c: Cine) => Script) {
     this.p = G.local;
@@ -244,6 +247,12 @@ export class Cine {
         if (next) this.script = next; else { this.end(true); return; }
       }
     }
+    if (this.hands) {
+      for (const [s, a] of [[1, this.hands.right], [-1, this.hands.left]] as [number, FpArm][]) {
+        a.root.position.set(s * 0.19, -0.56, -0.26); a.root.rotation.set(-0.3, 0, -s * 0.3);
+        a.update(dt);
+      }
+    }
     for (const tw of [...this.tweens]) {
       tw.t += dt;
       const k = clamp01(tw.t / tw.dur);
@@ -286,6 +295,22 @@ export class Cine {
   }
 
   // ---------------------------------------------------------------- script helpers
+  /** a move of the unit's own hands (src/fp/handClips.ts): knock, push, pull, the ladder's rungs... */
+  move(name: string, o: { loop?: boolean; speed?: number } = {}) {
+    if (!this.claimed) return false;
+    if (!this.hands) {
+      try {
+        const a = fpArmsFor(this.p);
+        a.left.idle = a.right.idle = false;
+        const g = fpGroup('cine'), rig = fpLightRig();
+        g.add(rig, a.left.root, a.right.root);
+        this.hands = { left: a.left, right: a.right, rig };
+      } catch (e) { console.warn('cine hands', e); return false; }
+    }
+    return playClip(this.hands, name, o);
+  }
+  /** the hands' moves let go (they ease back down out of the frame) */
+  rest() { this.hands?.left.stop(); this.hands?.right.stop(); }
   /** wait this long */
   sleep(s: number): Wait { let t = 0; return (dt) => (t += dt) >= s; }
   /** wait for a condition (with a time limit) */
@@ -360,6 +385,7 @@ export class Cine {
     if (this.done) return;
     this.done = true;
     if (current === this) current = null;
+    if (this.hands) { this.hands.left.dispose(); this.hands.right.dispose(); this.hands.rig.removeFromParent(); this.hands = null; }
     for (const o of this.owned.splice(0)) { o.removeFromParent(); disposeTree(o); }
     const p = this.p;
     p.speed = 0;

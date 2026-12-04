@@ -553,8 +553,9 @@ food('potato', 'Potato', 0.2, { hunger: 8, thirst: 1, calories: 155, unhappy: 3,
 
 food('tomato', 'Tomato', 0.12, { hunger: 4, thirst: 5, calories: 22, fresh: 4, rot: 8, ingredient: 'veg' }, (mb) => {
   mb.sphere(0, 0.03, 0, 0.034, 8, 6, SK_TOMATO, { fit: true, sy: 0.86 });
-  mb.box(0, 0.058, 0, 0.026, 0.004, 0.005, S_LEAF); mb.box(0, 0.058, 0, 0.005, 0.004, 0.026, S_LEAF);
-  mb.box(0, 0.06, 0, 0.004, 0.008, 0.004, S_LEAF);
+  // the calyx: five sepals (never four), curling down off a short stem
+  for (let i = 0; i < 5; i++) { mb.push(); mb.translate(0, 0.0585, 0); mb.rotateY((i / 5) * Math.PI * 2 + 0.3); mb.rotateZ(-0.28); mb.box(0.0085, 0, 0, 0.017, 0.0025, 0.0048, S_LEAF); mb.pop(); }
+  mb.cylinder(0, 0.06, 0, 0.0022, 0.008, 8, S_LEAF);
 }, { tags: ['produce', 'stewveg', 'saladveg'] });
 
 food('cabbage', 'Cabbage', 0.9, { hunger: 14, thirst: 8, calories: 225, fresh: 5, rot: 10, cookable: true, cookMins: 20, ingredient: 'veg' }, (mb) => {
