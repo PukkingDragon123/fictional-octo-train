@@ -19,7 +19,7 @@ import { fring } from '../touch/facet';
 import { G } from '../../game/G';
 import { bus } from '../../core/events';
 import { fpGroup, fpClaim, fpRelease, fpOwner, fpCamera, fpBlendLinear } from '../../fp/fp';
-import { fpArmsFor, type FpArm, type HandPose } from '../../fp/hands';
+import { fpArmsFor, gripFor, type FpArm, type HandPose, type PoseDef } from '../../fp/hands';
 import { itemDef, freshness, type Item, type FluidType } from '../../items/item';
 import { punch, shake } from '../../gfx/juice';
 import { mix, shade } from './pix';
@@ -682,7 +682,7 @@ export class EatFp {
         this.liquid.scale.set(1, h, 1);
         this.liquid.position.y = (this.liquidKind === 'mug' ? -0.043 : -0.078) + h / 2;
       }
-      this.holdAt('right', 'grip', this.food, 0, -0.035, 0.0, [0.22, -0.34, -0.12], [-0.8, 0.2, 0.6]);
+      this.holdAt('right', this.liquidKind === 'mug' ? 'mug' : this.liquidKind === 'can' || this.liquidKind === 'dcan' ? 'can' : 'bottle', this.food, 0, -0.035, 0.0, [0.22, -0.34, -0.12], [-0.8, 0.2, 0.6]);
       this.rest('left', yOff);
       return;
     }
@@ -716,7 +716,7 @@ export class EatFp {
         chip.visible = false;
         this.holdAt('right', 'relaxed', this.root!, 0.1, -0.15 + yOff, -0.34, [0.26, -0.4, -0.1], [-0.6, 0.35, 0.6]);
       }
-      this.holdAt('left', 'grip', this.bag, -0.05, -0.03, 0.0, [-0.2, -0.4, -0.16], [0.5, 0.6, 0.5]);
+      this.holdAt('left', 'bag', this.bag, -0.05, -0.03, 0.0, [-0.2, -0.4, -0.16], [0.5, 0.6, 0.5]);
       return;
     }
     const cont = r && (r.kind === 'can' || r.kind === 'bowl');
@@ -726,16 +726,17 @@ export class EatFp {
       const sv = this.served;
       if (sv && !sv.bowl) { this.grip.position.set(-0.01 + sway, -0.065 + bob + yOff, -0.46); this.grip.rotation.set(0.72, 0.15, 0); }
       else if (sv) { this.grip.position.set(-0.02 + sway, -0.085 + bob + yOff, -0.42); this.grip.rotation.set(0.62, 0.2, 0); }
-      else { this.grip.position.set(-0.03 + sway, -0.13 + bob + yOff, -0.38); this.grip.rotation.set(0.55, 0.2, 0); }
+      else { this.grip.position.set(-0.035 + sway, -0.095 + bob + yOff, -0.4); this.grip.rotation.set(0.6, 0.2, 0); }
       const sp = this.spoon!;
       const s = this.lunge >= 0 ? lunge : 0;
       // (beside a held-up plate the spoon waits low at the right, clear of the food)
       // (and comes up to the mouth handle-down, so the gloved hand stays under the frame and only the spoonful shows)
-      if (sv) sp.position.set(0.12 - s * 0.1, -0.1 + s * 0.07 + yOff, -0.37 + s * 0.17);
-      else sp.position.set(0.05 - s * 0.04, -0.07 + s * 0.05 + yOff, -0.33 + s * 0.16);
-      sp.rotation.set(sv ? 0.3 + s * 0.55 : 0.3 - s * 0.4, -0.4, 0.1);
+      // (the handle runs off to the right, so the gloved fingers on it stay in the frame all the way up to the mouth)
+      if (sv) sp.position.set(0.11 - s * 0.08, -0.095 + s * 0.06 + yOff, -0.38 + s * 0.14);
+      else sp.position.set(0.05 - s * 0.03, -0.07 + s * 0.04 + yOff, -0.34 + s * 0.1);
+      sp.rotation.set(0.32 + s * 0.05, 1.0 - s * 0.1, 0.12);
       this.lump!.visible = this.lunge >= 0 && this.lunge < 0.5;
-      this.holdAt('right', 'pinch', sp, 0, 0, 0.1, sv ? [0.28, -0.42, -0.05] : [0.2, -0.36, -0.08], [-0.5, 0.6, 0.6]);
+      this.holdAt('right', 'spoon', sp, 0, 0, 0.068, sv ? [0.34, -0.3, -0.12] : [0.3, -0.3, -0.14], [-0.2, 0.75, 0.6]);
       if (sv) {
         // a plate or a bowl lies flat on the left hand: the forearm runs back along the china's own slope from under it
         // and off the bottom of the frame to the left, so the fingers stay under the china (a cupped hand came up
@@ -744,8 +745,8 @@ export class EatFp {
         const ly = sv.bowl ? -0.018 : -0.006, lz = sv.bowl ? BOWL_R * 0.35 : PLATE_R * 0.85;
         const tl = this.food.localToWorld(_pt.set(0, ly, lz));
         const fw = _pf.set(0, 0, 1).transformDirection(this.food.matrixWorld), nn = _pn.set(0, 1, 0).transformDirection(this.food.matrixWorld);
-        this.holdAt('left', 'flat', this.food, 0, ly, lz, [tl.x + fw.x * 0.26 - 0.1, tl.y + fw.y * 0.26 - 0.02, tl.z + fw.z * 0.26], [nn.x, nn.y, nn.z]);
-      } else this.holdAt('left', 'cup', this.food, 0, -0.012, 0, [-0.16, -0.38, -0.2], [0.4, 0.9, 0.2]);
+        this.holdAt('left', sv.bowl ? 'bowl' : 'plate', this.food, 0, ly, lz, [tl.x + fw.x * 0.26 - 0.1, tl.y + fw.y * 0.26 - 0.02, tl.z + fw.z * 0.26], [nn.x, nn.y, nn.z]);
+      } else this.holdAt('left', r && r.kind === 'bowl' ? 'bowl' : 'can', this.food, 0, r && r.kind === 'bowl' ? -0.02 : -0.01, 0, [-0.22, -0.36, -0.14], r && r.kind === 'bowl' ? [0.3, 0.9, 0.2] : [0.95, 0.2, 0.25]);
       return;
     }
     // held food: angled so the near end points at the mouth; it lunges in on a bite
@@ -755,17 +756,18 @@ export class EatFp {
     const h = this.model?.half ?? _hd;
     if (r && LONG.has(r.kind)) {
       // the held end is the far (+x) end; the left hand rests low
-      this.holdAt('right', 'grip', this.food, h.x * 0.62, -h.y * 0.3, 0, [0.22, -0.34, -0.1], [-0.7, 0.3, 0.6]);
+      this.holdAt('right', gripFor('cyl', Math.max(0.006, Math.min(h.y, h.z) * 0.9)), this.food, h.x * 0.62, 0, 0, [0.22, -0.34, -0.1], [-0.7, 0.3, 0.6]);
       this.rest('left', yOff);
     } else {
       // round things: the right hand holds it from behind, the left cups it from below
-      this.holdAt('right', 'grip', this.food, h.x * 0.55, -h.y * 0.5, -h.z * 0.55, [0.24, -0.32, -0.16], [-0.85, 0.2, 0.45]);
+      // the fingers spread round it from behind (the grip fitted to its size); the left cups it from below
+      this.holdAt('right', gripFor('ball', Math.max(0.018, Math.min(0.06, (h.x + h.y + h.z) / 3))), this.food, h.x * 0.1, 0, -h.z * 0.1, [0.24, -0.32, -0.16], [-0.85, 0.2, 0.45]);
       this.holdAt('left', 'cup', this.food, -h.x * 0.2, -h.y * 1.1, h.z * 0.1, [-0.18, -0.38, -0.18], [0.25, 0.95, 0.15]);
     }
   }
 
   /** put an arm's grip on a point of an object: the forearm comes from below toward it, the palm toward palmHint */
-  private holdAt(side: 'right' | 'left', pose: HandPose, on: THREE.Object3D, lx: number, ly: number, lz: number, elbow: [number, number, number], palmHint: [number, number, number]) {
+  private holdAt(side: 'right' | 'left', pose: HandPose | PoseDef, on: THREE.Object3D, lx: number, ly: number, lz: number, elbow: [number, number, number], palmHint: [number, number, number]) {
     const arm = this.arms?.[side]; if (!arm) return;
     arm.pose(pose);
     this.root!.updateMatrixWorld(true);

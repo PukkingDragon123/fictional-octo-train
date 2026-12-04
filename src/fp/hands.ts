@@ -5,33 +5,24 @@
 // only the forearm, the hand and the upper arm are kept: every other bone folds to a point at the
 // shoulder, out of the frame. The rig's own bones are posed by the same API the close-ups call.
 //
+// The hand itself is src/fp/handRig.ts: five gloved (or bare) fingers of three phalanges, an opposable
+// thumb, grip poses fitted to what they hold, eased blends, idle life and fingers that trail the hand.
+// The rig's own mitten hand folds away; the rig keeps the sleeve, the forearm and the glove's cuff.
+//
 // Space: the elbow is the root's origin and the forearm runs up local +Y to the
-// wrist (0.26 m); fingers continue along +Y; the palm faces +Z. A left arm is a
-// mirrored right arm. Fingers curl toward +Z. Hang held items on `grip`.
+// wrist (0.26 m); fingers continue along +Y; the palm faces +Z, the thumb is at +X. A left arm is a
+// mirrored right arm. Fingers curl toward +Z. `grip` follows the pose (the centre of a fist round a
+// handle, between the pads in a pinch, on the fingertip when pointing): aim it at the held point.
 // The upper arm runs from the elbow back to a shoulder below and beside the
 // camera, so an arm always leaves the frame at the bottom edge: no hand floats.
 import * as THREE from 'three';
 import { G } from '../game/G';
 import { HumanRig, normalizeAppearance, type Appearance, type Outfit } from '../entities/humanRig';
 import { worldMaterial } from '../gfx/materials';
-
-export type HandPose = 'relaxed' | 'open' | 'fist' | 'grip' | 'point' | 'pinch' | 'cup' | 'press' | 'claw' | 'flat';
-type F3 = [number, number, number];
-interface PoseDef { f: [F3, F3, F3, F3]; spread: number; thumb: [number, number, number] }
-
-const P = (i: F3, m: F3, r: F3, k: F3, spread: number, thumb: [number, number, number]): PoseDef => ({ f: [i, m, r, k], spread, thumb });
-export const HAND_POSES: Record<HandPose, PoseDef> = {
-  relaxed: P([0.2, 0.3, 0.2], [0.25, 0.35, 0.22], [0.3, 0.4, 0.25], [0.38, 0.45, 0.3], 0.2, [0.35, 0.15, 0.2]),
-  open: P([0.02, 0.03, 0.02], [0.02, 0.03, 0.02], [0.03, 0.04, 0.03], [0.04, 0.05, 0.03], 1, [0.05, 0.02, 0.02]),
-  flat: P([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], 0, [0.25, 0, 0]),
-  fist: P([1.45, 1.7, 1.15], [1.5, 1.72, 1.15], [1.52, 1.7, 1.12], [1.55, 1.65, 1.1], 0, [0.95, 0.55, 0.55]),
-  grip: P([1.05, 1.2, 0.85], [1.1, 1.25, 0.88], [1.15, 1.25, 0.85], [1.2, 1.2, 0.8], 0.05, [1.05, 0.35, 0.3]),
-  point: P([0.04, 0.05, 0.04], [1.5, 1.7, 1.1], [1.52, 1.7, 1.1], [1.55, 1.65, 1.05], 0.1, [0.85, 0.45, 0.4]),
-  pinch: P([0.7, 0.6, 0.35], [0.55, 0.5, 0.3], [0.65, 0.6, 0.35], [0.75, 0.65, 0.4], 0.1, [1.2, 0.45, 0.35]),
-  cup: P([0.45, 0.5, 0.35], [0.45, 0.5, 0.35], [0.5, 0.5, 0.35], [0.55, 0.5, 0.35], 0.15, [0.6, 0.2, 0.2]),
-  press: P([1.3, 1.6, 1.1], [1.35, 1.6, 1.1], [1.4, 1.6, 1.05], [1.45, 1.55, 1.0], 0, [0.35, 0.04, 0.04]),
-  claw: P([0.55, 1.1, 0.9], [0.5, 1.15, 0.95], [0.55, 1.1, 0.9], [0.6, 1.05, 0.85], 1.4, [0.5, 0.6, 0.6]),
-};
+import { dressOf } from '../entities/gg/spec';
+import { cosmeticOutfit } from '../entities/cosmetics3d';
+import { HandRig, HAND_POSES, type HandLook, type HandPose, type PoseDef } from './handRig';
+export { HAND_POSES, gripFor, type HandPose, type PoseDef } from './handRig';
 
 const FOREARM = 0.26;
 /** where the shoulder sits in the camera's own space (x is mirrored for the left arm): well outside the frame */
@@ -107,20 +98,23 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
   rig.j.hips.scale.setScalar(TINY); rig.j.hips.position.set(0, 0, 0);
   const palm = new THREE.Group(); wrist.add(palm);
   const grip = new THREE.Object3D(); grip.position.set(0.002, 0.075, 0.032); palm.add(grip);
-  const tip = new THREE.Object3D(); tip.position.set(-0.02, 0.165, 0.012); palm.add(tip);
-  const thumbTip = new THREE.Object3D(); thumbTip.position.set(-0.048, 0.085, 0.03); palm.add(thumbTip);
+  const tip = new THREE.Object3D(); tip.position.set(0.028, 0.17, 0.004); palm.add(tip);
+  const thumbTip = new THREE.Object3D(); thumbTip.position.set(0.05, 0.085, 0.03); palm.add(thumbTip);
 
-  // the fingers: the rig's two finger joints and its thumb, eased toward the pose
-  const f1 = rig.bones.fing1L, f2 = rig.bones.fing2L, th = rig.bones.thumbL;
-  const cur = { c1: 0.2, c2: 0.3, t: 0.2, spread: 0.2 };
-  let target: PoseDef = HAND_POSES.relaxed;
+  // the hand: the unit's glove (the suit's rubber, a rubber or work glove) or its bare skin; the rig's mitten folds away
+  const lum = (c: number) => (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255;
+  const lookOf = (): HandLook => {
+    let h: { kind: string; col: number[] } | undefined;
+    try { h = dressOf(cosmeticOutfit(outfit(), app), app, 0).hands; } catch { h = undefined; }
+    if (h) return { kind: h.kind === 'hazmat' ? 'hazmat' : h.kind === 'rubber' ? 'rubber' : 'work', color: (h.col[0] << 16) | (h.col[1] << 8) | h.col[2] };
+    // (a near-black "skin" is a glove: the intro's guard)
+    return lum(app.skin as number) < 0.13 ? { kind: 'leather', color: app.skin as number } : { kind: 'bare', color: app.skin as number };
+  };
+  const hand = new HandRig(lookOf());
+  palm.add(hand.group);
+  ha.scale.setScalar(TINY);
   let tremT = Math.random() * 10;
-  const goal = (d: PoseDef) => ({ c1: d.f.reduce((a, f) => a + f[0], 0) / 4, c2: d.f.reduce((a, f) => a + (f[1] + f[2]) * 0.5, 0) / 4 * 1.1, t: Math.min(1, d.thumb[0] / 0.95), spread: d.spread });
-  function apply() {
-    f1.rotation.set(0, 0, -cur.c1);
-    f2.rotation.set(0, 0, -cur.c2);
-    th.rotation.set(cur.t * 0.5, cur.t * 0.6, -cur.t * 0.55);
-  }
+  const sync = () => { grip.position.copy(hand.at); tip.position.copy(hand.tipPos); thumbTip.position.copy(hand.thumbPos); };
 
   const shoulder = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
   /** the upper arm from the elbow back to a shoulder just outside the camera's frame; the folded body sits there */
@@ -156,20 +150,19 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
   const arm: FpArm = {
     root, wrist, palm, grip, tip, thumbTip, tremor: 0, reach: undefined,
     pose(pd, instant) {
-      target = typeof pd === 'string' ? HAND_POSES[pd] : pd;
-      if (instant) { Object.assign(cur, goal(target)); apply(); }
+      hand.pose(typeof pd === 'string' ? HAND_POSES[pd] ?? HAND_POSES.relaxed : pd, instant);
+      if (instant) sync();
     },
     update(dt) {
-      const g = goal(target);
-      const k = 1 - Math.exp(-dt * 14);
-      cur.c1 += (g.c1 - cur.c1) * k; cur.c2 += (g.c2 - cur.c2) * k; cur.t += (g.t - cur.t) * k; cur.spread += (g.spread - cur.spread) * k;
       tremT += dt;
-      if (arm.tremor > 0.01) {
-        const t = arm.tremor * 0.035;
-        cur.c2 += Math.sin(tremT * 31) * t * 0.3;
-        wrist.rotation.z = Math.sin(tremT * 23) * t * 0.4;
-      }
-      apply();
+      hand.tremor = arm.tremor;
+      palm.updateWorldMatrix(true, false);
+      hand.update(dt, palm.matrixWorld);
+      sync();
+      const tz = arm.tremor > 0.01 ? Math.sin(tremT * 23) * arm.tremor * 0.014 : 0;
+      wrist.rotation.set(hand.wristFlex, 0, -hand.wristDev + tz);
+      // (a new outfit or appearance puts the rig's bones back: keep its mitten folded)
+      ha.scale.setScalar(TINY);
       reachBack();
     },
     setLook(l) {
@@ -180,8 +173,9 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
       // or the hand drifts off the wrist and out of the shot)
       if (l.skin != null) { rig.setAppearance(app); fa.position.set(0, 0, 0); ha.position.set(0, 0, 0); rig.j.hips.position.set(0, 0, 0); }
       rig.setOutfit(outfit());
+      hand.setLook(lookOf());
     },
-    dispose() { rig.dispose(); root.removeFromParent(); },
+    dispose() { hand.dispose(); rig.dispose(); root.removeFromParent(); },
   };
   arm.pose('relaxed', true);
   return arm;

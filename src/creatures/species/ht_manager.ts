@@ -19,7 +19,9 @@ import { clamp01 } from '../kit/humanoids';
 // brown hairnet, a quilted floral housecoat straining over a belly that hangs down over
 // her apron strings, a lace collar and a cameo, pearl clip-on earrings, fuzzy slippers
 // nobody has ever seen. Sallow skin gone to pimples. The face is not a face any more: smooth
-// yellowed wax, no nose, no brows, no ears; two real wet eyes, veined and glossy, the lids
+// yellowed wax, no brows, no ears; for a nose a fleshy mound with three big deep holes in a
+// triangle, coarse hairs bristling out of them, and in each, wedged in the dark, a little pale
+// jointed mannequin that turns its blank face up to you; two real wet eyes, veined and glossy, the lids
 // drawn right back off them, that never blink, look in little jumps and never quite at you
 // (the right one has come out and hangs on its optic nerve, swinging, still looking); and
 // a maw from jowl to jowl, the jaw hanging open, two crooked rows of too many real teeth in
@@ -402,8 +404,14 @@ const HEAD_H = 1.25;
 const EYES: { t: number; a: number; r: number; seed: number; out?: boolean }[] = [
   { t: 0.57, a: 0.5, r: 0.23, seed: 1 }, { t: 0.57, a: -0.5, r: 0.23, seed: 2, out: true },
 ];
-function headDisp(t: number, a: number): number {
-  // no nose, no brow, no cheekbones: a smooth wax front, two deep sockets with the lids drawn back into them, the jowls
+/** the nose: a mound on the face (head-surface units round its centre: u across, v up) with three holes in it */
+const NOSE_T = 0.34, NOSE_U = 0.3, NOSE_V = 0.26, PIT_D = 0.2;
+const HOLES: { u: number; v: number; r: number; seed: number }[] = [{ u: 0, v: 0.085, r: 0.07, seed: 1 }, { u: -0.092, v: -0.062, r: 0.068, seed: 2 }, { u: 0.092, v: -0.062, r: 0.068, seed: 3 }];
+/** the face sinks back behind the nose (the holes go deeper than the face is thick there) */
+const noseRecess = (t: number, a: number) => 0.5 * G2(a, 0.15) * G2(t - NOSE_T, 0.08);
+function headDisp(t: number, a: number): number { return headDispBase(t, a) - noseRecess(t, a); }
+function headDispBase(t: number, a: number): number {
+  // no brow, no cheekbones: a smooth wax front, two deep sockets with the lids drawn back into them, the jowls
   let k = 1;
   for (const e of EYES) k -= (e.out ? 0.34 : 0.27) * G2(angD(a, e.a), 0.32) * G2(t - e.t, 0.14);
   k += 0.07 * (G2(a - 1.3, 0.3) + G2(a + 1.3, 0.3)) * G2(t - 0.1, 0.12);
@@ -602,6 +610,174 @@ function buildHeadWet(mb: ModelBuilder) {
     col: (t, a) => tint(0xffffff, 0.04 + 0.66 * Math.min(1, Math.hypot(angD(a, Math.PI) / 1.5, (t - 0.46) / 0.46) ** 1.5)) });
   // ridges of wet flesh down the throat's walls, catching the light
   for (let i = 0; i < 7; i++) { const a = Math.PI + (i - 3) * 0.32, y = -0.1 - ph(i, 1, 8322) * 0.5; mb.sphere(Math.sin(a) * 0.62, y, 0.3 + Math.cos(a) * 0.42, 0.012, 5, 4, 'white', { color: 0xf0c8c4, emissive: 0.5 } as never); }
+}
+// ------------------------------------------------------------------ the nose: three holes
+/** the face as it would be without the nose's hollow (head local), at mound coordinates u (across) v (up) */
+function noseBase(u: number, v: number): THREE.Vector3 {
+  const t = NOSE_T + v / HEAD_H, [rx, rz] = headProf(t), a = u / rz, k = headDispBase(t, a);
+  return new THREE.Vector3(Math.sin(a) * rx * k, t * HEAD_H + arch(a) * Math.pow(Math.max(0, 1 - t / 0.6), 1.5), Math.cos(a) * rz * k);
+}
+/** the mound's height off the face at (u, v), how far down a hole a point is (0..1), and which hole */
+function noseH(u: number, v: number): { h: number; pit: number; rim: number } {
+  const rho = Math.hypot(u / NOSE_U, (v + 0.01) / NOSE_V), b = rho < 1 ? (1 - rho * rho) ** 2 : 0;
+  // fleshy and lumpy, sagging a little
+  let h = 0.13 * b - 0.03 + 0.009 * Math.sin(u * 38 + 1) * Math.sin(v * 31 + 2) * b + 0.006 * Math.sin(u * 71 - v * 53) * b;
+  let pit = 0, rim = 0;
+  for (const H of HOLES) {
+    const du = u - H.u, dv = v - H.v, d = Math.hypot(du, dv), phi = Math.atan2(dv, du);
+    // a puckered rim, folded like a drawn-up sack
+    const lip = G2(d - H.r * 1.1, 0.022);
+    h += 0.034 * lip * (0.75 + 0.42 * Math.sin(6 * phi + H.seed * 1.7) + 0.16 * Math.sin(13 * phi + H.seed));
+    rim = Math.max(rim, lip);
+    if (d < H.r) {
+      const q = clamp01((H.r - d) / (H.r * 0.4)), k = q * q * (3 - 2 * q);
+      pit = Math.max(pit, k);
+      h -= PIT_D * k + 0.04 * k * Math.max(0, 1 - d / (H.r * 0.6)) ** 2;
+    }
+  }
+  return { h, pit, rim };
+}
+/** a point on the nose (head local) and the face's normal under it */
+function nosePt(u: number, v: number, dh = 0): { p: THREE.Vector3; n: THREE.Vector3 } {
+  const p = noseBase(u, v), e = 0.004;
+  const n = noseBase(u + e, v).sub(noseBase(u - e, v)).cross(noseBase(u, v + e).sub(noseBase(u, v - e))).normalize();
+  return { p: p.addScaledVector(n, noseH(u, v).h + dh), n };
+}
+function buildNose(mb: ModelBuilder) {
+  const X = mb as unknown as MBX, T = atlas().get('mg_face');
+  const NU = 104, NV = 92, P: THREE.Vector3[][] = [], C: number[][] = [];
+  for (let i = 0; i <= NV; i++) {
+    const v = -NOSE_V + (2 * NOSE_V * i) / NV, row: THREE.Vector3[] = [], cr: number[] = [];
+    for (let j = 0; j <= NU; j++) {
+      const u = -NOSE_U + (2 * NOSE_U * j) / NU, { h, pit, rim } = noseH(u, v), b = noseBase(u, v);
+      const e = 0.004, n = noseBase(u + e, v).sub(noseBase(u - e, v)).cross(noseBase(u, v + e).sub(noseBase(u, v - e))).normalize();
+      row.push(b.addScaledVector(n, h));
+      // waxy skin, flushed raw round the holes, going to black down them
+      let c = mixHex(0xffffff, 0xd8907c, Math.min(0.7, rim * 0.6 + pit * 0.5));
+      c = mixHex(c, 0x6a2a22, Math.min(1, pit * 1.3));
+      cr.push(tint(c, 1 - 0.95 * Math.pow(pit, 0.75)));
+    }
+    P.push(row); C.push(cr);
+  }
+  const inE = (i: number, j: number) => Math.hypot((-NOSE_U + (2 * NOSE_U * j) / NU) / NOSE_U, (-NOSE_V + (2 * NOSE_V * i) / NV + 0.01) / NOSE_V) < 1.04;
+  const N: THREE.Vector3[][] = P.map((row, i) => row.map((_, j) => {
+    const du = P[i][Math.min(NU, j + 1)].clone().sub(P[i][Math.max(0, j - 1)]), dv = P[Math.min(NV, i + 1)][j].clone().sub(P[Math.max(0, i - 1)][j]);
+    return du.cross(dv).normalize();
+  }));
+  for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) {
+    if (!inE(i, j) && !inE(i + 1, j) && !inE(i, j + 1) && !inE(i + 1, j + 1)) continue;
+    const base = X.vertexCount;
+    for (const [ii, jj] of [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]) {
+      const p = P[ii][jj], n = N[ii][jj];
+      X.vert(p.x, p.y, p.z, n.x, n.y, n.z, (jj / NU) * 0.6 / T.mw * 2, (ii / NV) * 0.52 / T.mh * 2, C[ii][jj], 1, T, 0, 0);
+    }
+    X.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+/** a coarse nose hair: a tapered bristle up local +y, bent toward +x, dark at the root, grey at the tip */
+const hairGeo = (L: number, bend: number) => geo('nhair' + L + bend, (mb) => {
+  loft(mb, (t) => t * L, (t) => { const r = 0.0062 * (1 - t * 0.82); return [r, r]; }, 'mg_hair', { segs: 5, rings: 7, cxz: (t) => [bend * t * t, 0.004 * Math.sin(t * 5)], col: (t) => mixHex(0x2a221c, 0x9a9184, t * t) });
+});
+/** a little shop mannequin (1 unit tall, up +y, its blank face toward +z): pale jointed plastic, the legs (deeper in
+ *  the hole) in shadow; its head is its own part (it turns) */
+const MANNI = 0xeee6da;
+const manniGeo = () => geo('manni', (mb) => {
+  const sh = (k: number) => tint(MANNI, k);
+  blob(mb, [0, 0.43, 0], [0.085, 0.06, 0.058], 'white', { col: () => sh(0.5) });
+  blob(mb, [0, 0.6, 0], [0.105, 0.14, 0.068], 'white', { col: (t) => sh(0.55 + 0.25 * t) });
+  blob(mb, [0, 0.62, 0.035], [0.075, 0.05, 0.05], 'white', { col: () => sh(0.72) });
+  tube(mb, 0.72, 0.79, () => [0.026, 0.026], 'white', { segs: 8, rings: 2, col: () => sh(0.82) });
+  for (const s of [-1, 1]) {
+    // ball joints at the shoulder, elbow, hip and knee; the limbs are plain tapered tubes between them
+    mb.sphere(s * 0.125, 0.71, 0, 0.032, 8, 6, 'white', { color: sh(0.7) } as never);
+    mb.push(); mb.translate(s * 0.135, 0.7, 0); mb.rotateZ(s * 0.18);
+    tube(mb, -0.17, -0.02, (t) => [0.024 - t * 0.003, 0.024 - t * 0.003], 'white', { segs: 8, rings: 2, col: () => sh(0.62) });
+    mb.sphere(0, -0.18, 0, 0.024, 8, 6, 'white', { color: sh(0.58) } as never);
+    tube(mb, -0.34, -0.19, (t) => [0.02 - t * 0.002, 0.019 - t * 0.002], 'white', { segs: 8, rings: 2, col: () => sh(0.5) });
+    blob(mb, [0, -0.37, 0.004], [0.02, 0.032, 0.012], 'white', { col: () => sh(0.45) });
+    mb.pop();
+    mb.sphere(s * 0.05, 0.4, 0, 0.034, 8, 6, 'white', { color: sh(0.42) } as never);
+    tube(mb, 0.2, 0.38, (t) => [0.034 - t * 0.008, 0.034 - t * 0.008], 'white', { cxz: () => [s * 0.052, 0], segs: 8, rings: 2, col: () => sh(0.36) });
+    mb.sphere(s * 0.052, 0.19, 0, 0.026, 8, 6, 'white', { color: sh(0.3) } as never);
+    tube(mb, 0.02, 0.18, (t) => [0.024 - t * 0.004, 0.024 - t * 0.004], 'white', { cxz: () => [s * 0.052, 0], segs: 8, rings: 2, col: () => sh(0.24) });
+    blob(mb, [s * 0.052, 0.012, 0.03], [0.022, 0.014, 0.045], 'white', { col: () => sh(0.2) });
+  }
+});
+/** its head: an egg with nothing on it but the ghost of a nose and the line of a brow */
+const manniHeadGeo = () => geo('manniHead', (mb) => {
+  blob(mb, [0, 0.085, 0.004], [0.066, 0.09, 0.074], 'white', { segs: 16, rings: 12, col: (t) => tint(MANNI, 0.85 + 0.15 * t) });
+  blob(mb, [0, 0.082, 0.07], [0.008, 0.018, 0.01], 'white', { segs: 6, rings: 5, col: () => tint(MANNI, 0.92) });
+  blob(mb, [0, 0.11, 0.055], [0.05, 0.008, 0.02], 'white', { segs: 8, rings: 4, col: () => tint(MANNI, 0.9) });
+});
+interface NoseLife { hairs: { g: THREE.Group; q: THREE.Quaternion; ph: number; amp: number }[]; minis: { g: THREE.Group; head: THREE.Group; kind: number; yaw: number; pit: number; next: number }[] }
+function buildNoseLife(head: THREE.Group, mesh: (g: THREE.BufferGeometry) => THREE.Mesh): NoseLife {
+  const life: NoseLife = { hairs: [], minis: [] };
+  const Xa = new THREE.Vector3(), Ya = new THREE.Vector3(), Za = new THREE.Vector3(), m = new THREE.Matrix4();
+  HOLES.forEach((H, hi) => {
+    const { n } = nosePt(H.u, H.v);
+    // the face's own axes at the hole: across and up its surface
+    const tu = noseBase(H.u + 0.01, H.v).sub(noseBase(H.u - 0.01, H.v)).normalize(), tv = n.clone().cross(tu).normalize();
+    // the hairs: from the wall just inside the rim, out and splayed
+    const NH = 10;
+    for (let k = 0; k < NH; k++) {
+      const phi = (k / NH) * Math.PI * 2 + ph(k, 1, 7700 + hi) * 0.5, rr = H.r * (0.8 + ph(k, 2, 7700 + hi) * 0.12);
+      const u = H.u + Math.cos(phi) * rr, v = H.v + Math.sin(phi) * rr, { p } = nosePt(u, v);
+      const out = tu.clone().multiplyScalar(Math.cos(phi)).addScaledVector(tv, Math.sin(phi));
+      const dir = n.clone().multiplyScalar(0.8 + ph(k, 3, 7700 + hi) * 0.4).addScaledVector(out, 0.45 + ph(k, 4, 7700 + hi) * 0.5).normalize();
+      Ya.copy(dir); Xa.copy(out).addScaledVector(dir, -out.dot(dir)).normalize(); Za.crossVectors(Xa, Ya);
+      const g = new THREE.Group(); g.position.copy(p).addScaledVector(dir, -0.01);
+      g.quaternion.setFromRotationMatrix(m.makeBasis(Xa, Ya, Za));
+      const L = [0.1, 0.13, 0.16][k % 3], bend = [0.03, 0.05, -0.02][(k + hi) % 3];
+      g.add(mesh(hairGeo(L, bend)));
+      head.add(g);
+      life.hairs.push({ g, q: g.quaternion.clone(), ph: ph(k, 5, 7700 + hi) * 6.28, amp: 0.08 + ph(k, 6, 7700 + hi) * 0.1 });
+    }
+    // the mannequin wedged in the hole: on a slant, its back to the wall, its face to the opening, its feet in the dark
+    const lean = [0.7, -0.55, 0.5][hi], side = [0.3, -0.6, 0.8][hi];
+    const up = n.clone().multiplyScalar(0.62).addScaledVector(tv.clone().multiplyScalar(Math.cos(side)).addScaledVector(tu, Math.sin(side)), lean).normalize();
+    const front = n.clone().addScaledVector(up, -n.dot(up)).normalize(), xr = up.clone().cross(front).normalize();
+    const g = new THREE.Group();
+    const S = 0.145, { p: c } = nosePt(H.u, H.v);
+    // its feet down the hole, its head a little under the rim
+    g.position.copy(c).addScaledVector(up, -S * 0.86).addScaledVector(n, -0.018);
+    g.quaternion.setFromRotationMatrix(m.makeBasis(xr, up, front));
+    g.scale.setScalar(S);
+    g.add(mesh(manniGeo()));
+    const hd = new THREE.Group(); hd.position.set(0, 0.78, 0); g.add(hd);
+    hd.add(mesh(manniHeadGeo()));
+    head.add(g);
+    life.minis.push({ g, head: hd, kind: hi, yaw: 0, pit: 0, next: 0 });
+  });
+  return life;
+}
+const _nq = new THREE.Quaternion(), _ne = new THREE.Euler(), _nv = new THREE.Vector3();
+/** the hairs stir in her breath; the mannequins turn their heads to whoever looks (one smoothly, one in jerks,
+ *  one listening, its head cocked the other way) */
+function poseNose(R: MgrRig, t: number, dt: number, lookW: THREE.Vector3 | null | undefined) {
+  const L = R.nose; if (!L) return;
+  const breath = Math.max(0, Math.sin(t * 1.3)) ** 2;
+  for (const h of L.hairs) {
+    _ne.set(Math.sin(t * 2.3 + h.ph) * h.amp + breath * 0.25, 0, Math.sin(t * 1.7 + h.ph * 1.3) * h.amp * 0.8 - breath * 0.12);
+    h.g.quaternion.copy(h.q).multiply(_nq.setFromEuler(_ne));
+  }
+  for (const m of L.minis) {
+    let yaw = Math.sin(t * 0.4 + m.kind) * 0.5, pit = Math.sin(t * 0.3 + m.kind * 2) * 0.15;
+    if (lookW && m.kind !== 2) {
+      m.g.updateWorldMatrix(true, false);
+      const q = m.g.worldToLocal(_nv.copy(lookW)).sub(m.head.position);
+      yaw = Math.max(-1.3, Math.min(1.3, Math.atan2(q.x, q.z)));
+      pit = Math.max(-0.7, Math.min(0.9, Math.atan2(-q.y, Math.hypot(q.x, q.z))));
+    }
+    if (m.kind === 2) { yaw = 1.1 + Math.sin(t * 0.21) * 0.15; pit = -0.25; }
+    if (m.kind === 1) {
+      // stop-motion: it holds still, then snaps a step closer
+      m.next -= dt;
+      if (m.next <= 0) { m.next = 0.35 + ph(Math.floor(t * 10), 1, 7791) * 0.9; m.yaw += (yaw - m.yaw) * 0.6; m.pit += (pit - m.pit) * 0.6; }
+    } else { const k = Math.min(1, dt * 1.6); m.yaw += (yaw - m.yaw) * k; m.pit += (pit - m.pit) * k; }
+    m.head.rotation.set(m.pit, m.yaw, m.kind === 2 ? 0.45 : Math.sin(t * 0.7 + m.kind) * 0.06, 'YXZ');
+    // wedged, it shifts a little, as if settling
+    m.g.position.addScaledVector(_nv.set(0, 1, 0).applyQuaternion(m.g.quaternion), Math.sin(t * 0.9 + m.kind * 2) * 0.0004);
+  }
 }
 /** the cheeks (moved every frame): skin webbed from her face's mouth line down to the dropped jaw's, so the maw is
  *  one gaping hole with its corners webbed, the web's free edge bowed in; a grid per side, the outer skin or (inside)
@@ -878,6 +1054,7 @@ export interface MgrRig extends Rig {
   armL: Arm; armR: Arm; arm3: Arm;
   orbs: Eye[]; card: THREE.Group; bigKey: THREE.Group; hole: THREE.Mesh; mouth: THREE.Object3D; spit: Spit[]; webs: THREE.Mesh[];
   plane: THREE.Plane; mat: THREE.Material; wet: THREE.Material;
+  nose?: NoseLife;
   m: Record<string, any>;
 }
 
@@ -929,6 +1106,8 @@ function newRig(): MgrRig {
   const wet = clipMat(base, plane, true);
   const wmesh = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, wet); o.receiveShadow = true; (o as unknown as { clone: () => THREE.Object3D }).clone = () => new THREE.Group(); return o; };
   const head = grp(neck, 0, 0.42, 0.08); head.add(mesh(geo('head', buildHead))); head.add(wmesh(geo('headWet', buildHeadWet)));
+  head.name = 'mgr_head'; head.add(mesh(geo('nose', buildNose)));
+  const nose = buildNoseLife(head, mesh);
   const jaw = grp(head, JAW0.x, JAW0.y, JAW0.z); jaw.add(mesh(geo('jaw', buildJaw))); jaw.add(wmesh(geo('jawWet', buildJawWet)));
   const mouth = grp(head, 0, -0.24, 0.78);
   // the two eyes, too big for her face, wet and real, the lids drawn right back off them; her right one has come out
@@ -983,7 +1162,7 @@ function newRig(): MgrRig {
   // the cheeks webbed between the face and the dropped jaw (their vertices follow the jaw every frame)
   const webs = [mesh(webGeo(false)), wmesh(webGeo(true))];
   for (const w of webs) { w.geometry = w.geometry.clone(); w.frustumCulled = false; head.add(w); }
-  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, spit, webs, plane, mat, wet, m: {} };
+  const R: MgrRig = { root, body, parts: {}, headY: 6.4, ext, pelvis, belly, spine, chest, neck, head, jaw, armL, armR, arm3, orbs: eyes, card, bigKey, hole, mouth, spit, webs, plane, mat, wet, nose, m: {} };
   return R;
 }
 function buildPooled(): Rig {
@@ -1209,6 +1388,7 @@ export function poseManager(R: MgrRig, d: MgrDrive) {
     ey.ball.scale.setScalar(bulge);
   }
 
+  poseNose(R, t, dt, lookW);
   // ---- the card and the key face whoever she shows them to
   R.root.updateMatrixWorld(true);
   if (lookW && R.card.visible) { R.card.lookAt(lookW); }

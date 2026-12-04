@@ -5,12 +5,12 @@
 //   syringe() / scalpel() / swab() / vialProp() / pipette() / forceps()  faceted hand tools
 // Flat-shaded Lambert/Standard materials so the pixel pipeline reads them as pixel art.
 import * as THREE from 'three';
-import type { FpArm, HandPose } from '../fp/hands';
+import type { FpArm, HandPose, PoseDef } from '../fp/hands';
 
 const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3(), _x = new THREE.Vector3(), _g = new THREE.Vector3(), _mb = new THREE.Matrix4();
 
 /** aim an arm from an elbow point so its grip lands on `on`'s local point (palmHint picks the roll) */
-export function holdArm(arm: FpArm, root: THREE.Object3D, pose: HandPose, on: THREE.Object3D, local: [number, number, number], elbow: [number, number, number], palmHint: [number, number, number]) {
+export function holdArm(arm: FpArm, root: THREE.Object3D, pose: HandPose | PoseDef, on: THREE.Object3D, local: [number, number, number], elbow: [number, number, number], palmHint: [number, number, number]) {
   arm.pose(pose);
   root.updateMatrixWorld(true);
   const target = root.worldToLocal(on.localToWorld(_t.set(local[0], local[1], local[2])));

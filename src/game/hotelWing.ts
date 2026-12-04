@@ -336,14 +336,14 @@ class ServeFp {
     // the hands: the right on the tool's handle (or resting on the counter edge), the left flat under the plate
     const ar = this.arms!;
     const hr = this.hold.r, hl = this.hold.l;
-    if (this.tool && this.tool.g.visible) holdArm(ar.right, this.root, 'grip', this.toolG, [hr[0], hr[1], hr[2]], [hr[3], hr[4], hr[5]], [hr[6], hr[7], hr[8]]);
+    if (this.tool && this.tool.g.visible) holdArm(ar.right, this.root, this.toolKind === 'tongs' ? 'tongs' : 'ladle', this.toolG, [hr[0], hr[1], hr[2]], [hr[3], hr[4], hr[5]], [hr[6], hr[7], hr[8]]);
     else holdArm(ar.right, this.root, 'relaxed', this.panG, [0.2, 0.0, 0.34], [0.34, -0.55, -0.12], [-0.4, 0.6, 0.6]);
     // the left hand flat under the plate: the elbow a forearm's length back along the plate's own slope and off the
     // bottom of the frame, so the fingers lie along its foot instead of poking up through the china
     this.root.updateMatrixWorld(true);
     _n.set(0, 1, 0).applyQuaternion(this.plateG.quaternion).multiplyScalar(hl[6]);
     const tl = this.plateG.localToWorld(_f.set(hl[0], hl[1], hl[2])), fw = _g.set(0, 0, 1).applyQuaternion(this.plateG.quaternion);
-    holdArm(ar.left, this.root, 'flat', this.plateG, [hl[0], hl[1], hl[2]], [tl.x + fw.x * 0.26 + hl[3], tl.y + fw.y * 0.26 + hl[4], tl.z + fw.z * 0.26 + hl[5]], [_n.x, _n.y, _n.z]);
+    holdArm(ar.left, this.root, 'plate', this.plateG, [hl[0], hl[1], hl[2]], [tl.x + fw.x * 0.26 + hl[3], tl.y + fw.y * 0.26 + hl[4], tl.z + fw.z * 0.26 + hl[5]], [_n.x, _n.y, _n.z]);
     ar.right.update(dt); ar.left.update(dt);
     // done: the plate is served
     if (t > 3.5 && this.ending < 0) { this.ending = 0; served(a.p, a.o, sv); }

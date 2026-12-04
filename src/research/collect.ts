@@ -302,13 +302,13 @@ class FieldFp {
     const work = k === 'fluid' ? (this.ending >= 0 && this.result > 0 ? Math.min(1, this.ending * 1.5) * 0.7 : 0) : (this.hits.filter((h) => h > 0).length / 3) * 0.6;
     v.set(work);
     v.cap.position.y = 0.035 + 0.006 + (this.ending >= 0 && this.ending > 0.6 ? 0 : 0.03);
-    holdArm(this.arms!.left, this.root!, 'grip', v.g, [0, -0.006, 0], [-0.24, -0.4, -0.16], [0.6, 0.5, 0.4]);
+    holdArm(this.arms!.left, this.root!, 'vial', v.g, [0, -0.006, 0], [-0.24, -0.4, -0.16], [0.6, 0.5, 0.4]);
     if (k === 'fluid') {
       const s = this.syr!;
       s.set(Math.min(1, this.fill));
       s.g.position.set(0.1 + sway, -0.1 + yOff, -0.5);
       s.g.rotation.set(-0.5, 0, -0.25);
-      holdArm(this.arms!.right, this.root!, 'pinch', s.g, [0, 0.03, 0], [0.24, -0.38, -0.12], [-0.6, 0.3, 0.5]);
+      holdArm(this.arms!.right, this.root!, 'press', s.g, [0, 0.02, 0], [0.24, -0.38, -0.12], [-0.6, 0.3, 0.5]);
       this.arms!.right.tremor = this.held ? 0.4 : 0;
     } else {
       // the blade / swab hovers over the spot and dips on a stroke
@@ -319,7 +319,7 @@ class FieldFp {
       const nx = (this.needleX() - 0.5) * 0.08;
       tool.position.set(0.08 + nx + sway, -0.1 + yOff - dip * 0.04, -0.5 + dip * 0.03);
       tool.rotation.set(-0.55 - dip * 0.3, 0, -0.2 + nx * 2);
-      holdArm(this.arms!.right, this.root!, k === 'tissue' ? 'pinch' : 'pinch', tool, [0, 0.045, 0], [0.24, -0.38, -0.12], [-0.6, 0.3, 0.5]);
+      holdArm(this.arms!.right, this.root!, 'swab', tool, [0, 0.045, 0], [0.24, -0.38, -0.12], [-0.6, 0.3, 0.5]);
       if (k !== 'tissue') (this.stick!.tip.material as THREE.MeshStandardMaterial).color.setHex(this.hits.some((h) => h > 0) ? COL[k] : 0xf2f0e8);
     }
   }
