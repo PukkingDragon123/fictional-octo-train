@@ -259,16 +259,26 @@ const U = {
     part(s, cyl(0.022, 0.022, 0.05, 12), mat('chrome'), [0.2, 0.24, -0.05], [0, 0, -0.7]);
   }, 14, -6),
   ACH_QUIET_QUIT: A((g) => {
-    for (const [x, z, r] of [[-0.15, -0.05, 0.2], [0.15, 0.06, -0.15]] as [number, number, number][]) {
-      const sl = group(g, [x, 0, z], [0, r, 0]);
-      part(sl, ball(0.2, 28, 12), mat('rubber', 0x6a4a2e), [0, 0.02, 0], [0, 0, 0], [0.6, 0.12, 1.25]);
-      part(sl, new THREE.SphereGeometry(0.2, 28, 14, 0, PI * 2, 0, PI / 2), mat('cloth', 0x3a4a8a), [0, 0.03, 0.09], [0, 0, 0], [0.58, 0.55, 0.75]);
-      part(sl, ball(0.2, 28, 12), mat('cloth', 0xe8dcc8), [0, 0.04, -0.06], [0, 0, 0], [0.5, 0.05, 0.75]);
-      part(sl, tor(0.1, 0.022, 28, 8), mat('cloth', 0xf4ecd8), [0, 0.05, -0.02], [PI / 2, 0, 0], [1.05, 1.45, 1]);
-      part(sl, ball(0.035, 12, 8), mat('cloth', 0xc8301e), [0, 0.12, 0.17]);
-      for (let i = 0; i < 4; i++) part(sl, box(0.004, 0.06, 0.004, 0.001), mat('cloth', 0xc8b060), [-0.06 + i * 0.04, 0.12, 0.09], [0.9, 0, 0]);
+    // a twin-bell wind-up alarm clock in chipped mint enamel, still ringing: the unit never got out of bed
+    const c = group(g, [0, 0, 0], [0, 0, 0.12]);
+    part(c, cyl(0.3, 0.3, 0.16, 40), mat('enamel', 0x4a9a86), [0, 0, -0.06], [PI / 2, 0, 0]);
+    part(c, tor(0.3, 0.025, 40, 10), mat('chrome'), [0, 0, 0.02]); part(c, tor(0.3, 0.02, 40, 8), mat('chrome'), [0, 0, -0.14]);
+    dial(c, [0, 0, 0.03], 0.25, 2.4, { face: 0xf4ecd8, bezel: mat('chrome'), depth: 0.02 });
+    const hr = group(c, [0, 0, 0.05], [0, 0, -0.9]); part(hr, box(0.03, 0.14, 0.008, 0.002), mat('dark', 0x16181a), [0, 0.06, 0]);
+    for (const s2 of [-1, 1]) {
+      const bl = group(c, [s2 * 0.2, 0.34, -0.06], [0, 0, s2 * -0.5]);
+      part(bl, new THREE.SphereGeometry(0.13, 32, 12, 0, PI * 2, 0, PI / 2), mat('brass', 0xe8b84a), [0, 0, 0], [0, 0, 0], [1, 0.85, 1]);
+      part(bl, tor(0.128, 0.012, 32, 6), mat('brass', 0xc89a3a), [0, 0, 0], [PI / 2, 0, 0]);
+      part(bl, cyl(0.018, 0.018, 0.1, 10), mat('chrome'), [0, -0.05, 0]);
+      part(bl, ball(0.022, 12, 8), mat('chrome'), [0, 0.12, 0]);
+      part(c, cyl(0.03, 0.02, 0.1, 12), mat('chrome'), [s2 * 0.22, -0.3, -0.06], [0, 0, s2 * 0.4]);
+      part(c, ball(0.035, 12, 8), mat('chrome'), [s2 * 0.25, -0.35, -0.06]);
+      for (let k = 0; k < 3; k++) part(c, tor(0.07 + k * 0.05, 0.007, 20, 4, 0.9), mat('glow', 0xfff4c0), [s2 * 0.24, 0.5, -0.06], [0, 0, s2 > 0 ? -0.2 : PI - 0.7]);
     }
-  }, 30, 32),
+    const hm = group(c, [0, 0.36, -0.02], [0, 0, 0.35]); part(hm, cyl(0.008, 0.008, 0.14, 6), mat('chrome'), [0, 0.04, 0]); part(hm, ball(0.024, 10, 8), mat('chrome'), [0, 0.11, 0]);
+    part(c, tor(0.05, 0.012, 20, 6), mat('chrome'), [0, 0.32, -0.06]);
+    const key = group(c, [0, 0, -0.19], [PI / 2, 0, 0]); part(key, cyl(0.012, 0.012, 0.06, 8), mat('brass'), [0, -0.03, 0]); part(key, box(0.12, 0.012, 0.05, 0.005), mat('brass'), [0, -0.07, 0]);
+  }, 18, -6),
   ACH_REPEAT: A((g) => {
     const h = group(g, [0, 0, 0], [0, 0, 0.3]);
     for (const y of [-0.3, 0.3]) part(h, cyl(0.2, 0.2, 0.04, 28), mat('wood', 0x7a4a24), [0, y, 0]);
