@@ -2,10 +2,11 @@
 // round the deepest pool in the Institute. It goes down in tiled terraces, a step every metre, twelve and a
 // half metres to a cast-iron grate as wide as a room (the Throat, dp_drain): under the grate the dark does not
 // stop. Lamps in tiled risers on the terraces light it all the way down. A locker room with three wire dive
-// cages (mask, tank, fins: src/content/items/zl_deep_items.ts) and lockers; a diving board; a slide tower in
-// the corner whose slide is a mouth (src/game/deepSlide.ts) running round the hall above the deck and
+// cages (mask, tank, fins: src/content/items/zl_deep_items.ts) and lockers; a diving board; a slide tower by
+// the north-west corner whose slide is a mouth (src/game/deepSlide.ts) running round the hall above the deck and
 // spitting into the pool. Diving: src/game/diving.ts. The Throat goes down to the Deep (z_deep.ts).
-//   z.meta.deepend = { pool, drain, tower, slide, cages }
+//   z.meta.deepend = { pool, drain, tower, slide, posts, cages }
+import * as THREE from 'three';
 import { defZone } from '../worldGraph';
 import { Zone } from '../zone';
 import { ZoneBuilder } from './builder';
@@ -24,15 +25,21 @@ export const DE_POOL = rect(36, 14, 86, 66);
 export const deRing = (x: number, y: number) => Math.min(x - DE_POOL.x0, DE_POOL.x1 - x, y - DE_POOL.y0, DE_POOL.y1 - y);
 export const deDepth = (d: number) => (d <= 1 ? -1.4 : Math.max(-12.6, -1.4 - (d - 1) * 0.56));
 const DRAIN: [number, number] = [61, 40];
-const TOWER: [number, number] = [26, 6];
+// (round 35 send-back) the tower stands out from the north-west corner, so the mouth on its platform opens
+// south, to the deck and the camera, and the flume runs north out of its throat before it turns east
+const TOWER: [number, number] = [26, 11];
 
 /** the mouth slide: from the tower's platform round the north, east and south decks and down into the pool ([x, z, y]) */
 function slidePath(): [number, number, number][] {
   const P: [number, number, number][] = [];
   const add = (x: number, z: number, y: number) => P.push([x, z, y]);
-  add(TOWER[0] + 2.2, TOWER[1] + 1.0, 6.3);
-  // the north deck: a long run east with a lazy S in it
-  for (let x = 30; x <= 88; x += 2) add(x, 8.6 + Math.sin((x - 30) * 0.11) * 1.6, 6.1 - (x - 30) * 0.026);
+  // out of the mouth north, straight while the jaws are round it, then a turn east along the north wall
+  add(TOWER[0] + 1.0, TOWER[1] - 0.2, 6.32);
+  add(TOWER[0] + 1.0, TOWER[1] - 1.4, 6.3);
+  add(TOWER[0] + 1.0, TOWER[1] - 2.6, 6.27);
+  for (let k = 1; k <= 4; k++) { const a = Math.PI - (k / 4) * (Math.PI / 2); add(TOWER[0] + 3.4 + Math.cos(a) * 2.4, TOWER[1] - 3.0 - Math.sin(a) * 2.4, 6.26 - k * 0.03); }
+  // the north deck: a long run east with a lazy S in it (eased in from the turn)
+  for (let x = 32; x <= 88; x += 2) add(x, 8.6 + Math.sin((x - 30) * 0.11) * 1.6 - 3.0 * Math.max(0, 1 - (x - 30) / 12) ** 2, 6.1 - (x - 30) * 0.026);
   // the north-east corner: a wide turn south
   for (let k = 1; k <= 6; k++) { const a = -Math.PI / 2 + (k / 6) * (Math.PI / 2); add(88 + Math.cos(a) * 4, 13 + Math.sin(a) * 4.4, 4.55 - k * 0.07); }
   // the east deck: down the side in two big S-bends
@@ -133,6 +140,33 @@ export function generateDeepEnd(z: Zone, seed: number) {
   // ============================================================ the slide tower (the mouth: src/game/deepSlide.ts)
   force(c, 'dp_slide_tower', TOWER[0], TOWER[1], 0);
   const slide = slidePath();
+  // its feet (round 35 send-back): a post every 6.5 m along it (deepSlide.ts draws them where these say), and
+  // the deck under the run where the tube comes down within two metres of it, are solid (dp_slide_foot)
+  const curve = new THREE.CatmullRomCurve3(slide.map(([x, zz, y]) => new THREE.Vector3(x, y, zz)), false, 'centripetal');
+  curve.arcLengthDivisions = 2400;
+  const L = curve.getLength(), pv = new THREE.Vector3();
+  const posts: [number, number, number][] = [];
+  const foot = new Set<number>();
+  const dry = (x: number, y: number) => z.inb(x, y) && !!z.floor[z.idx(x, y)] && !z.floorAt(x, y)?.water;
+  for (let s = 3.5; s < L - 11; s += 6.5) {
+    const sr = Math.round(s / 0.3) * 0.3;
+    curve.getPointAt(Math.min(1, sr / L), pv);
+    const gx = Math.floor(pv.x), gz = Math.floor(pv.z);
+    if (!dry(gx, gz) || pv.y - 0.12 - z.heightAt(gx, gz) < 0.6) continue;
+    posts.push([+pv.x.toFixed(3), +pv.z.toFixed(3), +pv.y.toFixed(3)]);
+    foot.add(gz * W + gx);
+  }
+  for (let s = 0; s < L; s += 0.25) {
+    curve.getPointAt(s / L, pv);
+    const gx = Math.floor(pv.x), gz = Math.floor(pv.z);
+    if (!z.inb(gx, gz) || pv.y - 0.96 - z.heightAt(gx, gz) >= 2.0) continue;
+    for (const [dx, dz] of [[0, 0], [0.75, 0], [-0.75, 0], [0, 0.75], [0, -0.75]]) foot.add(Math.floor(pv.z + dz) * W + Math.floor(pv.x + dx));
+  }
+  for (const i of foot) {
+    const x = i % W, y = (i / W) | 0;
+    if (!dry(x, y) || (x >= TOWER[0] && x <= TOWER[0] + 1 && y >= TOWER[1] && y <= TOWER[1] + 1)) continue;
+    force(c, 'dp_slide_foot', x, y, 0);
+  }
 
   // ============================================================ the hall's light: skylights over the deck and the water
   for (let x = HALL.x0 + 4; x <= HALL.x1 - 2; x += 8) for (let y = HALL.y0 + 4; y <= HALL.y1 - 2; y += 8) {
@@ -148,12 +182,12 @@ export function generateDeepEnd(z: Zone, seed: number) {
   for (let i = 0; i < 5; i++) { const x = rng.int(HALL.x0 + 1, P.x0 - 3), y = rng.int(HALL.y0 + 8, HALL.y1 - 2); f.floorLoot('pool_storage', x, y); }
 
   // ============================================================ meta, env, inhabitants
-  z.meta.deepend = { pool: [P.x0, P.y0, P.x1, P.y1], drain: DRAIN, tower: TOWER, slide, cages: cages.map(([x, y]) => [x, y]) };
+  z.meta.deepend = { pool: [P.x0, P.y0, P.x1, P.y1], drain: DRAIN, tower: TOWER, slide, posts, cages: cages.map(([x, y]) => [x, y]) };
   for (const cc of [C_HALL, C_LOCK, C_DEEP]) z.power.set(cc, true);
   z.env = {
     ...z.env,
     ambient: 0xbcd4da, ambientI: 0.62, fog: 0xd8eef2, fogNear: 24, fogFar: 60, void: 0xa8c8cc, temp: 27,
-    sky: false, grade: 'pool', reverb: 'pool', ambience: 'pool', music: 'pads',
+    sky: false, grade: 'deepend', reverb: 'pool', ambience: 'pool', music: 'pads',
   };
   z.spawnTable = [['dp_fish_school', 3], ['mold_sponge', 1.2], ['frog_piranha', 1]];
   z.creatureCap = 7;

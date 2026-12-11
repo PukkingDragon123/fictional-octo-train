@@ -33,21 +33,23 @@ function vn(x: number, y: number, c: number, W: number, H: number, s: number) {
 }
 
 // ---------------------------------------------------------------- tile painters
-interface TileO { face: number; grout: number; seed: number; glaze?: number; film?: number; filmC?: number; silt?: number; dark?: number; chips?: number; specks?: number }
+interface TileO { face: number; grout: number; seed: number; glaze?: number; film?: number; filmC?: number; silt?: number; dark?: number; chips?: number; specks?: number; size?: number }
 /** 4 px glazed tiles with real grout lines, each tile its own shade, a highlight on the top-left of the glaze */
 function tiles(pc: PixelCanvas, o: TileO) {
   const F = makeRamp(o.face, 6, { spread: 0.34, hueShift: 0.02 });
   const Gr = makeRamp(o.grout, 3, { spread: 0.24 });
   const W = pc.w, H = pc.h;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const lx = x & 3, ly = y & 3, tx = x >> 2, ty = y >> 2;
+    const S = o.size ?? 4, lx = x % S, ly = y % S, tx = (x / S) | 0, ty = (y / S) | 0;
     let c: number;
-    if (lx === 3 || ly === 3) c = Gr[(ph(x, y, o.seed + 3) < 0.25 ? 0 : 1)];
+    if (lx === S - 1 || ly === S - 1) c = Gr[(ph(x, y, o.seed + 3) < 0.25 ? 0 : 1)];
     else {
       const tv = ph(tx, ty, o.seed);
       let i = 2 + (tv < 0.12 ? -1 : tv > 0.9 ? 1 : 0);
       if (lx === 0 && ly === 0) i += 2; else if (lx === 0 || ly === 0) i += 1;
-      if (lx === 2 && ly === 2) i -= 1;
+      if ((lx === S - 2 && ly === S - 2) || (S > 4 && (lx === S - 2 || ly === S - 2))) i -= 1;
+      // the glaze's soft dome on a big tile: a lighter centre
+      if (S > 4 && lx > 1 && ly > 1 && lx < S - 3 && ly < S - 3 && ph(x, y, o.seed + 5) < 0.3) i += 1;
       c = F[Math.max(0, Math.min(5, i))];
       if (o.dark && ph(tx, ty, o.seed + 1) < o.dark) c = mixHex(c, 0x0a1620, 0.55);
     }
@@ -69,7 +71,7 @@ function tiles(pc: PixelCanvas, o: TileO) {
   }
   // pale specks still catching light in the dark
   for (let k = 0; k < (o.specks ?? 0); k++) pc.blend((ph(k, 5, o.seed) * W) | 0, (ph(k, 6, o.seed) * H) | 0, 0xbfe8ff, 0.7);
-  if (o.glaze) for (let y = 0; y < H; y += 4) pc.blend((y * 7 + 1) % W, y, 0xffffff, o.glaze);
+  if (o.glaze) for (let y = 0; y < H; y += o.size ?? 4) pc.blend((y * 7 + 1) % W, y + 1, 0xffffff, o.glaze);
 }
 /** silt: soft grey-green sediment, ripple marks, a tile corner showing through, worm casts */
 function silt(pc: PixelCanvas) {
@@ -127,6 +129,39 @@ function mesh(pc: PixelCanvas) {
     pc.set(x, y, wire ? (ph(x, y, 741) < 0.2 ? 0x7a8a6a : 0xa8b4a0) : 0, wire ? 255 : 0);
   }
 }
+/** a stripe of dark navy enamel tile on the pool's tile: a 4 x 4 mosaic, worn at the grout, a few chips */
+function markPaint(pc: PixelCanvas) {
+  const W = pc.w, H = pc.h;
+  const R = makeRamp(0x1a3a6a, 5, { spread: 0.36, hueShift: 0.02 });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const lx = x & 3, ly = y & 3;
+    let c = lx === 3 || ly === 3 ? 0x2c4a62 : R[Math.max(0, Math.min(4, 2 + (ph(x >> 2, y >> 2, 7101) < 0.2 ? -1 : 0) + (lx === 0 || ly === 0 ? 1 : 0)))];
+    if (ph(x, y, 7102) < 0.03) c = 0x8aa4b4;
+    pc.set(x, y, c);
+  }
+}
+/** the depth in metres in dark tile on a riser: chunky 4 x 7 numerals on a transparent ground */
+const DIGITS: Record<string, string[]> = {
+  '0': ['0110', '1001', '1001', '1001', '1001', '1001', '0110'], '1': ['0010', '0110', '0010', '0010', '0010', '0010', '0111'],
+  '2': ['0110', '1001', '0001', '0010', '0100', '1000', '1111'], '4': ['0010', '0110', '1010', '1010', '1111', '0010', '0010'],
+  '6': ['0110', '1000', '1000', '1110', '1001', '1001', '0110'], '8': ['0110', '1001', '1001', '0110', '1001', '1001', '0110'],
+};
+export const DEPTH_MARKS = [2, 4, 6, 8, 10, 12];
+function numPaint(pc: PixelCanvas, txt: string) {
+  const W = pc.w, H = pc.h;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) pc.set(x, y, 0, 0);
+  const cw = 4 * 2 + 2, x0 = Math.round((W - (txt.length * cw - 2)) / 2), y0 = Math.round((H - 7 * 1.4) / 2);
+  for (let k = 0; k < txt.length; k++) {
+    const g = DIGITS[txt[k]]; if (!g) continue;
+    for (let r = 0; r < 7; r++) for (let q = 0; q < 4; q++) if (g[r][q] === '1') {
+      for (let dx = 0; dx < 2; dx++) {
+        const x = x0 + k * cw + q * 2 + dx, y = y0 + Math.round(r * 1.4);
+        const c = mixHex(0x1a3a6a, 0x0e2440, ph(x, y, 7111) * 0.6);
+        pc.set(x, y, c, 255); if (r * 1.4 + 1 < 7 * 1.4) pc.set(x, y + 1, c, 255);
+      }
+    }
+  }
+}
 function signPict(pc: PixelCanvas) {
   // the dive cage's enamel plate: a diver's mask pictogram on yellow, the Institute's green border
   const W = pc.w, H = pc.h;
@@ -146,9 +181,14 @@ function signPict(pc: PixelCanvas) {
 addTextureModule(() => {
   const A = atlas();
   // the terraces of the deep pool: three blues, darker by the step
-  A.add('dp_tile_a', 32, 32, (pc) => tiles(pc, { face: 0x3a9ab4, grout: 0xa8dce4, seed: 7001, glaze: 0.35, chips: 3 }));
-  A.add('dp_tile_b', 32, 32, (pc) => tiles(pc, { face: 0x2a7494, grout: 0x6cb0c4, seed: 7002, glaze: 0.25, chips: 4, film: 0.12, filmC: 0x3a5a4a }));
-  A.add('dp_tile_c', 32, 32, (pc) => tiles(pc, { face: 0x1c4e70, grout: 0x4a8aa4, seed: 7003, glaze: 0.18, chips: 5, film: 0.2, filmC: 0x2a4a3a, dark: 0.08 }));
+  // (round 35 send-back: pale glazed tile in big squares with dark grout, the way a real deep pool is tiled; the
+  // depth colour is the water's (src/gfx/materials.ts uDeepW), so the tile and grout read on every terrace)
+  A.add('dp_tile_a', 32, 32, (pc) => tiles(pc, { face: 0xb2e2ea, grout: 0x4e7e8e, seed: 7001, glaze: 0.5, chips: 3, size: 8 }));
+  A.add('dp_tile_b', 32, 32, (pc) => tiles(pc, { face: 0xa6dae4, grout: 0x487684, seed: 7002, glaze: 0.45, chips: 4, film: 0.08, filmC: 0x6a8a6a, size: 8 }));
+  A.add('dp_tile_c', 32, 32, (pc) => tiles(pc, { face: 0x9cd2de, grout: 0x42707e, seed: 7003, glaze: 0.4, chips: 5, film: 0.14, filmC: 0x5a7a5a, dark: 0.04, size: 8 }));
+  // the painted markings on the terraces: lane stripes, step nosings, depth numbers (src/game/deepMarks.ts)
+  A.add('dp_mark', 16, 16, markPaint);
+  for (const n of DEPTH_MARKS) A.add('dp_num_' + n, 24, 12, (pc) => numPaint(pc, String(n)));
   // the Deep's bottoms
   A.add('dp_silt', 32, 32, silt);
   A.add('dp_drowned', 32, 32, (pc) => tiles(pc, { face: 0x2e6e7c, grout: 0x8ab8b8, seed: 7011, glaze: 0.12, chips: 7, film: 0.55, filmC: 0x4e6a2a, silt: 0.25 }));
@@ -169,7 +209,7 @@ defFloor({ key: 'dp_deep_c', name: 'Deep Water', tex: ['dp_tile_c'], sound: 'dee
 defFloor({ key: 'dp_silt', name: 'Silt', tex: ['dp_silt'], sound: 'deep', water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -9, side: 'dp_drowned', rotate: true });
 defFloor({ key: 'dp_drowned', name: 'Drowned Tile', tex: ['dp_drowned'], sound: 'deep', water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -9, side: 'dp_drowned' });
 defFloor({ key: 'dp_abyss', name: 'Abyss Tile', tex: ['dp_abyss'], sound: 'deep', water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -11, side: 'dp_abyss' });
-Object.assign(FLOOR_GLOSS, { dp_deep_a: 1, dp_deep_b: 1, dp_deep_c: 1, dp_silt: 0.6, dp_drowned: 0.8, dp_abyss: 0.9 });
+Object.assign(FLOOR_GLOSS, { dp_deep_a: 0.45, dp_deep_b: 0.45, dp_deep_c: 0.45, dp_silt: 0.6, dp_drowned: 0.8, dp_abyss: 0.9 });
 
 // ---------------------------------------------------------------- model helpers
 function rod(mb: MB, a: [number, number, number], b: [number, number, number], r: number, tex: string, color = 0xffffff) {
@@ -227,6 +267,16 @@ defObj({
   },
 });
 
+// ---------------------------------------------------------------- the slide's feet: its posts and the deck under its low run
+// (round 35 send-back) solid, so the unit walks round the posts and under the high run but never through the tube;
+// drawn with the slide itself (src/game/deepSlide.ts), placed by src/world/gen/z_deepend.ts
+defObj({
+  key: 'dp_slide_foot', name: 'Slide', height: 2.2, block: 'solid', movable: 0, sound: 'flesh', hp: 99999, noShadow: true,
+  desc: 'The slide: a long pink tube on steel posts, warm to the touch, wet in a way water is not.',
+  tags: [...T, 'slide'],
+  model: () => { /* drawn with the slide (src/game/deepSlide.ts) */ },
+});
+
 // ---------------------------------------------------------------- the slide tower (the slide's lips open on the platform: src/game/deepSlide.ts)
 defObj({
   key: 'dp_slide_tower', name: 'Slide Tower', w: 2, d: 2, height: 6.6, block: 'solid', movable: 0, sound: 'metal', hp: 99999,
@@ -250,15 +300,16 @@ defObj({
         rod(mb, [Math.cos(-a0) * 1.12, y0 + 0.95, -Math.sin(-a0) * 1.12], [Math.cos(-a) * 1.12, y + 0.95, -Math.sin(-a) * 1.12], 0.022, 'chrome');
       }
     }
-    // the platform: a tiled deck with a rubber mat, chrome rails, the gap where the slide begins (south-east)
+    // the platform: a tiled deck with a rubber mat, chrome rails, the gap where the slide begins (north: the mouth
+    // sits on that side of the platform and opens south, back over it)
     mb.cylinder(0, H, 0, 1.0, 0.16, 16, 'tile_pool_blue', { color: 0xffffff, caps: true });
     mb.cylinder(0, H + 0.16, 0, 0.85, 0.02, 16, 'rubber_mat', { color: 0x4a7a8a, caps: true });
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      if (a > 0.2 && a < 1.3) continue;
+      if (a > 4.15 && a < 5.3) continue;
       const a1 = ((i + 1) / 14) * Math.PI * 2;
       rod(mb, [Math.cos(a) * 0.98, H + 0.16, Math.sin(a) * 0.98], [Math.cos(a) * 0.98, H + 1.1, Math.sin(a) * 0.98], 0.024, 'chrome');
-      if (!(a1 > 0.2 && a1 < 1.3)) rod(mb, [Math.cos(a) * 0.98, H + 1.1, Math.sin(a) * 0.98], [Math.cos(a1) * 0.98, H + 1.1, Math.sin(a1) * 0.98], 0.026, 'chrome');
+      if (!(a1 > 4.15 && a1 < 5.3)) rod(mb, [Math.cos(a) * 0.98, H + 1.1, Math.sin(a) * 0.98], [Math.cos(a1) * 0.98, H + 1.1, Math.sin(a1) * 0.98], 0.026, 'chrome');
     }
     // a lifeguard's whistle hanging off the rail, and the yellow enamel height plate
     mb.box(-0.9, H + 0.9, 0.2, 0.04, 0.08, 0.02, 'plastic_yellow');

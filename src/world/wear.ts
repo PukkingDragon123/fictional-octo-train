@@ -14,7 +14,7 @@ export function mix3(x: number, y: number, z: number): number {
 export const wearRand = (x: number, y: number, k: number) => (mix3(x, y, 300 + k) % 10000) / 10000;
 
 /** zones where water gets in everywhere (more stains, mould, damp floors) */
-export const DAMP_GRADES = new Set(['lobby', 'pool', 'tunnels', 'house', 'parking', 'hospital', 'stairwell', 'school']);
+export const DAMP_GRADES = new Set(['lobby', 'pool', 'deepend', 'tunnels', 'house', 'parking', 'hospital', 'stairwell', 'school']);
 /** zones with fires, machines and fuel (soot, scorch) */
 export const SOOTY_GRADES = new Set(['tunnels', 'parking', 'lab', 'server', 'corrupt', 'stairwell']);
 

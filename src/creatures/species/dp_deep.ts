@@ -35,6 +35,7 @@ import { ruleShown } from '../rules';
 import { mixHex } from '../../gfx/pixel';
 import { bubble, cloud, wornKit } from '../../game/diving';
 import '../../game/deepSlide';
+import '../../game/deepMarks';
 import { dropItem } from '../../items/worldItems';
 import { createItem } from '../../items/factory';
 
@@ -88,26 +89,64 @@ function rideY(rig: Rig, c: Creature, dt: number, fallback: number, k = 3): numb
 // textures
 // =====================================================================================
 const PG = registerPage(new Page('c_dpdeep', 256, 256, [
-  ['MOLD', 48, 48], ['MOLDIN', 24, 24], ['SPORE', 16, 16], ['HYPHA', 16, 8],
-  ['FISH', 32, 16], ['FFIN', 16, 16], ['FEYE', 8, 8], ['FTOOTH', 8, 8],
+  ['MOLD', 48, 48], ['MOLDIN', 24, 24], ['SPORE', 16, 16], ['HYPHA', 16, 8], ['FUZZ', 32, 16], ['FUZZK', 32, 16], ['PATCH', 48, 48],
+  ['FISH', 32, 16], ['FFIN', 16, 16], ['FEYE', 8, 8], ['FTOOTH', 8, 8], ['FTUM', 16, 16],
   ['DSKIN', 64, 48], ['DBELLY', 32, 32], ['DRAW', 32, 32], ['DGUM', 32, 16], ['DTOOTH', 8, 8], ['DEYE', 8, 8], ['DFIN', 32, 24], ['DBONE', 8, 8],
   ['ASKIN', 64, 64], ['ABELLY', 32, 32], ['ATOOTH', 8, 16], ['AEYE', 8, 8], ['AMOUTH', 32, 32], ['AFIN', 32, 24], ['ESCA', 16, 16], ['ILLI', 8, 16],
   ['MSKIN', 32, 32], ['SEAM', 16, 16], ['PHOTO', 8, 8],
 ], 2));
 PG.paint((P, v) => {
-  // ---- the mold sponge: porous felt, ochre to bruise green, every pore a dark pit with a pale rim, wet glints
+  // ---- the mold sponge (round 35 send-back): porous sponge flesh, dirty olive-tan, riddled with deep black pores
+  // with pale lips, smothered in grey-green and black mold bloom, wet
   {
     const r = P.R('MOLD');
-    const base = v ? 0x8a8a3a : 0xa08a42;
-    P.fill(r, ramp(base, 8, 0x2a2a14, 0.35), (u, vv, x, y) => 3.6 + (P.n(r, x, y, 4, 3, 3) - 0.5) * 3.2 + Math.sin(x * 0.9 + Math.sin(y * 0.6) * 2) * 0.5, 0.5);
-    for (let i = 0; i < 26; i++) { const x = P.rng.int(0, r.w - 1), y = P.rng.int(0, r.h - 1); P.spot(r, x, y, 4 + P.rng.float(0, 5), 3 + P.rng.float(0, 4), v ? 0x3a5a2a : 0x4a6a2a, 0.45); }
-    for (let i = 0; i < 70; i++) {
-      const x = P.rng.int(0, r.w - 1), y = P.rng.int(0, r.h - 1), s = P.rng.float(0.8, 2.2);
-      P.spot(r, x + 0.4, y + 0.4, s + 0.7, s + 0.7, 0xe0d8a8, 0.5);
-      P.spot(r, x, y, s, s, 0x161208, 0.95);
+    const base = v ? 0x7e7444 : 0x86784a;
+    P.fill(r, ramp(base, 8, 0x1a180c, 0.35), (u, vv, x, y) => 3.4 + (P.n(r, x, y, 4, 3, 3) - 0.5) * 3 + Math.sin(x * 1.3 + Math.sin(y * 0.9) * 2) * 0.4, 0.5);
+    // grey-green bloom and black mold: soft drifts by noise, speckled at their edges
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      const g = P.n(r, x, y, 3, 3, 44), k = P.n(r, x, y, 4, 2, 45);
+      if (g > 0.56) P.blend(r, x, y, v ? 0x8c9c82 : 0x98a68a, Math.min(0.75, (g - 0.56) * 4));
+      if (k > 0.62) P.blend(r, x, y, 0x10140c, Math.min(0.85, (k - 0.62) * 5));
+      else if (k > 0.57 && P.rng.chance(0.35)) P.set(r, x, y, 0x1a2014);
     }
-    for (let i = 0; i < 18; i++) P.spot(r, P.rng.int(0, r.w - 1), P.rng.int(0, r.h - 1), 1.6, 1.6, 0xe8f0d8, 0.55, true);
-    for (let y = 3; y < r.h; y += 7) P.glint(r, (y * 13) % r.w, y, 3, 0xffffe8, 0.45);
+    // the pores: many, deep and black, each with a pale lip on the lit side
+    for (let i = 0; i < 150; i++) {
+      const x = P.rng.int(0, r.w - 1), y = P.rng.int(0, r.h - 1), s = P.rng.float(0.5, 1.7);
+      P.spot(r, x - 0.5, y - 0.6, s + 0.9, s + 0.8, 0xd8cc98, 0.55);
+      P.spot(r, x, y, s, s * 0.9, 0x0a0804, 1);
+    }
+    for (let i = 0; i < 40; i++) P.set(r, P.rng.int(0, r.w - 1), P.rng.int(0, r.h - 1), 0xb8c4a8);
+    // wet: short bright glints
+    for (let y = 2; y < r.h; y += 5) P.glint(r, (y * 13) % r.w, y, 2, 0xfffff0, 0.6);
+  }
+  {
+    // mold bloom cards: tufts of fine upright strands (the rest transparent), grey-green and black
+    const tuft = (r: ReturnType<typeof P.R>, lo: number, hi: number, tip: number) => {
+      for (let i = 0; i < 46; i++) {
+        const x0 = P.rng.float(0, r.w - 1), h = P.rng.float(r.h * 0.35, r.h), lean = P.rng.float(-0.35, 0.35);
+        for (let k = 0; k < h; k++) { const y = r.h - 1 - k, x = x0 + lean * k; P.set(r, x, y, mixHex(lo, hi, k / h)); }
+        P.set(r, x0 + lean * h, r.h - h, tip);
+      }
+    };
+    tuft(P.R('FUZZ'), 0x46503a, v ? 0xa8b498 : 0xb4bea4, 0xe4ecd8);
+    tuft(P.R('FUZZK'), 0x080a06, 0x2e3428, 0x6a7460);
+  }
+  {
+    // the creeping patch on the tiles: black-green mold spreading in rings, a furred grey edge, spore dots, and
+    // satellite colonies; outside it the tile shows through (transparent)
+    const r = P.R('PATCH');
+    const cx = r.w / 2, cy = r.h / 2;
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / (r.w / 2), n = P.n(r, x, y, 4, 3, 41);
+      const edge = 0.62 + (n - 0.5) * 0.55;
+      if (d < edge) {
+        const k = d / edge, ring = Math.sin(k * 14 + n * 6);
+        let c = mixHex(0x10140c, 0x2e3a22, 0.4 + ring * 0.3);
+        if (k > 0.8) c = mixHex(c, 0x9aa888, (k - 0.8) * 4);
+        if (P.rng.chance(0.06)) c = 0xc8d0b0;
+        P.set(r, x, y, c);
+      } else if (d < edge + 0.3 && P.n(r, x * 3, y * 3, 6, 2, 43) > 0.68) P.set(r, x, y, P.rng.chance(0.5) ? 0x1e2618 : 0x6e7a5e);
+    }
   }
   {
     const r = P.R('MOLDIN');
@@ -119,15 +158,52 @@ PG.paint((P, v) => {
     for (let i = 0; i < 20; i++) P.set(r, P.rng.int(0, r.w - 1), P.rng.int(0, r.h - 1), 0x5a7a3a);
   }
   { const r = P.R('HYPHA'); P.fill(r, ramp(0xd8d4b8, 5, 0x6a6448, 0.4), (u, vv, x, y) => 2.4 + Math.sin(x * 1.3 + y) * 0.8, 0.6); }
-  // ---- the fish: white as boiled fish, a silver sheen, scales in rows, a blush at the gills, dark along the back
+  // ---- the fish (round 35 send-back): sick colours that read under water. A bruised olive back, jaundiced
+  // yellow-green flanks blotched with purple, a sallow belly; scales in rows, raw lesions with pale rims, a red
+  // slash at the gills. u runs round the body (0 belly, 0.5 the back), v head (top row) to tail
   {
     const r = P.R('FISH');
-    P.fill(r, ramp(v ? 0xe4e0d8 : 0xdcd8e4, 7, 0x6a6470, 0.4), (u, vv, x, y) => 3.6 + vv * 1.6 - Math.max(0, vv - 0.75) * 6 + ((x + (y & 1) * 2) % 4 === 0 ? -0.8 : 0) + (P.n(r, x, y, 2, 2, 9) - 0.5), 0.5);
-    for (let y = 0; y < r.h; y++) for (let x = 0; x < 4; x++) P.blend(r, Math.round(r.w * 0.2) + x, y, 0xe07a8a, 0.45 - x * 0.1);
-    for (let i = 0; i < 6; i++) P.glint(r, P.rng.int(0, r.w - 3), P.rng.int(2, r.h - 4), 3, 0xffffff, 0.6);
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      const u = (x + 0.5) / r.w, vv = (y + 0.5) / r.h, back = 1 - Math.min(1, Math.abs(u - 0.5) * 2.2), n = P.n(r, x, y, 3, 2, 9);
+      let c = mixHex(v ? 0xd4c47a : 0xd8c070, v ? 0x9c9c34 : 0xa4982e, Math.min(1, back * 1.6));
+      c = mixHex(c, 0x3c4418, Math.max(0, back - 0.55) * 2.2);
+      if (n > 0.6 && back > 0.2) c = mixHex(c, v ? 0x6a4a74 : 0x7a4a6a, (n - 0.6) * 2.2);
+      // scales: a diamond lattice, dark at the edges of each scale, a light catch on its top
+      const sx = (x + (y % 4 < 2 ? 0 : 1.5)) % 3, sy = y % 2;
+      if (sx < 0.8) c = mixHex(c, 0x20200c, 0.35); else if (sx > 2.2 && sy === 0) c = mixHex(c, 0xfff4c8, 0.25);
+      if (vv > 0.2 && vv < 0.3 && Math.abs(u - 0.5) < 0.38) c = mixHex(c, 0x8a1a22, 0.55);
+      P.set(r, x, y, c);
+    }
+    for (let i = 0; i < 7; i++) { const x = P.rng.int(2, r.w - 3), y = P.rng.int(4, r.h - 3); P.spot(r, x, y, 1.9, 1.5, 0xe8b0a0, 0.9); P.spot(r, x, y, 1.1, 0.9, 0x9a1c1c, 1); P.set(r, x, y, 0x4a0808); }
+    for (let i = 0; i < 5; i++) P.glint(r, P.rng.int(0, r.w - 3), P.rng.int(2, r.h - 4), 2, 0xfffff0, 0.55);
   }
-  { const r = P.R('FFIN'); P.fill(r, ramp(0xc8d0d8, 5, 0x6a7078, 0.5), (u, vv, x, y) => 2.2 + (x % 3 === 0 ? 1.4 : 0) + vv, 0.6); }
-  eye(P, P.R('FEYE'), 0x8a6a2a, { pupil: 0x080808, sclera: 0xf0e8d8 });
+  {
+    // fins: sallow and ragged with fin rot (holes and a torn edge are transparent), red veins
+    const r = P.R('FFIN');
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      const vv = (y + 0.5) / r.h, n = P.n(r, x, y, 3, 2, 37);
+      if (vv > 0.72 + (n - 0.5) * 0.5 || (n > 0.74 && vv > 0.35)) continue;
+      let c = mixHex(0xa49a5a, 0x6a6a3a, vv);
+      if (x % 3 === 0) c = mixHex(c, 0x4a4420, 0.5);
+      if (x % 3 === 1 && n > 0.55) c = mixHex(c, 0xa02a2a, 0.5);
+      P.set(r, x, y, c);
+    }
+  }
+  {
+    // tumours: lumpy grey-pink growths, veined, with a weeping yellow cap here and there
+    const r = P.R('FTUM');
+    P.fill(r, ramp(0xc89a96, 7, 0x4a2a2e, 0.4), (u, vv, x, y) => 3.4 + (P.n(r, x, y, 4, 2, 39) - 0.5) * 3.4, 0.5);
+    for (let i = 0; i < 4; i++) P.walk(r, P.rng.int(0, r.w - 1), P.rng.int(0, r.h - 1), 7, P.rng.float(-1, 1), 1, 0x7a2a4a, 0.7, 0.6);
+    for (let i = 0; i < 3; i++) P.spot(r, P.rng.int(2, r.w - 3), P.rng.int(2, r.h - 3), 1.4, 1.2, 0xd8c060, 0.85);
+    P.glint(r, 3, 3, 3, 0xffffff, 0.5);
+  }
+  {
+    // cloudy, dead eyes: a milky film over a grey iris
+    const r = P.R('FEYE');
+    eye(P, r, 0x8a9494, { pupil: 0x4a5454, sclera: 0xd8dcd0 });
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) P.blend(r, x, y, 0xe4ecec, 0.38);
+    P.set(r, 2, 2, 0xffffff);
+  }
   flat(P, P.R('FTOOTH'), 0xf0e8d0, 0.08);
   // ---- the dolphin: wet grey with a paler belly line, scarred all over with healed bites (rake marks in
   // parallel rows), sores, the raw flesh where it has been eaten
@@ -234,33 +310,121 @@ PG.paint((P, v) => {
 // MOLD SPONGE
 // =====================================================================================
 const LOBES: [number, number, number, number][] = [[0, 0, 0.55, 0.6], [0.42, 0.2, 0.36, 0.42], [-0.38, 0.28, 0.4, 0.5], [0.1, -0.45, 0.38, 0.38], [-0.3, -0.36, 0.3, 0.3], [0.5, -0.28, 0.26, 0.28]];
-const CHIMS: [number, number, number, number, number][] = [[0.05, 0.05, 0.2, 1.0, 0.08], [0.42, 0.22, 0.14, 0.62, 0.16], [-0.36, 0.3, 0.16, 0.78, -0.12], [0.12, -0.42, 0.12, 0.5, 0.1], [-0.3, -0.34, 0.1, 0.4, -0.18]];
+const CHIMS: [number, number, number, number, number][] = [[0.05, 0.05, 0.17, 0.82, 0.1], [0.42, 0.22, 0.12, 0.52, 0.2], [-0.36, 0.3, 0.13, 0.62, -0.16], [0.12, -0.42, 0.1, 0.42, 0.12], [-0.3, -0.34, 0.09, 0.34, -0.2]];
+type Reg = ReturnType<Page['reg']>;
+/** a sponge lobe: a lumpy ball riddled with pores (deep dimples, near-black vertex colour in each, a pale lip
+ *  round it), the underside flat on the tile */
+function spongeLobe(ob: OB, c: V3, r: V3, M: Reg, seed: number) {
+  const SEG = 32, RING = 20, g = ob.newGroup();
+  const pits: [number, number, number, number][] = [];
+  for (let i = 0; i < 15; i++) { const u = hsh(seed, i) * 1.6 - 0.6, a = hsh(i, seed + 1) * TAU, sq = Math.sqrt(1 - u * u); pits.push([sq * Math.cos(a), u, sq * Math.sin(a), 0.3 + hsh(i, seed + 2) * 0.22]); }
+  const rows: number[][] = [];
+  for (let j = 0; j <= RING; j++) {
+    const phi = (j / RING) * Math.PI, row: number[] = [];
+    for (let i = 0; i <= SEG; i++) {
+      const th = (i / SEG) * TAU;
+      const dx = Math.sin(phi) * Math.cos(th), dy = Math.cos(phi), dz = Math.sin(phi) * Math.sin(th);
+      let k = 1 + 0.1 * Math.sin(dx * 5 + seed) * Math.sin(dz * 4 + seed * 2) + 0.06 * Math.sin(dy * 7 + dx * 3 + seed);
+      let pit = 1, lip = false;
+      for (const [px, py, pz, pr] of pits) {
+        const ang = Math.acos(Math.max(-1, Math.min(1, dx * px + dy * py + dz * pz)));
+        if (ang < pr) { const t = ang / pr; k -= 0.32 * (1 - t * t); pit = Math.min(pit, 0.03 + 0.97 * Math.pow(t, 4)); }
+        else if (ang < pr * 1.3) lip = true;
+      }
+      const col = pit < 1 ? pit : lip ? 1.3 : 1;
+      if (lip && pit >= 1) k += 0.03;
+      const y = c[1] + dy * r[1] * k;
+      row.push(ob.vert([c[0] + dx * r[0] * k, Math.max(0, y), c[2] + dz * r[2] * k], M, i / SEG, 1 - j / RING, g, col));
+    }
+    rows.push(row);
+  }
+  for (let j = 0; j < RING; j++) for (let i = 0; i < SEG; i++) {
+    const a = rows[j][i], b = rows[j][i + 1], cc = rows[j + 1][i + 1], d = rows[j + 1][i];
+    if (j > 0) ob.triOut(a, b, cc, c);
+    if (j < RING - 1) ob.triOut(a, cc, d, c);
+  }
+}
+/** a tuft of mold bloom: two crossed alpha cards standing out of the surface along n */
+function fuzzCard(ob: OB, p: V3, n: V3, w: number, h: number, reg: Reg, rot: number) {
+  const up: V3 = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let t1: V3 = [n[1] * up[2] - n[2] * up[1], n[2] * up[0] - n[0] * up[2], n[0] * up[1] - n[1] * up[0]];
+  const l1 = Math.hypot(...t1) || 1; t1 = [t1[0] / l1, t1[1] / l1, t1[2] / l1];
+  const t2: V3 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];
+  const ca = Math.cos(rot), sa = Math.sin(rot);
+  for (const [a, b] of [[ca, sa], [-sa, ca]]) {
+    const t: V3 = [t1[0] * a + t2[0] * b, t1[1] * a + t2[1] * b, t1[2] * a + t2[2] * b];
+    const b0: V3 = [p[0] - n[0] * 0.015, p[1] - n[1] * 0.015, p[2] - n[2] * 0.015];
+    const q = (s: number, hh: number): V3 => [b0[0] + t[0] * s * w / 2 + n[0] * hh, b0[1] + t[1] * s * w / 2 + n[1] * hh, b0[2] + t[2] * s * w / 2 + n[2] * hh];
+    ob.quad([q(-1, 0), q(1, 0), q(1, h), q(-1, h)], reg, [[0, 0], [1, 0], [1, 1], [0, 1]], { double: true });
+  }
+}
 function buildMold(): Rig {
   const rig = newRig(0.8);
-  const M = PG.reg('MOLD'), Mi = PG.reg('MOLDIN'), Sp = PG.reg('SPORE'), Hy = PG.reg('HYPHA');
+  const M = PG.reg('MOLD'), Mi = PG.reg('MOLDIN'), Sp = PG.reg('SPORE'), Hy = PG.reg('HYPHA'), Fz = PG.reg('FUZZ'), Fk = PG.reg('FUZZK');
   const base = bpart(rig, 'mbase', rig.body, [0, 0, 0], PG, 'mbase', (ob) => {
-    for (const [x, z, r, h] of LOBES) ob.blob([x, h * 0.42, z], [r, h * 0.55, r * 0.92], 10, 7, M, {});
+    LOBES.forEach(([x, z, r, h], i) => spongeLobe(ob, [x, h * 0.42, z], [r, h * 0.55, r * 0.92], M, i * 7 + 3));
+    // the bloom: clusters of grey-green and black tufts over the upper surface
+    for (let k = 0; k < 18; k++) {
+      const [lx, lz, lr, lh] = LOBES[k % LOBES.length];
+      const a0 = hsh(k, 11) * TAU, u0 = 0.15 + hsh(k, 12) * 0.75;
+      const reg = k % 3 === 1 ? Fk : Fz;
+      for (let m = 0; m < 9; m++) {
+        const a = a0 + (hsh(k * 9 + m, 13) - 0.5) * 0.9, u = Math.min(0.98, Math.max(0, u0 + (hsh(k * 9 + m, 14) - 0.5) * 0.4));
+        const sq = Math.sqrt(1 - u * u), n: V3 = [sq * Math.cos(a), u, sq * Math.sin(a)];
+        const c: V3 = [lx, lh * 0.42, lz], rr: V3 = [lr, lh * 0.55, lr * 0.92];
+        const p: V3 = [c[0] + n[0] * rr[0] * 0.97, c[1] + n[1] * rr[1] * 0.97, c[2] + n[2] * rr[2] * 0.97];
+        fuzzCard(ob, p, n, 0.08 + hsh(k, m) * 0.08, 0.05 + hsh(m, k) * 0.07, reg, hsh(k + m, 15) * TAU);
+      }
+    }
     // hyphae creeping out over the floor: flat pale threads fanning from the foot
-    for (let i = 0; i < 12; i++) {
-      const a = i * 0.53 + hsh(i, 1), L = 0.6 + hsh(i, 2) * 0.9, w = 0.03;
+    for (let i = 0; i < 14; i++) {
+      const a = i * 0.47 + hsh(i, 1), L = 0.7 + hsh(i, 2) * 1.0, w = 0.03;
       const p0: V3 = [Math.cos(a) * 0.5, 0.02, Math.sin(a) * 0.5], p1: V3 = [Math.cos(a + 0.2) * (0.5 + L * 0.5), 0.015, Math.sin(a + 0.2) * (0.5 + L * 0.5)], p2: V3 = [Math.cos(a - 0.1) * (0.5 + L), 0.01, Math.sin(a - 0.1) * (0.5 + L)];
       const n: V3 = [-Math.sin(a) * w, 0, Math.cos(a) * w];
       ob.strip([p0, p1, p2], [[p0[0] + n[0], 0.02, p0[2] + n[2]], [p1[0] + n[0] * 0.7, 0.015, p1[2] + n[2] * 0.7], [p2[0], 0.01, p2[2]]], Hy, { double: true });
     }
     // the spore heads: a crop of pinhead stalks
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 20; i++) {
       const [lx, lz, lr, lh] = LOBES[i % LOBES.length], a = hsh(i, 3) * TAU, rr = lr * (0.3 + hsh(i, 4) * 0.55);
       const x = lx + Math.cos(a) * rr, z = lz + Math.sin(a) * rr, y = lh * 0.42 + lh * 0.5 * Math.sqrt(Math.max(0, 1 - (rr / lr) ** 2)) - 0.02, h = 0.06 + hsh(i, 5) * 0.12;
       ob.tube([[x, y, z], [x + (hsh(i, 6) - 0.5) * 0.04, y + h, z]], [0.006, 0.005], 4, Hy, { end: 'flat' });
-      ob.blob([x, y + h + 0.015, z], [0.022, 0.02, 0.022], 6, 4, Sp, {});
+      ob.blob([x, y + h + 0.015, z], [0.024, 0.022, 0.024], 6, 4, Sp, {});
     }
+  });
+  // the creeping mold on the tiles round it (its own part: it spreads)
+  bpart(rig, 'mpatch', rig.body, [0, 0.014, 0], PG, 'mpatch', (ob) => {
+    const Pt = PG.reg('PATCH');
+    const sq = (x: number, z: number, s: number, a: number) => {
+      const c = Math.cos(a) * s, si = Math.sin(a) * s;
+      ob.quad([[x - c + si, 0, z - si - c], [x + c + si, 0, z + si - c], [x + c - si, 0, z + si + c], [x - c - si, 0, z - si + c]], Pt, [[0, 0], [1, 0], [1, 1], [0, 1]], { double: true });
+    };
+    sq(0, 0, 1.45, 0.3);
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + hsh(i, 21) * 0.6, d = 1.3 + hsh(i, 22) * 1.0; sq(Math.cos(a) * d, Math.sin(a) * d, 0.22 + hsh(i, 23) * 0.35, hsh(i, 24) * TAU); }
   });
   CHIMS.forEach(([x, z, r, h, lean], i) => {
     bpart(rig, 'ch' + i, base, [x, 0.22, z], PG, 'ch' + i, (ob) => {
-      ob.tube([[0, 0, 0], [lean * 0.4, h * 0.5, 0], [lean, h, 0]], [r * 1.25, r * 1.05, r], 11, M, { start: 'pole' });
+      // a porous chimney (osculum): a squat lumpy flue, swollen at the foot, ragged at the lip, its sides
+      // pocked with pores (dark vertex colour), sunk into the body
+      const NR = 9, NA = 16, rings: { pts: V3[]; v: number; col: (j: number) => number }[] = [];
+      for (let k = 0; k < NR; k++) {
+        const t = k / (NR - 1), y = -0.12 + (h * 0.78 + 0.12) * t, cx = lean * 0.78 * t * t;
+        const rr = r * (1.5 - 0.62 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5) + (t > 0.85 ? (t - 0.85) * 1.6 : 0));
+        const pts: V3[] = [], cols: number[] = [];
+        for (let j = 0; j <= NA; j++) {
+          const a = (j % NA) / NA * TAU, jj = j % NA;
+          const lump = 1 + 0.13 * Math.sin(a * 3 + i * 2 + t * 4) + 0.08 * Math.sin(a * 5 - t * 7 + i) + (t > 0.9 ? (hsh(jj, i + 50) - 0.5) * 0.25 : 0);
+          const pit = hsh(jj * 3 + k * 17, i + 9) > 0.8 && t > 0.1 && t < 0.88;
+          pts.push([cx + Math.cos(a) * rr * lump * (pit ? 0.88 : 1), y, Math.sin(a) * rr * lump * (pit ? 0.88 : 1)]);
+          cols.push(pit ? 0.12 : hsh(jj + k * 5, i + 3) > 0.7 ? 1.18 : 1);
+        }
+        rings.push({ pts, v: t, col: (j: number) => cols[j] });
+      }
+      ob.loft(rings, M, { start: 'pole' });
       // the dark throat, the fuzzy rim
-      ob.blob([lean, h - 0.04, 0], [r * 0.82, 0.035, r * 0.82], 10, 3, Mi, {});
-      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU; ob.blob([lean + Math.cos(a) * r, h + 0.01, Math.sin(a) * r], [0.035, 0.03, 0.035], 5, 3, Sp, {}); }
+      const top = h * 0.78 - 0.12 + 0.12, lx = lean * 0.78;
+      ob.blob([lx, top - 0.05, 0], [r * 0.95, 0.045, r * 0.95], 12, 3, Mi, {});
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + i; fuzzCard(ob, [lx + Math.cos(a) * r * 1.0, top - 0.01, Math.sin(a) * r * 1.0], [Math.cos(a) * 0.5, 0.86, Math.sin(a) * 0.5], 0.09, 0.07, k % 2 ? Fk : Fz, a * 1.7); }
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + 0.4; ob.blob([lx + Math.cos(a) * r * 1.05, top + 0.005, Math.sin(a) * r * 1.05], [0.028, 0.024, 0.028], 5, 3, Sp, {}); }
     });
   });
   rig.eyes = [];
@@ -278,9 +442,16 @@ function animateMold(rig: Rig, c: Creature, t: number, dt: number) {
   if (f?.key === 'puff') {
     ud.puff = 1;
     playAt('lumen_puff', c, 0.9, 14); playAt('gloam_hiss', c, 0.5, 10);
-    if (live()) for (let i = 0; i < CHIMS.length; i++) { const ch = P['ch' + i]; if (!ch) continue; const v = ch.getWorldPosition(new THREE.Vector3()); cloud(v.x, v.y + CHIMS[i][3] * sz, v.z, 14, i % 2 ? 0x9aa83a : 0xc8c07a, 1.1, 1.3); }
+    if (live()) for (let i = 0; i < CHIMS.length; i++) { const ch = P['ch' + i]; if (!ch) continue; const v = ch.getWorldPosition(new THREE.Vector3()); cloud(v.x, v.y + CHIMS[i][3] * 0.78 * sz, v.z, 14, i % 2 ? 0x9aa83a : 0xc8c07a, 1.1, 1.3); }
   }
   ud.puff = Math.max(0, (ud.puff ?? 0) - dt * 1.6);
+  // the patch on the tiles creeps outward as it grows; now and then a chimney lets go a small puff of spores
+  const mp = P['mpatch'];
+  if (mp) { ud.creep = Math.min(1, (ud.creep ?? 0.55) + dt * 0.004); mp.scale.setScalar(0.75 + ud.creep * 0.45); }
+  if (live() && !c.dead && c.visibleToLocal && Math.random() < dt * 0.3) {
+    const i = Math.floor(Math.random() * CHIMS.length), ch = P['ch' + i];
+    if (ch) { const v = ch.getWorldPosition(new THREE.Vector3()); cloud(v.x + CHIMS[i][4] * 0.78 * sz, v.y + CHIMS[i][3] * 0.78 * sz, v.z, 3, 0xb4bc8a, 0.25, 0.6); }
+  }
   // the chimneys breathe slowly, and clench to puff
   for (let i = 0; i < CHIMS.length; i++) {
     const ch = P['ch' + i]; if (!ch) continue;
@@ -351,8 +522,8 @@ const MOLD = def({
 // MUTANT FISH (a school is one creature)
 // =====================================================================================
 const FISH_N = 14;
-function fishGeo(ob: OB) {
-  const F = PG.reg('FISH'), Fn = PG.reg('FFIN'), E = PG.reg('FEYE'), T = PG.reg('FTOOTH');
+function fishGeo(ob: OB, kind = 0) {
+  const F = PG.reg('FISH'), Fn = PG.reg('FFIN'), E = PG.reg('FEYE'), T = PG.reg('FTOOTH'), Tu = PG.reg('FTUM');
   const zs = [0.16, 0.12, 0.05, -0.03, -0.1, -0.15], rx = [0.012, 0.028, 0.036, 0.032, 0.018, 0.008], up = [0.024, 0.055, 0.07, 0.06, 0.035, 0.014], dn = [0.022, 0.05, 0.065, 0.052, 0.028, 0.012];
   ob.loft(zs.map((z, i) => ({ pts: bodyRing(z, 0, rx[i], up[i], dn[i], 11, 2), v: 1 - i / 5 })), F, { start: 'pole', end: 'pole', startBulge: 0.008 });
   ob.strip([[0, 0.012, -0.15], [0, -0.012, -0.15]], [[0, 0.075, -0.25], [0, -0.07, -0.24]], Fn, { double: true });
@@ -364,11 +535,15 @@ function fishGeo(ob: OB) {
   // a human mouth: soft lips, a row of square teeth
   ob.blob([0, -0.012, 0.155], [0.022, 0.014, 0.012], 7, 4, F, {});
   for (let i = 0; i < 4; i++) ob.blob([(i - 1.5) * 0.008, -0.006, 0.166], [0.0042, 0.006, 0.003], 4, 3, T, {});
+  // tumours bulging out of the flanks and the head (two kinds of fish in the school)
+  const tum: [number, number, number, number][] = kind ? [[0.03, 0.03, 0.02, 0.022], [-0.026, -0.03, -0.06, 0.016], [0.012, 0.06, 0.12, 0.013]] : [[-0.033, 0.01, 0.06, 0.02], [0.028, 0.035, -0.04, 0.017], [0.02, -0.04, 0.08, 0.012]];
+  for (const [x, y, z, r] of tum) { ob.blob([x, y, z], [r, r * 0.9, r * 1.1], 7, 5, Tu, {}); ob.blob([x * 1.25, y * 1.1 + r * 0.4, z + r * 0.3], [r * 0.55, r * 0.5, r * 0.55], 5, 4, Tu, {}); }
 }
+
 function buildFish(): Rig {
   const rig = newRig(0.3);
   for (let i = 0; i < FISH_N; i++) {
-    const g = bpart(rig, 'f' + i, rig.body, [0, 0, 0], PG, 'fish', fishGeo);
+    const g = bpart(rig, 'f' + i, rig.body, [0, 0, 0], PG, i % 2 ? 'fish2' : 'fish', i % 2 ? (ob) => fishGeo(ob, 1) : (ob) => fishGeo(ob, 0));
     const s = 0.8 + hsh(i, 9) * 0.55;
     g.scale.setScalar(s);
   }

@@ -445,7 +445,7 @@ function ceilingInfo(zone: Zone) {
     let f: CeilFlavour;
     if (['parking', 'tunnels', 'server', 'stairwell', 'corrupt', 'void'].includes(g)) f = { kind: 'concrete', tint: g === 'server' ? 0xa8b0bc : 0xffffff, mw: 1 };
     else if (['house', 'suburbs', 'homestead'].includes(g)) f = { kind: 'plaster', tint: 0xf0e8dc, mw: 1 };
-    else if (g === 'pool') f = { kind: 'concrete', tint: 0xd8eef0, mw: 1 };
+    else if (g === 'pool' || g === 'deepend') f = { kind: 'concrete', tint: 0xd8eef0, mw: 1 };
     else f = { kind: 'tile', tint: T[g] ?? 0xd0ccc0, mw: 1.25 };
     // a zone's own ceiling (z.meta.ceilTex: the Halcyon's coffered plaster, src/content/furniture/zk_hotel.ts)
     if (typeof zone.meta.ceilTex === 'string') f = { kind: 'plaster', tint: 0xffffff, mw: 1, tex: zone.meta.ceilTex };

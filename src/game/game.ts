@@ -41,6 +41,7 @@ export const GRADES: Record<string, Partial<Grade>> = {
   lobby: { lift: [0.02, 0.018, 0.0], gain: [1.02, 1.0, 0.86], gamma: 1.0, sat: 0.92, tint: [1, 0.99, 0.9], vignette: 0.42 },
   office: { lift: [0.0, 0.01, 0.02], gain: [0.95, 1.0, 1.02], sat: 0.8, vignette: 0.45 },
   pool: { lift: [0.0, 0.008, 0.014], gain: [0.98, 1.04, 1.07], sat: 1.02, tint: [0.97, 1.01, 1.03], vignette: 0.32 },
+  deepend: { lift: [0.0, 0.006, 0.012], gain: [0.99, 1.03, 1.06], sat: 1.08, tint: [0.98, 1.01, 1.02], vignette: 0.3 },
   deep: { lift: [0.0, 0.03, 0.04], gain: [0.86, 1.05, 1.09], sat: 1.06, tint: [0.88, 1.02, 1.05], vignette: 0.34 },
   mall: { lift: [0.03, 0.02, 0.03], gain: [1.03, 0.98, 1.0], sat: 0.85, tint: [1.02, 0.98, 1.0], vignette: 0.4 },
   market: { lift: [0.01, 0.02, 0.02], gain: [0.98, 1.02, 1.0], sat: 0.8, vignette: 0.45 },

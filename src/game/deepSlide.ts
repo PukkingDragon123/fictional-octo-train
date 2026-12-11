@@ -1,5 +1,5 @@
 // The Deep End's slide (src/world/gen/z_deepend.ts, z.meta.deepend.slide): a long yellow fibreglass flume that has
-// become a mouth. The tower in the corner holds its lips: a giant human mouth with a palate for an upper jaw and
+// become a mouth. The tower by the corner holds its lips, open south to the deck: a giant human mouth with a palate for an upper jaw and
 // incisors the size of hands. Past the lips the flume is a gullet: palate ridges, a tongue down the middle, gums
 // along both rims with teeth leaning over the channel, the old fibreglass still on the outside, cracked where the
 // flesh pushes through, and steel posts with roots grown down them. Water runs down it. It breathes, and slow
@@ -128,6 +128,85 @@ function tex(name: string, w: number, h: number, fn: Paint) { PAINTS.push([name,
     return c;
   });
 }
+{
+  // (round 35 send-back: the mouth)
+  // wet lips: u along the lip (fine vertical wrinkles), v round the lip's roll: a hard glossy band on the
+  // outside, a darker inner roll and a near-black crease where it meets the mouth
+  tex('dp_sl_lipw', 32, 32, (x, y, u, v) => {
+    // torus v: 0 the outer side, 0.25 toward the throat, 0.5 the inner side (the crease), 0.75 the face
+    const n = fbm(u * 8, v * 4, 8), n2 = fbm(u * 3 + 9, v * 3, 3);
+    let c = mix(hex(0xa01e34), hex(0xd8485e), 0.3 + n * 0.6);
+    // vertical lip wrinkles, broken up
+    const wr = Math.sin(u * Math.PI * 2 * 16 + n * 5);
+    if (wr > 0.8 && n2 > 0.35) c = mix(c, hex(0x6a1022), 0.5); else if (wr < -0.8) c = mix(c, hex(0xf0808e), 0.25);
+    const dv = (a: number) => Math.min(Math.abs(v - a), Math.abs(v - a + 1), Math.abs(v - a - 1));
+    // the wet sheen: a soft broad light across the face, broken into droplets and streaks, a few hard glints
+    const g = dv(0.66), sh = Math.max(0, 1 - g / 0.1) * (0.45 + 0.55 * n2);
+    c = mix(c, hex(0xffc4cc), sh * 0.75);
+    if (g < 0.025 && hash(x, 7) > 0.55 && hash(x * 3, y) > 0.4) c = mix(c, hex(0xfff6f6), 0.8);
+    if (hash(x * 5, y * 3) > 0.988 && dv(0.5) > 0.1) c = mix(c, hex(0xffeef0), 0.7);
+    // the inner roll: darker, wetter, the crease almost black
+    const di = dv(0.5);
+    if (di < 0.12) c = mix(c, hex(0x4a0814), 0.3 + (0.12 - di) * 4);
+    if (di < 0.03) c = hex(0x24040c);
+    // the outer side fades toward skin
+    c = mix(c, hex(0xc4706c), sstep(0.12, 0.0, dv(0.02)) * 0.35);
+    return c;
+  });
+  // the palate: rugae (ridges) across the front, the raphe down the middle, darker toward the throat
+  tex('dp_sl_palate', 32, 32, (x, y, u, v) => {
+    const n = fbm(u * 6, v * 6, 6);
+    let c = mix(hex(0xa83a4e), hex(0xe07888), 0.3 + n * 0.6);
+    const rg = Math.sin((v * 7 + Math.sin(u * 9) * 0.25) * Math.PI * 2);
+    if (v < 0.6 && Math.abs(u - 0.5) > 0.05 && Math.abs(u - 0.5) < 0.38) { if (rg > 0.55) c = mix(c, hex(0xf6b0b4), 0.7); else if (rg < -0.6) c = mix(c, hex(0x6a1828), 0.6); }
+    if (Math.abs(u - 0.5) < 0.02) c = mix(c, hex(0x701c30), 0.7);
+    c = mix(c, hex(0x2a0812), sstep(0.55, 1.0, v) * 0.75);
+    if (hash(x * 3, y * 5) > 0.97) c = mix(c, hex(0xffe0e4), 0.75);
+    return c;
+  });
+  // the skin over the upper jaw: pale flesh, pores and a few coarse hairs, veins
+  tex('dp_sl_skin', 32, 32, (x, y, u, v) => {
+    const n = fbm(u * 5, v * 5, 5);
+    let c = mix(hex(0xc87870), hex(0xecaa9c), 0.3 + n * 0.6);
+    if (hash(x, y) > 0.92) c = mix(c, hex(0x8a4a48), 0.55);
+    if (Math.abs(fbm(u * 3 + 5, v * 3, 3) - 0.5) < 0.012) c = mix(c, hex(0x8a3a50), 0.45);
+    if (hash(x * 7 + 3, y) > 0.993) c = mix(c, hex(0x5a3430), 0.6);
+    c = mix(c, hex(0xf4c0b0), Math.max(0, fbm(u * 2 + 1, v * 2, 2) - 0.6) * 0.8);
+    return c;
+  });
+  tex('dp_sl_uvula', 16, 16, (x, y, u, v) => {
+    const n = fbm(u * 4, v * 4, 4);
+    let c = mix(hex(0x6a1426), hex(0xc0485c), 0.3 + n * 0.6);
+    if (hash(x, y) > 0.9) c = mix(c, hex(0xffc8d0), 0.6);
+    return c;
+  });
+  // big enamel: ivory crown, a translucent grey-blue edge at the top, a yellow neck, hairline cracks, stains
+  tex('dp_sl_enamel', 16, 16, (x, y, u, v0) => {
+    const v = 1 - v0;
+    let c = mix(hex(0xd8c8a0), hex(0xfbf8ee), sstep(0.0, 0.4, v));
+    if (v > 0.88) c = mix(c, hex(0xd2dce4), 0.45);
+    if (v < 0.08) c = mix(c, hex(0xb89060), 0.55);
+    if (Math.abs(u - 0.3) < 0.08 && v > 0.25 && v < 0.85) c = mix(c, hex(0xffffff), 0.6);
+    if (u > 0.8) c = mix(c, hex(0xc8bca0), 0.35);
+    if (Math.abs(vnoise(u * 4, v * 7, 4) - 0.5) < 0.015 && v > 0.3) c = mix(c, hex(0x9a8a68), 0.45);
+    return c;
+  });
+  // the tongue: papillae, a groove down the middle, wet glints
+  tex('dp_sl_tongue', 32, 32, (x, y, u, v) => {
+    const n = fbm(u * 6, v * 6, 6);
+    let c = mix(hex(0xc05868), hex(0xe8909a), 0.3 + n * 0.6);
+    const h = hash(x, y);
+    if (h > 0.86) c = mix(c, hex(0xf8c0c4), 0.8); else if (h < 0.08) c = mix(c, hex(0x8a3040), 0.6);
+    if (Math.abs(u - 0.5) < 0.04) c = mix(c, hex(0x7a2232), 0.55);
+    if (u < 0.08 || u > 0.92) c = mix(c, hex(0x9a3a4a), 0.5);
+    if (hash(x * 3, y * 7) > 0.985) c = hex(0xfff0f0);
+    return c;
+  });
+  tex('dp_sl_spit', 8, 16, (x, y, u, v) => {
+    const st = vnoise(u * 4, v * 6, 4);
+    return [228 + st * 27, 240, 236, 120 + st * 110];
+  });
+}
 addTextureModule(() => {
   const A = atlas();
   for (const [name, w, h, fn] of PAINTS) A.add(name, w, h, (pc) => {
@@ -137,7 +216,7 @@ addTextureModule(() => {
     }
   });
 });
-type Kind = 'flesh' | 'gum' | 'tooth' | 'glass' | 'steel' | 'water' | 'lip';
+type Kind = 'flesh' | 'gum' | 'tooth' | 'glass' | 'steel' | 'water' | 'lip' | 'lipw' | 'palate' | 'skin' | 'uvula' | 'enamel' | 'tongue' | 'spit';
 /** give a geometry the world pipeline's attributes: its atlas tile, white vertex colour, a uv repeat */
 function skin(g: THREE.BufferGeometry, kind: Kind, su = 1, sv = 1) {
   if (g.getAttribute('aAtlas')) return g;
@@ -152,7 +231,8 @@ function skin(g: THREE.BufferGeometry, kind: Kind, su = 1, sv = 1) {
 }
 function matFor(kind: Kind): THREE.Material {
   if (kind === 'water') return worldMaterial({ transparent: true, opacity: 0.6, depthWrite: false, outline: 0, doubleSide: true });
-  if (kind === 'flesh' || kind === 'glass' || kind === 'lip') return worldMaterial({ doubleSide: true });
+  if (kind === 'spit') return worldMaterial({ transparent: true, opacity: 0.85, depthWrite: false, outline: 0, doubleSide: true });
+  if (kind === 'flesh' || kind === 'glass' || kind === 'lip' || kind === 'palate' || kind === 'skin' || kind === 'tongue') return worldMaterial({ doubleSide: true });
   return worldMaterial({});
 }
 function mk(g: THREE.BufferGeometry, kind: Kind, su = 1, sv = 1) { return new THREE.Mesh(skin(g, kind, su, sv), matFor(kind)); }
@@ -192,11 +272,16 @@ interface Built {
   inner: THREE.BufferGeometry; film: THREE.BufferGeometry; gums: THREE.BufferGeometry;
   teeth: THREE.InstancedMesh; tooth: { ring: number; side: number; len: number; tilt: number; twist: number; w: number }[];
   jaw: THREE.Group; jawAng: number; jawWant: number; gates: Gate[]; bands: Band[]; sq: Float32Array; br: Float32Array; t: number; snoreT: number;
+  mouth: THREE.Group; lid: THREE.Group; spit: { geo: THREE.BufferGeometry; A: THREE.Vector3[]; B: THREE.Vector3[]; M: number; K: number; snap: number[] };
 }
 let B: Built | null = null;
 
 const _p = new THREE.Vector3(), _sd = new THREE.Vector3(), _up = new THREE.Vector3(), _t = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s3 = new THREE.Vector3(), _mb = new THREE.Matrix4();
+// (sd, up, t) is left-handed (sd = t x up): a rotation basis takes -sd as its x, or setFromRotationMatrix turns
+// the reflection into a wrong rotation
+const _nx = new THREE.Vector3();
+const frameBasis = (m: THREE.Matrix4) => m.makeBasis(_nx.copy(_sd).negate(), _up, _t);
 function ringAt(f: Frames, i: number) { _p.fromArray(f.P, i * 3); _sd.fromArray(f.Sd, i * 3); _up.fromArray(f.Up, i * 3); _t.fromArray(f.T, i * 3); }
 /** a point on the trough wall: ring i, angle th from the bottom, radius r, side pinch k (0..1) */
 function wall(out: THREE.Vector3, i: number, th: number, r: number, pinch: number, f: Frames) {
@@ -247,6 +332,58 @@ function incisorGeo(): THREE.BufferGeometry {
   return g;
 }
 
+/** a molar (or a premolar, k < 1): a squat crown with four cusps and a pit, on two stubby roots */
+function molarGeo(k = 1): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i) + 0.5, z = p.getZ(i);
+    // a bulging crown that narrows to the neck
+    const bulge = 1 + 0.14 * Math.sin(Math.min(1, y * 1.25) * Math.PI) - (y < 0.25 ? 0.22 * (1 - y / 0.25) : 0);
+    let yy = y;
+    if (y > 0.99) {
+      const cx = Math.abs(x) > 0.15 ? 1 : 0, cz = Math.abs(z) > 0.15 ? 1 : 0;
+      yy += (cx && cz ? 0.13 : cx || cz ? 0.02 : -0.12) * (k < 1 ? (cz ? 1 : 0.3) : 1);
+    }
+    p.setXYZ(i, x * bulge * (k < 1 ? 0.85 : 1), yy, z * bulge);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3(), _sn = new THREE.Vector3(), _sx = new THREE.Vector3(), _sy = new THREE.Vector3();
+/** strings of saliva between the lips: sag when the jaw is half open, stretch thin and snap when it opens wide */
+function stepSpit(b: Built, dt: number) {
+  const S = b.spit, pos = S.geo.attributes.position as THREE.BufferAttribute, nor = S.geo.attributes.normal as THREE.BufferAttribute;
+  b.mouth.updateMatrixWorld(true);
+  for (let n = 0; n < S.A.length; n++) {
+    _sa.copy(S.A[n]); b.lid.localToWorld(_sa);
+    _sb.copy(S.B[n]); b.mouth.localToWorld(_sb);
+    const d = _sa.distanceTo(_sb);
+    // snapped strings hang for a moment and re-form once the lips come close again
+    if (d > 2.5 + n * 0.15) S.snap[n] = 1; else if (d < 1.6) S.snap[n] = Math.max(0, S.snap[n] - dt * 0.8);
+    const alive = S.snap[n] < 0.5;
+    const thick = alive ? clamp(0.046 - d * 0.012, 0.014, 0.036) : 0;
+    for (let i = 0; i <= S.M; i++) {
+      const t = i / S.M;
+      _sc.lerpVectors(_sa, _sb, t);
+      _sc.y -= Math.sin(t * Math.PI) * (0.12 + 0.05 * Math.sin(b.t * 1.3 + n)) * (1.2 - Math.min(1, d * 0.5));
+      // a bead of spit in the middle
+      const r = thick * (1 + 1.4 * Math.exp(-((t - 0.55) ** 2) / 0.006)) * (0.5 + 0.5 * Math.sin(t * Math.PI) + 0.5);
+      _sn.subVectors(_sb, _sa).normalize();
+      _sx.set(-_sn.z, 0, _sn.x).normalize(); if (_sx.lengthSq() < 0.01) _sx.set(1, 0, 0);
+      _sy.crossVectors(_sn, _sx).normalize();
+      for (let k = 0; k < S.K; k++) {
+        const a = (k / S.K) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const v = (n * (S.M + 1) + i) * S.K + k;
+        pos.setXYZ(v, _sc.x + (_sx.x * ca + _sy.x * sa) * r, _sc.y + (_sx.y * ca + _sy.y * sa) * r, _sc.z + (_sx.z * ca + _sy.z * sa) * r);
+        nor.setXYZ(v, _sx.x * ca + _sy.x * sa, _sx.y * ca + _sy.y * sa, _sx.z * ca + _sy.z * sa);
+      }
+    }
+  }
+  pos.needsUpdate = true; nor.needsUpdate = true;
+  S.geo.computeBoundingSphere();
+}
+
 function build(z: Zone): Built | null {
   const meta = (z.meta as any)?.deepend;
   const path = meta?.slide as [number, number, number][] | undefined;
@@ -283,7 +420,7 @@ function build(z: Zone): Built | null {
 
   // teeth along both rims, leaning over the channel; a few gaps, a few broken, a few big canines
   const tooth: Built['tooth'] = [];
-  for (let i = 3; i < f.n - 4; i++) for (const sd of [-1, 1]) {
+  for (let i = 9; i < f.n - 4; i++) for (const sd of [-1, 1]) {
     if (((i * 7 + (sd > 0 ? 3 : 0)) % 2) !== 0) continue;
     const h = hash(i * 1.37, sd * 9.1);
     if (h < 0.12) continue;
@@ -297,82 +434,246 @@ function build(z: Zone): Built | null {
   teeth.frustumCulled = false;
   root.add(teeth);
 
-  // the lips at the tower: a lower lip curled round the mouth of the flume, an upper jaw (lip, palate, incisors) hinged behind it
+  // THE MOUTH at the tower (round 35 send-back): wet glossy lips, a full set of big human teeth in two arches
+  // (incisors, canines, premolars, molars with cusps) set in gums, the tongue lolling out over the lower lip,
+  // a ridged palate under the upper jaw with the uvula hanging at the back over a dark throat, and strings of
+  // saliva between the lips. All of it strips, lathes and boxes in the world pipeline (no sphere: no pole seam).
+  // Mouth frame: x across, y up, z down the flume; the circle of the trough (radius R) is centred on its origin.
   const jaw = new THREE.Group();
+  const lid = new THREE.Group();   // the upper jaw, authored in mouth coordinates (jaw is its hinge)
+  const spitA: THREE.Vector3[] = [], spitB: THREE.Vector3[] = [];
+  let mouth!: THREE.Group;
   {
     ringAt(f, 0);
-    const basis = new THREE.Matrix4().makeBasis(_sd.clone(), _up.clone(), _t.clone());
-    const mouth = new THREE.Group();
+    const basis = frameBasis(new THREE.Matrix4());
+    mouth = new THREE.Group();
     mouth.position.copy(_p).addScaledVector(_up, R);
     mouth.quaternion.setFromRotationMatrix(basis);
     root.add(mouth);
-    // lower lip: a fat torus arc under the trough's front edge, turned out
-    const lower = mk(new THREE.TorusGeometry(R + 0.08, 0.22, 8, 18, 2 * A), 'lip', 2, 8);
-    lower.rotation.z = -Math.PI / 2 - A;
-    lower.scale.set(1, 1, 0.8);
-    lower.position.z = 0.05;
-    mouth.add(lower);
-    // lower incisors on the lip, up and leaning out
-    const inc = incisorGeo();
-    // (up the sides of the lower jaw, leaning in, the middle left clear for the tongue)
-    for (let k = 0; k < 6; k++) {
-      const th = (k < 3 ? -1 : 1) * (0.9 + (k % 3) * 0.28);
-      const m = mk(inc, 'tooth');
-      m.position.set(Math.sin(th) * (R - 0.02), -Math.cos(th) * (R - 0.02), 0.14);
-      m.rotation.set(-0.2, 0, th);
-      m.scale.set(0.2, 0.24 + hash(k, 1) * 0.06, 0.09);
-      mouth.add(m);
-    }
-    // the upper jaw: hinged at the back of the mouth; at rest it hangs half open and breathes
-    jaw.position.set(0, R * 0.2, 1.9);
+    const HZ = 2.0;                       // the hinge, at the back of the palate
+    jaw.position.set(0, R * 0.2, HZ);
     mouth.add(jaw);
-    const upper = mk(new THREE.TorusGeometry(R + 0.1, 0.24, 8, 18, Math.PI * 2 - 2 * A + 0.5), 'lip', 2, 6);
-    upper.rotation.z = Math.PI / 2 - (Math.PI - A + 0.25);
-    upper.position.set(0, -R * 0.2, -1.85);
-    upper.scale.set(1, 0.9, 0.8);
-    jaw.add(upper);
-    // the palate: a domed shell over the first two metres
-    const dome = mk(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'flesh', 3, 1.5);
-    dome.scale.set(R + 0.06, R * 0.55, 1.15);
-    dome.position.set(0, -R * 0.2 + 0.05, -0.9);
-    jaw.add(dome);
-    const domeOut = mk(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'lip', 4, 2);
-    domeOut.scale.set(R + 0.16, R * 0.62, 1.22);
-    domeOut.position.copy(dome.position);
-    jaw.add(domeOut);
-    for (let k = 0; k < 6; k++) {
-      const th = -0.8 + (k / 5) * 1.6;
-      const m = mk(inc, 'tooth');
-      m.position.set(Math.sin(th) * (R - 0.05), Math.cos(th) * (R * 0.7) - R * 0.2 - 0.04, -1.72);
-      m.rotation.set(Math.PI + 0.2, 0, th);
-      m.scale.set(0.22, 0.3 + hash(k, 3) * 0.06, 0.09);
-      jaw.add(m);
-    }
-    // the corners of the mouth: two wet knots of muscle
+    lid.position.set(0, -R * 0.2, -HZ);
+    jaw.add(lid);
+    const RIM = A - Math.PI / 2;          // the trough's rim as an angle from +x (0.21 rad)
+    const at = (ang: number, r: number, z: number) => new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, z);
+    // a tooth: geometry with its root at y 0 and tip at y 1, standing at p, tip along dir, face across along tan
+    const place = (parent: THREE.Object3D, g: THREE.BufferGeometry, p: THREE.Vector3, dir: THREE.Vector3, tan: THREE.Vector3, sx: number, sy: number, sz: number, kind: Kind = 'enamel') => {
+      const m = mk(g, kind);
+      const y = dir.clone().normalize(), x = tan.clone().addScaledVector(y, -tan.dot(y)).normalize(), z = new THREE.Vector3().crossVectors(x, y);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      m.position.copy(p); m.scale.set(sx, sy, sz);
+      parent.add(m);
+      return m;
+    };
+    const inc = incisorGeo(), fang = toothGeo(), molar = molarGeo(), premolar = molarGeo(0.6);
+
+    // ---- the lips: fat, wet, a glossy band along each and a dark crease where they meet the mouth
+    const lower = mk(new THREE.TorusGeometry(R + 0.3, 0.36, 14, 32, 2 * A), 'lipw', 6, 1);
+    lower.rotation.z = -Math.PI / 2 - A;
+    lower.scale.set(1, 1, 0.85);
+    lower.position.z = -0.04;
+    mouth.add(lower);
+    const upArc = Math.PI * 2 - 2 * A + 0.4;
+    const upper = mk(new THREE.TorusGeometry(R + 0.32, 0.38, 14, 32, upArc), 'lipw', 6, 1);
+    upper.rotation.z = RIM - 0.2;
+    upper.scale.set(1, 0.92, 0.85);
+    upper.position.z = -0.04;
+    lid.add(upper);
+    // the corners: where the lips fold into the cheeks
     for (const sx of [-1, 1]) {
-      const k = mk(new THREE.SphereGeometry(0.26, 10, 8), 'lip');
-      k.position.set(sx * (R + 0.12), R * 0.22, 0.25);
-      k.scale.set(0.9, 1.2, 1.4);
+      const k = mk(new THREE.SphereGeometry(0.37, 14, 10), 'lipw', 2, 1);
+      k.position.set(sx * (R + 0.3), R * 0.2, 0.05);
+      k.scale.set(0.85, 1.05, 1.3);
       mouth.add(k);
     }
+
+    // ---- the upper jaw: a ridged palate inside, a skin shell outside, closed at the back
+    const PA0 = RIM - 0.06, PA1 = Math.PI - RIM + 0.06, PN = 16, PZ = 9;
+    const roofR = (z: number) => R * (1 - 0.16 * clamp(z / HZ, 0, 1));
+    const mkShell = (rr: (z: number) => number, z0: number, z1: number, kind: Kind, inward: boolean, sv: number) => {
+      const g = strip(PZ, PN, (i, j) => [j / PN, (i / (PZ - 1)) * sv], undefined, inward);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < PZ; i++) for (let j = 0; j <= PN; j++) {
+        const z = z0 + (z1 - z0) * (i / (PZ - 1)), a = PA0 + (PA1 - PA0) * (j / PN), r = rr(z);
+        pos.setXYZ(i * (PN + 1) + j, Math.cos(a) * r, Math.sin(a) * r * 0.92, z);
+      }
+      g.computeVertexNormals();
+      return mk(g, kind);
+    };
+    lid.add(mkShell((z) => roofR(z) + 0.01, -0.02, HZ + 0.02, 'palate', false, 1));
+    // the outside of the upper jaw: a fleshy dome that swells over the palate and rounds off at the back
+    // (a quarter circle down to the palate's edge, so there is no flat back wall)
+    const domeR = (z: number) => {
+      const swell = 0.24 + 0.2 * Math.sin(Math.PI * clamp((z + 0.08) / (HZ + 0.1), 0, 1));
+      const back = z > HZ - 0.45 ? Math.sqrt(Math.max(0, 1 - ((z - HZ + 0.45) / 0.75) ** 2)) : 1;
+      return roofR(Math.min(z, HZ)) + 0.02 + (swell - 0.02) * back;
+    };
+    {
+      const SZ = 14;
+      const g = strip(SZ, PN, (i, j) => [j / PN * 1.5, (i / (SZ - 1)) * 2], undefined, true);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < SZ; i++) for (let j = 0; j <= PN; j++) {
+        const z = -0.08 + (HZ + 0.3 + 0.08) * (i / (SZ - 1)), a = PA0 + (PA1 - PA0) * (j / PN), r = domeR(z);
+        pos.setXYZ(i * (PN + 1) + j, Math.cos(a) * r, Math.sin(a) * r * 0.92, z);
+      }
+      g.computeVertexNormals();
+      lid.add(mk(g, 'skin'));
+    }
+    // the lower jaw's outside: cheeks and chin of the same flesh round the bottom, swelling under the lips
+    // and narrowing back into the fibreglass of the flume behind the hinge
+    {
+      const LZ = 14, LN = 18;
+      const g = strip(LZ, LN, (i, j) => [j / LN * 1.6, (i / (LZ - 1)) * 2], undefined, true);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < LZ; i++) for (let j = 0; j <= LN; j++) {
+        // (it ends just behind the hinge, where the flume is still straight: its turn begins past the mouth)
+        // (behind the hinge the cheek draws in: its top edge curves down the side and it settles flush onto the
+        // fibreglass, so it ends in a rounded fold, not a cut edge standing off the flume)
+        const z = -0.1 + (HZ + 0.55) * (i / (LZ - 1)), e = sstep(HZ - 0.5, HZ + 0.45, z);
+        const th = (-A + 2 * A * (j / LN)) * (1 - 0.55 * e);
+        const bell = Math.sin(Math.PI * clamp((z + 0.1) / (HZ + 0.55), 0, 1) ** 0.8);
+        const r = R + 0.1 + 0.02 * (1 - e) + 0.24 * bell * (1 - 0.35 * Math.abs(th) / A);
+        pos.setXYZ(i * (LN + 1) + j, Math.sin(th) * r, -Math.cos(th) * r, z);
+      }
+      g.computeVertexNormals();
+      mouth.add(mk(g, 'skin'));
+    }
+    // the uvula: a wet teardrop hanging from the back of the palate over the throat
+    {
+      const pts: THREE.Vector2[] = [];
+      for (let k = 0; k <= 9; k++) { const t = k / 9; pts.push(new THREE.Vector2(Math.max(0.004, 0.05 + 0.035 * Math.sin(t * Math.PI * 0.9) + (t > 0.62 ? 0.05 * Math.sin(((t - 0.62) / 0.38) * Math.PI) : 0)), -t * 0.46)); }
+      const g = new THREE.LatheGeometry(pts, 10);
+      const uv = mk(g, 'uvula');
+      uv.position.set(0, roofR(HZ - 0.3) * 0.92 - 0.02, HZ - 0.3);
+      lid.add(uv);
+    }
+
+    // ---- the teeth. Upper arch: four incisors and two canines across the front of the upper jaw, premolars
+    // and molars back along both sides; lower arch the same on the lower jaw's rims and front, the middle of the
+    // lower front left to the tongue
+    const upperRoots: THREE.Vector3[] = [], lowerRoots: THREE.Vector3[] = [];
+    for (const sd of [-1, 1]) {
+      // upper front: angle from straight up, out to the sides
+      const front: [number, THREE.BufferGeometry, number, number, number][] = [[0.15, inc, 0.33, 0.46, 0.14], [0.44, inc, 0.29, 0.4, 0.13], [0.76, fang, 1.1, 0.5, 1.1]];
+      for (const [da, g, sx, sy, sz] of front) {
+        const a = Math.PI / 2 - sd * da, r = R - 0.02;
+        const p = at(a, r, 0.16);
+        place(lid, g, p, new THREE.Vector3(-Math.cos(a), -Math.sin(a) * 1.15, 0.05), new THREE.Vector3(-Math.sin(a), Math.cos(a), 0), sx, sy, sz);
+      }
+      // upper side: premolars and molars hanging from the palate's edge, cusps down
+      for (const [z, g, w, h] of [[0.5, premolar, 0.24, 0.24], [0.84, premolar, 0.25, 0.25], [1.2, molar, 0.32, 0.27], [1.58, molar, 0.33, 0.27], [1.94, molar, 0.3, 0.25]] as [number, THREE.BufferGeometry, number, number][]) {
+        const a = sd > 0 ? PA0 + 0.1 : PA1 - 0.1, r = roofR(z) - 0.03;
+        const p = at(a, r, z); p.y *= 0.92;
+        place(lid, g, p, new THREE.Vector3(-sd * 0.25, -1, 0), new THREE.Vector3(0, 0, 1), w, h, w * 0.95);
+        upperRoots.push(p.clone());
+      }
+      // lower front: up the sides of the U, leaning in over the channel
+      for (const [th, g, sx, sy, sz] of [[0.62, inc, 0.24, 0.33, 0.12], [0.9, inc, 0.25, 0.35, 0.12], [1.2, fang, 0.95, 0.42, 0.95]] as [number, THREE.BufferGeometry, number, number, number][]) {
+        const t = sd * th, r = R - 0.02;
+        const p = new THREE.Vector3(Math.sin(t) * r, -Math.cos(t) * r, 0.16);
+        place(mouth, g, p, new THREE.Vector3(-Math.sin(t), Math.cos(t) * 1.1 + 0.25, 0.05), new THREE.Vector3(Math.cos(t), Math.sin(t), 0), sx, sy, sz);
+        lowerRoots.push(p.clone());
+      }
+      // lower side: premolars and molars on the rims, cusps up
+      for (const [z, g, w, h] of [[0.5, premolar, 0.24, 0.24], [0.84, premolar, 0.25, 0.25], [1.2, molar, 0.32, 0.27], [1.58, molar, 0.33, 0.27], [1.94, molar, 0.3, 0.25]] as [number, THREE.BufferGeometry, number, number][]) {
+        const p = new THREE.Vector3(sd * Math.sin(A) * (R - 0.04), -Math.cos(A) * (R - 0.04), z);
+        place(mouth, g, p, new THREE.Vector3(-sd * 0.25, 1, 0), new THREE.Vector3(0, 0, 1), w, h, w * 0.95);
+        lowerRoots.push(p.clone());
+      }
+    }
+    // the gums the teeth stand in: a fat wet band along each arch
+    const gumTube = (pts: THREE.Vector3[], r: number) => mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, r, 7, false), 'gum', 8, 1);
+    {
+      const up: THREE.Vector3[] = [];
+      for (let z = HZ + 0.05; z > 0.35; z -= 0.4) { const p = at(PA0 + 0.1, roofR(z) - 0.01, z); p.y *= 0.92; up.push(p); }
+      for (let k = 0; k <= 8; k++) { const a = PA0 + 0.25 + (PA1 - PA0 - 0.5) * (k / 8); const p = at(a, R + 0.02, 0.2); p.y *= 0.92; up.push(p); }
+      for (let z = 0.35; z < HZ + 0.1; z += 0.4) { const p = at(PA1 - 0.1, roofR(z) - 0.01, z); p.y *= 0.92; up.push(p); }
+      lid.add(gumTube(up, 0.13));
+      const lo: THREE.Vector3[] = [];
+      for (const sd of [-1, 1]) {
+        const side: THREE.Vector3[] = [];
+        for (let z = HZ + 0.05; z > 0.35; z -= 0.4) side.push(new THREE.Vector3(sd * Math.sin(A) * (R + 0.01), -Math.cos(A) * (R + 0.01), z));
+        for (let k = 0; k <= 4; k++) { const t = sd * (A - 0.15 - k * 0.22); side.push(new THREE.Vector3(Math.sin(t) * (R + 0.02), -Math.cos(t) * (R + 0.02), 0.2)); }
+        lo.push(...(sd < 0 ? side : side.reverse()));
+      }
+      // (two runs: left and right of the tongue)
+      mouth.add(gumTube(lo.slice(0, lo.length / 2), 0.12));
+      mouth.add(gumTube(lo.slice(lo.length / 2), 0.12));
+    }
+    // the tongue: lolling out of the lower lip, a groove down it, the flume's tongue band going on behind
+    {
+      const TN = 10, TA = 8;
+      const g = strip(TN, TA, (i, j) => [j / TA, i / (TN - 1)], undefined, false);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < TN; i++) for (let j = 0; j <= TA; j++) {
+        const v = i / (TN - 1), z = 0.22 + v * 2.2, tip = Math.sqrt(sstep(0.22, 0.62, z));
+        const w = 0.5 * (0.35 + 0.65 * tip) * (1 - 0.12 * v);
+        const u = j / TA * 2 - 1, th = u * w / R;
+        const lift = (0.12 * (1 - u * u) + 0.03) * (0.4 + 0.6 * tip);
+        const r = R - 0.02 - lift;
+        pos.setXYZ(i * (TA + 1) + j, Math.sin(th) * r, -Math.cos(th) * r, z);
+      }
+      g.computeVertexNormals();
+      mouth.add(mk(g, 'tongue'));
+    }
+    // the strings of saliva between the lips: anchors on the upper lip (lid) and the lower lip (mouth)
+    for (const [ua, lt] of [[RIM + 0.32, A - 0.32], [RIM + 0.7, A - 0.75], [Math.PI - RIM - 0.4, -(A - 0.42)], [Math.PI - RIM - 0.85, -(A - 0.95)], [Math.PI / 2 + 0.25, -0.35]] as [number, number][]) {
+      spitA.push(at(ua, R - 0.05, 0.04).multiply(new THREE.Vector3(1, 0.92, 1)));
+      spitB.push(new THREE.Vector3(Math.sin(lt) * (R - 0.02), -Math.cos(lt) * (R - 0.02), 0.04));
+    }
+  }
+  // the strings: SN tubes of SM segments, rebuilt every frame between the lips (src: animate)
+  const SN = spitA.length, SM = 10, SK = 4;
+  const spitGeo = new THREE.BufferGeometry();
+  {
+    const nv = SN * (SM + 1) * SK;
+    spitGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+    spitGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+    const uv = new Float32Array(nv * 2), idx: number[] = [];
+    for (let n = 0; n < SN; n++) for (let i = 0; i <= SM; i++) for (let k = 0; k < SK; k++) { const v = (n * (SM + 1) + i) * SK + k; uv[v * 2] = k / SK; uv[v * 2 + 1] = i / SM; }
+    for (let n = 0; n < SN; n++) for (let i = 0; i < SM; i++) for (let k = 0; k < SK; k++) {
+      const a = (n * (SM + 1) + i) * SK + k, b = (n * (SM + 1) + i) * SK + ((k + 1) % SK), c = a + SK, d = b + SK;
+      idx.push(a, c, b, b, c, d);
+    }
+    spitGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); spitGeo.setIndex(idx);
+  }
+  const spitMesh = mk(spitGeo, 'spit');
+  spitMesh.frustumCulled = false; spitMesh.renderOrder = 3;
+  root.add(spitMesh);
+  // the throat: the gullet under the upper jaw goes dark, so the open mouth shows a dark way down
+  {
+    const ca = inner.getAttribute('color') as THREE.BufferAttribute;
+    for (let i = 0; i < f.n; i++) {
+      const s = i * STEP, k = 1 - 0.68 * sstep(0.5, 1.5, s) * (1 - sstep(2.2, 3.0, s));
+      for (let j = 0; j <= NA; j++) { const v = i * (NA + 1) + j; ca.setXYZ(v, k, k * 0.9, k * 0.92); }
+    }
+    ca.needsUpdate = true;
   }
 
   // the posts: galvanised steel, a saddle under the flume, a base plate on the deck, roots grown down from the flesh
   const postGeo = new THREE.CylinderGeometry(0.075, 0.09, 1, 8), plateGeo = new THREE.BoxGeometry(0.42, 0.05, 0.42), saddleGeo = new THREE.BoxGeometry(R * 1.9, 0.08, 0.22);
-  for (let s = 3.5; s < f.L - 11; s += 6.5) {
-    const i = Math.round(s / STEP);
+  // (where the generator stood them: src/world/gen/z_deepend.ts makes their tiles solid)
+  const postsAt = (z.meta as any).deepend?.posts as [number, number, number][] | undefined;
+  const rings: number[] = [];
+  if (postsAt) for (const [px, pz] of postsAt) {
+    let i = 0, best = 1e9;
+    for (let k = 0; k < f.n; k++) { const d = (f.P[k * 3] - px) ** 2 + (f.P[k * 3 + 2] - pz) ** 2; if (d < best) { best = d; i = k; } }
+    rings.push(i);
+  } else for (let s = 3.5; s < f.L - 11; s += 6.5) rings.push(Math.round(s / STEP));
+  for (const i of rings) {
     ringAt(f, i);
     const gx = Math.floor(_p.x), gz = Math.floor(_p.z);
-    if (!z.inb(gx, gz) || !z.floor[z.idx(gx, gz)] || z.floorAt(gx, gz)?.water) continue;
+    if (!z.inb(gx, gz) || !z.floor[z.idx(gx, gz)]) continue;
     const g0 = z.heightAt(gx, gz), top = _p.y - 0.12;
-    if (top - g0 < 0.6) continue;
+    if (top - g0 < 0.3) continue;
     const post = mk(postGeo, 'steel');
     post.position.set(_p.x, (g0 + top) / 2, _p.z); post.scale.y = top - g0;
     root.add(post);
     const plate = mk(plateGeo, 'steel'); plate.position.set(_p.x, g0 + 0.025, _p.z); root.add(plate);
     const sad = mk(saddleGeo, 'steel', 2, 1);
     sad.position.copy(_p).addScaledVector(_up, -0.08);
-    sad.quaternion.setFromRotationMatrix(_mb.makeBasis(_sd, _up, _t));
+    sad.quaternion.setFromRotationMatrix(frameBasis(_mb));
     root.add(sad);
     // roots: two thin spirals of flesh down the top of the post
     for (const ph of [0, Math.PI]) {
@@ -392,7 +693,7 @@ function build(z: Zone): Built | null {
     ringAt(f, ring);
     const g = new THREE.Group();
     g.position.copy(_p).addScaledVector(_up, R);
-    g.quaternion.setFromRotationMatrix(_mb.makeBasis(_sd, _up, _t));
+    g.quaternion.setFromRotationMatrix(frameBasis(_mb));
     root.add(g);
     const half = (sx: number) => {
       const h = new THREE.Group();
@@ -427,7 +728,8 @@ function build(z: Zone): Built | null {
   bands[1].s = f.L * 0.5; bands[1].amp = 0.16; bands[1].v = 2.1;
 
   G.pr.scene.add(root);
-  const b: Built = { zone: z.key, root, f, curve, inner, film, gums, teeth, tooth, jaw, jawAng: 0.4, jawWant: 0.4, gates, bands, sq: new Float32Array(f.n), br: new Float32Array(f.n), t: 0, snoreT: 3 };
+  const b: Built = { zone: z.key, root, f, curve, inner, film, gums, teeth, tooth, jaw, jawAng: 0.4, jawWant: 0.4, gates, bands, sq: new Float32Array(f.n), br: new Float32Array(f.n), t: 0, snoreT: 3,
+    mouth, lid, spit: { geo: spitGeo, A: spitA, B: spitB, M: SM, K: SK, snap: spitA.map(() => 0) } };
   animate(b, 0);
   return b;
 }
@@ -453,7 +755,7 @@ function animate(b: Built, dt: number) {
     if (bd.mesh.visible) {
       ringAt(f, Math.min(n - 1, ri));
       bd.mesh.position.copy(_p).addScaledVector(_up, R);
-      bd.mesh.quaternion.setFromRotationMatrix(_mb.makeBasis(_sd, _up, _t));
+      bd.mesh.quaternion.setFromRotationMatrix(frameBasis(_mb));
       bd.mesh.rotateZ(-Math.PI / 2 - A - 0.05);
       const k = 1 - bd.amp * 0.55;
       bd.mesh.scale.set(k, 1, 1 + bd.amp * 1.4);
@@ -522,6 +824,7 @@ function animate(b: Built, dt: number) {
   // the jaw at the tower
   b.jawAng += (b.jawWant + (ride ? 0 : Math.sin(t * 0.55) * 0.12) - b.jawAng) * Math.min(1, dt * (b.jawWant > 0.9 ? 3 : 7));
   b.jaw.rotation.x = b.jawAng;
+  stepSpit(b, dt);
   // gates
   for (const g of b.gates) {
     if (!ride) {
@@ -740,4 +1043,7 @@ bus.on('enterZone', () => {
   seek(s: number) { if (!ride || !B) return; ride.s = s; ride.v = Math.max(ride.v, 7); for (const g of B.gates) if (g.s < s) g.state = 1; if (ride.chase) { ride.chase.s = s - 9; ride.grip = 0; } },
   gate(k: number, ang: number) { const g = B?.gates[k]; if (g) { g.want = ang; g.ang = ang; } },
   jaw(a: number) { if (B) { B.jawWant = a; B.jawAng = a; } },
+  get built() { return B; },
+  /** the mouth's world position and the flume's direction out of it (shots) */
+  get mouth() { if (!B) return null; ringAt(B.f, 0); return { p: B.mouth.getWorldPosition(new THREE.Vector3()).toArray(), t: _t.toArray() }; },
 };

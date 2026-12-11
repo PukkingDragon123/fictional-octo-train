@@ -18,17 +18,18 @@ import { shake } from '../gfx/juice';
 import type { Player } from '../entities/player';
 import type { Zone } from '../world/zone';
 import type { Item } from '../items/item';
+import { U } from '../gfx/materials';
 
 const TANK_SECONDS = 480;
 /** zones that are all under water: no surface, nothing to breathe */
 export const UNDERWATER = new Set(['deep']);
 const UNDER_GRADE = { lift: [0.0, 0.03, 0.04], gain: [0.86, 1.05, 1.09], sat: 1.06, tint: [0.88, 1.02, 1.05], vignette: 0.34 };
 
-interface DiveState { depth: number; off: number; air: number; dir: number; under: number; headUnder: boolean; drownT: number; look: string; gate: number; fillT: number; warned: Record<string, number> }
+interface DiveState { depth: number; off: number; air: number; dir: number; under: number; headUnder: boolean; drownT: number; look: string; gate: number; fillT: number; uw: number; warned: Record<string, number> }
 const ST = new WeakMap<Player, DiveState>();
 function st(p: Player): DiveState {
   let s = ST.get(p);
-  if (!s) { s = { depth: 0, off: 0.9, air: maxHold(p), dir: 0, under: 0, headUnder: false, drownT: 0, look: '', gate: 0, fillT: 0, warned: {} }; ST.set(p, s); }
+  if (!s) { s = { depth: 0, off: 0.9, air: maxHold(p), dir: 0, under: 0, headUnder: false, drownT: 0, look: '', gate: 0, fillT: 0, uw: 0, warned: {} }; ST.set(p, s); }
   return s;
 }
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -57,7 +58,8 @@ DIVE.swimY = (p: Player, z: Zone, deep: boolean, dt: number) => {
   const s = st(p);
   if (!deep) { s.depth = 0; s.under = 0; p.under = Math.max(0, p.under - dt * 4); p.diveDir = 0; return null; }
   const floor = z.heightAt(p.tileX(), p.tileY());
-  const minY = floor - 1.1;
+  // (a swimmer lies about a hand's breadth over the floor at the lowest: the root sits just under it)
+  const minY = floor - 0.12;
   const kit = wornKit(p);
   const inp = p === G.local ? G.input : null;
   const dn = inp?.down?.('sneak') ? 1 : 0, up = inp?.down?.('jump') ? 1 : 0;
@@ -66,7 +68,7 @@ DIVE.swimY = (p: Player, z: Zone, deep: boolean, dt: number) => {
   if (UNDERWATER.has(z.key)) {
     // no surface: hang over the bottom; sink and rise between the silt and a few metres up
     s.off = clamp(s.off + (up * 1.5 - dn * 1.4) * vk * dt + (!up && !dn ? (0.9 - s.off) * 0.25 * dt : 0), 0.05, 4.2);
-    target = minY + s.off;
+    target = floor - 1.1 + s.off;
     s.under = 1;
   } else {
     const lv = waterLevel(p.x, p.z);
@@ -88,10 +90,12 @@ DIVE.swimY = (p: Player, z: Zone, deep: boolean, dt: number) => {
 };
 
 // ---------------------------------------------------------------- bubbles and light shafts
-const BUB_N = 160;
+const BUB_N = 160, SHAFT_N = 20;
 interface Bub { x: number; y: number; z: number; v: number; ph: number; life: number; top: number; on: boolean; k: number; vx: number; vz: number; s: number; col: THREE.Color }
-let fx: { root: THREE.Group; bubbles: THREE.InstancedMesh; bub: Bub[]; shafts: THREE.Mesh[]; zone: string } | null = null;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+const MOTE_N = 260;
+interface Mote { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; age: number; s: number; on: boolean; c: number }
+let fx: { root: THREE.Group; bubbles: THREE.InstancedMesh; bub: Bub[]; shafts: THREE.Mesh[]; motes: THREE.InstancedMesh; mote: Mote[]; zone: string } | null = null;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color();
 function shaftTexture(): THREE.DataTexture {
   // a soft vertical beam: bright at the top, fading down, a few streaks of silt in it
   const W = 16, H = 64, d = new Uint8Array(W * H * 4);
@@ -106,19 +110,32 @@ function shaftTexture(): THREE.DataTexture {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true;
   return t;
 }
+/** the scene pass draws into two targets (colour, normal): a plain material must write the second too, or the
+ *  pass drops it (src/world/water/poolWater.ts does the same for its drops and rings) */
+function mrt<T extends THREE.Material>(m: T, k: string): T {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = 'layout(location = 1) out highp vec4 gNormal;\n' + sh.fragmentShader.replace(/\}\s*$/, '  gNormal = vec4(0.0);\n}\n'); };
+  m.customProgramCacheKey = () => 'dive-mrt-' + k;
+  return m;
+}
 function ensureFx() {
   if (fx || !G.pr?.scene) return fx;
   const root = new THREE.Group(); root.name = 'diveFx';
-  const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false }), BUB_N);
+  const bubbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mrt(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false }), 'bub'), BUB_N);
   bubbles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BUB_N * 3).fill(1), 3);
   bubbles.frustumCulled = false; bubbles.count = 0; bubbles.renderOrder = 4;
   root.add(bubbles);
   const tex = shaftTexture();
   const shafts: THREE.Mesh[] = [];
   const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x9ff0ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat.clone()); m.renderOrder = 5; m.visible = false; m.frustumCulled = false; root.add(m); shafts.push(m); }
+  for (let i = 0; i < SHAFT_N; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mrt(mat.clone(), 'shaft')); m.renderOrder = 5; m.visible = false; m.frustumCulled = false; root.add(m); shafts.push(m); }
+  // silt and flecks hanging in the water column, drifting, catching the light (the Deep End)
+  const motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), mrt(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, fog: false, depthWrite: false }), 'mote'), MOTE_N);
+  motes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MOTE_N * 3).fill(1), 3);
+  motes.frustumCulled = false; motes.count = 0; motes.renderOrder = 4;
+  root.add(motes);
   G.pr.scene.add(root);
-  fx = { root, bubbles, bub: Array.from({ length: BUB_N }, () => ({ x: 0, y: 0, z: 0, v: 0, ph: 0, life: 0, top: 0, on: false, k: 0, vx: 0, vz: 0, s: 1, col: new THREE.Color(0xe4fbff) })), shafts, zone: '' };
+  fx = { root, bubbles, bub: Array.from({ length: BUB_N }, () => ({ x: 0, y: 0, z: 0, v: 0, ph: 0, life: 0, top: 0, on: false, k: 0, vx: 0, vz: 0, s: 1, col: new THREE.Color(0xe4fbff) })), shafts,
+    motes, mote: Array.from({ length: MOTE_N }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, age: 0, s: 1, on: false, c: 0 })), zone: '' };
   return fx;
 }
 export function bubble(x: number, y: number, z: number, n = 1, spread = 0.15) {
@@ -161,6 +178,38 @@ function stepFx(dt: number, p: Player, z: Zone) {
     if (n >= BUB_N) break;
   }
   f.bubbles.count = n; f.bubbles.instanceMatrix.needsUpdate = true; if (f.bubbles.instanceColor) f.bubbles.instanceColor.needsUpdate = true;
+  // motes: only in the Deep End's pool, in a box round the unit, each one coloured by the water above it
+  let nm = 0;
+  if (z.key === 'deepend') {
+    const lvP = waterLevel(p.x, p.z) ?? -0.06;
+    // (seen from the deck, through the surface, they are fainter and finer: silt, not snow)
+    const eu = st(p).uw, mk = 0.38 + 0.62 * eu, ms = 0.6 + 0.4 * eu;
+    for (const m of f.mote) {
+      if (m.on && (m.age > m.life || Math.abs(m.x - p.x) > 13 || Math.abs(m.z - p.z) > 13)) m.on = false;
+      if (!m.on) {
+        const x = p.x + (Math.random() - 0.5) * 24, zz = p.z + (Math.random() - 0.5) * 24;
+        const tx = Math.floor(x), ty = Math.floor(zz);
+        if (!z.inb(tx, ty) || !z.floorAt(tx, ty)?.water) continue;
+        const fl = z.heightAt(tx, ty), top = lvP - 0.12;
+        if (top - fl < 0.4) continue;
+        m.on = true; m.x = x; m.z = zz; m.y = fl + 0.08 + Math.random() * (top - fl - 0.1);
+        const a = Math.random() * Math.PI * 2, sp = 0.03 + Math.random() * 0.08;
+        m.vx = Math.cos(a) * sp; m.vz = Math.sin(a) * sp; m.vy = (Math.random() - 0.6) * 0.04;
+        m.life = 5 + Math.random() * 8; m.age = 0; m.s = 0.045 + Math.random() * 0.05; m.c = Math.random();
+      }
+      m.age += dt;
+      m.x += (m.vx + Math.sin(G.time * 0.4 + m.c * 20) * 0.03) * dt; m.z += (m.vz + Math.cos(G.time * 0.33 + m.c * 17) * 0.03) * dt; m.y += m.vy * dt;
+      const fade = Math.min(1, m.age * 0.8, (m.life - m.age) * 0.8);
+      _s.setScalar(m.s * ms * Math.max(0.05, fade));
+      // pale flecks near the surface, blue-white further down (the water above them takes the red out)
+      const dk = clamp((lvP - m.y) / 12.5, 0, 1);
+      _c.setRGB(0.86 - dk * 0.6, 0.97 - dk * 0.3, 1.0 - dk * 0.1).multiplyScalar((2.6 - dk * 1.4) * mk);
+      if (m.c > 0.86) _c.multiplyScalar(0.55).add(_c2.setRGB(0.12, 0.16, 0.05));
+      f.motes.setColorAt(nm, _c);
+      f.motes.setMatrixAt(nm++, _m.compose(_v.set(m.x, m.y, m.z), _q, _s));
+    }
+  } else for (const m of f.mote) m.on = false;
+  f.motes.count = nm; f.motes.instanceMatrix.needsUpdate = true; if (f.motes.instanceColor) f.motes.instanceColor.needsUpdate = true;
   // light shafts: down from the surface (or from far above in the Deep) onto the floor round the unit
   const under = UNDERWATER.has(z.key);
   const lv = under ? null : waterLevel(p.x, p.z);
@@ -168,9 +217,9 @@ function stepFx(dt: number, p: Player, z: Zone) {
   const yaw = G.pr.yaw ?? 0;
   for (let i = 0; i < f.shafts.length; i++) {
     const m = f.shafts[i];
-    if (!show) { m.visible = false; continue; }
+    if (!show || (under && i >= 14)) { m.visible = false; continue; }
     // anchored to a coarse world grid so the beams stay put as the unit swims through them
-    const cell = 7, gx = Math.floor(p.x / cell) + ((i % 4) - 1.5), gz = Math.floor(p.z / cell) + (Math.floor(i / 4) - 1.5);
+    const cell = under ? 7 : 5, cols = under ? 4 : 5, gx = Math.floor(p.x / cell) + ((i % cols) - (cols - 1) / 2), gz = Math.floor(p.z / cell) + (Math.floor(i / cols) - 1.5);
     const hx = Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453, hv = hx - Math.floor(hx);
     const x = (gx + 0.2 + hv * 0.6) * cell, zz = (gz + 0.3 + ((hv * 7.31) % 1) * 0.4) * cell;
     const tx = Math.floor(x), ty = Math.floor(zz);
@@ -181,8 +230,11 @@ function stepFx(dt: number, p: Player, z: Zone) {
     m.visible = true;
     m.position.set(x, (surf + fl) / 2, zz);
     m.rotation.set(0, yaw, 0.22 + Math.sin(G.time * 0.21 + i) * 0.05);
-    m.scale.set(1.1 + hv * 1.4, h, 1);
-    (m.material as THREE.MeshBasicMaterial).opacity = (0.13 + 0.09 * Math.sin(G.time * 0.37 + i * 1.7)) * (under ? 1 : lv !== null && st(p).headUnder ? 0.6 : 0.4);
+    m.scale.set(under ? 1.1 + hv * 1.4 : 1.4 + hv * 2.0, h, 1);
+    const sm = m.material as THREE.MeshBasicMaterial;
+    sm.opacity = (0.13 + 0.09 * Math.sin(G.time * 0.37 + i * 1.7)) * (under ? 1 : lv !== null && st(p).headUnder ? 2.1 : 1.6);
+    // (the pool hall is lit many times brighter than the Deep: a beam has to be as bright to show in it)
+    sm.color.setHex(0x9ff0ff).multiplyScalar(under ? 1 : 5.5);
   }
 }
 
@@ -244,6 +296,14 @@ function step(dt: number) {
     (p as any).diveAir = undefined; (p as any).diveTank = false;
   }
   if (!wasUnder && head && !all) { G.audio?.at?.('lifeguard_splash', p.x, p.z, 0.6); bubble(p.x, p.y + 1.4, p.z, 10, 0.4); }
+  // ---- the deep water's colour (materials.ts uDeepW): from the deck the whole column; diving, round the eye
+  const dw = U.uDeepW.value;
+  if (z.key === 'deepend') {
+    s.uw += ((head ? 1 : 0) - s.uw) * Math.min(1, dt * 5);
+    dw.set(waterLevel(61.5, 40.5) ?? -0.06, 1, p.y + 0.6, s.uw);
+    U.uDeepFloor.value = z.heightAt(p.tileX(), p.tileY());
+    U.uDeepVis.value += ((kit.mask ? 0.12 : 0.36) - U.uDeepVis.value) * Math.min(1, dt * 2);
+  } else { dw.y = 0; s.uw = 0; }
   // ---- the look and the sound under the water
   setLook(s, head ? (all ? (kit.mask ? 'deep' : 'deepblur') : (kit.mask ? 'deeppool' : 'deeppoolblur')) : '', z);
   if (G.audio) G.audio.under += ((head ? 1 : 0) - G.audio.under) * Math.min(1, dt * 6);
@@ -262,7 +322,7 @@ function step(dt: number) {
   // ---- the Throat: at the very bottom of the deep pool, it takes you down, if you can breathe
   s.gate = Math.max(0, s.gate - dt);
   const dr = (z.meta as any)?.deepend?.drain as [number, number] | undefined;
-  if (dr && deep && s.gate <= 0 && !G.transitioning && Math.abs(p.x - (dr[0] + 0.5)) < 1.6 && Math.abs(p.z - (dr[1] + 0.5)) < 1.6 && p.y < z.heightAt(dr[0], dr[1]) - 0.6) {
+  if (dr && deep && s.gate <= 0 && !G.transitioning && Math.abs(p.x - (dr[0] + 0.5)) < 1.6 && Math.abs(p.z - (dr[1] + 0.5)) < 1.6 && p.y < z.heightAt(dr[0], dr[1]) + 0.3) {
     const pt = z.portals.find((q) => q.id === 'p_deepend_throat');
     if (!pt) return;
     if (!kit.tank || ta <= 0.02) {
@@ -305,6 +365,8 @@ if (typeof window !== 'undefined') {
   (window as any).__deep = {
     state() { const p = G.local; if (!p) return null; const s = st(p); return { depth: s.depth, off: s.off, air: s.air, under: s.under, head: s.headUnder, kit: { ...wornKit(p), tank: tankAir(wornKit(p).tank) } }; },
     dive(d: number) { const p = G.local; if (p) { st(p).depth = d; st(p).off = Math.min(4, d); } },
+    /** skip the eased blend between the deck's and the diver's view of the water (shots) */
+    settle() { const p = G.local; if (p) { const s = st(p); s.uw = s.headUnder ? 1 : 0; U.uDeepVis.value = wornKit(p).mask ? 0.12 : 0.36; } },
     air(v: number) { const p = G.local; if (p) st(p).air = v; },
     bubble,
     cloud,

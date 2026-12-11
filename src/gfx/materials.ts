@@ -51,6 +51,12 @@ export const U = {
   /** animated pool caustics strength (0 = off) and colour */
   uCaustics: { value: 0 },
   uCausticCol: { value: new THREE.Color(0xd8f6ff) },
+  /** a deep body of water (the Deep End, src/game/diving.ts): x surface level, y strength (0 = off), z the eye's
+   *  body's middle (z), w how far the head is under (0 on the deck, 1 diving); uDeepVis: how fast the water closes in round the eye */
+  uDeepW: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uDeepVis: { value: 0.4 },
+  /** the floor under the unit (its own clarity stops there) */
+  uDeepFloor: { value: -999 },
   /** pool water wave field (src/world/water/poolWater.ts): r height, g/b slope, a foam; xz origin + 1/size (m), one texel, on */
   uWaveTex: { value: null as THREE.Texture | null },
   uWaveInfo: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -227,6 +233,9 @@ uniform vec4 uWetInfo;
 uniform float uWetOn;
 uniform float uCaustics;
 uniform vec3 uCausticCol;
+uniform vec4 uDeepW;
+uniform float uDeepVis;
+uniform float uDeepFloor;
 uniform sampler2D uWaveTex;
 uniform vec4 uWaveInfo;
 uniform vec2 uWaveTexel;
@@ -474,6 +483,30 @@ totalEmissiveRadiance += diffuseColor.rgb * max(vEmis, 0.0);
 `;
 
 const FRAG_FOG = /* glsl */`
+#ifndef UNLIT
+// deep water (round 35): the column of water between the light, the tile and the eye takes the red out first,
+// then the green, and scatters its own blue back in: clear turquoise near the surface, deep blue at twelve metres.
+// From the deck the eye is above the water (the whole column counts); with the head under, the eye is down there
+// too, so what is near the unit stays clear and crisp and the far terraces close in to blue.
+if (uDeepW.y > 0.0 && uWFlags.y < 0.5 && vWPos.y < uDeepW.x - 0.01) {
+  float dz = uDeepW.x - vWPos.y;
+  vec3 dU = vWPos - vec3(uPlayerPos.x, uDeepW.z, uPlayerPos.z);
+  float eyeD = length(dU);
+  // (the unit itself, right by the eye, keeps its colours: the dive mask's view of your own arms; the volume
+  // is the body's, so the floor under it does not light up round it)
+  dU.y = max(0.0, -0.45 - dU.y) * 4.0 + max(0.0, dU.y - 0.9);
+  float own = 1.0 - 0.9 * (1.0 - smoothstep(1.35, 2.1, length(dU))) * uDeepW.w * step(uDeepFloor + 0.05, vWPos.y);
+  // (the lit hall is bright: these are the coefficients that still read through the tone curve)
+  float path = mix(dz * 1.5, (dz * 1.0 + eyeD * uDeepVis) * own, uDeepW.w) * uDeepW.y;
+  vec3 Tw = exp(-path * vec3(0.36, 0.19, 0.115));
+  // the water scatters back the light that is there (a lamp-lit terrace glows, a dark corner stays dark)
+  float dk = smoothstep(0.4, 12.6, dz);
+  float Lw = dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2));
+  vec3 inCol = mix(vec3(0.04, 0.5, 0.7), vec3(0.0, 0.035, 0.22), dk);
+  // (and less of it the deeper it is: the bottom goes to a deep blue, the top terraces stay clear turquoise)
+  gl_FragColor.rgb = gl_FragColor.rgb * Tw + inCol * (Lw * 0.35 + 0.03) * (1.0 - 0.45 * dk * dk) * (1.0 - Tw);
+}
+#endif
 if (uWFlags.z < 0.5) {
   float fd = length(vWPos.xz - uPlayerPos.xz);
   float fogF = smoothstep(uFogNear, uFogFar, fd);
