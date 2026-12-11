@@ -80,6 +80,8 @@ export class Creature {
 
   displayName() {
     if (this.dead) return (this.scanned ? this.sp.name : 'Something') + ' (dead)';
+    // round 36: a mimic in a shape of its own choosing (src/creatures/species/mimic.ts)
+    if (this.state === 'disguised' && this.mem.guiseName) return this.mem.guiseName as string;
     if (this.sp.flags?.furniture && this.state === 'disguised') return objDef(this.sp.flags.furniture)?.name || this.sp.flags.furniture;
     return this.scanned ? this.sp.name : this.sp.temperament === 'peaceful' || this.sp.temperament === 'skittish' ? 'Animal' : 'Something';
   }

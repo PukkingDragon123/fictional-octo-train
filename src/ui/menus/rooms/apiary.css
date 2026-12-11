@@ -1,0 +1,9 @@
+/* The apiary's floating numbers (rooms/apiary.ts): no panels, no boxes. What a frame gave floats up off the jar it
+   went into in Alagard, honey-lit, and fades. */
+.ap { position: absolute; inset: 0; pointer-events: none; z-index: 4; font-family: var(--font-new); color: #fff4d8; }
+.ap-n { position: absolute; left: 0; top: 0; will-change: transform; white-space: nowrap; }
+.ap-n b { display: block; font-weight: normal; font-size: 34px; line-height: 34px; color: #ffe8a8; text-shadow: var(--text-ink-2), 0 0 14px #ffb020; animation: ap-up 1.9s ease-out both; }
+.ap-n.jelly b { color: #fff8ec; text-shadow: var(--text-ink-2), 0 0 14px #f0e0c0; }
+.ap-n.wax b { font-size: 24px; line-height: 24px; color: #f6e6b0; text-shadow: var(--text-ink-2), 0 0 10px #e0c060; }
+@keyframes ap-up { 0% { opacity: 0; transform: translateY(8px); filter: brightness(2.4); } 12% { opacity: 1; filter: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46px); } }
+.nx-title.mr.diving .ap, .nx-title.mr.lit .ap { display: none; }

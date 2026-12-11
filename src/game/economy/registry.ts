@@ -130,7 +130,7 @@ export interface Livestock {
   desc: string;
 }
 export const LIVESTOCK: Livestock[] = [
-  { species: 'bumble_bee', name: 'Giant Bumble Bee', food: ['meat_raw', 'small_meat_raw', 'biomass', 'feed_mash', 'honeycomb'], feeds: 2, produce: [['honeycomb', 20], ['honey_wax', 30]], desc: 'Too fat to do anything but eat remains and make wax and honey. In a pen, it does exactly that.' },
+  { species: 'bumble_bee', name: 'Giant Bumble Bee', food: ['meat_raw', 'small_meat_raw', 'biomass', 'feed_mash', 'honeycomb', 'sugar_water', 'hush_mint'], feeds: 2, produce: [['honeycomb', 20], ['honey_wax', 30]], desc: 'Too fat to do anything but eat remains and make wax and honey. In a pen, it does exactly that.' },
   { species: 'tallow_pigeon', name: 'Tallow Pigeon', food: ['vent_tuber', 'feed_mash', 'lamp_moss', 'biomass', 'seeds_vent_tuber'], feeds: 3, produce: [['pigeon_egg', 14], ['pigeon_tallow', 24]], desc: 'Lays small waxy eggs and sheds curls of tallow you can scrape off with a thumbnail.' },
   { species: 'moon_calf', name: 'Moon Calf', food: ['lamp_moss', 'feed_mash', 'biomass', 'lettuce', 'cabbage', 'almond_burr', 'strip_cress', 'hush_mint'], feeds: 2, produce: [['moon_milk', 18]], breed: 'pair', desc: 'Gives a jar of pale, faintly glowing milk a day if it is fed.' },
   { species: 'paper_grazer', name: 'Wallpaper Grazer', food: ['paper', 'feed_mash', 'wallpaper_ear', 'biomass'], feeds: 3, produce: [['biomass', 16], ['spawn_ear', 40]], desc: 'Eats paper and sheds fibrous dung that is half fungus spawn already.' },

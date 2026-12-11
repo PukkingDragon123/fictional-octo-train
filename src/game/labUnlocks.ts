@@ -16,7 +16,7 @@ import { file } from './meridian';
 import { stat, unlockedIds, isUnlocked } from './profile';
 import { hasUnlock } from './research';
 
-export type FacKey = 'unit' | 'lab' | 'dock' | 'press' | 'samples' | 'archive' | 'quarters' | 'talents' | 'stores' | 'workshop' | 'fab' | 'monitors' | 'infirmary' | 'zoo' | 'museum' | 'gate';
+export type FacKey = 'unit' | 'lab' | 'dock' | 'press' | 'samples' | 'archive' | 'quarters' | 'talents' | 'stores' | 'workshop' | 'fab' | 'monitors' | 'infirmary' | 'zoo' | 'museum' | 'gate' | 'apiary';
 export interface FacDef {
   key: FacKey; name: string; icon: IconKind;
   /** the hall builds it as this diorama (src/ui/menus/front/dioramas.ts) with these pieces in it: kind, x, z, turn */
@@ -45,6 +45,9 @@ export const FAC: FacDef[] = [
   // round 34: the gate room (src/ui/menus/rooms/gateRoom.ts): the machines that retune the exit door and the portals,
   // the switchboard to the other operators' lines, and the trophy cabinet. Tier III's contract opens it, or the node
   { key: 'gate', name: 'Gate', icon: 'pin', room: 'control', quest: 'c3', node: 'fl_gate', line: 'The gate room. Tune the door to anywhere we have fully mapped. And the switchboard reaches other teams.' },
+  // round 36: the apiary (src/ui/menus/rooms/apiary.ts): the hive, the flower bed and the honey bench. Its node on the
+  // Wing deck opens it (src/game/facilityTree.ts fz_hive)
+  { key: 'apiary', name: 'Apiary', icon: 'hive', room: 'annex5', node: 'fz_hive', line: 'The apiary. Feed them, keep them calm, and they will keep you in honey.' },
 ];
 const BY = new Map(FAC.map((f) => [f.key, f]));
 export const facDef = (k: FacKey) => BY.get(k)!;

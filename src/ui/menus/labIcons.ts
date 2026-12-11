@@ -135,3 +135,24 @@ ICON_EXTRA.set('cabinet', {
   },
 });
 
+
+// round 36: the apiary's key: a box hive on a stand, an Institute-green brood box under a yellow super, a galvanised
+// roof, the landing board with a fat bumble bee on it
+ICON_EXTRA.set('hive', {
+  build(m: Mold, g: THREE.Group, u: number) {
+    m.add(fbox(14 * u, 1.2 * u, 12 * u, 0.1), M(0, -9.4 * u, 0), 0x3a3e38, STEEL);
+    for (const [x, z] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) m.add(fbox(1.2 * u, 2.4 * u, 1.2 * u, 0.1), M(x * u, -10.6 * u, z * u), 0x2a2e28, STEEL);
+    m.add(fbox(13 * u, 0.9 * u, 13.6 * u, 0.1), M(0, -8.4 * u, 0.8 * u), 0xb08a5a, PAINT);
+    m.add(fbox(12 * u, 7.4 * u, 11 * u, 0.1), M(0, -4.2 * u, 0), (_x, _y, _z, _nx, ny, nz) => (nz > 0.5 ? 0x5e7248 : ny > 0.5 ? 0x7a8c62 : 0x4a5a38), PAINT);
+    m.add(fbox(12 * u, 4.6 * u, 11 * u, 0.1), M(0, 1.9 * u, 0), (_x, _y, _z, _nx, ny, nz) => (nz > 0.5 ? 0xe0b636 : ny > 0.5 ? 0xf0cc58 : 0xb8922a), PAINT);
+    for (const y of [-1.9, 4.4]) m.add(fbox(5 * u, 0.8 * u, 0.6 * u, 0.2), M(0, (y - 0.4) * u, 5.6 * u), 0x3a2a18, RUBBER);
+    m.add(fbox(13.6 * u, 1.6 * u, 12.6 * u, 0.12), M(0, 5.2 * u, 0), (_x, _y, _z, _nx, ny) => (ny > 0.5 ? 0xd2d8d8 : 0x9aa2a2), CHROME);
+    m.add(fbox(5 * u, 1 * u, 0.8 * u, 0.2), M(0, -7.4 * u, 5.6 * u), 0x140c06, RUBBER);
+    // the bee on the board: a banded fuzzy body, smoky wings
+    m.add(gem(1.5 * u, 1, 0.3, 4), M(2.2 * u, -7.1 * u, 7.2 * u, 0, 0, 0, 1, 0.9, 1.3), (_x, _y, z) => (z > 7.6 * u ? 0x2a2018 : z > 6.9 * u ? 0xf0c030 : 0xf4f0e0), PAINT);
+    m.add(gem(1.0 * u, 1, 0.3, 5), M(2.2 * u, -6.9 * u, 8.6 * u), 0x1a1612, PAINT);
+    for (const s of [-1, 1]) m.add(fbox(2.4 * u, 0.15 * u, 1.4 * u, 0), M((2.2 + s * 1.6) * u, -5.9 * u, 7.4 * u, 0, s * 0.4, s * 0.5), 0xdce8f0, GLASS, 0.2);
+    g.rotation.y = -0.4; g.rotation.x = 0.16;
+  },
+  glow: [0.8, 0.7, 0.4],
+});

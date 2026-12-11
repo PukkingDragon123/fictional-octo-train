@@ -13,6 +13,7 @@ import { itemWeight } from '../../items/item';
 import { queueAt } from '../../actions/basic';
 import { UseObjectAction } from '../../actions/world';
 import { queueTransfers } from '../../actions/transfer';
+import { openHooked } from '../../interact/openHooks';
 import { LootAction, openLoot } from '../../interact/verbs';
 import { ensureLoot, isWorldContainer } from '../../game/worldOps';
 import { objDef } from '../../world/objects';
@@ -23,7 +24,8 @@ type Opt = MenuOption & { info?: string };
 function packOf(p: Player): Container { return (p.worn as Map<string, any>).get('back')?.inv ?? p.inv; }
 
 /** everything out of a container into the pack, one thing after another (each a short transfer) */
-function takeAll(p: Player, c: Container) {
+function takeAll(p: Player, c: Container, src?: unknown) {
+  if (src && openHooked(p, c, src)) return;
   const z = G.zone;
   if (z && isWorldContainer(c)) { try { ensureLoot(z, c); } catch { /* the host fills it */ } }
   if (!c.items.length) { bus.emit('think', p, ['Nothing in it.', 'Empty.', 'Someone got here first.'][Math.floor(Math.random() * 3)]); return; }
@@ -65,7 +67,7 @@ export function installLootVerbs() {
     const s = out.find((q) => /^(Search|Open|Loot)/.test(q.label));
     if (s) (s as Opt).info ??= `Open the ${name} and go through it; its things show beside your pack.`;
     if (!out.some((q) => q.label === 'Take everything')) {
-      out.splice(s ? out.indexOf(s) + 1 : 0, 0, { label: 'Take everything', info: `Everything in the ${name} goes into your pack.`, disabled: inv.locked ? 'locked' : false, action: () => at(new UseObjectAction(p, 'Take everything', 0.6, 'loot', () => takeAll(p, inv))) } as Opt);
+      out.splice(s ? out.indexOf(s) + 1 : 0, 0, { label: 'Take everything', info: `Everything in the ${name} goes into your pack.`, disabled: inv.locked ? 'locked' : false, action: () => at(new UseObjectAction(p, 'Take everything', 0.6, 'loot', () => takeAll(p, inv, o))) } as Opt);
     }
     if (!s) out.unshift({ label: 'Search', info: `Open the ${name} and go through it.`, disabled: inv.locked ? 'locked' : false, action: () => at(new LootAction(p, inv, o)) } as Opt);
   });

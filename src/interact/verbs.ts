@@ -24,6 +24,7 @@ import { queueAt, FillAction } from '../actions/basic';
 import { BarricadeAction, DoorAction, WindowAction, UseObjectAction, SitAction, SleepAction, sleepBlock } from '../actions/world';
 import { queueTransfers } from '../actions/transfer';
 import { itemPrimaryVerb, itemMenuOptions } from './itemMenu';
+import { openHooked } from './openHooks';
 
 /** a target, or the survivor themself (a right click on your own body) */
 export type VerbTarget = PickTarget | { kind: 'self'; point: THREE.Vector3 };
@@ -46,10 +47,13 @@ export function flatten(opts: MenuOption[], prefix = ''): Verb[] {
 export function heldItem(p: Player): Item | null { return p.handR ?? p.handL ?? null; }
 
 // ---------------------------------------------------------------- opening things
+/** round 36: something in a container answers the opening first (a mimic's clutch): true holds the loot view back */
+export { onOpenLoot, openHooked } from './openHooks';
 /** open a container's loot view (the iron-cube backpack when it is in, else the inventory) */
 export function openLoot(p: Player, inv: Container | null | undefined, src?: any) {
   if (!inv) return;
   if (inv.locked) { bus.emit('think', p, "It's locked."); G.audio?.at?.('door_locked', p.x, p.z, 0.5); return; }
+  if (src && openHooked(p, inv, src)) return;
   if ((G as any).pack?.openLoot) (G as any).pack.openLoot(inv, src);
   else G.ui?.inventory?.focus?.(inv);
   if (src?.key) G.audio?.objSound?.(src.key, 'open', src.x, src.y);

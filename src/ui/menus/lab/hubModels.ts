@@ -15,6 +15,7 @@ import { FacetBuilder, at, cbox, prism, lathe, tube, bolt, C } from '../monitor/
 import { modelOf } from '../front/build/models';
 import { world } from '../front/build/props3d';
 import { makeModel } from '../deco/pieces';
+import { hiveModel } from '../rooms/apiaryKit';
 
 const build = (mats: FMats, fn: (b: FacetBuilder) => void) => { const b = new FacetBuilder(); fn(b); return b.build(mats); };
 
@@ -168,7 +169,7 @@ export function gate(mats: FMats): THREE.Object3D {
   m.position.set(0, 1.08, -0.04); g.add(m);
   return g;
 }
-const OWN: Record<string, (m: FMats) => THREE.Object3D> = { lift, drone, van, trough, epoxy, cot, gate };
+const OWN: Record<string, (m: FMats) => THREE.Object3D> = { lift, drone, van, trough, epoxy, cot, gate, hive: hiveModel };
 /** the stand-ins built at once for the kinds whose model is a Poly Haven prop (loaded later) */
 const SYNC: Record<string, () => THREE.Object3D> = {
   toolchest: () => world('tool_chest'), shelves: () => world('shelf_metal'), cart: () => world('zw_flat_trolley'),

@@ -46,6 +46,7 @@ import { setRoomAudio, gameSound } from './monitor/props';
 import { ResearchLab } from './rooms/research';
 import { CodexArchive } from './rooms/archive';
 import type { GateRoom } from './rooms/gateRoom';
+import type { ApiaryRoom } from './rooms/apiary';
 import { openTree, treeOpen, closeTree } from './research/tree';
 import { SubjectView } from './rooms/subject';
 import { registerMenuRoom, setActiveMenuRoom, type MenuRoomId } from './menuRooms';
@@ -84,12 +85,14 @@ const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
   dial: 'compass', lines: 'phone',
+  hive: 'hive', honey: 'jar', bloom: 'sprout', feed: 'pail',
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
   tree: 'Research', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
   dial: 'Tuner', lines: 'Lines',
+  hive: 'Hive', honey: 'Bench', bloom: 'Flowers', feed: 'Feed',
 };
 
 export function showTitle() {
@@ -128,11 +131,11 @@ const idleSlice = () => new Promise<void>((res) => {
 });
 
 interface Item { key: string; label: string; sub: string; act: () => void; size?: 'lg' | 'md' | 'sm' }
-type View = 'monitor' | FeedKey | 'gate';
+type View = 'monitor' | FeedKey | 'gate' | 'apiary';
 /** round 29: the hub's home: the control room (its sections: the room, the door wall) */
 const HOME: View = 'research';
 /** round 28: the full rooms and the facility room each one is (src/game/labUnlocks.ts) */
-const FAC_OF_VIEW: Record<View, FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors', gate: 'gate' };
+const FAC_OF_VIEW: Record<View, FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors', gate: 'gate', apiary: 'apiary' };
 /** the facility rooms whose screen is a station in the lab (the lab's own word for it) */
 const VIA_LAB: Partial<Record<FacKey, string>> = { samples: 'process', stores: 'req', fab: 'fab', talents: 'talent', press: 'press' };
 type Acting = { actions: { key: string; label: string; run: () => void }[]; pointer(nx: number, ny: number): void };
@@ -143,7 +146,7 @@ const ORDER: FeedKey[] = ['archive', 'research', 'subject'];
 /** the rooms Q / E run through, in the wing's order: only the open ones */
 /** round 30: the hub's unit room shot stops this far into the push (../deco/deliver.ts SUBJECT_CAM frames for it) */
 export const HUB_HOLD = 0.6;
-const chans = (): View[] => (['subject', 'research', 'archive', 'monitor', 'gate'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
+const chans = (): View[] => (['subject', 'research', 'archive', 'monitor', 'gate', 'apiary'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
 const calderNow = (t: string) => { (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t); };
 
 class TitleRoom {
@@ -177,6 +180,9 @@ class TitleRoom {
   /** round 34: the gate room (built the first time it is entered) */
   gate: GateRoom | null = null;
   private gateBuilding: Promise<GateRoom | null> | null = null;
+  /** round 36: the apiary (built the first time it is entered) */
+  apiary: ApiaryRoom | null = null;
+  private apiaryBuilding: Promise<ApiaryRoom | null> | null = null;
   subject: SubjectView;
   view: View = HOME;
   saves: SaveMeta[] = [];
@@ -896,7 +902,7 @@ class TitleRoom {
     if (this.view === 'monitor') this.monitor?.pointer(nx, ny);
     else (r as Acting | null)?.pointer(nx, ny);
   }
-  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : v === 'gate' ? this.gate : null; }
+  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : v === 'gate' ? this.gate : v === 'apiary' ? this.apiary : null; }
 
   // ================================================================== frame hook
   private tick(dt: number) {
@@ -940,12 +946,13 @@ class TitleRoom {
     if (!facOpen(FAC_OF_VIEW[k]) || (k === 'monitor' && !this.monitor)) { sfx('error', 0.4); return; }
     // round 34: the gate room is built the first time it is entered
     if (k === 'gate' && !this.gate) { this.moving = true; try { await this.buildGate(); } finally { this.moving = false; } if (!this.gate) { sfx('error', 0.4); return; } }
+    if (k === 'apiary' && !this.apiary) { this.moving = true; try { await this.buildApiary(); } finally { this.moving = false; } if (!this.apiary) { sfx('error', 0.4); return; } }
     if (this.over.classList.contains('on')) this.closeOver();
     this.moving = true;
     this.hotcap.classList.remove('on');
     const mon = this.monitor;
     try {
-      if (this.view === 'monitor' && mon && k !== 'monitor' && k !== 'gate') {
+      if (this.view === 'monitor' && mon && k !== 'monitor' && k !== 'gate' && k !== 'apiary') {
         sfx('confirm');
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.root.classList.add('diving');
@@ -967,6 +974,7 @@ class TitleRoom {
     if (treeOpen()) closeTree();
     if (k !== 'archive') this.archive?.leave();
     if (k !== 'gate') this.gate?.leave();
+    if (k !== 'apiary') this.apiary?.leave();
     this.view = k;
     this.root.dataset.view = k;
     if (k === 'subject') {
@@ -1012,6 +1020,7 @@ class TitleRoom {
     if (fan) { fan.classList.remove('on'); this.hud.querySelector('.cams')?.classList.remove('on'); sfx('click', 0.5); return; }
     if (this.view === 'archive' && this.archive?.back()) return;
     if (this.view === 'gate' && this.gate?.back()) { this.buildHud(); return; }
+    if (this.view === 'apiary' && this.apiary?.back()) { this.buildHud(); return; }
     if (this.view === 'subject' && this.subject.face) { this.subject.faceZoom(false); this.buildHud(); return; }
     if (this.research?.bench) return;
     if (this.view === HOME && this.research && this.research.sectionNow !== 'room' && this.research.sectionNow !== 'door') { this.research.unfocus(); this.buildHud(); return; }
@@ -1023,6 +1032,7 @@ class TitleRoom {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
     if (this.view === 'gate' && this.gate && this.gate.sec !== 'room' && this.gate.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (this.view === 'apiary' && this.apiary && this.apiary.sec !== 'room' && this.apiary.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     const C = chans();
     if (e.key >= '1' && e.key <= String(C.length)) { e.preventDefault(); void this.go(C[Number(e.key) - 1]); }
     else if (e.key === '0' && this.view !== HOME) { e.preventDefault(); void this.go(HOME); }
@@ -1050,7 +1060,7 @@ class TitleRoom {
       return b;
     };
     if (k !== 'monitor') {
-      const f = FEEDS.find((q) => q.key === k) ?? { cam: 'CAM 5', name: 'GATE ROOM G-1' };
+      const f = FEEDS.find((q) => q.key === k) ?? (k === 'apiary' ? { cam: 'CAM 6', name: 'APIARY A-1' } : { cam: 'CAM 5', name: 'GATE ROOM G-1' });
       // the camera's own overlay: its number, the record lamp, the clock (the room's name is on the hover of its key)
       const cam = h('div', 'mr-cam', `<b>${esc(f.cam)}</b><span class="rec" aria-label="recording"></span><span class="tc"></span>`);
       cam.setAttribute('aria-label', f.name);
@@ -1337,6 +1347,30 @@ class TitleRoom {
         if (import.meta.env.DEV) (window as unknown as { __gate?: GateRoom }).__gate = G;
         return G;
       } catch (e) { console.warn('gate room', e); this.gateBuilding = null; return null; }
+    })();
+  }
+
+  // ================================================================== round 36: the apiary
+  /** build the apiary (once): the hive, the bench, the bed, its pointer drags */
+  private buildApiary(): Promise<ApiaryRoom | null> {
+    if (this.apiary) return Promise.resolve(this.apiary);
+    return this.apiaryBuilding ??= (async () => {
+      try {
+        const { ApiaryRoom } = await import('./rooms/apiary');
+        const A = new ApiaryRoom(facetMats(this.stage.low));
+        this.stage.add(A);
+        this.root.append(A.layer);
+        A.project = (p) => this.stage.project(p);
+        A.rayAt = (x, y) => this.stage.rayAt(x, y);
+        const cv = this.stage.canvas;
+        cv.addEventListener('pointerdown', (e) => { if (this.view === 'apiary') A.drag('down', e.clientX, e.clientY); });
+        window.addEventListener('pointermove', (e) => { if (this.view === 'apiary') A.drag('move', e.clientX, e.clientY); });
+        window.addEventListener('pointerup', (e) => { if (this.view === 'apiary') A.drag('up', e.clientX, e.clientY); });
+        registerMenuRoom({ id: 'apiary', scene: A.scene, camera: A.cam, deco: A.deco, floor: A.floor, surfaces: A.surfaces, guideSpot: A.guideSpot, host: this.stageHost, pick: (x, y) => this.pickFloor(x, y, A.floor.y, A.surfaces) });
+        this.apiary = A;
+        if (import.meta.env.DEV) (window as unknown as { __apiary?: ApiaryRoom }).__apiary = A;
+        return A;
+      } catch (e) { console.warn('apiary', e); this.apiaryBuilding = null; return null; }
     })();
   }
 
