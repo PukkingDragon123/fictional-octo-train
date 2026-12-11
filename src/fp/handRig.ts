@@ -1,8 +1,10 @@
 // The first-person hand: five fingers of three phalanges each (the thumb's three: its metacarpal, which
 // opposes across the palm, and two that curl), rigidly skinned to a small bone tree, dressed as the unit's
 // own glove (the hazmat suit's black rubber, a rubber or work glove) or its bare skin with nails.
-// Ported from Gacha Garage's first-person hands (src/game/FPBody.js: FING / THUMB, the finger solver, the
-// grip poses and the eased blend with its re-grip), adapted to this game's arms (src/fp/hands.ts).
+// Ported from Gacha Garage's first-person hands (src/game/FPBody.js: FING / THUMB, handGeometry and its
+// prism() segments, the finger solver, the grip poses and the eased blend with its re-grip), adapted to this
+// game's arms (src/fp/hands.ts). Blocky like its hands: a chamfered eight-sided prism per phalanx, flat
+// shaded, the glove (or skin) painted on in pixels.
 //
 // Palm space (the wrist joint at the origin): fingers run up +Y, the palm faces +Z, the thumb sits at +X.
 // That is a right hand; the left arm's mirrored root makes it a left hand.
@@ -238,166 +240,135 @@ export function gripFor(kind: 'cyl' | 'ball', r: number): PoseDef {
 
 // ---------------------------------------------------------------- the look
 export interface HandLook { kind: 'hazmat' | 'rubber' | 'work' | 'leather' | 'bare'; color: number }
-let grainTex: THREE.CanvasTexture | null = null;
-/** the rubber's (or skin's) fine grain: dipped-rubber orange peel, a few scuffs, faint streaks along the length */
-function grain(): THREE.CanvasTexture | null {
-  if (grainTex) return grainTex;
+const paintCache = new Map<string, THREE.CanvasTexture>();
+/** the glove (or skin) painted in pixels, Gacha Garage's way: a small hand-painted tile, sampled nearest so its texels
+ *  read as paint on the flat faces. u runs round each segment (a quarter turn per side: thumb edge, palm, little-finger
+ *  edge, back), v along it. Rubber: a dithered sheen, pale scuffs, the seams down both edges; work glove: a canvas
+ *  weave, stitched seams, a darker grip patch on the palm; leather: cracked grain; skin: a soft mottle */
+function paint(kind: HandLook['kind']): THREE.CanvasTexture | null {
+  const hit = paintCache.get(kind); if (hit) return hit;
   if (typeof document === 'undefined') return null;
-  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const S = 32, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d')!, img = g.createImageData(S, S), d = img.data;
-  let seed = 9071;
+  let seed = 4127 + kind.length * 31;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const val = new Float32Array(S * S).fill(0.9);
-  // orange peel: soft blobs, tiled
-  for (let n = 0; n < 900; n++) {
-    const cx = rnd() * S, cy = rnd() * S, r = 1 + rnd() * 2.2, a = (rnd() - 0.5) * 0.09;
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
-      const k = gauss(Math.hypot(x, y) / r);
-      if (k < 0.02) continue;
-      const px = ((Math.floor(cx + x) % S) + S) % S, py = ((Math.floor(cy + y) % S) + S) % S;
-      val[py * S + px] += a * k;
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const dith = (x: number, y: number) => B4[(y & 3) * 4 + (x & 3)] / 16 - 0.47;
+  const v = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const side = Math.floor(x / 8); // 0 thumb edge, 1 palm, 2 little-finger edge, 3 back
+    let k = 0.86;
+    if (kind === 'bare') {
+      k = 0.93 + 0.05 * Math.sin(x * 0.9 + y * 0.45) * Math.sin(y * 0.7) + dith(x, y) * 0.025;
+      if (side === 1) k += 0.02;
+    } else if (kind === 'work') {
+      k = 0.84 + ((x + y) & 1 ? 0.04 : -0.03) + ((y >> 1) & 1 ? 0.015 : 0) + dith(x, y) * 0.03;
+      if (side === 1 && y % 16 > 2 && y % 16 < 14) k -= 0.13 - ((x ^ y) & 1) * 0.03; // the leather grip patch
+      if (x % 16 === 0 || x % 16 === 15) k = y & 2 ? 1.0 : 0.66; // stitched seams down both edges
+    } else if (kind === 'leather') {
+      k = 0.86 + dith(x, y) * 0.05;
+    } else {
+      // rubber: a broad sheen band down the back and over the thumb edge, dithered off into the dark
+      const sh = Math.max(0, 1 - Math.abs(x - 26) / 4.5) * 0.12 + Math.max(0, 1 - Math.abs(x - 3) / 3) * 0.06;
+      k = 0.82 + sh + dith(x, y) * (0.04 + sh * 0.5);
+      if (x === 0 || x === 16) k = 0.7; // the dipped seam
+      if (side === 1 && (x + (y >> 1) * 3) % 4 === 0 && y % 3 === 0) k -= 0.07; // the grip's raised dots
     }
+    v[y * S + x] = k;
   }
-  // streaks along the fingers (v runs along them) and a few pale scuffs
-  for (let n = 0; n < 40; n++) { const x = Math.floor(rnd() * S), y0 = rnd() * S, L = 8 + rnd() * 30, a = (rnd() - 0.4) * 0.05; for (let y = 0; y < L; y++) val[((Math.floor(y0 + y) % S) * S) + x] += a; }
-  for (let n = 0; n < 14; n++) { const cx = rnd() * S, cy = rnd() * S, r = 1.5 + rnd() * 3; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const k = gauss(Math.hypot(x * 0.6, y) / r) * 0.08; const px = ((Math.floor(cx + x) % S) + S) % S, py = ((Math.floor(cy + y) % S) + S) % S; val[py * S + px] += k; } }
-  for (let i = 0; i < S * S; i++) { const v = clamp(val[i] + (rnd() - 0.5) * 0.03, 0, 1) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  // a few scuffs and (leather) creases
+  for (let n = 0; n < (kind === 'leather' ? 9 : 5); n++) {
+    let x = Math.floor(rnd() * S), y = Math.floor(rnd() * S);
+    const L = 2 + Math.floor(rnd() * (kind === 'leather' ? 7 : 3)), dk = kind === 'leather' ? -0.16 : kind === 'bare' ? -0.03 : 0.1;
+    for (let i = 0; i < L; i++) { v[(y & (S - 1)) * S + (x & (S - 1))] += dk; x += rnd() < 0.5 ? 1 : 0; y += 1; }
+  }
+  for (let i = 0; i < S * S; i++) { const c = clamp(v[i], 0, 1) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = c; d[i * 4 + 3] = 255; }
   g.putImageData(img, 0, 0);
-  grainTex = new THREE.CanvasTexture(cv);
-  grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping;
-  grainTex.colorSpace = THREE.NoColorSpace;
-  return grainTex;
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  paintCache.set(kind, t);
+  return t;
 }
 function material(look: HandLook): THREE.MeshPhysicalMaterial {
   const c = new THREE.Color(look.color);
-  const tex = grain();
-  if (look.kind === 'bare') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.62, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd8c8), bumpMap: tex, bumpScale: 0.3, emissive: c.clone().multiplyScalar(0.05) });
-  if (look.kind === 'work') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.9, sheen: 0.6, sheenRoughness: 0.8, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.4), map: tex, bumpMap: tex, bumpScale: 1.2, emissive: c.clone().multiplyScalar(0.06) });
+  const map = paint(look.kind);
+  if (look.kind === 'bare') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, map, roughness: 0.66, sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd8c8), emissive: c.clone().multiplyScalar(0.07) });
+  if (look.kind === 'work') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, map, roughness: 0.9, sheen: 0.5, sheenRoughness: 0.8, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.4), emissive: c.clone().multiplyScalar(0.08) });
   // rubber: a lifted near-black for the suit's gloves so they read under the lights, a clear sheen on top
   // (the suit's gloves are charcoal butyl rubber: a neutral grey-black, lifted so the form reads under any light)
   // (a cool lift, not the colour's own: warm room light on a near-black turns it to varnished wood, the rubber's
   // cool grazing sheen and broad soft gloss keep it rubber)
-  if (look.kind === 'hazmat') c.setHex(0x2b2f35);
+  if (look.kind === 'hazmat') c.setHex(0x353a42);
   else if (look.kind === 'leather') c.multiplyScalar(1.55);
   const lth = look.kind === 'leather';
   return new THREE.MeshPhysicalMaterial({
-    color: c, vertexColors: true, map: tex, roughness: lth ? 0.55 : 0.5, metalness: 0,
-    clearcoat: lth ? 0.25 : 0.55, clearcoatRoughness: 0.38, sheen: lth ? 0.45 : 0.95, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xa4b2c6),
-    specularIntensity: 0.9, specularColor: new THREE.Color(0xdde6f2), bumpMap: tex, bumpScale: 0.5,
-    emissive: lth ? c.clone().multiplyScalar(0.12) : new THREE.Color(0x0b0f15),
+    color: c, vertexColors: true, map, roughness: lth ? 0.58 : 0.5, metalness: 0,
+    clearcoat: lth ? 0.2 : 0.45, clearcoatRoughness: 0.4, sheen: lth ? 0.4 : 0.8, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xa4b2c6),
+    specularIntensity: 0.85, specularColor: new THREE.Color(0xdde6f2),
+    emissive: lth ? c.clone().multiplyScalar(0.12) : new THREE.Color(0x10141b),
   });
 }
 
-// ---------------------------------------------------------------- the mesh
-const NR = 20;
-interface RingSpec {
-  y: number; hx: number; hz: number; cz?: number; cx?: number;
-  /** two bones and the second's weight (smooth skin across a joint); the tube's own bone when omitted */
-  b?: [number, number, number];
-  /** which phalanx the ring is on and how far along it (for the tints) */
-  seg?: number; ly?: number;
-}
-class Geo {
-  pos: number[] = []; uv: number[] = []; col: number[] = []; si: number[] = []; sw: number[] = []; idx: number[] = []; seams: number[][] = [];
-  /** a closed tube of superellipse rings round local +Y (bone-local `at`), its ends capped; tint(x, y, z, side, ring) */
-  tube(bone: number, at: THREE.Vector3, rings: RingSpec[], p: number, tint: (x: number, y: number, z: number, side: number, r: RingSpec) => F3, warp?: (v: THREE.Vector3, s: number) => void, vOff = 0) {
-    const base = this.pos.length / 3, v = new THREE.Vector3();
-    const put = (x: number, y: number, z: number, u: number, side: number, r: RingSpec) => {
-      v.set(x, y, z); warp?.(v, side);
-      this.pos.push(v.x + at.x, v.y + at.y, v.z + at.z);
-      this.uv.push(u, v.y * 14 + vOff);
-      const c = tint(v.x, v.y, v.z, side, r);
-      const n = 1 + (Math.sin(v.x * 913 + v.y * 1371 + v.z * 557) * 0.5) * 0.05;
-      this.col.push(c[0] * n, c[1] * n, c[2] * n);
-      if (r.b) { this.si.push(r.b[0], r.b[1], 0, 0); this.sw.push(1 - r.b[2], r.b[2], 0, 0); }
-      else { this.si.push(bone, 0, 0, 0); this.sw.push(1, 0, 0, 0); }
-    };
-    rings.forEach((r, k) => {
-      const seam: number[] = [];
-      for (let i = 0; i <= NR; i++) {
-        const th = (i / NR) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
-        seam.push(this.pos.length / 3);
-        put((r.cx ?? 0) + r.hx * Math.sign(c) * Math.abs(c) ** (2 / p), r.y, (r.cz ?? 0) + r.hz * Math.sign(s) * Math.abs(s) ** (2 / p), i / NR, s, r);
-      }
-      this.seams.push([seam[0], seam[NR]]);
-    });
-    const R = NR + 1;
-    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < NR; i++) {
-      const a = base + k * R + i, b = a + 1, c = a + R + 1, d = a + R;
-      this.idx.push(a, c, b, a, d, c);
+// ---------------------------------------------------------------- the mesh (Gacha Garage's low-poly hand)
+/** a ring of a segment: y along it, half width (x), half thickness (z), and its centre's x and z */
+type Ring = [number, number, number, number?, number?];
+/** a face's tint from its outward normal, the band it sits in (0 = the first ring's, -1 / nb = the end caps), nb */
+type Tint = (n: THREE.Vector3, band: number, nb: number) => F3;
+class Blk {
+  pos: number[] = []; nrm: number[] = []; uv: number[] = []; col: number[] = []; si: number[] = []; sw: number[] = [];
+  private face = 0;
+  private tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ua: number[], ub: number[], uc: number[], ref: THREE.Vector3, bone: number, tint: Tint, band: number, nb: number) {
+    const n = _v2.subVectors(b, a).cross(_v3.subVectors(c, a));
+    if (n.lengthSq() < 1e-16) return;
+    n.normalize();
+    // outward: away from a point inside the segment
+    if (n.dot(_v.subVectors(a, ref)) < 0) { n.negate(); [b, c] = [c, b]; [ub, uc] = [uc, ub]; }
+    const t = tint(n, band, nb), j = 1 + (Math.sin(++this.face * 12.9898) * 43758.5453 % 1) * 0.045;
+    for (const [p, u] of [[a, ua], [b, ub], [c, uc]] as [THREE.Vector3, number[]][]) {
+      this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.uv.push(u[0], u[1]);
+      this.col.push(t[0] * j, t[1] * j, t[2] * j); this.si.push(bone, 0, 0, 0); this.sw.push(1, 0, 0, 0);
     }
-    // the caps: a point just past each end ring
-    const r0 = rings[0], r1 = rings[rings.length - 1];
-    const s0 = this.pos.length / 3; put(r0.cx ?? 0, r0.y - Math.min(r0.hx, r0.hz) * 0.25, r0.cz ?? 0, 0.5, 0, r0);
-    const s1 = this.pos.length / 3; put(r1.cx ?? 0, r1.y + Math.min(r1.hx, r1.hz) * 0.25, r1.cz ?? 0, 0.5, 0, r1);
-    for (let i = 0; i < NR; i++) {
-      this.idx.push(s0, base + i, base + i + 1);
-      const e = base + (rings.length - 1) * R;
-      this.idx.push(s1, e + i + 1, e + i);
+  }
+  /** a chamfered eight-sided prism through the rings, capped, flat shaded, rigid on `bone`; `at` is the bone's place
+   *  in the bind pose, `warp` bends its corners (the palm's knuckle line) */
+  prism(bone: number, at: THREE.Vector3, rings: Ring[], tint: Tint, vOff = 0, warp?: (v: THREE.Vector3) => void) {
+    const pts = rings.map(([y, hx, hz, cx = 0, cz = 0]) => {
+      const c = 0.38 * Math.min(hx, hz);
+      // from the thumb edge (+x) round the palm (+z), the little-finger edge and the back
+      return ([[hx, c - hz], [hx, hz - c], [hx - c, hz], [c - hx, hz], [-hx, hz - c], [-hx, c - hz], [c - hx, -hz], [hx - c, -hz]] as [number, number][])
+        .map(([x, z]) => { const p = new THREE.Vector3(cx + x, y, cz + z); warp?.(p); return p.add(at); });
+    });
+    const axis = rings.map(([y, , , cx = 0, cz = 0]) => new THREE.Vector3(cx, y, cz).add(at));
+    const n = pts.length, nb = n - 1, U = [0, 0.17, 0.25, 0.42, 0.5, 0.67, 0.75, 0.92, 1];
+    const uvOf = (k: number, y: number) => [U[k], (y + at.y) * 20 + vOff];
+    for (let i = 0; i < nb; i++) {
+      const A = pts[i], Bp = pts[i + 1], mid = axis[i].clone().add(axis[i + 1]).multiplyScalar(0.5), ya = rings[i][0], yb = rings[i + 1][0];
+      for (let k = 0; k < 8; k++) {
+        const k1 = (k + 1) % 8;
+        const a = uvOf(k, ya), b = uvOf(k + 1, ya), c = uvOf(k + 1, yb), d = uvOf(k, yb);
+        this.tri(A[k], A[k1], Bp[k1], a, b, c, mid, bone, tint, i, nb);
+        this.tri(A[k], Bp[k1], Bp[k], a, c, d, mid, bone, tint, i, nb);
+      }
+    }
+    // the end caps
+    for (let k = 0; k < 8; k++) {
+      const k1 = (k + 1) % 8, c0 = uvOf(0, rings[0][0]), c1 = uvOf(0, rings[nb][0]); c0[0] = c1[0] = 0.5;
+      this.tri(axis[0], pts[0][k], pts[0][k1], c0, uvOf(k, rings[0][0]), uvOf(k + 1, rings[0][0]), axis[1], bone, tint, -1, nb);
+      this.tri(axis[nb], pts[nb][k], pts[nb][k1], c1, uvOf(k, rings[nb][0]), uvOf(k + 1, rings[nb][0]), axis[nb - 1], bone, tint, nb, nb);
     }
   }
   geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), n = this.pos.length / 3;
+    const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    g.setIndex(this.idx);
-    g.computeVertexNormals();
-    // the uv seam's twin vertices share one normal (no crease down the back of a finger)
-    const nr = g.attributes.normal as THREE.BufferAttribute;
-    for (const [a, b] of this.seams) {
-      const x = nr.getX(a) + nr.getX(b), y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z) || 1;
-      nr.setXYZ(a, x / l, y / l, z / l); nr.setXYZ(b, x / l, y / l, z / l);
-    }
     return g;
   }
-}
-
-/** the rings of a whole finger (or thumb) from inside the palm to its tip: one smooth tube over its three phalanges,
- *  skinned across each joint so it bends like a glove's finger (a bulge of knuckle over the back of the joint), the
- *  tip rounded over from the nail side. bones: [the palm, phalanx 1, 2, 3]; base: blend the root into the palm */
-function digit(len: F3, w0: number, t0: number, bones: [number, number, number, number], base: boolean, fat = 0): RingSpec[] {
-  const J = [0, len[0], len[0] + len[1]], end = len[0] + len[1] + len[2];
-  const wAt = (y: number) => {
-    // tapering from the root to the tip, the joints only a touch proud (a finger, not a string of beads)
-    let k = y < J[1] ? lerp(1, 0.92, y / J[1]) : y < J[2] ? lerp(0.92, 0.85, (y - J[1]) / len[1]) : lerp(0.85, 0.8, clamp((y - J[2]) / len[2], 0, 1));
-    k += 0.026 * (gauss((y - J[1]) / (0.5 * w0)) + gauss((y - J[2]) / (0.45 * w0)));
-    // the fingertip's pad: fuller just past the middle of the last phalanx
-    k += 0.035 * gauss((y - J[2] - len[2] * 0.62) / (len[2] * 0.35));
-    if (fat) k *= 1 + fat * gauss((y - 0.006) / 0.014);
-    return k;
-  };
-  const skin = (y: number): [number, number, number] => {
-    const hb0 = 0.55 * w0;
-    if (base && y < hb0) return [bones[0], bones[1], smooth((y + hb0) / (2 * hb0))];
-    for (let j = 1; j < 3; j++) { const hb = 0.42 * w0 * wAt(J[j]); if (Math.abs(y - J[j]) < hb) return [bones[j], bones[j + 1], smooth((y - J[j] + hb) / (2 * hb))]; }
-    const sg = y < J[1] ? 1 : y < J[2] ? 2 : 3;
-    return [bones[sg], bones[sg], 0];
-  };
-  const out: RingSpec[] = [];
-  const ring = (y: number, sc: number, czx = 0) => {
-    const k = wAt(Math.max(0, Math.min(end, y))) * sc, seg = y < J[1] ? 0 : y < J[2] ? 1 : 2;
-    // the back of each joint rides up into a knuckle
-    const kn = 0.07 * t0 * (gauss((y - J[1]) / (0.45 * w0)) + gauss((y - J[2]) / (0.4 * w0)));
-    // (the pad swells on the palm side, the nail side stays flat)
-    const pd = 0.1 * t0 * gauss((y - J[2] - len[2] * 0.6) / (len[2] * 0.38));
-    out.push({ y, hx: w0 * k, hz: t0 * k + pd * 0.5, cz: -kn + czx + pd * 0.5, b: skin(y), seg, ly: y - J[seg] });
-  };
-  const back = w0 * (fat ? 1.3 : 0.62);
-  for (const a of [78, 58, 36, 16]) { const r = (a * Math.PI) / 180; ring(-back * Math.sin(r), Math.cos(r)); }
-  const ys = new Set<number>();
-  const n = Math.ceil(end / 0.0024);
-  for (let i = 0; i <= n; i++) ys.add(Math.round((end * i) / n * 1e5) / 1e5);
-  for (const j of [J[1], J[2]]) for (const d of [-0.0035, -0.002, -0.0008, 0.0008, 0.002, 0.0035]) ys.add(Math.round((j + d) * 1e5) / 1e5);
-  [...ys].sort((p, q) => p - q).forEach((y) => ring(y, 1));
-  const cap = w0 * 0.84 * 0.95;
-  for (const a of [10, 22, 34, 46, 58, 70, 80]) {
-    const r = (a * Math.PI) / 180, last = out[out.length - 1];
-    out.push({ ...last, y: end + cap * Math.sin(r), hx: w0 * 0.84 * Math.cos(r) ** 0.85, hz: t0 * 0.84 * Math.cos(r), cz: -t0 * 0.18 * Math.sin(r), ly: end - J[2] + cap * Math.sin(r) });
-  }
-  return out;
 }
 
 const NS = 18; // 12 finger joints, spread, thumb x3, wrist x2
@@ -472,120 +443,67 @@ export class HandRig {
     this.anchors();
   }
 
-  /** the hand's geometry in its bind pose (every joint straight, the thumb along +Y from its root) */
+  /** the hand's geometry in its bind pose (every joint straight, the thumb along +Y from its root): Gacha Garage's
+   *  blocky hand, a chamfered prism for every phalanx rigid on its bone (each a little past its joint, so a bent
+   *  finger stays whole), a prism palm whose far edge follows the knuckles, the glove's gauntlet flared over the sleeve */
   private build(look: HandLook): THREE.BufferGeometry {
-    const G = new Geo(), bare = look.kind === 'bare';
+    const G = new Blk(), bare = look.kind === 'bare';
     const pad = bare ? 0 : look.kind === 'hazmat' ? 0.0016 : look.kind === 'work' ? 0.0015 : 0.0008;
-    const sc = bare ? 1 : 1.02;
-    // tints (multipliers on the material colour): creases dark, worn pads and knuckles pale, the bare hand's nails
-    const nail: F3 = [1.18, 1.04, 1.02], edge: F3 = [1.32, 1.26, 1.2], palmSide: F3 = bare ? [1.05, 0.97, 0.95] : [1.02, 1.02, 1.02];
-    const fingTint = (len: F3, w: number) => (x: number, y: number, z: number, side: number, r: RingSpec): F3 => {
+    const sc = bare ? 1 : 1.03;
+    // tints (on the material colour): the palm side a touch pinker on skin, the nails lighter, the knuckles' folds
+    // darker on skin and worn pale on a glove, the fingertips' pads worn pale
+    const palmSide: F3 = bare ? [1.05, 0.96, 0.94] : [1, 1, 1];
+    const fingTint = (seg: number): Tint => (n, band, nb) => {
+      const palm = n.z > 0.55, back = n.z < -0.55, tip = seg === 2;
       let k = 1;
-      const dors = side < -0.35, palm = side > 0.35, sg = r.seg ?? 0, ly = r.ly ?? 0, L = len[sg];
-      const J1 = len[0], J2 = len[0] + len[1], dj = Math.min(Math.abs(y - J1), Math.abs(y - J2));
-      // the joints' folds: wrinkles either side over the back of each joint, a flexion crease across the palm side
-      if (dors && (Math.abs(dj - 0.0016) < 0.0007 || Math.abs(dj - 0.0036) < 0.0006)) k *= 0.7;
-      if (palm && dj < 0.0011) k *= 0.68;
-      if (palm && Math.abs(y - 0.005) < 0.0012) k *= 0.76;
-      const tip = sg === 2;
-      if (!bare) {
-        // rubber worn pale on the fingertip pads and over the knuckles
-        if (tip && ly > L * 0.5 && palm) k *= 1.14;
-        if (dors && dj < 0.0008) k *= 1.16;
-        if (tip && ly > L + w * 0.4) k *= 1.1;
-        return [k, k, k];
-      }
-      if (tip && dors && Math.abs(x) < w * 0.7 && ly > L * 0.3 && ly < L + w * 0.7) {
-        if (Math.abs(ly - L * 0.3) < 0.0016) return [0.86 * k, 0.8 * k, 0.8 * k];
-        return ly > L + w * 0.3 ? edge : nail;
-      }
+      if (band === 0) k *= bare ? (back ? 0.9 : palm ? 0.84 : 0.95) : back ? 1.12 : 0.9;
+      if (tip && band >= nb - 1 && back) return bare ? [1.16, 1.07, 1.06] : [1.08, 1.08, 1.08];
+      if (tip && palm && band >= 1 && !bare) k *= 1.1;
       if (palm) return [palmSide[0] * k, palmSide[1] * k, palmSide[2] * k];
       return [k, k, k];
     };
     const at = new THREE.Vector3();
-    FING.forEach((F, fi) => {
-      const w = F.w * sc + pad, t = F.t * sc + pad;
-      G.tube(1 + fi * 3, at.set(F.x, F.y, F.z), digit(F.len, w, t, [0, 1 + fi * 3, 2 + fi * 3, 3 + fi * 3], true), 2.3, fingTint(F.len, w), undefined, fi * 0.31);
+    FING.forEach((F, fi) => F.len.forEach((L, j) => {
+      const w = (F.w * sc + pad) * (1 - j * 0.07), t = (F.t * sc + pad) * (1 - j * 0.08), tp = j === 2 ? 0.86 : 0.93;
+      const J = j === 0 ? 0 : j === 1 ? F.len[0] : F.len[0] + F.len[1];
+      const rings: Ring[] = [[-w * 0.55, w * 0.7, t * 0.72], [0, w, t]];
+      // (the last phalanx: a ring where its nail begins, the pad a little fuller toward the palm)
+      if (j === 2) rings.push([L * 0.42, w * 0.95, t * 0.97, 0, t * 0.04]);
+      rings.push([L, w * tp, t * tp, 0, j === 2 ? t * 0.08 : 0]);
+      rings.push(j === 2 ? [L + w * 0.55, w * 0.58, t * 0.55, 0, t * 0.12] : [L + w * 0.45, w * 0.76, t * 0.78]);
+      G.prism(1 + fi * 3 + j, at.set(F.x, F.y + J, F.z), rings, fingTint(j), fi * 0.37 + j * 0.21);
+    }));
+    // the thumb: a fat first segment (the ball of the thumb) that sinks into the palm, then its two phalanges
+    THUMB.len.forEach((L, j) => {
+      const w = (THUMB.w * sc + pad) * (1 - j * 0.06), t = (THUMB.t * sc + pad) * (1 - j * 0.06);
+      const J = j === 0 ? 0 : j === 1 ? THUMB.len[0] : THUMB.len[0] + THUMB.len[1];
+      const rings: Ring[] = j === 0 ? [[-0.012, w * 0.9, t * 0.9], [0, w * 1.2, t * 1.25], [L, w, t], [L + w * 0.4, w * 0.8, t * 0.8]]
+        : [[-w * 0.5, w * 0.75, t * 0.75], [0, w, t], [L, w * 0.88, t * 0.88, 0, j === 2 ? t * 0.08 : 0], [L + w * (j === 2 ? 0.55 : 0.4), w * 0.62, t * 0.6, 0, j === 2 ? t * 0.12 : 0]];
+      G.prism(13 + j, at.set(THUMB.x, THUMB.y + J, THUMB.z), rings, fingTint(j), 2.1 + j * 0.23);
     });
-    // the thumb: a fat root that fills the ball of the thumb, then its two phalanges
-    {
-      const w = THUMB.w * sc + pad, t = THUMB.t * sc + pad;
-      G.tube(13, at.set(THUMB.x, THUMB.y, THUMB.z), digit(THUMB.len, w, t, [13, 13, 14, 15], false, 0.3), 2.2, fingTint(THUMB.len, w), undefined, 2.1);
-    }
-    // the palm: rounded-rectangle rings from inside the cuff to the knuckle line, with the ball of the thumb,
-    // the heel of the hand and the hollow between on the palm side, the knuckles and the tendons on the back
+    // the palm: from inside the cuff to the knuckles, broadest across them, the palm side fuller than the back
     const PALM: [number, number, number, number][] = [
-      [-0.03, 0.0235, 0.0145, -0.001], [-0.016, 0.0245, 0.0146, -0.0005], [-0.004, 0.0262, 0.0148, 0], [0.012, 0.0298, 0.0152, 0.0005],
-      [0.03, 0.0345, 0.0155, 0.001], [0.048, 0.0382, 0.015, 0.001], [0.064, 0.0402, 0.014, 0.001], [0.076, 0.0405, 0.0128, 0.0008], [0.083, 0.0395, 0.0118, 0.0006],
+      [-0.028, 0.0225, 0.0126, 0], [-0.004, 0.0252, 0.0136, 0.0002], [0.028, 0.0335, 0.0152, 0.0009],
+      [0.06, 0.0396, 0.015, 0.001], [0.082, 0.0406, 0.0128, 0.0009], [0.091, 0.0352, 0.009, 0.0005],
     ];
-    const prings: RingSpec[] = PALM.map(([y, hw, ht, cz]) => ({ y, hx: hw * sc + pad, hz: ht * sc + pad, cz }));
-    prings.push({ y: 0.087, hx: 0.036 * sc + pad, hz: 0.0098 * sc + pad, cz: 0.0004 }, { y: 0.0895, hx: 0.03 * sc, hz: 0.007 * sc, cz: 0 });
-    const palmWarp = (v: THREE.Vector3, side: number) => {
-      const hw = 0.04, y = v.y, x = v.x;
-      // the far edge follows the slant of the knuckles (index high, little finger low)
-      const top = smooth((y - 0.05) / 0.04);
-      v.y += (knY(x) - 0.088) * top;
-      if (side > 0) {
-        const wp = side ** 1.5;
-        let dz = 0.0065 * gauss((x - 0.62 * hw) / (0.42 * hw)) * gauss((y - 0.02) / 0.024)
-          + 0.0038 * gauss((x + 0.68 * hw) / (0.32 * hw)) * gauss((y - 0.038) / 0.028)
-          - 0.0024 * gauss(x / (0.45 * hw)) * gauss((y - 0.05) / 0.018);
-        for (const F of FING) dz += 0.0016 * gauss((x - F.x) / 0.008) * gauss((y - F.y + 0.01) / 0.008);
-        v.z += dz * wp;
-      } else if (side < 0) {
-        const wd = (-side) ** 1.5;
-        let dz = 0;
-        for (const F of FING) {
-          dz += 0.0026 * gauss((x - F.x) / 0.0058) * gauss((y - F.y + 0.004) / 0.0075);
-          dz += 0.0008 * gauss((x - F.x * 0.82) / 0.0038) * smooth((y - 0.02) / 0.04) * (1 - smooth((y - 0.07) / 0.012));
-        }
-        v.z -= dz * wd;
-      }
-    };
-    const palmTint = (x: number, y: number, z: number, side: number): F3 => {
+    const prings: Ring[] = PALM.map(([y, hw, ht, cz]) => [y, hw * sc + pad, ht * sc + pad, 0, cz]);
+    const palmWarp = (v: THREE.Vector3) => { v.y += (knY(v.x) - 0.088) * smooth((v.y - 0.05) / 0.035); };
+    const palmTint: Tint = (n, band) => {
       let k = 1;
-      // the palm's creases: the heart line and head line across, the life line round the ball of the thumb
-      if (side > 0.3) {
-        if (Math.abs(y - (0.066 + x * 0.12)) < 0.0012 && x < 0.026) k *= 0.76;
-        if (Math.abs(y - (0.056 - x * 0.18)) < 0.0011 && x > -0.022) k *= 0.8;
-        const lr = Math.hypot((x - 0.03) / 0.03, (y - 0.018) / 0.042);
-        if (Math.abs(lr - 1) < 0.045 && y > 0.0) k *= 0.8;
-        if (!bare) k *= 1.04;
-      }
-      // the back: knuckles worn pale (rubber), and the glove's wrist fold
-      if (side < -0.3 && !bare && y > 0.078) k *= 1.1;
-      if (!bare && Math.abs(y - 0.0) < 0.0016) k *= 0.78;
-      if (!bare && Math.abs(y + 0.01) < 0.0013) k *= 0.82;
-      if (bare && side > 0.3) return [palmSide[0] * k, palmSide[1] * k, palmSide[2] * k];
+      if (!bare && band <= 0) k *= 0.84; // the glove's wrist fold
+      if (!bare && n.z < -0.55 && band >= 3) k *= 1.08; // worn over the knuckles
+      if (n.z > 0.55) return [palmSide[0] * k, palmSide[1] * k, palmSide[2] * k];
       return [k, k, k];
     };
-    G.tube(0, at.set(0, 0, 0), prings, 2.8, palmTint, palmWarp, 0);
-    // a glove's gauntlet: the rubber flares off the wrist over the sleeve and ends in a rolled rim, rucked in soft
-    // folds round the wrist where it bunches
+    G.prism(0, at.set(0, 0, 0), prings, palmTint, 0, palmWarp);
+    // a glove's gauntlet: flared off the wrist over the sleeve, ending in a rolled rim
     if (!bare) {
-      const long = look.kind === 'hazmat' || look.kind === 'rubber';
-      const y1 = long ? -0.1 : -0.055;
-      const CUFF: RingSpec[] = [];
-      for (let i = 0; i <= 12; i++) {
-        const k = i / 12, y = -0.026 + (y1 + 0.026) * k, fl = Math.pow(k, 1.6);
-        CUFF.push({ y, hx: (0.0262 + 0.0115 * fl) * sc + pad, hz: (0.0172 + 0.0105 * fl) * sc + pad, cz: -0.0006 * k });
-      }
-      // the rolled rim: out over the edge and back in under it
-      CUFF.push({ y: y1 - 0.003, hx: (0.0392) * sc + pad, hz: (0.0292) * sc + pad }, { y: y1 - 0.0065, hx: 0.0372 * sc + pad, hz: 0.0272 * sc + pad }, { y: y1 - 0.0075, hx: 0.033 * sc, hz: 0.023 * sc });
-      const cuffWarp = (v: THREE.Vector3) => {
-        // soft lengthwise folds bunched at the wrist, fading down the gauntlet
-        const a = Math.atan2(v.z, v.x), k = smooth((-v.y - 0.024) / 0.012) * (1 - 0.6 * smooth((-v.y - 0.05) / 0.04));
-        const f = 1 + k * (0.045 * Math.sin(a * 7 + v.y * 60) + 0.025 * Math.sin(a * 11 - v.y * 140 + 1.3));
-        v.x *= f; v.z *= f;
-      };
-      const cuffTint = (x: number, y: number, z: number): F3 => {
-        const a = Math.atan2(z, x);
-        let k = 0.97 + 0.06 * Math.sin(a * 7 + y * 60);
-        if (y < y1 - 0.001) k *= 1.12; // the rim's edge, worn pale
-        if (Math.abs(y + 0.032) < 0.0014) k *= 0.8;
-        return [k, k, k];
-      };
-      G.tube(0, at.set(0, 0, 0), CUFF, 2.4, cuffTint, cuffWarp, 0.6);
+      const long = look.kind === 'hazmat' || look.kind === 'rubber', y1 = long ? -0.1 : -0.055;
+      const CUFF: Ring[] = [[-0.022, 0.0268 * sc + pad, 0.0178 * sc + pad], [-0.03, 0.027 * sc + pad, 0.018 * sc + pad]];
+      for (let i = 1; i <= 3; i++) { const k = i / 3, fl = Math.pow(k, 1.6), y = -0.03 + (y1 + 0.03) * k; CUFF.push([y, (0.027 + 0.0112 * fl) * sc + pad, (0.018 + 0.0102 * fl) * sc + pad]); }
+      CUFF.push([y1 - 0.004, 0.0396 * sc + pad, 0.0296 * sc + pad], [y1 - 0.0075, 0.034 * sc, 0.024 * sc]);
+      const cuffTint: Tint = (n, band, nb) => { const k = band >= nb - 1 ? 1.12 : band === 0 ? 0.82 : 0.96 + (band % 2) * 0.05; return [k, k, k]; };
+      G.prism(0, at.set(0, 0, 0), CUFF, cuffTint, 0.6);
     }
     return G.geometry();
   }
