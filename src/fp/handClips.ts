@@ -71,8 +71,8 @@ export const CLIPS: Record<string, ClipDef> = {
   ] },
   /** counting on the fingers, one to five */
   count: { dur: 2.75, keys: [
-    { t: 0.3, h: [0.08, -0.035, -0.42], a: [-0.1, 0.85, -0.5], n: PALM_ME, pose: 'point', pd: 0.2, e: 'out' },
-    ...(['peace', 'three', 'four', 'open'] as HandPose[]).map((p, i): ClipKey => ({ t: 0.75 + i * 0.45, pose: p, pd: 0.2, h: [0.08, -0.03 - (i % 2) * 0.006, -0.42] })),
+    { t: 0.3, h: [0.08, 0.03, -0.44], a: [-0.1, 0.85, -0.5], n: PALM_ME, pose: 'point', pd: 0.2, e: 'out' },
+    ...(['peace', 'three', 'four', 'open'] as HandPose[]).map((p, i): ClipKey => ({ t: 0.75 + i * 0.45, pose: p, pd: 0.2, h: [0.08, 0.035 - (i % 2) * 0.006, -0.44] })),
   ] },
   /** knuckles on a door, three times */
   knock: { dur: 1.6, keys: [
