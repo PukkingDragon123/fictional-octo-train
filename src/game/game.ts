@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIVE } from './diveHook';
 import { PixelRenderer, Grade, DEFAULT_GRADE } from '../gfx/renderer';
 import { U } from '../gfx/materials';
 import { atlas } from '../gfx/atlas';
@@ -40,6 +41,7 @@ export const GRADES: Record<string, Partial<Grade>> = {
   lobby: { lift: [0.02, 0.018, 0.0], gain: [1.02, 1.0, 0.86], gamma: 1.0, sat: 0.92, tint: [1, 0.99, 0.9], vignette: 0.42 },
   office: { lift: [0.0, 0.01, 0.02], gain: [0.95, 1.0, 1.02], sat: 0.8, vignette: 0.45 },
   pool: { lift: [0.0, 0.008, 0.014], gain: [0.98, 1.04, 1.07], sat: 1.02, tint: [0.97, 1.01, 1.03], vignette: 0.32 },
+  deep: { lift: [0.0, 0.03, 0.04], gain: [0.86, 1.05, 1.09], sat: 1.06, tint: [0.88, 1.02, 1.05], vignette: 0.34 },
   mall: { lift: [0.03, 0.02, 0.03], gain: [1.03, 0.98, 1.0], sat: 0.85, tint: [1.02, 0.98, 1.0], vignette: 0.4 },
   market: { lift: [0.01, 0.02, 0.02], gain: [0.98, 1.02, 1.0], sat: 0.8, vignette: 0.45 },
   parking: { lift: [0.03, 0.015, 0.0], gain: [1.08, 0.9, 0.7], sat: 0.9, vignette: 0.55 },
@@ -403,7 +405,7 @@ export class Game {
     const autoWalk = !!(cur && cur.started && cur.name === 'Walk');
     const wantRun = inp.down('run') || inp.runLatch || (analog && mag >= 0.92);
     p.running = (moving || (autoWalk && inp.runLatch)) && wantRun && mods.canRun && p.stance === 'stand' && !p.aiming && M.canRun(p);
-    let speed = p.running ? 4.15 : p.stance === 'sneak' ? 1.15 : p.stance === 'swim' ? 1.05 * (p.body.perks.has('swimmer') ? 1.5 : 1) : p.stance === 'crawl' ? M.crawlSpeed(p, mods.limp) : 2.0;
+    let speed = p.running ? 4.15 : p.stance === 'sneak' ? 1.15 : p.stance === 'swim' ? 1.05 * (p.body.perks.has('swimmer') ? 1.5 : 1) * (DIVE.swimMul?.(p) ?? 1) : p.stance === 'crawl' ? M.crawlSpeed(p, mods.limp) : 2.0;
     speed *= mods.move * (f?.slow ?? 1) * (p.packSlow?.() ?? 1) * M.speedMul(p);
     // a small stick deflection creeps
     if (analog && !p.running) speed *= 0.4 + 0.6 * clamp((mag - 0.15) / 0.65, 0, 1);
@@ -411,7 +413,8 @@ export class Game {
     const tvx = mx * speed, tvz = mz * speed;
     // momentum, turning arcs, trips, slams, knockback (src/entities/motion.ts)
     M.integrate(z, p, tvx, tvz, dt);
-    p.y = damp(p.y, z.heightAt(p.tileX(), p.tileY()) + (deep ? -0.9 : 0), 12, dt);
+    const swimY = DIVE.swimY?.(p, z, deep, dt) ?? null;
+    p.y = swimY ?? damp(p.y, z.heightAt(p.tileX(), p.tileY()) + (deep ? -0.9 : 0), 12, dt);
     // aim (right mouse held, or the on-screen attack button)
     const over = inp.pointerOverUI;
     const ta = inp.touchAim;

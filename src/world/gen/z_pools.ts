@@ -169,6 +169,10 @@ export function generatePools(z: Zone, seed: number) {
   b.obj('noticeboard', 88, 76, 3, { lore: 'pump_manual' });
   f.floorItem('note', 107, 78, { lore: 'pump_manual' });
   setAnchor(b, 'pumps', 106, 80, FACE.N, 2);
+  // round 35: a glass door in the plant's east wall, through to the Deep End (z_deepend.ts)
+  b.door(125, 81, 1, 'door_glass', { portal: 'p_pools_deepend', sign: 'pool' });
+  b.portal({ id: 'p_pools_deepend', x: 124, y: 81, kind: 'door', to: 'deepend', tx: 6, ty: 43, label: 'Go through to the Deep End' });
+  setAnchor(b, 'r_pools_deepend', 122, 81, Math.PI, 1);
   put(b, f, 'boiler', 120, 67, 0);
   put(b, f, 'electrical_cabinet', 118, 66, 0); put(b, f, 'electrical_cabinet', 117, 66, 0);
   b.obj('fuse_box', 112, 66, 0);

@@ -326,7 +326,7 @@ export class BodyHud {
     I.corrupt = Math.max(0, Math.min(1, b.corruption / 80));
     I.sanity = this.sanity(p); I.panic = b.panic;
     I.bpm = b.dead ? 0 : (G.survival?.mind?.bpm ?? 70 + b.panic * 0.6) + exertion * 18;
-    I.stamina = b.endurance; I.breath = L.s; I.running = !!p.running && (p.speed ?? 0) > 0.5; I.moving = (p.speed ?? 0) > 0.3;
+    I.stamina = b.endurance; I.breath = L.s; I.air = (p as any).diveAir; I.tank = !!(p as any).diveTank; I.running = !!p.running && (p.speed ?? 0) > 0.5; I.moving = (p.speed ?? 0) > 0.3;
     I.pumping = L.pumping; I.pumpPos = L.pos; I.pumpFlash = L.flashT; I.pumpEnd = L.flashEnd; I.pumpGood = L.flashGood;
     I.hover = this.hover.kind === 'brain' || this.hover.kind === 'balloon' || this.hover.kind === 'watch' ? this.hover.kind : null;
     I.hideBalloon = this.board.open;

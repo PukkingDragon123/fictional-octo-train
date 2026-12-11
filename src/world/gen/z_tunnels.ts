@@ -339,6 +339,9 @@ function generateTunnels(z: Zone, seed: number) {
     b.obj('ladder_wall', sx, r.y0, 0, { portal: 'r_pools_drain' });
     b.portal({ id: 'r_pools_drain', x: sx, y: r.y0, kind: 'ladder', to: 'pools', tx: 106, ty: 111, label: 'Climb up into the drain' });
     anchorAt(b, 'p_pools_drain', sx, r.y0 + 2, 's', 3);
+    // round 35: the Deep's outfall comes out here, a culvert mouth low in the wall (src/world/gen/z_deep.ts)
+    anchorAt(b, 'p_deep_outfall', r.x0 + 3, r.y0 + 5, 'e', 2);
+    for (let k = 0; k < 4; k++) decalAt(z, 'decal_puddle', r.x0 + 2.5 + k * 0.9, r.y0 + 5.5 + Math.sin(k) * 0.4, 1.8, 1.4, k);
     b.light(sx + 0.5, r.y0 + 0.7, 'sky', { color: 0xbfeaf2, intensity: 0.6, radius: 5.5, y: 2.6, circuit: 0 });
     for (let y = r.y0 + 1; y <= r.y1; y += 1.3) decalAt(z, 'decal_puddle', sx + 0.5 + Math.sin(y) * 0.5, y, 1.6, 1.2, y);
     put(f, 'vent_floor', sx, r.y0 + 7);
@@ -877,7 +880,7 @@ function generateTunnels(z: Zone, seed: number) {
   connectRegions(z, b, first[0], first[1], rng, { keep: [...blockRects, rect(LOOP.x0, LOOP.y0, LOOP.x1, LOOP.y1), VEST] });
   // anchors first in the table = the manhole (zonecheck reachability starts there)
   const a = z.meta.anchors;
-  z.meta.anchors = { p_suburbs_manhole: a.p_suburbs_manhole, p_pools_drain: a.p_pools_drain, p_hospital_basement: a.p_hospital_basement, r_tunnels_lab: a.r_tunnels_lab, lab_door: a.lab_door, fold_j3: a.fold_j3, fold_j8: a.fold_j8, p_under_tunnels: a.p_under_tunnels, r_tunnels_subway: a.r_tunnels_subway };
+  z.meta.anchors = { p_suburbs_manhole: a.p_suburbs_manhole, p_pools_drain: a.p_pools_drain, p_deep_outfall: a.p_deep_outfall, p_hospital_basement: a.p_hospital_basement, r_tunnels_lab: a.r_tunnels_lab, lab_door: a.lab_door, fold_j3: a.fold_j3, fold_j8: a.fold_j8, p_under_tunnels: a.p_under_tunnels, r_tunnels_subway: a.r_tunnels_subway };
 
   for (let c = 1; c <= 9; c++) z.power.set(c, c !== DEAD);
   z.env = {

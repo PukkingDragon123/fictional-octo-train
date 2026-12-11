@@ -14,7 +14,7 @@
 //   TOOLS / toolLevel / reqSlots / req / setReq / requisitionKit
 import { bus } from '../core/events';
 import { species } from '../creatures/registry';
-import { grantResearch } from './research';
+import { grantResearch, hasUnlock } from './research';
 import { unlock } from './profile';
 import { file, saveFile, catalogue, isDiscovered, discover, discoveredCount, deathCount, runLog, type Sample, type SampleKind } from './meridian';
 import { WORLD_ANOMALIES, type WorldAnomaly } from '../world/anomalies/data';
@@ -191,6 +191,8 @@ export function setReq(k: ToolKey, on: boolean): boolean {
 export function startingKit(): string[] {
   const out = [...(hasMilestone('kit_torch') ? ['flashlight'] : []), ...(hasMilestone('kit_med') ? ['bandage', 'bandage'] : [])];
   for (const k of req()) { const t = TOOLS[k]; for (let i = 0; i < t.count(toolLevel(k)); i++) out.push(t.item); }
+  // round 35: the Dive Locker (lattice, src/game/facilityTree.ts) issues the dive kit
+  if (hasUnlock('fw_dive')) out.push('dive_mask', 'dive_tank', 'dive_fins');
   return out;
 }
 

@@ -444,3 +444,6 @@ export function syncCosmetics(rig: RigLike, o: Outfit, mat: THREE.Material) {
   }
   WORN.set(rig, { key, meshes });
 }
+
+// round 35: the dive kit (src/entities/diveGear3d.ts) is built with the same faceted kit
+export { lathe as cosLathe, cbox as cosBox, gem as cosGem, ring as cosRing, rod as cosRod, shell as cosShell };

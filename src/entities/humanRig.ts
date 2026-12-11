@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cosmeticOutfit, syncCosmetics } from './cosmetics3d';
+import { syncDiveGear } from './diveGear3d';
 import { worldMaterial } from '../gfx/materials';
 import { GLOWU } from '../gfx/postfx';
 import { BONES, BoneName, BONE_PARENT, BI, Dims, rigDims, cutSpec, PAGE } from './humanModel';
@@ -74,6 +75,8 @@ export interface Outfit {
   wrist?: LookPart;
   /** visible condition (blood, bandages, splints, wet, dirt, pallor, corruption) */
   cond?: RigCondition;
+  /** round 35: the worn dive kit, 'fins,mask,tank' (src/entities/diveGear3d.ts) */
+  dive?: string;
 }
 
 /** Visible condition. Body part keys as in items (head, neck, torso_u, torso_l, groin, uarm_l, ..., foot_r). */
@@ -778,6 +781,7 @@ export class HumanRig {
     }
     this.updateGear(cond, sh);
     syncCosmetics(this, full, this.baseMat);
+    syncDiveGear(this, full, this.baseMat);
     if (this.hull) this.refreshOutlines();
   }
 

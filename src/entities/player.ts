@@ -94,6 +94,9 @@ export class Player {
   sneaking = false;
   aiming = false;
   stance: Stance = 'stand';
+  /** round 35: how far under the surface (0..1) and which way (-1 rising .. 1 sinking), src/game/diving.ts */
+  under = 0;
+  diveDir = 0;
   full: FullBody = '';
   actionAnim: ActionAnim = '';
   actionT = 0; actionDur = 0;
@@ -358,6 +361,7 @@ export class Player {
   /** visual outfit from worn items (plus the visible condition for the local survivor) */
   computeOutfit(): Outfit {
     const o: Outfit = {};
+    const dive: string[] = [];
     let torsoRank = -1, feetRank = -1;
     let suit: Outfit['torso'] | null = null;
     const q = (v: number | undefined, steps = 4) => (v && v > 0.05 ? Math.round(v * steps) / steps : undefined);
@@ -367,6 +371,8 @@ export class Player {
       if (d.bag && slot === 'back') { o.back = { tex: l?.tex || 'c_backpack', color: l?.color ?? d.tint ?? 0x4a5a6a, size: Math.min(1.2, 0.7 + d.bag.capacity / 40), item: it.key }; continue; }
       // round 14: no watch drawn on the wrist (the wrist slot still holds the band / a monitor as items)
       if (slot === 'wrist') continue;
+      // round 35: the dive kit hangs on the bones (src/entities/diveGear3d.ts), over whatever is worn
+      if ((d.tags || []).includes('dive')) { dive.push(it.key.replace('dive_', '')); continue; }
       if (!l) continue;
       const lp = { tex: l.tex, color: l.color, sleeve: l.sleeve, item: it.key, blood: q(it.bloody), wear: it.cond < 0.6 ? q(1 - it.cond) : undefined };
       switch (l.part) {
@@ -389,6 +395,7 @@ export class Player {
     }
     if (suit && !o.legs) { o.legs = { tex: suit.tex, color: suit.color, item: suit.item, blood: suit.blood, wear: suit.wear }; o.legsKind = 'pants'; }
     if (this.cond) o.cond = this.cond;
+    if (dive.length) o.dive = dive.sort().join(',');
     // THE PLAYER'S OUTFIT IS FORCED HERE: a debtor always shows the Remittance hazmat suit (the local survivor,
     // co-op peers through their own snapshots, and anything dressed in the debtor's issue through this method:
     // the creator / title subject and the operating table via intake's prisonerOutfitFor, the intro double).
@@ -592,7 +599,7 @@ export class Player {
       if (clutch && best < 2 && !/^(torso|groin|head|neck)/.test(clutch)) clutch = undefined;
     }
     const I = this.animIn;
-    I.speed = this.speed; I.stance = this.stance; I.full = full; I.action = action; I.actionT = this.visT; I.actionDur = this.actionDur;
+    I.speed = this.speed; I.stance = this.stance; I.under = this.under; I.diveDir = this.diveDir; I.full = full; I.action = action; I.actionT = this.visT; I.actionDur = this.actionDur;
     I.twoHanded = !!(this.handR && this.handR === this.handL); I.limp = limp; I.tired = m.tired; I.panic = m.panic;
     I.cold = m.cold; I.aimPitch = 0; I.holdingLight = !!this.lightItem && this.flashlightOn && this.handR === this.lightItem;
     I.holding = !!this.handR || !!this.propKey; I.heldL = !!this.handL && this.handL !== this.handR; I.lookYaw = 0;
@@ -703,5 +710,6 @@ export function hazmatOutfit(o: Outfit): Outfit {
   if (o.back) out.back = o.back;
   if (o.wrist) out.wrist = o.wrist;
   if (o.cond) out.cond = o.cond;
+  if (o.dive) out.dive = o.dive;
   return out;
 }

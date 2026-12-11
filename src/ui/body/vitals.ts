@@ -39,6 +39,8 @@ const BLOOD = [0xff8e7e, 0xf04a4a, 0xdc2a34, 0xc81e2e, 0xb01828, 0x981424, 0x821
 const EMPTY = [0x2a1616, 0x201010, 0x1c0e0e, 0x1a0d0d, 0x180c0c, 0x170b0b, 0x160a0a, 0x150a0a, 0x140909, 0x130808, 0x120808];
 const BALLOON = [0x0c1e3a, 0x14365e, 0x1f5288, 0x2c72b2, 0x4694d6, 0x78bcf0, 0xd2f0ff];
 const BALLOON_TIRED = [0x16181e, 0x262c36, 0x36404e, 0x4a5666, 0x60707e, 0x8494a2, 0xc4ced6];
+/** round 35: the held breath under water, the colour of lit pool water */
+const AQUA = [0x08282e, 0x0e4a52, 0x16727a, 0x2aa0a4, 0x52c8c4, 0x96e6de, 0xe4fff8];
 const IRON = [0x101216, 0x22262c, 0x363c44, 0x50585e, 0x76808a, 0xa8b0b8];
 const STRING = 0xd8ccb4;
 
@@ -193,6 +195,10 @@ export interface VitalsIn {
   hover: 'brain' | 'bar' | 'balloon' | 'pack' | 'watch' | null;
   /** the treatment pegboard is over the balloon */
   hideBalloon?: boolean;
+  /** round 35: under water the balloon is the held breath (0..1; src/game/diving.ts), undefined above it */
+  air?: number;
+  /** breathing from a tank: the balloon stays full and lets out a stream of bubbles */
+  tank?: boolean;
 }
 
 interface Drip { x: number; y: number; vy: number; t: number; hang: number; on: boolean }
@@ -236,6 +242,7 @@ export class Vitals {
   private rope: RopePt[] = [];
   vol = 1; private volV = 0; bAng = 0; private bAngV = 0;
   private wasTired = false; private popT = 0; tape = 0; private wheezeT = 1;
+  private underK = 0; private bubT = 0;
   private runJolt = 0;
   /** where the balloon's body is (HUD px) for hit tests */
   bCx: number = ANCHOR.x; bCy = 14; bR = 10;
@@ -348,6 +355,19 @@ export class Vitals {
     let want = clamp(s.stamina, 0, 1);
     want = want * (0.94 + 0.06 * clamp(s.breath, 0.3, 1.3));
     if (s.pumping) want = clamp(want + (s.pumpPos - 0.5) * 0.22, 0, 1.1);
+    // under water it is the breath you are holding: it shrinks as it goes, turns the colour of pool water,
+    // and lets bubbles go from the knot (a stream on a tank, a burst when it is nearly gone)
+    this.underK += ((s.air !== undefined ? 1 : 0) - this.underK) * Math.min(1, dt * 5);
+    if (s.air !== undefined) {
+      want = clamp(s.air, 0, 1);
+      this.bubT -= dt * (s.tank ? 3.5 : s.air < 0.25 ? 4 : 0.8);
+      if (this.bubT <= 0 && !s.dead) {
+        this.bubT = 0.4 + Math.random() * 0.5;
+        const r = this.rope[this.rope.length - 1];
+        for (let i = 0, n = s.air < 0.25 ? 3 : 1; i < n; i++) this.mote(r.x + (Math.random() - 0.5) * 3, r.y - 2, (Math.random() - 0.5) * 6, -(14 + Math.random() * 12), 0.8 + Math.random() * 0.5, 0xd8f4ff, 3);
+        if (s.air < 0.25) this.jolt((Math.random() - 0.5) * 20, -10);
+      }
+    }
     if (s.dead) want = 0.05;
     // a rubbery spring: it overshoots as it fills, then settles
     this.volV += ((want - this.vol) * 55 - this.volV * 7) * dt;
@@ -627,7 +647,7 @@ export class Vitals {
     const vx = K.x - K.px, vy = K.y - K.py, sp = Math.min(1, Math.hypot(vx, vy) * 0.6);
     const sqy = 1 + sp * 0.12, sqx = 1 - sp * 0.08;
     const tiredK = 1 - sstep(0.1, 0.55, v);
-    const ramp = BALLOON.map((c, i) => mix(c, BALLOON_TIRED[i], tiredK * 0.4));
+    const ramp = BALLOON.map((c, i) => mix(mix(c, BALLOON_TIRED[i], tiredK * 0.4), AQUA[i], this.underK * 0.55));
     const hov = s.hover === 'balloon' ? 1 : 0;
     const cx = this.bCx, cy = this.bCy;
     const RR = Math.ceil(ry * 1.3 + 2);

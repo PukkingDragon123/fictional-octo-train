@@ -14,6 +14,7 @@ import { FUNGUS_SEA_INHABITANTS } from './lore_fungus_sea';
 import { SUBWAY_INHABITANTS } from './lore_subway';
 import { POOL_INHABITANTS } from './lore_pool';
 import { HOTEL_INHABITANTS } from './lore_hotel';
+import { DEEP_INHABITANTS } from './lore_deep';
 
 export type SinRank = 'sloth' | 'gluttony' | 'lust' | 'greed' | 'envy' | 'wrath' | 'pride';
 
@@ -495,6 +496,7 @@ export const INHABITANTS: InhabitantLore[] = [
   ...SUBWAY_INHABITANTS,
   ...POOL_INHABITANTS,
   ...HOTEL_INHABITANTS,
+  ...DEEP_INHABITANTS,
   // ============================================================== the Ball House (src/world/gen/z_ballhouse.ts)
   L({
     id: 'timmy', name: 'Timmy', rank: 'lust', class: 'Remnant', danger: 6,

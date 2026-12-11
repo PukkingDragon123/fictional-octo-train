@@ -126,6 +126,9 @@ export interface AnimInput {
   /** false: no backpack to hitch up (the pack-strap fidget is skipped) */
   hasPack?: boolean;
   unconscious?: boolean;
+  /** round 35: 0 at the surface, 1 diving under it (src/game/diving.ts); diveDir -1 rising .. 1 sinking */
+  under?: number;
+  diveDir?: number;
   /** allow idle fidgets (false for remote players far away etc.) */
   fidget?: boolean;
   /** limb loss: missing limbs, crutches, pegs (hop / crutch gaits, one-armed mirroring) */
@@ -647,6 +650,22 @@ export class HumanAnimator {
         set(q, 'shinL', 0.3, 0, 0); set(q, 'shinR', 0.3, 0, 0);
         set(q, 'head', -1.0, Math.sin(t * 1.3) * 0.2, 0);
         set(q, 'footL', 0.6, 0, 0); set(q, 'footR', 0.6, 0, 0);
+        const u = inp.under ?? 0;
+        if (u > 0.01) {
+          // under the surface: streamlined and level (nose down when sinking, up when rising), a slow
+          // breast-stroke sweep of the arms, a long flutter kick from the hips, the head up to see ahead
+          const dd = inp.diveDir ?? 0, k = Math.sin(t * 3.4), a = Math.sin(t * 1.5);
+          const d: Pose = {};
+          d.bodyPitch = 1.5 + dd * 0.55; d.bodyY = 0.5; d.rootY = -0.05;
+          set(d, 'uarmL', -2.2 + Math.max(0, a) * 1.6, 0, 0.25 + Math.max(0, a) * 0.9); set(d, 'uarmR', -2.2 + Math.max(0, a) * 1.6, 0, -0.25 - Math.max(0, a) * 0.9);
+          set(d, 'farmL', -0.2 - Math.max(0, -a) * 1.0, 0, 0); set(d, 'farmR', -0.2 - Math.max(0, -a) * 1.0, 0, 0);
+          set(d, 'thighL', k * 0.32, 0, 0.04); set(d, 'thighR', -k * 0.32, 0, -0.04);
+          set(d, 'shinL', 0.18 + Math.max(0, k) * 0.35, 0, 0); set(d, 'shinR', 0.18 + Math.max(0, -k) * 0.35, 0, 0);
+          set(d, 'footL', 0.9, 0, 0); set(d, 'footR', 0.9, 0, 0);
+          set(d, 'head', -1.15 - dd * 0.25, Math.sin(t * 0.9) * 0.25, 0);
+          blend(q, d, Math.min(1, u), ALL);
+          for (const kk of SCALARS) if (d[kk] !== undefined) (q as any)[kk] = lerp((q as any)[kk] ?? 0, d[kk] as number, Math.min(1, u));
+        }
       } else {
         // crawling: reach with alternate arms, drag the legs
         this.crawlPh = (this.crawlPh ?? 0) + (sp / 0.42) * Math.PI * 2 * dt;
