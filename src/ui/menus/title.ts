@@ -45,6 +45,7 @@ import { CrtFx } from './monitor/crtfx';
 import { setRoomAudio, gameSound } from './monitor/props';
 import { ResearchLab } from './rooms/research';
 import { CodexArchive } from './rooms/archive';
+import type { GateRoom } from './rooms/gateRoom';
 import { openTree, treeOpen, closeTree } from './research/tree';
 import { SubjectView } from './rooms/subject';
 import { registerMenuRoom, setActiveMenuRoom, type MenuRoomId } from './menuRooms';
@@ -82,11 +83,13 @@ const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', fre
 const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
+  dial: 'compass', lines: 'phone', trophies: 'laurel',
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
   tree: 'Research', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
+  dial: 'Tuner', lines: 'Lines', trophies: 'Trophies',
 };
 
 export function showTitle() {
@@ -125,11 +128,11 @@ const idleSlice = () => new Promise<void>((res) => {
 });
 
 interface Item { key: string; label: string; sub: string; act: () => void; size?: 'lg' | 'md' | 'sm' }
-type View = 'monitor' | FeedKey;
+type View = 'monitor' | FeedKey | 'gate';
 /** round 29: the hub's home: the control room (its sections: the room, the door wall) */
 const HOME: View = 'research';
 /** round 28: the full rooms and the facility room each one is (src/game/labUnlocks.ts) */
-const FAC_OF_VIEW: Record<FeedKey | 'monitor', FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors' };
+const FAC_OF_VIEW: Record<View, FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors', gate: 'gate' };
 /** the facility rooms whose screen is a station in the lab (the lab's own word for it) */
 const VIA_LAB: Partial<Record<FacKey, string>> = { samples: 'process', stores: 'req', fab: 'fab', talents: 'talent', press: 'press' };
 type Acting = { actions: { key: string; label: string; run: () => void }[]; pointer(nx: number, ny: number): void };
@@ -140,7 +143,7 @@ const ORDER: FeedKey[] = ['archive', 'research', 'subject'];
 /** the rooms Q / E run through, in the wing's order: only the open ones */
 /** round 30: the hub's unit room shot stops this far into the push (../deco/deliver.ts SUBJECT_CAM frames for it) */
 export const HUB_HOLD = 0.6;
-const chans = (): (FeedKey | 'monitor')[] => (['subject', 'research', 'archive', 'monitor'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
+const chans = (): View[] => (['subject', 'research', 'archive', 'monitor', 'gate'] as const).filter((v) => facOpen(FAC_OF_VIEW[v]));
 const calderNow = (t: string) => { (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t); };
 
 class TitleRoom {
@@ -171,6 +174,9 @@ class TitleRoom {
   private wkeyMap = new Map<string, HTMLElement>();
   research: ResearchLab | null = null;
   archive: CodexArchive | null = null;
+  /** round 34: the gate room (built the first time it is entered) */
+  gate: GateRoom | null = null;
+  private gateBuilding: Promise<GateRoom | null> | null = null;
   subject: SubjectView;
   view: View = HOME;
   saves: SaveMeta[] = [];
@@ -298,7 +304,7 @@ class TitleRoom {
   /** a facility room's key: its full room, its station in the lab, or a look at the door it opened behind */
   private async enterFac(k: FacKey) {
     if (this.moving || this.revealing) return;
-    const full = (Object.keys(FAC_OF_VIEW) as (FeedKey | 'monitor')[]).find((v) => FAC_OF_VIEW[v] === k);
+    const full = (Object.keys(FAC_OF_VIEW) as View[]).find((v) => FAC_OF_VIEW[v] === k);
     if (full) { await this.go(full); return; }
     sfx('click', 0.6);
     const act = VIA_LAB[k];
@@ -890,7 +896,7 @@ class TitleRoom {
     if (this.view === 'monitor') this.monitor?.pointer(nx, ny);
     else (r as Acting | null)?.pointer(nx, ny);
   }
-  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : null; }
+  private roomOf(v: View) { return v === 'monitor' ? this.monitor : v === 'research' ? this.research : v === 'archive' ? this.archive : v === 'gate' ? this.gate : null; }
 
   // ================================================================== frame hook
   private tick(dt: number) {
@@ -926,18 +932,20 @@ class TitleRoom {
     await new Promise((r) => setTimeout(r, 340));
   }
   /** into a room: the camera whips across to it (or dives into its tube from the monitors) */
-  async go(k: FeedKey | 'monitor') {
+  async go(k: View) {
     if (this.moving || this.view === k) return;
     // round 22: the control room and the archive are built after the title is up; a dive waits for them
     if (k !== 'subject' && !this.research) { this.moving = true; try { await this.labReady; } finally { this.moving = false; } if (this.view === k) return; }
     // round 28: a sealed room has no way in (src/game/labUnlocks.ts)
     if (!facOpen(FAC_OF_VIEW[k]) || (k === 'monitor' && !this.monitor)) { sfx('error', 0.4); return; }
+    // round 34: the gate room is built the first time it is entered
+    if (k === 'gate' && !this.gate) { this.moving = true; try { await this.buildGate(); } finally { this.moving = false; } if (!this.gate) { sfx('error', 0.4); return; } }
     if (this.over.classList.contains('on')) this.closeOver();
     this.moving = true;
     this.hotcap.classList.remove('on');
     const mon = this.monitor;
     try {
-      if (this.view === 'monitor' && mon && k !== 'monitor') {
+      if (this.view === 'monitor' && mon && k !== 'monitor' && k !== 'gate') {
         sfx('confirm');
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.root.classList.add('diving');
@@ -945,7 +953,7 @@ class TitleRoom {
         await this.whip(1, () => this.enter(k));
       } else {
         sfx('relay', 0.6);
-        const C = chans(), d = C.indexOf(k as FeedKey) >= C.indexOf(this.view as FeedKey) ? 1 : -1;
+        const C = chans(), d = C.indexOf(k) >= C.indexOf(this.view) ? 1 : -1;
         await this.whip(d as 1 | -1, () => this.enter(k));
       }
       if (k === 'monitor' && mon) void mon.back('research', 800);
@@ -958,6 +966,7 @@ class TitleRoom {
     closePanel(true);
     if (treeOpen()) closeTree();
     if (k !== 'archive') this.archive?.leave();
+    if (k !== 'gate') this.gate?.leave();
     this.view = k;
     this.root.dataset.view = k;
     if (k === 'subject') {
@@ -993,7 +1002,7 @@ class TitleRoom {
     // in the archive Q / E run along the drawers, or along the files in the projection
     const A = this.archive;
     if (this.view === 'archive' && A && A.state !== 'room') { if (A.state === 'holo') A.nextFile(d); else A.nextDrawer(d); return; }
-    const C = chans(), i = C.indexOf(this.view as FeedKey);
+    const C = chans(), i = C.indexOf(this.view);
     if (C.length > 1) void this.go(C[(i + d + C.length) % C.length]);
   }
   private onBack() {
@@ -1002,6 +1011,7 @@ class TitleRoom {
     const fan = this.hud.querySelector('.mr-cams.on');
     if (fan) { fan.classList.remove('on'); this.hud.querySelector('.cams')?.classList.remove('on'); sfx('click', 0.5); return; }
     if (this.view === 'archive' && this.archive?.back()) return;
+    if (this.view === 'gate' && this.gate?.back()) { this.buildHud(); return; }
     if (this.view === 'subject' && this.subject.face) { this.subject.faceZoom(false); this.buildHud(); return; }
     if (this.research?.bench) return;
     if (this.view === HOME && this.research && this.research.sectionNow !== 'room' && this.research.sectionNow !== 'door') { this.research.unfocus(); this.buildHud(); return; }
@@ -1012,6 +1022,7 @@ class TitleRoom {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
+    if (this.view === 'gate' && this.gate && this.gate.sec !== 'room' && this.gate.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     const C = chans();
     if (e.key >= '1' && e.key <= String(C.length)) { e.preventDefault(); void this.go(C[Number(e.key) - 1]); }
     else if (e.key === '0' && this.view !== HOME) { e.preventDefault(); void this.go(HOME); }
@@ -1039,7 +1050,7 @@ class TitleRoom {
       return b;
     };
     if (k !== 'monitor') {
-      const f = FEEDS.find((q) => q.key === k)!;
+      const f = FEEDS.find((q) => q.key === k) ?? { cam: 'CAM 5', name: 'GATE ROOM G-1' };
       // the camera's own overlay: its number, the record lamp, the clock (the room's name is on the hover of its key)
       const cam = h('div', 'mr-cam', `<b>${esc(f.cam)}</b><span class="rec" aria-label="recording"></span><span class="tc"></span>`);
       cam.setAttribute('aria-label', f.name);
@@ -1057,7 +1068,7 @@ class TitleRoom {
     // rooms either side of this one, the room's own keys between them, and when more is open than fits, the camera key:
     // every other way round the hub floats up over it, by camera, while it is held open
     type Way = { kind: IconKind; label: string; run: () => void; tone?: 'olive' | 'yellow' | 'dark'; hint?: string; id?: string; cls: string };
-    const facWay = (v: FeedKey | 'monitor'): Way => ({ kind: facDef(FAC_OF_VIEW[v]).icon, label: facDef(FAC_OF_VIEW[v]).name, run: () => void this.go(v), tone: 'dark', id: 'fac:' + FAC_OF_VIEW[v], cls: 'nav' });
+    const facWay = (v: View): Way => ({ kind: facDef(FAC_OF_VIEW[v]).icon, label: facDef(FAC_OF_VIEW[v]).name, run: () => void this.go(v), tone: 'dark', id: 'fac:' + FAC_OF_VIEW[v], cls: 'nav' });
     const home: Way[] = [];
     if (k === HOME) {
       if (atDoor) {
@@ -1069,7 +1080,7 @@ class TitleRoom {
       }
     } else home.push({ kind: 'lattice', label: 'Lab', run: () => void this.go(HOME), tone: 'dark', hint: 'Esc', id: 'fac:lab', cls: 'nav' });
     // the rooms either side (the lab itself is the home key)
-    const C = chans(), ci = C.indexOf(k as FeedKey | 'monitor'), near: (FeedKey | 'monitor')[] = [];
+    const C = chans(), ci = C.indexOf(k), near: View[] = [];
     if (ci >= 0) for (const d of [-1, 1]) { const v = C[(ci + d + C.length) % C.length]; if (v !== k && v !== HOME && !near.includes(v)) near.push(v); }
     else for (const v of C) if (v !== HOME && near.length < 2) near.push(v);
     // the room's own keys (a facility room the room's key opens takes that key's place: one key, not two)
@@ -1292,6 +1303,41 @@ class TitleRoom {
     };
     draw();
     this.openOver(list, 'Case files', String(this.saves.length));
+  }
+
+  // ================================================================== round 34: the gate room
+  /** build the gate room (once): its machines, its floating words, its pointer, the host / join hand-offs */
+  private buildGate(): Promise<GateRoom | null> {
+    if (this.gate) return Promise.resolve(this.gate);
+    return this.gateBuilding ??= (async () => {
+      try {
+        const [{ GateRoom }, L] = await Promise.all([import('./rooms/gateRoom'), import('../../net/lobby')]);
+        const G = new GateRoom(facetMats(this.stage.low));
+        this.stage.add(G);
+        this.root.append(G.layer);
+        G.project = (p) => this.stage.project(p);
+        G.rayAt = (x, y) => this.stage.rayAt(x, y);
+        const cv = this.stage.canvas;
+        cv.addEventListener('pointerdown', (e) => { if (this.view === 'gate') G.drag('down', e.clientX, e.clientY); });
+        window.addEventListener('pointermove', (e) => { if (this.view === 'gate') G.drag('move', e.clientX, e.clientY); });
+        window.addEventListener('pointerup', (e) => { if (this.view === 'gate') G.drag('up', e.clientX, e.clientY); });
+        const traits = (t: string[]) => [...t, ...talentTraits(talentLoadout())];
+        G.onHost = async (pub) => {
+          const r = await this.runIntake({ title: 'UNIT INTAKE · HOST' });
+          if (!r) return;
+          setLaunch({ mode: 'host', server: L.relayUrl(), roomName: r.name, public: pub, pass: '', ...r, traits: traits(r.traits) });
+        };
+        G.onJoin = async (line) => {
+          const r = await this.runIntake({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' });
+          if (!r) return;
+          setLaunch({ mode: 'join', server: line.server || L.relayUrl(), room: line.room, pass: '', name: r.name, app: r.app, occupation: r.occupation, traits: traits(r.traits) });
+        };
+        registerMenuRoom({ id: 'gate', scene: G.scene, camera: G.cam, deco: G.deco, floor: G.floor, surfaces: G.surfaces, guideSpot: G.guideSpot, host: this.stageHost, pick: (x, y) => this.pickFloor(x, y, G.floor.y, G.surfaces) });
+        this.gate = G;
+        if (import.meta.env.DEV) (window as unknown as { __gate?: GateRoom }).__gate = G;
+        return G;
+      } catch (e) { console.warn('gate room', e); this.gateBuilding = null; return null; }
+    })();
   }
 
   /** the handset: host a room or dial into one */

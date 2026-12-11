@@ -34,6 +34,7 @@ const ROOM_INTRO: Record<MenuRoomId, string[]> = {
   research: ['This is the lab. The main computer keeps the research lattice.', 'The airlock is behind you. The sealed door opens when your runs pay for it.'],
   subject: ['Unit room four. The next unit waits in that chair.', 'Tap a part of the unit and we will work on it. Chips and limbs go in here too.'],
   wing: ['This is the wing. A lab, the unit room and the door out. That is all we have, for now.', 'The rest of the building is sealed. Your runs open it, one room at a time.'],
+  gate: ['The gate room. That ring retunes the door to any level we have fully mapped.', 'The switchboard reaches other teams. The cabinet keeps what you have earned.'],
 };
 const ROOM_AGAIN: Record<MenuRoomId, string[]> = {
   monitor: ['Back at the tubes.', 'Feeds are steady tonight.', 'Coffee is cold again. Of course it is.'],
@@ -41,6 +42,7 @@ const ROOM_AGAIN: Record<MenuRoomId, string[]> = {
   research: ['Anything new in the fridge?', 'The tape reader is hungry. Feed it points.', 'Do not tap the jar. I mean it.', 'Every node on that tree is a lesson somebody paid for.'],
   subject: ['The chair again.', 'Somebody always has to sit in it.', 'Smells like ozone in here.'],
   wing: ['Mind the boards.', 'Every room in this wing was somebody else\'s, once.', 'The door is that way. It only opens out.'],
+  gate: ['Mind the ring. It bites.', 'Nobody tunes it to a level we have not finished.', 'The switchboard hums when somebody is out there.'],
 };
 const POKES: [string, string?][] = [
   ['Yes? I am listening.', 'wave'], ['That is my badge. Please do not.', 'shrug'], ['Careful. I am holding notes.'], ['Personal space, operator.', 'facepalm'],

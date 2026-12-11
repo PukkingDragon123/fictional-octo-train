@@ -118,6 +118,7 @@ export class Net implements GameSystem {
     bus.emit('inventoryChanged', me);
     this.sendTo(id, 'give', { item: serializeItem(it) });
     bus.emit('halo', me, 'Gave ' + itemDef(it.key).name);
+    bus.emit('mpGave', id);
   }
   chat(text: string) {
     text = text.trim().slice(0, 200);
@@ -153,7 +154,7 @@ export class Net implements GameSystem {
       case 'hosted': this.id = m.id; this.room = m.room; this.status = 'hosting ' + m.room; this.onHosted?.(m.room); break;
       case 'joined': this.id = m.id; this.room = m.room; this.status = 'joined ' + m.room; if (this.pendingSelfHello) this.to('host', { k: 'hello', ...this.pendingSelfHello }); break;
       case 'error': this.status = m.error; this.onError?.(m.error); G.ui?.toast?.('NETWORK', m.error, 4); break;
-      case 'peerJoin': this.peers.set(m.id, { name: m.name }); G.ui?.toast?.(`${m.name.toUpperCase()} IS CONNECTING`, '', 3); break;
+      case 'peerJoin': this.peers.set(m.id, { name: m.name }); G.ui?.toast?.(`${m.name.toUpperCase()} IS CONNECTING`, '', 3); bus.emit('mpPeers', this.peers.size + 1); break;
       case 'peerLeave': this.dropPeer(m.id); break;
       case 'hostLeft': this.status = 'host left'; break;
       case 'pong': this.ping = performance.now() - m.at; break;
@@ -289,7 +290,7 @@ export class Net implements GameSystem {
       p = new Player(id, s.name, s.app, false);
       p.x = s.x; p.z = s.z; p.zoneKey = s.zone;
       G.addPlayer(p);
-      if (!this.peers.has(id)) this.peers.set(id, { name: s.name });
+      if (!this.peers.has(id)) { this.peers.set(id, { name: s.name }); bus.emit('mpPeers', this.peers.size + 1); }
     }
     const tele = p.zoneKey !== s.zone || Math.hypot(p.x - s.x, p.z - s.z) > 6;
     p.remote = { tx: s.x, tz: s.z, tf: s.f, t: G.time, state: s };

@@ -147,7 +147,28 @@ function cot(mats: FMats): THREE.Object3D {
     b.add('leather', cbox(0.5, 0.09, 0.3, 0.04), 0xe8e4d8, at(0, 0.5, -0.72));
   });
 }
-const OWN: Record<string, (m: FMats) => THREE.Object3D> = { lift, drone, van, trough, epoxy, cot };
+/** round 34: the gate (the facility node's exhibit): a riveted coil ring on its stepped plinth, the destination drum over it */
+export function gate(mats: FMats): THREE.Object3D {
+  const g = build(mats, (b) => {
+    b.add('concrete', cbox(1.9, 0.16, 0.9, 0.02), 0x8a8a84, at(0, 0.08, 0));
+    b.add('hazard', cbox(1.6, 0.03, 0.12, 0.004), 0xffffff, at(0, 0.175, 0.32), { rep: 0.2 });
+    b.add('metal', cbox(1.5, 0.12, 0.6, 0.01), 0x4a5052, at(0, 0.22, -0.05));
+    const R = 0.78, N = 24;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, x = Math.cos(a) * R, y = 1.08 + Math.sin(a) * R;
+      b.add('metal', cbox(0.2, 0.2, 0.26, 0.02), i % 2 ? 0x5a6062 : 0x3e4446, at(x, y, -0.05, 0, 0, a));
+      b.add('copper', cbox(0.08, 0.22, 0.3, 0.01), 0xc87a3a, at(x * 1.02, 1.08 + Math.sin(a) * R * 1.02, -0.05, 0, 0, a));
+      b.add('chrome', bolt(0.016, 0.012), C.steel, at(x * 0.88, 1.08 + Math.sin(a) * R * 0.88, 0.09, Math.PI / 2));
+    }
+    b.add('enamel', lathe([[0, -0.36], [0.17, -0.36], [0.17, 0.36], [0, 0.36]], 12), C.olive, at(0, 2.1, -0.05, 0, 0, Math.PI / 2));
+    for (const x of [-0.42, 0.42]) b.add('brass', lathe([[0, 0], [0.2, 0], [0.2, 0.05], [0, 0.05]], 12), 0xffffff, at(x, 2.1, -0.05, 0, 0, Math.PI / 2));
+    for (const x of [-0.6, 0.6]) b.add('metal', cbox(0.08, 0.5, 0.08, 0.01), C.dark, at(x, 1.92, -0.05));
+  });
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.66, 24), new THREE.MeshBasicMaterial({ color: 0x7ad8ff, toneMapped: false, transparent: true, opacity: 0.85 }));
+  m.position.set(0, 1.08, -0.04); g.add(m);
+  return g;
+}
+const OWN: Record<string, (m: FMats) => THREE.Object3D> = { lift, drone, van, trough, epoxy, cot, gate };
 /** the stand-ins built at once for the kinds whose model is a Poly Haven prop (loaded later) */
 const SYNC: Record<string, () => THREE.Object3D> = {
   toolchest: () => world('tool_chest'), shelves: () => world('shelf_metal'), cart: () => world('zw_flat_trolley'),

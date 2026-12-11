@@ -40,6 +40,7 @@ import { installCook } from '../cook';
 import { TouchControls } from '../ui/touch/touch';
 import type { Net, Welcome } from '../net/net';
 import { introWanted, startIntro, INTRO_ZONE } from './intro';
+import { gateStartZone, gateRunStart } from './gate';
 import { startMetaRun } from './metaRun';
 import { Handler } from './handler';
 import { installLink } from './link';
@@ -282,6 +283,7 @@ export function startSession(o: SessionOpts): Game {
     });
   } catch (e) { console.warn('meridian run', e); }
 
+  gateRunStart();
   // ---- where we start
   if (w) {
     // a host still in the opening intro: friends wake in the Lobby spawn room instead
@@ -306,7 +308,15 @@ export function startSession(o: SessionOpts): Game {
     // a brand-new contract world opens with the prisoner intake (src/game/intro.ts); free survival
     // (no contract, no band, no Voss) starts straight in the Lobby unless ?intro forces it
     const forced = new URLSearchParams(location.search).get('intro');
-    if (!s && introWanted(o.mode) && (missions.enabled || (forced !== null && forced !== '0'))) startIntro(g, p, sp);
+    // round 34: the gate room tuned the exit door to a fully researched level (src/game/gate.ts): the unit is set
+    // down there, banded, instead of the lobby (never over a forced intro, never for a crew's client)
+    const gz = o.mode !== 'client' && (forced === null || forced === '0') ? gateStartZone() : null;
+    if (gz) {
+      const tz = g.getZone(gz);
+      const tsp = (tz.meta.spawn as [number, number]) || tz.randomFloor(new Rng(7)) || [10, 10];
+      const [tx, ty] = g.nearestWalkable(tz, tsp[0], tsp[1]);
+      g.placePlayer(p, gz, tx, ty, 0); skipIntake(p);
+    } else if (!s && introWanted(o.mode) && (missions.enabled || (forced !== null && forced !== '0'))) startIntro(g, p, sp);
     else { g.placePlayer(p, 'lobby', sp[0], sp[1], 0); skipIntake(p); }
   }
   // joining a crew, or a world from before the contract: the band is already on

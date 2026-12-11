@@ -136,7 +136,14 @@ function createWindow() {
       const sw = steam.__sw;
       sw.callback?.register?.(sw.SteamCallback.GameOverlayActivated, (v) => { try { win.webContents.send('steam:overlay', !!(v && (v.active ?? v))); } catch { /* gone */ } });
     } catch (e) { log('info', `overlay callback: ${e}`); }
+    // round 34: a friend's "Join game" in Steam (or the invite accepted): the page dials the lobby's relay room
+    try {
+      const sw = steam.__sw;
+      sw.callback?.register?.(sw.SteamCallback.GameLobbyJoinRequested, (v) => sendJoin(String(v && v.lobby_steam_id)));
+    } catch (e) { log('info', `lobby callback: ${e}`); }
   }
+  // started by an invite (Steam passes +connect_lobby <id> on the command line): handed over once the page is up
+  win.webContents.once('did-finish-load', () => { const id = lobbyArg(process.argv); if (id) setTimeout(() => sendJoin(id), 4000); });
   if (SMOKE) {
     win.webContents.once('did-finish-load', () => log('info', 'smoke: page loaded'));
   }
@@ -201,12 +208,56 @@ function achieve(api) {
   try { const ok = steam.achievement.isActivated(api) || steam.achievement.activate(api); try { steam.stats.store(); } catch { /* stored by activate */ } return !!ok; } catch (e) { log('error', `achievement ${api}: ${e}`); return false; }
 }
 ipcMain.handle('steam:achieve', (_e, api) => achieve(String(api)));
+
+// ---------------------------------------------------------------- round 34: Steam lobbies, invites, rich presence
+// The game itself always runs over the relay (server/server.mjs, a ws room): a Steam lobby only carries the room's
+// address in its data, so friends find it through Steam (the friends list's Join game, the invite dialog) and the
+// public browser lists both. Without Steam every call answers quietly (null / [] / false) and the page falls back.
+let lobby = null;
+function lobbyArg(argv) { const i = (argv || []).indexOf('+connect_lobby'); return i >= 0 ? String(argv[i + 1] || '') : ''; }
+function sendJoin(id) { if (!id || id === 'undefined' || !win) return; try { win.webContents.send('steam:join', id); } catch { /* gone */ } }
+const lobbyRow = (l) => { let data = {}; try { data = l.getFullData() || {}; } catch { /* old client */ } let n = 0, max = 0; try { n = Number(l.getMemberCount()); max = Number(l.getMemberLimit() || 0); } catch { /* gone */ } return { id: String(l.id), data, n, max }; };
+ipcMain.handle('steam:lobbyHost', async (_e, o) => {
+  if (!steam) return null;
+  try {
+    const mm = steam.matchmaking;
+    if (lobby) { try { lobby.leave(); } catch { /* gone */ } lobby = null; }
+    lobby = await mm.createLobby(o && o.public ? 2 : 1, Math.max(2, Math.min(8, Number(o && o.max) || 8)));
+    const data = {}; for (const [k, v] of Object.entries((o && o.data) || {})) data[String(k).slice(0, 32)] = String(v).slice(0, 200);
+    try { lobby.mergeFullData(data); } catch { for (const [k, v] of Object.entries(data)) lobby.setData(k, v); }
+    try { lobby.setJoinable(true); } catch { /* default */ }
+    const id = String(lobby.id);
+    try { steam.localplayer.setRichPresence('connect', '+connect_lobby ' + id); } catch { /* offline */ }
+    return id;
+  } catch (e) { log('error', `lobby host: ${e}`); return null; }
+});
+ipcMain.handle('steam:lobbyList', async () => {
+  if (!steam) return [];
+  try { return (await steam.matchmaking.getLobbies()).map(lobbyRow); } catch (e) { log('error', `lobby list: ${e}`); return []; }
+});
+ipcMain.handle('steam:lobbyJoin', async (_e, id) => {
+  if (!steam) return null;
+  try { if (lobby) { try { lobby.leave(); } catch { /* gone */ } } lobby = await steam.matchmaking.joinLobby(BigInt(String(id))); return lobbyRow(lobby); } catch (e) { log('error', `lobby join: ${e}`); return null; }
+});
+ipcMain.handle('steam:lobbyLeave', () => { if (lobby) { try { lobby.leave(); } catch { /* gone */ } lobby = null; } try { steam && steam.localplayer.setRichPresence('connect', null); } catch { /* offline */ } return true; });
+ipcMain.handle('steam:invite', () => {
+  if (!steam) return false;
+  try { if (lobby) { lobby.openInviteDialog(); return true; } steam.overlay.activateDialog(0); return true; } catch (e) { log('error', `invite: ${e}`); return false; }
+});
+ipcMain.handle('steam:presence', (_e, kv) => {
+  if (!steam) return false;
+  try { for (const [k, v] of Object.entries(kv || {})) steam.localplayer.setRichPresence(String(k).slice(0, 64), v == null ? null : String(v).slice(0, 255)); return true; } catch { return false; }
+});
+ipcMain.handle('steam:overlay', (_e, which) => {
+  if (!steam) return false;
+  try { steam.overlay.activateDialog(which === 'achievements' ? 6 : which === 'players' ? 2 : 0); return true; } catch { return false; }
+});
 ipcMain.handle('steam:sync', (_e, list) => { let n = 0; for (const a of Array.isArray(list) ? list : []) if (achieve(String(a))) n++; return n; });
 
 // ---------------------------------------------------------------- start
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (_e, argv) => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } const id = lobbyArg(argv); if (id) sendJoin(id); });
   app.whenReady().then(() => {
     pruneLogs();
     log('info', `start ${NAME} ${app.getVersion()} electron ${process.versions.electron} ${process.platform}-${process.arch} app ${APP_ID}`);

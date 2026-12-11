@@ -29,7 +29,18 @@ interface Bridge {
   openExternal(url: string): void;
   onWillQuit(fn: () => void): void;
   onOverlay(fn: (on: boolean) => void): void;
+  // round 34 (desktop/main.cjs): Steam lobbies carry a relay room's address; invites; rich presence
+  steamLobbyHost?(o: { public: boolean; max: number; data: Record<string, string> }): Promise<string | null>;
+  steamLobbyList?(): Promise<SteamLobby[]>;
+  steamLobbyJoin?(id: string): Promise<SteamLobby | null>;
+  steamLobbyLeave?(): Promise<boolean>;
+  steamInvite?(): Promise<boolean>;
+  steamPresence?(kv: Record<string, string | null>): Promise<boolean>;
+  steamOverlay?(which: string): Promise<boolean>;
+  onSteamJoin?(fn: (lobbyId: string) => void): void;
 }
+/** a Steam lobby as the wrapper reports it: its data (room, server, name, zone), members, limit */
+export interface SteamLobby { id: string; data: Record<string, string>; n: number; max: number }
 
 const bridge: Bridge | null = (typeof window !== 'undefined' && (window as unknown as { limboDesktop?: Bridge }).limboDesktop) || null;
 export function isDesktop(): boolean { return !!bridge; }
@@ -88,6 +99,16 @@ export async function displaySet(cfg: Partial<DisplayCfg>, reload = false): Prom
 export async function steamStatus(): Promise<SteamStatus> { try { return bridge ? await bridge.steamStatus() : { on: false, appId: 0, why: 'browser' }; } catch { return { on: false, appId: 0, why: 'error' }; } }
 export async function steamAchieve(api: string): Promise<boolean> { try { return bridge ? await bridge.steamAchieve(api) : false; } catch { return false; } }
 export async function steamSync(apis: string[]): Promise<number> { try { return bridge ? await bridge.steamSync(apis) : 0; } catch { return 0; } }
+// round 34: every Steam call is a quiet no-op without the wrapper or without Steam (null, [], false)
+const safe = async <T>(f: (() => Promise<T>) | undefined, none: T): Promise<T> => { try { return f ? await f() : none; } catch { return none; } };
+export const steamLobbyHost = (o: { public: boolean; max: number; data: Record<string, string> }) => safe(bridge?.steamLobbyHost && (() => bridge!.steamLobbyHost!(o)), null);
+export const steamLobbyList = () => safe(bridge?.steamLobbyList && (() => bridge!.steamLobbyList!()), [] as SteamLobby[]);
+export const steamLobbyJoin = (id: string) => safe(bridge?.steamLobbyJoin && (() => bridge!.steamLobbyJoin!(id)), null);
+export const steamLobbyLeave = () => safe(bridge?.steamLobbyLeave && (() => bridge!.steamLobbyLeave!()), false);
+export const steamInvite = () => safe(bridge?.steamInvite && (() => bridge!.steamInvite!()), false);
+export const steamPresence = (kv: Record<string, string | null>) => safe(bridge?.steamPresence && (() => bridge!.steamPresence!(kv)), false);
+export const steamOverlay = (which: 'friends' | 'achievements' | 'players') => safe(bridge?.steamOverlay && (() => bridge!.steamOverlay!(which)), false);
+export function onSteamJoin(fn: (lobbyId: string) => void) { try { bridge?.onSteamJoin?.(fn); } catch { /* old wrapper */ } }
 export function desktopLog(level: string, text: string) { try { bridge?.log(level, text); } catch { /* ignore */ } }
 /** links leave the game window: the OS browser on desktop, a new tab in a browser */
 export function openLink(url: string) {

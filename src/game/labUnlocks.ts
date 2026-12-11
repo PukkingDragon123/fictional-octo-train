@@ -16,7 +16,7 @@ import { file } from './meridian';
 import { stat, unlockedIds, isUnlocked } from './profile';
 import { hasUnlock } from './research';
 
-export type FacKey = 'unit' | 'lab' | 'dock' | 'press' | 'samples' | 'archive' | 'quarters' | 'talents' | 'stores' | 'workshop' | 'fab' | 'monitors' | 'infirmary' | 'zoo' | 'museum';
+export type FacKey = 'unit' | 'lab' | 'dock' | 'press' | 'samples' | 'archive' | 'quarters' | 'talents' | 'stores' | 'workshop' | 'fab' | 'monitors' | 'infirmary' | 'zoo' | 'museum' | 'gate';
 export interface FacDef {
   key: FacKey; name: string; icon: IconKind;
   /** the hall builds it as this diorama (src/ui/menus/front/dioramas.ts) with these pieces in it: kind, x, z, turn */
@@ -42,6 +42,9 @@ export const FAC: FacDef[] = [
   { key: 'infirmary', name: 'Infirmary', icon: 'medkit', room: 'annex3', furniture: [['hospbed', -0.6, -0.6, 0], ['medcab', 1.3, -1.6, 0]], node: 'fq_medcab', line: 'An infirmary. Fewer units bleed out on my floor.' },
   { key: 'zoo', name: 'Containment', icon: 'cage', room: 'vault', furniture: [['jar:spore_rat', 1.3, 0.9, 0]], node: 'fz_jars', line: "Containment. Don't tap the glass." },
   { key: 'museum', name: 'Museum', icon: 'vitrine', room: 'annex4', furniture: [['case:gold_watch', -0.9, -0.8, 0], ['case:porcelain_doll', 0.5, -0.8, 0], ['case:camcorder', 0.5, 0.8, 0]], node: 'fz_case', line: 'The museum hall. Donors love a glass case.' },
+  // round 34: the gate room (src/ui/menus/rooms/gateRoom.ts): the machines that retune the exit door and the portals,
+  // the switchboard to the other operators' lines, and the trophy cabinet. Tier III's contract opens it, or the node
+  { key: 'gate', name: 'Gate', icon: 'pin', room: 'control', quest: 'c3', node: 'fl_gate', line: 'The gate room. Tune the door to anywhere we have fully mapped. And the switchboard reaches other teams.' },
 ];
 const BY = new Map(FAC.map((f) => [f.key, f]));
 export const facDef = (k: FacKey) => BY.get(k)!;

@@ -5,7 +5,7 @@ import { bootLoader, loaderStage } from './ui/loading';
 
 const params = new URLSearchParams(location.search);
 // the painted loading screen goes up first (src/ui/loading.ts)
-if (!params.get('gallery') && !params.has('sandbox')) { try { bootLoader(params.has('quick') ? 'Waking the unit' : 'Warming the terminal'); } catch (e) { console.warn('loader', e); } }
+if (!params.get('gallery') && !params.has('sandbox') && !params.has('achstudio')) { try { bootLoader(params.has('quick') ? 'Waking the unit' : 'Warming the terminal'); } catch (e) { console.warn('loader', e); } }
 registerContent();
 loaderStage(0.18, 'Filing the inhabitants');
 
@@ -20,6 +20,9 @@ if (import.meta.env.DEV && params.has('loader')) {
     const app = { ...R.randomAppearance(Math.random), ...L.randomLooks(Math.random, Math.random() < 0.5) };
     S.startSurgery(app as any, (r) => console.log('surgery done', r), { name: 'UNIT 7719' });
   });
+} else if (params.has('achstudio')) {
+  // round 34: the achievement icons' studio (scripts/steam-ach.mjs --icons renders the Steam PNGs through it)
+  import('./ui/menus/rooms/trophyStudio').then((m) => m.runStudio());
 } else if (params.has('sandbox')) {
   import('./dev/sandbox').then((m) => m.runSandbox(params));
 } else if (params.has('quick')) {

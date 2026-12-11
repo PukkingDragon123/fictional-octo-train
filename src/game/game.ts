@@ -16,6 +16,7 @@ import { Player } from '../entities/player';
 import { motionOf } from '../entities/motion';
 import { Clock } from './clock';
 import { setGame } from './G';
+import { gatePortal } from './gate';
 import { itemDef } from '../items/item';
 import { CameraController } from './camera';
 import { SceneFx } from '../gfx/scenefx';
@@ -485,6 +486,11 @@ export class Game {
     }
     // holes: the fall (src/social/floors.ts)
     if (portal.kind === 'hole' && this.floors?.jumpPortal?.(p, portal)) return;
+    // round 34: the gate room's portal cable (src/game/gate.ts): the first portal of a run opens on the tuned level
+    if (p === this.local && (!this.net || this.net.isHost) && portal.kind !== 'hole') {
+      const to = gatePortal(portal.to);
+      if (to) { const z = this.getZone(to); const sp = (z.meta.spawn as [number, number]) || [10, 10]; this.travel(p, to, sp[0], sp[1]); return; }
+    }
     this.travel(p, portal.to, portal.tx, portal.ty, portal.face, portal.locked, portal.anchor ?? portal.id);
   }
 

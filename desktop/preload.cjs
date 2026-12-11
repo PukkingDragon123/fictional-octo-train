@@ -18,6 +18,8 @@ try {
 const willQuit = [];
 ipcRenderer.on('app:willQuit', () => { if (willQuit.length) for (const f of willQuit) { try { f(); } catch { /* ignore */ } } else ipcRenderer.send('app:quit'); });
 const overlay = [];
+const joins = [];
+ipcRenderer.on('steam:join', (_e, id) => { for (const f of joins) { try { f(String(id)); } catch { /* ignore */ } } });
 ipcRenderer.on('steam:overlay', (_e, on) => { for (const f of overlay) { try { f(!!on); } catch { /* ignore */ } } });
 
 contextBridge.exposeInMainWorld('limboDesktop', {
@@ -34,6 +36,15 @@ contextBridge.exposeInMainWorld('limboDesktop', {
   steamAchieve: (api) => ipcRenderer.invoke('steam:achieve', String(api)),
   steamSync: (list) => ipcRenderer.invoke('steam:sync', Array.isArray(list) ? list.map(String) : []),
   openExternal: (url) => ipcRenderer.send('open:external', String(url)),
+  // round 34: lobbies, invites, rich presence (desktop/main.cjs)
+  steamLobbyHost: (o) => ipcRenderer.invoke('steam:lobbyHost', o && typeof o === 'object' ? { public: !!o.public, max: Number(o.max) || 8, data: o.data || {} } : {}),
+  steamLobbyList: () => ipcRenderer.invoke('steam:lobbyList'),
+  steamLobbyJoin: (id) => ipcRenderer.invoke('steam:lobbyJoin', String(id)),
+  steamLobbyLeave: () => ipcRenderer.invoke('steam:lobbyLeave'),
+  steamInvite: () => ipcRenderer.invoke('steam:invite'),
+  steamPresence: (kv) => ipcRenderer.invoke('steam:presence', kv && typeof kv === 'object' ? kv : {}),
+  steamOverlay: (which) => ipcRenderer.invoke('steam:overlay', String(which || '')),
+  onSteamJoin: (fn) => { if (typeof fn === 'function') joins.push(fn); },
   onWillQuit: (fn) => { if (typeof fn === 'function') willQuit.push(fn); },
   onOverlay: (fn) => { if (typeof fn === 'function') overlay.push(fn); },
 });
