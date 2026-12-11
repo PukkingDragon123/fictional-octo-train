@@ -5,7 +5,7 @@
 // counters) and paid out at once: research points, a suit colour (profile
 // unlock 'cos:<key>', worn into the next intake). (Round 30: no collectibles: the
 // lab's decor is researched on the lattice.)
-// Unlocking one shows a small riveted pixel toast in the corner.
+// Round 34: earning one is silent (no toast, no list in the game); the reward is paid and Steam hears of it.
 import { bus } from '../core/events';
 import { G } from './G';
 import { unlock } from './profile';
@@ -62,7 +62,7 @@ export function rewardText(r: Reward): string {
   return out.join(' · ');
 }
 
-/** earn an achievement (once): pays the reward, shows the toast */
+/** earn an achievement (once): pays the reward, silently */
 export function earn(key: string): boolean {
   const a = ACH.get(key);
   const f = file();
@@ -74,7 +74,6 @@ export function earn(key: string): boolean {
   const r = a.reward;
   if (r.cos) unlock('cos:' + r.cos);
   if (r.rp) grantResearch(r.rp, 'achievement:' + key);
-  toast(a);
   bus.emit('achievement', a);
   return true;
 }

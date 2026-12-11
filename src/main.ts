@@ -22,7 +22,7 @@ if (import.meta.env.DEV && params.has('loader')) {
   });
 } else if (params.has('achstudio')) {
   // round 34: the achievement icons' studio (scripts/steam-ach.mjs --icons renders the Steam PNGs through it)
-  import('./ui/menus/rooms/trophyStudio').then((m) => m.runStudio());
+  import('./content/achModels/studio').then((m) => m.runStudio());
 } else if (params.has('sandbox')) {
   import('./dev/sandbox').then((m) => m.runSandbox(params));
 } else if (params.has('quick')) {

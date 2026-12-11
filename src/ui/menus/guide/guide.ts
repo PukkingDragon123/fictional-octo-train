@@ -34,7 +34,7 @@ const ROOM_INTRO: Record<MenuRoomId, string[]> = {
   research: ['This is the lab. The main computer keeps the research lattice.', 'The airlock is behind you. The sealed door opens when your runs pay for it.'],
   subject: ['Unit room four. The next unit waits in that chair.', 'Tap a part of the unit and we will work on it. Chips and limbs go in here too.'],
   wing: ['This is the wing. A lab, the unit room and the door out. That is all we have, for now.', 'The rest of the building is sealed. Your runs open it, one room at a time.'],
-  gate: ['The gate room. That ring retunes the door to any level we have fully mapped.', 'The switchboard reaches other teams. The cabinet keeps what you have earned.'],
+  gate: ['The gate room. That ring retunes the door to any level we have fully mapped.', 'The switchboard reaches other teams. Plug in, or put your own line up.'],
 };
 const ROOM_AGAIN: Record<MenuRoomId, string[]> = {
   monitor: ['Back at the tubes.', 'Feeds are steady tonight.', 'Coffee is cold again. Of course it is.'],

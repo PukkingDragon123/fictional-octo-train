@@ -37,24 +37,6 @@ function speciesOf(z: ZooSp): Promise<Sp | null> {
   }
   return p;
 }
-/** round 34: one inhabitant alone, still and posed (the trophy cabinet, the achievement icons): its rig fitted to a
- *  height, standing at the origin of `g`; `ready` resolves once it stands there (or it could not be built) */
-export function stillInhabitant(key: string, fit: number): { g: THREE.Group; ready: Promise<boolean> } {
-  const g = new THREE.Group();
-  const z = ZOO_BY.get(key);
-  if (!z) return { g, ready: Promise.resolve(false) };
-  const ready = speciesOf(z).then((sp) => {
-    if (!sp) return false;
-    let rig: AnyRig;
-    try { rig = sp.build(); } catch (e) { console.warn('[exhibit] build', z.key, e); return false; }
-    try { sp.animateGallery?.(rig, 1.3); } catch { /* its rest pose */ }
-    rig.root.scale.multiplyScalar(Math.min(2.4, fit / Math.max(0.05, z.h)));
-    rig.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; } });
-    g.add(rig.root);
-    return true;
-  });
-  return { g, ready };
-}
 /** the inhabitant, built and fitted to a height, standing at the origin of `g`; animates through g.userData.tick */
 function inhabit(g: THREE.Group, z: ZooSp, fit: number, still = false) {
   void speciesOf(z).then((sp) => {

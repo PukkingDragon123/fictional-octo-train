@@ -83,13 +83,13 @@ const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', fre
 const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
-  dial: 'compass', lines: 'phone', trophies: 'laurel',
+  dial: 'compass', lines: 'phone',
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
   tree: 'Research', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
-  dial: 'Tuner', lines: 'Lines', trophies: 'Trophies',
+  dial: 'Tuner', lines: 'Lines',
 };
 
 export function showTitle() {

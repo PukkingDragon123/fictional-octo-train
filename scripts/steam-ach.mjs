@@ -1,9 +1,9 @@
 // steam/achievements.csv from src/platform/achievementDefs.ts (the one list the game and Steamworks share), and the
 // achievement icons.
 //   node scripts/steam-ach.mjs                                   the csv
-//   node scripts/steam-ach.mjs --icons http://127.0.0.1:5199     the csv and the icons: every trophy (src/ui/menus/rooms/
-//        trophies.ts) shot in the trophy studio (?achstudio, rooms/trophyStudio.ts) through the game's own render
-//        pipeline, saved as steam/icons/<api>.png (achieved, 256 x 256) and <api>_gray.png (locked)
+//   node scripts/steam-ach.mjs --icons http://127.0.0.1:5199     the csv and the icons: every achievement's bespoke model
+//        (src/content/achModels/) shot in the studio (?achstudio, achModels/studio.ts) and finished as pixel art
+//        (achModels/pixel.ts), saved as steam/icons/<api>.png (achieved, 256 x 256) and <api>_gray.png (locked, frosted)
 //   --only ACH_A,ACH_B                                           just those icons
 // Columns follow the Steamworks achievement page: API name, display name, description, hidden (0/1), the achieved
 // icon and the unachieved (greyed) icon (upload both in Steamworks; 256 x 256 is scaled to Steam's 64 x 64).
@@ -46,9 +46,11 @@ if (iconsAt >= 0) {
   const out = join(root, 'steam/icons');
   mkdirSync(out, { recursive: true });
   let n = 0;
+  const missing = [];
   for (const a of list) {
     if (only && !only.has(a.api)) continue;
     const r = await page.evaluate((api) => window.__studio.shot(api), a.api);
+    if (!r) { missing.push(a.api); continue; }
     const save = (url, name) => writeFileSync(join(out, name), Buffer.from(url.replace(/^data:image\/png;base64,/, ''), 'base64'));
     save(r.png, `${a.api.toLowerCase()}.png`);
     save(r.gray, `${a.api.toLowerCase()}_gray.png`);
@@ -57,4 +59,5 @@ if (iconsAt >= 0) {
   }
   await browser.close();
   console.log(`steam/icons: ${n} achieved + ${n} locked icons (256 x 256)`);
+  if (missing.length) console.log(`  no model yet (${missing.length}): ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ' ...' : ''}`);
 }

@@ -131,7 +131,6 @@ ACH_JOIN,"Party Line","Join another operator's game.",0,icons/ach_join.png,icons
 ACH_CREW,"Full Crew","Play with three other units at once.",0,icons/ach_crew.png,icons/ach_crew_gray.png
 ACH_GIVE,"Team Player","Hand an item to another unit.",0,icons/ach_give.png,icons/ach_give_gray.png
 ACH_INVITE,"Plus One","Ring a friend's line from the switchboard.",0,icons/ach_invite.png,icons/ach_invite_gray.png
-ACH_TROPHY,"Display Case","Open the trophy cabinet.",0,icons/ach_trophy.png,icons/ach_trophy_gray.png
 ACH_ESCAPE,"Escape Velocity","Leave the backrooms for good.",1,icons/ach_escape.png,icons/ach_escape_gray.png
 ACH_FREE_AGENT,"Free Agent","Get the band off for good.",1,icons/ach_free_agent.png,icons/ach_free_agent_gray.png
 ACH_EMPLOYEE,"Employee of the Month","Earn a hundred other achievements.",1,icons/ach_employee.png,icons/ach_employee_gray.png

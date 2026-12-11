@@ -372,15 +372,6 @@ export class MenuStage {
     });
   }
 
-  /** round 34 (the achievement icons, rooms/trophyStudio.ts): run the active room a frame and draw it now; the canvas as a PNG */
-  capture(dt = 1 / 60): string {
-    const a = this.active;
-    if (!a || !this.renderer || !this.rt) return '';
-    this.t += dt;
-    a.update(dt, this.t, true);
-    this.renderMain(a);
-    return this.canvas.toDataURL('image/png');
-  }
   dispose() {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();

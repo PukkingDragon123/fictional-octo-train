@@ -2,7 +2,7 @@
 // (localStorage 'noclip.steamach', mirrored to the save folder on desktop) and then sent to Steam
 // through the desktop wrapper (steamworks.js) when Steam is running. Unlocks made offline, in a browser
 // build or before Steam was up are sent again at the next start (steamSync), so nothing is lost.
-// Without Steam the band shows the unlock as a commendation line, the same as the Meridian commendations.
+// Unlocks are silent in the game (no toast, no list, no cabinet): Steam's own overlay is the only surface.
 // Round 34: 137 achievements across every system (src/platform/achievementDefs.ts); the counts behind the
 // "do it N times" ones are kept here too ('noclip.steamach.n'); rich presence follows the unit's level and the
 // Steam join requests are wired (src/net/lobby.ts).
@@ -42,7 +42,7 @@ const tiers = (v: number, pairs: [number, string][]) => { for (const [n, api] of
 let status: SteamStatus = { on: false, appId: 0 };
 export function steamOn() { return status.on; }
 
-/** unlock (once): local record, then Steam; quiet = no band line (the commendation already showed one) */
+/** unlock (once): local record, then Steam (silent in the game; `quiet` is kept for the callers) */
 export function unlockSteam(api: string, quiet = false): boolean {
   const a = DEF.get(api);
   if (!a) return false;
@@ -52,9 +52,6 @@ export function unlockSteam(api: string, quiet = false): boolean {
   store(o);
   void steamAchieve(api);
   bus.emit('steamAchievement', a);
-  if (!quiet && !status.on) {
-    void import('../game/achievements').then((m) => m.toast({ name: a.name }, 'ACHIEVEMENT')).catch(() => undefined);
-  }
   if (api !== 'ACH_EMPLOYEE' && STEAM_ACHIEVEMENTS.filter((d) => o[d.api] && d.api !== 'ACH_EMPLOYEE').length >= 100) unlockSteam('ACH_EMPLOYEE');
   return true;
 }
@@ -215,7 +212,6 @@ export function wireSteam() {
   on('mpPeers', (n: number) => { if (n >= 4) unlockSteam('ACH_CREW'); });
   on('mpGave', () => unlockSteam('ACH_GIVE'));
   on('mpInvite', () => unlockSteam('ACH_INVITE'));
-  on('trophyCabinet', () => unlockSteam('ACH_TROPHY'));
   // ---- the secrets
   on('flag', (k: string, v: boolean) => { if (v === false) return; if (k === 'escaped') unlockSteam('ACH_ESCAPE'); if (k === 'band:removed') unlockSteam('ACH_FREE_AGENT'); });
 }

@@ -14,15 +14,13 @@
 //                Steam's lobbies, src/net/lobby.ts), four friends' lines, five code wheels and a DIAL key for a room
 //                code, a key switch (public / friends) and the red HOST plug, the magneto crank (ring the exchange
 //                again), the telephone (rings for a Steam invite) and the radio on top (call friends through Steam).
-//   right wall   THE TROPHY CABINET: a glass-fronted walnut case of 140 cubbies, every Steam achievement standing in
-//                one as its 3D trophy (rooms/trophies.ts), iron grey until earned, a lamp over each earned one, a
-//                nixie count on the cornice. Press a cubby: the trophy comes off its mount to the glass, turning,
-//                its name and line floating beside it (← → ↑ ↓ along the shelves, Esc back).
+//   right wall   THE RELAY RACKS: two racks of exchange gear whose patch lamps chatter and meters swing while the
+//                switchboard rings the relay (dressing; there is no achievement surface in the game, round 34).
 import * as THREE from 'three';
 import type { FMats } from '../scene/pixtex';
 import { Dust, shaftMesh, Arcs } from '../scene/fx';
 import type { Hot, StageRoom, Grade } from '../monitor/stage';
-import { FacetBuilder, at, cbox, prism, lathe, hull, tube, bolt, C, LedBank, blink, slab, glowCard, uiSound, gameSound, Wobble } from '../monitor/props';
+import { FacetBuilder, at, cbox, prism, lathe, hull, tube, bolt, C, LedBank, blink, busy, slab, glowCard, uiSound, gameSound, Wobble } from '../monitor/props';
 import { band } from '../scene/facet';
 import { grime } from './research';
 import { Dresser } from './dress';
@@ -30,9 +28,6 @@ import { Vault } from './vault';
 import { mxIcon, type IconKind } from '../../machine/decor';
 import { gateLevels, gateState, tuneGate, HOME_ZONE, type LevelResearch } from '../../../game/gate';
 import { listLines, inviteFriends, onInvite, takeInvite, relayUrl, type Line } from '../../../net/lobby';
-import { steamAchList } from '../../../platform/steam';
-import { trophyModel, lockTrophy, addMount } from './trophies';
-import type { SteamAchDef } from '../../../platform/achievementDefs';
 import { bus } from '../../../core/events';
 import './gate.css';
 
@@ -46,9 +41,9 @@ const PM = at(0, 0.76, CON_Z + 0.07, -1.19);
 const BOARD_Z = -0.95;
 /** the switchboard on the left wall (local +z into the room, +x toward the back wall = screen right) */
 const BM = at(-W, 0, BOARD_Z, 0, L);
-const COLS = 14, ROWS = 10, CW = 0.15, CH = 0.165, CD = 0.17, CAB_Y = 0.8, CAB_Z = -0.75, TS = 0.112;
-/** the trophy cabinet on the right wall (local +z into the room, +x toward the front = screen right) */
-const CM = at(W, 0, CAB_Z, 0, -L);
+const RACK_Z = -0.75;
+/** the relay racks on the right wall (local +z into the room, +x toward the front = screen right) */
+const RM = at(W, 0, RACK_Z, 0, -L);
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
@@ -56,12 +51,11 @@ const T = (m: THREE.Matrix4, n: THREE.Matrix4) => m.clone().multiply(n);
 const P3 = (m: THREE.Matrix4, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(m);
 type Pose = { pos: THREE.Vector3; look: THREE.Vector3; fov: number };
 const P = (p: [number, number, number], l: [number, number, number], fov = 52): Pose => ({ pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), fov });
-type Sec = 'room' | 'dial' | 'board' | 'cabinet';
+type Sec = 'room' | 'dial' | 'board';
 const POSES: Record<Sec, Pose> = {
   room: P([0, 1.72, 2.55], [0, 1.42, -2.2], 56),
   dial: P([0, 1.98, 0.45], [0, 0.78, -2.4], 52),
   board: P([-0.9, 1.72, BOARD_Z], [-W, 1.62, BOARD_Z], 62),
-  cabinet: P([1.0, 1.78, CAB_Z], [W, 1.72, CAB_Z], 58),
 };
 const HIT = new THREE.MeshBasicMaterial({ visible: false });
 /** the invisible hit boxes round merged props (they live in the scene so their matrices stay current) */
@@ -104,7 +98,6 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-interface Cubby { i: number; def: SteamAchDef & { at: number }; holder: THREE.Group; base: THREE.Vector3; root: THREE.Group | null; led: ReturnType<LedBank['add']>; k: number }
 interface Jack { p: THREE.Vector3; led: ReturnType<LedBank['add']>; line: Line | null }
 type Led = ReturnType<LedBank['add']>;
 
@@ -121,7 +114,6 @@ export class GateRoom implements StageRoom {
   actions: { key: string; label: string; run: () => void }[] = [
     { key: 'dial', label: 'Tuner', run: () => this.focus('dial') },
     { key: 'lines', label: 'Lines', run: () => this.focus('board') },
-    { key: 'trophies', label: 'Trophies', run: () => this.focus('cabinet') },
   ];
   /** title.ts: the stage's projection and its pointer ray; host / join hand-offs (the intake runs there) */
   project?: (p: THREE.Vector3) => { x: number; y: number } | null;
@@ -178,15 +170,11 @@ export class GateRoom implements StageRoom {
   private lampRelay!: Led; private lampRelayBad!: Led; private lampSteam!: Led; private lampCall!: Led; private lampPub!: Led; private lampFriends!: Led;
   private invite: Line | null = null;
   private boardL = new THREE.SpotLight(0xffe2b8, 5, 3.6, 0.85, 0.6, 1.5);
-  // ---- the trophy cabinet
-  private cab = new THREE.Group();
-  private cubbies: Cubby[] = [];
-  private tq: number[] = [];
-  private doors: THREE.Group[] = []; private doorK = 0;
-  private counter!: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; cv: HTMLCanvasElement };
-  private picked = -1; private hovered = 0;
-  private pickL = new THREE.SpotLight(0xfff0d8, 0, 2.4, 0.45, 0.5, 1.4);
-  private cabL = new THREE.SpotLight(0xffe0b0, 11, 5.0, 0.75, 0.6, 1.4);
+  // ---- the relay racks
+  private rackLeds: Led[] = [];
+  private rackNeedles: THREE.Group[] = [];
+  private rackBusy = 0;
+  private cabL = new THREE.SpotLight(0xffe0b0, 7, 5.0, 0.75, 0.6, 1.4);
   private fills = [new THREE.PointLight(0xffe2c0, 2.4, 5.5, 1.5), new THREE.PointLight(0xffe2c0, 2.4, 5.5, 1.5), new THREE.PointLight(0xd8e4ff, 2.6, 5, 1.5)];
   // ---- words, camera
   private words = document.createElement('div');
@@ -207,7 +195,7 @@ export class GateRoom implements StageRoom {
     hitRoot = this.hits; this.hits.name = 'hits';
     this.plugCord = new THREE.Mesh(new THREE.BufferGeometry(), mats.rubber);
     this.opCord = new THREE.Mesh(new THREE.BufferGeometry(), mats.rubber);
-    S.add(this.shell(), this.fixtures(), this.gate(), this.console(), this.switchboard(), this.cabinet(), this.dressing(), this.leds.mesh, this.arcs.lines, this.dust.points, this.deco, this.hemi, this.hits);
+    S.add(this.shell(), this.fixtures(), this.gate(), this.console(), this.switchboard(), this.rack(), this.dressing(), this.leds.mesh, this.arcs.lines, this.dust.points, this.deco, this.hemi, this.hits);
     hitRoot = null;
     this.deco.name = 'deco';
     this.cam.position.copy(this.camP); this.cam.lookAt(this.camL);
@@ -279,14 +267,14 @@ export class GateRoom implements StageRoom {
       const pool = glowCard(2.4, 2.8, 0xdfe8ff, 0.05); pool.rotation.x = -L; pool.position.set(x, 0.005, z); g.add(pool);
     });
     g.add(b.build(this.mats, { cast: false }));
-    // a work light raking the gate from the ceiling, the switchboard's gooseneck, the cabinet's wash
+    // a work light raking the gate from the ceiling, the switchboard's gooseneck, the racks' wash
     this.gateSpot.position.set(0, H - 0.1, -1.55); this.gateSpot.target.position.set(0, 1.6, BACK);
     this.boardL.position.copy(P3(BM, 0.72, 2.45, 0.55)); this.boardL.target.position.copy(P3(BM, 0, 1.3, 0.3));
-    this.cabL.position.set(W - 1.6, H - 0.15, CAB_Z + 0.1); this.cabL.target.position.set(W, 1.5, CAB_Z);
+    this.cabL.position.set(W - 1.6, H - 0.15, RACK_Z + 0.1); this.cabL.target.position.set(W, 1.2, RACK_Z);
     this.gateL.position.set(0, RING.y, RING.z + 0.85);
     this.fills[0].position.set(-2.0, 2.5, -0.9); this.fills[1].position.set(2.0, 2.5, -0.6); this.fills[0].intensity = 3.0; this.fills[2].position.set(0, 2.6, BACK + 1.3);
     g.add(...this.fills);
-    g.add(this.gateSpot, this.gateSpot.target, this.boardL, this.boardL.target, this.cabL, this.cabL.target, this.gateL, this.pickL, this.pickL.target);
+    g.add(this.gateSpot, this.gateSpot.target, this.boardL, this.boardL.target, this.cabL, this.cabL.target, this.gateL);
     return g;
   }
 
@@ -680,88 +668,74 @@ export class GateRoom implements StageRoom {
     return g;
   }
 
-  // ================================================================== the trophy cabinet
-  private cabinet(): THREE.Group {
-    const g = this.cab;
+  // ================================================================== the relay rack (right wall)
+  /** two steel racks of exchange gear: patch rows of lamps that chatter while the switchboard rings the relay,
+   *  round meters, vents, a cable loom up into the tray; dressing, nothing to press */
+  private rack(): THREE.Group {
+    const g = new THREE.Group();
     const b = new FacetBuilder();
+    const RH = 2.12, RW = 0.62, RD = 0.46;
     const M = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => at(x, y, z, rx, ry, rz);
-    const wood = 0x6a3e22, woodD = 0x4a2a16, top = CAB_Y + ROWS * CH;
-    // the base: two rows of drawers with brass cup pulls
-    b.add('wood', cbox(2.3, CAB_Y, 0.5, 0.012), woodD, M(0, CAB_Y / 2, 0.25), { rep: 0.4 });
-    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
-      const x = -0.84 + c * 0.56, y = 0.2 + r * 0.36;
-      b.add('wood', cbox(0.52, 0.32, 0.02, 0.008), wood, M(x, y, 0.505));
-      b.add('brass', hull([[-0.05, 0, 0], [0.05, 0, 0], [-0.05, 0.02, 0], [0.05, 0.02, 0], [-0.04, 0, 0.02], [0.04, 0, 0.02]]), 0xd8b060, M(x, y + 0.04, 0.515));
-    }
-    b.add('wood', cbox(2.36, 0.04, 0.54, 0.01), wood, M(0, CAB_Y, 0.25));
-    // the case: back, sides, shelves and dividers, felt backs, brass shelf edges
-    b.add('wood', cbox(2.24, ROWS * CH + 0.04, 0.02, 0.004), woodD, M(0, CAB_Y + ROWS * CH / 2, 0.01));
-    b.add('leather', cbox(2.12, ROWS * CH, 0.006, 0.002), 0x1e3a2a, M(0, CAB_Y + ROWS * CH / 2, 0.024), { rep: 0.2 });
-    for (const s of [-1, 1]) b.add('wood', cbox(0.05, ROWS * CH + 0.06, CD + 0.08, 0.008), wood, M(s * 1.09, CAB_Y + ROWS * CH / 2, (CD + 0.08) / 2));
-    for (let r = 0; r <= ROWS; r++) {
-      const y = CAB_Y + r * CH;
-      b.add('wood', cbox(2.14, 0.012, CD, 0.003), wood, M(0, y, CD / 2 + 0.02));
-      b.add('brass', cbox(2.14, 0.008, 0.004, 0.001), 0xd8b060, M(0, y + 0.002, CD + 0.022));
-    }
-    for (let c = 1; c < COLS; c++) b.add('wood', cbox(0.008, ROWS * CH, CD, 0.002), wood, M(-1.05 + c * CW, CAB_Y + ROWS * CH / 2, CD / 2 + 0.02));
-    // the cornice, the lamp bar under it, the counter plate on it
-    b.add('wood', cbox(2.36, 0.06, CD + 0.16, 0.01), wood, M(0, top + 0.05, (CD + 0.16) / 2));
-    b.add('wood', cbox(2.44, 0.08, CD + 0.22, 0.012), woodD, M(0, top + 0.12, (CD + 0.22) / 2));
-    b.add('wood', cbox(2.3, 0.1, 0.04, 0.008), wood, M(0, top + 0.21, 0.08));
-    b.add('metal', cbox(2.0, 0.03, 0.05, 0.006), 0x3a3e40, M(0, top + 0.005, CD + 0.06));
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.008, 0.02), new THREE.MeshBasicMaterial({ color: 0xfff0d0, toneMapped: false }));
-    bar.position.set(0, top - 0.012, CD + 0.06); bar.userData.noGlow = true; g.add(bar);
-    this.counter = canvasTex(256, 64);
-    const cf = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.085), new THREE.MeshBasicMaterial({ map: this.counter.tex, toneMapped: false }));
-    cf.position.set(0.1, top + 0.32, 0.12); cf.userData.noGlow = true; g.add(cf);
-    b.add('wood', cbox(0.6, 0.14, 0.06, 0.01), woodD, M(0.02, top + 0.32, 0.08));
-    for (const [w, h, dx, dy] of [[0.38, 0.012, 0.1, 0.05], [0.38, 0.012, 0.1, -0.05], [0.012, 0.1, -0.09, 0], [0.012, 0.1, 0.29, 0]] as [number, number, number, number][]) b.add('brass', cbox(w, h, 0.014, 0.003), 0xd8b060, M(dx, top + 0.32 + dy, 0.12));
-    b.add('enamel', prism(0.05, 0.01, 14), 0x1e2624, M(-0.18, top + 0.32, 0.115, L));
-    const icv = mxIcon('laurel', 64);
-    if (icv) {
-      const it = new THREE.CanvasTexture(icv); it.colorSpace = THREE.SRGBColorSpace;
-      const ic = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.085), new THREE.MeshBasicMaterial({ map: it, transparent: true, alphaTest: 0.4, toneMapped: false }));
-      ic.position.set(-0.18, top + 0.32, 0.122); ic.userData.noGlow = true; g.add(ic);
-    }
-    // ---- the cubbies: a mount merged into the case for every achievement; the trophy itself comes later (tq)
-    const list = steamAchList();
-    list.forEach((def, i) => {
-      if (i >= COLS * ROWS) return;
-      const col = i % COLS, row = Math.floor(i / COLS);
-      const x = -1.05 + (col + 0.5) * CW, y0 = CAB_Y + (ROWS - 1 - row) * CH + 0.006, z = CD / 2 + 0.03;
-      addMount(b, at(x, y0, z, 0, 0, 0, TS), def.cat);
-      const holder = new THREE.Group(); holder.position.set(x, y0, z); holder.scale.setScalar(TS);
-      g.add(holder);
-      const led = this.leds.add(P3(CM, x, y0 + CH - 0.03, CD + 0.03), 0xffc870, { size: 0.006, level: 0 });
-      this.cubbies.push({ i, def, holder, base: holder.position.clone(), root: null, led, k: 0 });
-      this.tq.push(i);
+    const face = new THREE.Euler(0, -L, 0);
+    [-0.36, 0.36].forEach((cx, i) => {
+      for (const sx of [-1, 1]) for (const sz of [0.04, RD - 0.03]) b.add('metal', cbox(0.04, RH, 0.04, 0.006), 0x2e3436, M(cx + sx * (RW / 2 - 0.02), RH / 2, sz));
+      b.add('paint', cbox(RW + 0.02, 0.07, RD + 0.02, 0.01), C.green, M(cx, RH - 0.035, RD / 2));
+      b.add('paint', cbox(RW + 0.02, 0.1, RD + 0.02, 0.01), C.green, M(cx, 0.05, RD / 2));
+      b.add('hazard', cbox(RW - 0.04, 0.035, 0.008, 0.002), 0xffffff, M(cx, 0.055, RD + 0.012));
+      b.add('brass', cbox(0.08, 0.03, 0.006, 0.002), 0xd8b060, M(cx, RH - 0.035, RD + 0.012));
+      for (const sx of [-1, 1]) b.add('metal', cbox(0.012, RH - 0.17, RD - 0.06, 0.002), 0x3a4244, M(cx + sx * (RW / 2 - 0.006), RH / 2, RD / 2));
+      b.add('metal', cbox(RW - 0.06, RH - 0.17, 0.01, 0.002), 0x16191a, M(cx, RH / 2, 0.03));
+      const units = i === 0 ? [0.27, 0.09, 0.18, 0.09, 0.36, 0.09, 0.18, 0.27, 0.09] : [0.18, 0.09, 0.36, 0.09, 0.27, 0.09, 0.09, 0.27, 0.18];
+      let y = 0.14;
+      units.forEach((uh, k) => {
+        if (y + uh > RH - 0.1) return;
+        const fy = y + uh / 2, fz = RD - 0.01;
+        const tint = [0xc8ccc4, 0x2a2e30, 0x6e7a4a, 0x8e9294][(k + i) % 4];
+        b.add('metal', cbox(RW - 0.1, uh - 0.01, 0.34, 0.004), 0x24282a, M(cx, fy, fz - 0.18));
+        b.add('enamel', cbox(RW - 0.05, uh - 0.008, 0.014, 0.004), tint, M(cx, fy, fz));
+        for (const sx of [-1, 1]) for (const sy of uh > 0.1 ? [-1, 1] : [0]) b.add('chrome', bolt(0.009, 0.006), 0xd8dcd8, M(cx + sx * (RW / 2 - 0.04), fy + sy * (uh / 2 - 0.025), fz + 0.007, L));
+        if (uh < 0.1) {
+          // a patch row: twelve jacks, a lamp over each
+          for (let j = 0; j < 12; j++) {
+            const x = cx - 0.215 + j * 0.039;
+            b.add('bakelite', prism(0.008, 0.014, 6), 0x101010, M(x, fy - 0.012, fz + 0.012, L));
+            b.add('brass', prism(0.011, 0.004, 8), 0xd8b060, M(x, fy - 0.012, fz + 0.008, L));
+            const led = this.leds.add(P3(RM, x, fy + 0.02, fz + 0.012), j % 5 === 0 ? 0xffc040 : 0x70ff98, { size: 0.0055, level: 0.15, facing: face });
+            this.rackLeds.push(led);
+          }
+        } else if (uh < 0.2) {
+          // a vent and a big knob
+          for (let j = 0; j < 9; j++) b.add('metal', cbox(0.014, uh - 0.06, 0.008, 0.002), 0x0c0e10, M(cx - 0.19 + j * 0.032, fy, fz + 0.008));
+          b.add('bakelite', prism(0.026, 0.024, 12), 0x1a1a1a, M(cx + 0.18, fy, fz + 0.019, L));
+          b.add('chrome', cbox(0.006, 0.022, 0.006, 0.001), 0xe8ece8, M(cx + 0.18, fy + 0.012, fz + 0.033));
+        } else {
+          // two round meters (their needles swing with the relay) and a lamp pair
+          for (const mx of [-0.13, 0.07]) {
+            const r = Math.min(0.075, uh * 0.3);
+            b.add('brass', prism(r + 0.012, 0.022, 18), 0xd8b060, M(cx + mx, fy + 0.01, fz + 0.014, L));
+            b.add('enamel', prism(r, 0.006, 18), 0xf2ecd8, M(cx + mx, fy + 0.01, fz + 0.026, L));
+            for (let q = 0; q < 7; q++) { const a = -0.9 + q * 0.3; b.add('metal', cbox(0.002, 0.012, 0.002, 0), 0x1a1a1a, at(cx + mx + Math.sin(a) * r * 0.78, fy + 0.01 + Math.cos(a) * r * 0.78 - r * 0.25, fz + 0.03, 0, 0, -a)); }
+            const nd = new THREE.Mesh(new THREE.BoxGeometry(0.003, r * 0.85, 0.002), new THREE.MeshBasicMaterial({ color: 0xa82a1a }));
+            nd.geometry.translate(0, r * 0.42, 0);
+            const piv = new THREE.Group(); piv.position.set(cx + mx, fy + 0.01 - r * 0.25, fz + 0.032); piv.add(nd); g.add(piv);
+            this.rackNeedles.push(piv);
+          }
+          b.add('bakelite', prism(0.016, 0.02, 10), 0x1a1a1a, M(cx + 0.22, fy + 0.04, fz + 0.016, L));
+          this.rackLeds.push(this.leds.add(P3(RM, cx + 0.22, fy - 0.03, fz + 0.016), 0xff5030, { size: 0.008, level: 0.4, facing: face }));
+        }
+        y += uh + 0.012;
+      });
     });
-    g.add(b.build(this.mats));
-    // ---- the glass doors, hinged at the case's sides
-    for (const s of [-1, 1]) {
-      const piv = new THREE.Group(); piv.position.set(s * 1.1, CAB_Y, CD + 0.05);
-      const db = new FacetBuilder(), w = 1.09, h = ROWS * CH + 0.02;
-      db.add('wood', cbox(0.04, h, 0.026, 0.006), wood, at(-s * 0.02, h / 2, 0));
-      db.add('wood', cbox(0.04, h, 0.026, 0.006), wood, at(-s * (w - 0.02), h / 2, 0));
-      for (const y of [0.02, h - 0.02, h / 2]) db.add('wood', cbox(w, 0.04, 0.026, 0.006), wood, at(-s * w / 2, y, 0));
-      db.add('brass', cbox(w - 0.08, 0.006, 0.03, 0.002), 0xd8b060, at(-s * w / 2, h / 2 + 0.024, 0));
-      db.add('glass', cbox(w - 0.06, h - 0.06, 0.005, 0.001), 0xffffff, at(-s * w / 2, h / 2, 0));
-      db.add('brass', lathe([[0.008, 0], [0.014, 0.01], [0.01, 0.024], [0, 0.026]], 8), 0xd8b060, at(-s * (w - 0.03), h / 2 - 0.12, 0.013, L));
-      piv.add(db.build(this.mats));
-      g.add(piv);
-      this.doors.push(piv);
+    // the loom: cables out of the racks' tops into a tray under the ceiling, and a conduit down to the floor
+    b.add('metal', cbox(1.5, 0.05, 0.34, 0.006), 0x3a4244, M(0, H - 0.5, 0.25));
+    for (let k = 0; k < 7; k++) {
+      const x = -0.6 + k * 0.2, z = 0.12 + (k % 3) * 0.08;
+      b.add('rubber', tube([[x, RH, z], [x + 0.02, RH + 0.3, z + 0.04], [x * 0.9, H - 0.52, z + 0.06]], 0.012 + (k % 2) * 0.006, 8, 5), [0x1e1e1e, 0x2a3a2a, 0x3a2a1e][k % 3]);
     }
-    g.applyMatrix4(CM);
-    g.updateMatrixWorld(true);
-    this.hots.push({ key: 'cabinet', objs: [hitBox(2.2, ROWS * CH + 0.1, 0.1, T(CM, at(0, CAB_Y + ROWS * CH / 2, CD + 0.06)))], glow: [], label: 'Trophies', sub: '', press: (p) => {
-      if (this.sec !== 'cabinet') { this.focus('cabinet'); return; }
-      const lp = this.cab.worldToLocal(p.clone());
-      const col = Math.floor((lp.x + 1.05) / CW), row = ROWS - 1 - Math.floor((lp.y - CAB_Y) / CH);
-      if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
-      const i = row * COLS + col;
-      if (i === this.picked) { this.unpick(); return; }
-      this.pick(i);
-    } });
+    b.add('metal', prism(0.03, RH, 8), 0x5a6062, M(0.74, RH / 2, 0.06));
+    b.add('brass', cbox(0.08, 0.06, 0.04, 0.006), 0xd8b060, M(0.74, 1.2, 0.08));
+    g.add(b.build(this.mats));
+    g.applyMatrix4(RM);
     return g;
   }
 
@@ -790,7 +764,7 @@ export class GateRoom implements StageRoom {
     d.boxes(at(3.0, 0, -2.55, 0, -0.2), 2, { seed: 11 });
     d.boxes(at(-2.9, 0, 1.7, 0, L - 0.2), 1, { seed: 19 });
     v.downlight(at(-W + 1.0, H, BOARD_Z));
-    v.downlight(at(W - 1.0, H, CAB_Z + 1.2));
+    v.downlight(at(W - 1.0, H, RACK_Z + 1.2));
     v.stripes(-1.45, RING.z + 0.62, 1.45, RING.z + 0.74);
     v.fog(-2.2, 2.2, BACK + 0.3, BACK + 2.2, { k: 0.26, color: 0x8ac8e8, layers: 2 });
     v.fog(-W + 0.2, W - 0.2, BACK + 0.6, FRONT - 0.3, { k: 0.16, color: 0x7a90b0 });
@@ -1032,66 +1006,6 @@ export class GateRoom implements StageRoom {
     this.cordTo(this.fr[0].p, () => setTimeout(() => this.onJoin?.(l), 500));
   }
 
-  // ================================================================== the cabinet
-  private buildTrophy(i: number) {
-    const c = this.cubbies[i];
-    if (!c || c.root) return;
-    try {
-      const tr = trophyModel(c.def, this.mats, { mount: false });
-      tr.root.rotation.y = -0.3;
-      c.root = tr.root;
-      c.holder.add(tr.root);
-      const lock = () => { lockTrophy(tr.root, !c.def.at); tr.root.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); };
-      lock();
-      void tr.ready.then(lock);
-    } catch (e) { console.warn('[gate] trophy', c.def.api, e); }
-  }
-  /** dev / shots: every trophy now (the room builds them a few a frame otherwise) */
-  buildAll() { while (this.tq.length) this.buildTrophy(this.tq.shift()!); }
-  private refreshTrophies() {
-    const list = steamAchList();
-    let n = 0;
-    for (const c of this.cubbies) {
-      const d = list[c.i];
-      if (!d) continue;
-      const was = !!c.def.at;
-      c.def = d;
-      if (d.at) n++;
-      c.led.level = d.at ? 1 : 0;
-      if (c.root && was !== !!d.at) lockTrophy(c.root, !d.at);
-    }
-    const ctx = this.counter.ctx, cv = this.counter.cv;
-    drawNixie(ctx, cv.width, cv.height, `${n}/${list.length}`);
-    this.counter.tex.needsUpdate = true;
-    const h = this.hots.find((q) => q.key === 'cabinet'); if (h) h.sub = `${n} / ${list.length}`;
-  }
-  private pick(i: number) {
-    const c = this.cubbies[i];
-    if (!c) return;
-    if (!c.root) this.buildTrophy(i);
-    this.picked = i; this.hovered = i;
-    gameSound('glass_clink', 0.4); uiSound('tick', 0.6);
-    const sx = c.base.x, sy = c.base.y + 0.07;
-    this.pose = { pos: P3(CM, sx + 0.1, sy + 0.07, CD + 1.25), look: P3(CM, sx + 0.12, sy + 0.02, CD + 0.42), fov: 30 };
-    this.pickL.position.copy(P3(CM, sx, sy + 0.6, CD + 0.9)); this.pickL.target.position.copy(P3(CM, sx, sy, CD + 0.42));
-    this.paintWords();
-  }
-  private unpick() {
-    if (this.picked < 0) return;
-    this.picked = -1;
-    this.pose = POSES.cabinet;
-    uiSound('tick', 0.4);
-    this.paintWords();
-  }
-  /** ← → ↑ ↓ along the shelves */
-  private movePick(dx: number, dy: number) {
-    const i = this.picked >= 0 ? this.picked : this.hovered;
-    let col = i % COLS, row = Math.floor(i / COLS);
-    col = (col + dx + COLS) % COLS; row = Math.max(0, Math.min(ROWS - 1, row + dy));
-    const j = Math.min(this.cubbies.length - 1, row * COLS + col);
-    this.pick(j);
-  }
-
   // ================================================================== the floating words
   private paintWords() {
     const box = this.words;
@@ -1108,16 +1022,6 @@ export class GateRoom implements StageRoom {
       el.innerHTML = `<b>${esc(L0.name)}</b>${tuned ? '<i>◆</i>' : ''}`;
       box.append(el);
       this.anchors.push({ el, p: new THREE.Vector3(DRUM.x, BY + 0.5, DRUM.z), dx: 0, dy: -6, align: 'c' });
-    } else if (this.sec === 'cabinet' && this.picked >= 0) {
-      const c = this.cubbies[this.picked];
-      const d = c.def, got = !!d.at, hid = d.hidden && !got;
-      const el = document.createElement('div');
-      el.className = 'gt-tro' + (got ? ' got' : ' lock');
-      const when = got ? new Date(d.at).toLocaleDateString() : '';
-      el.innerHTML = `<b>${esc(hid ? '???' : d.name)}</b><i>${esc(hid ? '' : d.desc)}</i>${when ? `<small>${esc(when)}</small>` : ''}`;
-      box.append(el);
-      const right = c.i % COLS < COLS - 3;
-      this.anchors.push({ el, p: P3(CM, c.base.x + (right ? 0.13 : -0.08), c.base.y + 0.1, CD + 0.42), dx: right ? 8 : -8, dy: 0, align: right ? 'l' : 'r' });
     }
     this.placeWords();
   }
@@ -1137,21 +1041,18 @@ export class GateRoom implements StageRoom {
 
   // ================================================================== sections, keys, pointer
   focus(s: Sec) {
-    if (s === this.sec && this.picked < 0) return;
+    if (s === this.sec) return;
     const was = this.sec;
-    this.sec = s; this.picked = -1;
+    this.sec = s;
     this.pose = POSES[s];
     uiSound('servo', 0.4);
-    if (s === 'cabinet' && was !== 'cabinet') { gameSound('cabinet', 0.5); this.refreshTrophies(); bus.emit('trophyCabinet'); }
-    if (was === 'cabinet' && s !== 'cabinet') gameSound('cabinet', 0.35, 0.9);
     if (s === 'board' && this.t - this.linesAt > 6) void this.refreshLines();
     if (s === 'dial') { this.levels = gateLevels(); for (const f of this.faces) f.j = -1; this.paintSel(); }
     this.paintCode();
     this.paintWords();
   }
-  /** Esc: a trophy back on its shelf, a section back to the room; false: title.ts goes back to the lab */
+  /** Esc: a section back to the room; false: title.ts goes back to the lab */
   back(): boolean {
-    if (this.picked >= 0) { this.unpick(); return true; }
     if (this.sec !== 'room') { this.focus('room'); return true; }
     return false;
   }
@@ -1173,15 +1074,6 @@ export class GateRoom implements StageRoom {
       else if (k === 'ArrowUp') this.roll(this.cur, 1);
       else if (k === 'ArrowDown') this.roll(this.cur, -1);
       else if (k === 'Enter') this.dialCode();
-      else return false;
-      return true;
-    }
-    if (this.sec === 'cabinet') {
-      if (k === 'ArrowLeft') this.movePick(-1, 0);
-      else if (k === 'ArrowRight') this.movePick(1, 0);
-      else if (k === 'ArrowUp') this.movePick(0, -1);
-      else if (k === 'ArrowDown') this.movePick(0, 1);
-      else if (k === 'Enter' && this.picked < 0) this.pick(this.hovered);
       else return false;
       return true;
     }
@@ -1216,21 +1108,18 @@ export class GateRoom implements StageRoom {
     this.levels = gateLevels();
     for (const f of this.faces) f.j = -1;
     this.paintSel();
-    this.refreshTrophies();
     void this.refreshLines();
     const inv = takeInvite();
     if (inv) { this.invite = inv; }
   }
   leave() {
-    this.sec = 'room'; this.picked = -1; this.pose = POSES.room; this.spin.on = false;
+    this.sec = 'room'; this.pose = POSES.room; this.spin.on = false;
     this.words.innerHTML = ''; this.anchors = [];
   }
   /** dev / screenshots: skip the flights (software GL runs a few frames a second) */
   settle() {
     this.camP.copy(this.pose.pos); this.camL.copy(this.pose.look); this.camF = this.pose.fov;
-    this.doorK = this.sec === 'cabinet' ? 1 : 0;
     this.drumA = this.turns * STEP;
-    for (const c of this.cubbies) c.k = c.i === this.picked ? 1 : 0;
   }
   frame(aspect: number, portrait: boolean) {
     const c = this.cam;
@@ -1337,21 +1226,10 @@ export class GateRoom implements StageRoom {
     } else this.lampCall.level = 0.06;
     this.handset.position.y = Math.max(0, this.handW.update(dt)) * 0.01;
     this.handset.rotation.z = this.handW.x * 0.05;
-    // ---- the cabinet: the doors, the picked trophy coming off its mount, trophies built a few a frame
-    this.doorK = damp(this.doorK, this.sec === 'cabinet' ? 1 : 0, 4, dt);
-    this.doors.forEach((d, i) => { d.rotation.y = (i === 0 ? -1 : 1) * this.doorK * 2.85; });
-    for (const c of this.cubbies) {
-      const want = c.i === this.picked ? 1 : 0;
-      if (c.k === want && !want) continue;
-      c.k = damp(c.k, want, 6, dt);
-      if (Math.abs(c.k - want) < 1e-3) c.k = want;
-      c.holder.position.set(c.base.x, c.base.y + c.k * 0.02, c.base.z + c.k * (CD + 0.32));
-      c.holder.scale.setScalar(TS * (1 + c.k * 1.2));
-      if (c.root) c.root.rotation.y = -0.3 + (want ? t * 0.6 : 0) * c.k;
-    }
-    this.pickL.intensity = damp(this.pickL.intensity, this.picked >= 0 ? 3.2 : 0, 6, dt);
-    this.cabL.intensity = damp(this.cabL.intensity, this.picked >= 0 ? 4 : 11, 4, dt);
-    if (this.entered && full && this.tq.length) for (let k = 0; k < 3 && this.tq.length; k++) this.buildTrophy(this.tq.shift()!);
+    // ---- the relay racks: the patch lamps chatter and the meters swing while the switchboard rings the exchange
+    this.rackBusy = damp(this.rackBusy, this.ringing || this.t - this.linesAt < 2.5 ? 1 : 0.12, 3, dt);
+    this.rackLeds.forEach((l, k) => { l.level = 0.08 + this.rackBusy * busy(k * 1.7, 5 + (k % 4))(t) * 0.92; });
+    this.rackNeedles.forEach((n, k) => { n.rotation.z = -0.7 + (k % 3) * 0.1 + this.rackBusy * (0.9 + 0.25 * Math.sin(t * (3 + k) + k)); });
     if (!full) return;
     // ---- dust in the middle trough's cone
     const L1 = this.tubes[0].light;
@@ -1361,7 +1239,7 @@ export class GateRoom implements StageRoom {
     const goal = this.pose;
     const k = 1 - Math.exp(-dt * 4.5);
     this.camP.lerp(goal.pos, k); this.camL.lerp(goal.look, k); this.camF += (goal.fov - this.camF) * k;
-    const par = this.spin.on ? 0 : this.sec === 'room' ? 1 : this.picked >= 0 ? 0.05 : 0.25;
+    const par = this.spin.on ? 0 : this.sec === 'room' ? 1 : 0.25;
     this.cam.position.set(this.camP.x - this.ptrS.x * 0.18 * par + Math.sin(t * 0.27) * 0.008, this.camP.y + this.ptrS.y * 0.06 * par + Math.sin(t * 0.39) * 0.005, this.camP.z);
     this.cam.lookAt(this.v.set(this.camL.x + this.ptrS.x * 0.3 * par, this.camL.y - this.ptrS.y * 0.12 * par, this.camL.z));
     this.cam.updateMatrixWorld();

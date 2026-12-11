@@ -21,7 +21,6 @@ import {
   entries, entry, entryState, researchPct, sampledCount, notesShown, codexStats, bank, KIND_NAME, KIND_GAMES, TOOLS, TOOL_KEYS, toolLevel, req, reqSlots, setReq,
   MILESTONES, hasMilestone, startingKit, type Sample, type ToolKey, type EntryState,
 } from '../../../game/codex';
-import { ACHIEVEMENTS, earned, earnedCount, rewardText } from '../../../game/achievements';
 import { COSMETICS } from '../../../game/cosmetics';
 import { itemDef, hasItemDef } from '../../../items/item';
 
@@ -209,17 +208,10 @@ export function openFile(host: PanelHost) {
   const st = codexStats();
   const nums: [string, string | number][] = [
     ['RP NOW', researchPoints()], ['RP EARNED', stat('rp_total')], ['RUNS', f.runs], ['DEATHS', deathCount()],
-    ['CODEX', `${st.pct}%`], ['COMPLETE', `${st.complete} / ${st.total}`], ['PROCESSED', f.n.processed || 0], ['COMMENDATIONS', `${earnedCount()} / ${ACHIEVEMENTS.length}`],
+    ['CODEX', `${st.pct}%`], ['COMPLETE', `${st.complete} / ${st.total}`], ['PROCESSED', f.n.processed || 0],
   ];
   body.append(el('div', 'mx-nums', nums.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')));
   const last = f.last;
   if (last) { const d = last.discovered?.length ?? 0, bk = last.banked ?? 0, lo = last.lost ?? 0; body.append(el('div', 'mx-small', `last run: ${d} new entr${d === 1 ? 'y' : 'ies'} · ${bk} sample${bk === 1 ? '' : 's'} banked · ${lo} lost on the body`)); }
   if (f.killers.length) body.append(el('div', 'mx-small', 'last runs ended by: ' + esc(f.killers.slice(-3).join(' · '))));
-  body.append(el('h3', 'mx-h', 'COMMENDATIONS'));
-  const list = el('div', 'mx-ach');
-  for (const a of ACHIEVEMENTS) {
-    const got = earned(a.key);
-    list.append(el('div', 'mx-a' + (got ? ' got' : ''), `<i></i><b>${esc(got ? a.name : '???')}</b><span>${esc(got ? a.text : 'Hint: ' + a.hint)}</span><em>${esc(rewardText(a.reward))}</em>`));
-  }
-  body.append(list);
 }

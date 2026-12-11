@@ -1,6 +1,5 @@
 /* The gate room's floating words (rooms/gateRoom.ts): no panels, no boxes. The level on the drum floats over it in
-   Alagard (lit in the level's own colour, grey when it is sealed); a trophy pulled to the glass has its name and its
-   line beside it. */
+   Alagard (lit in the level's own colour, grey when it is sealed). */
 .gt { position: absolute; inset: 0; pointer-events: none; z-index: 4; font-family: var(--font-new); color: #f0e8d0; }
 .gt-words > div { position: absolute; left: 0; top: 0; will-change: transform; animation: gt-in 0.5s steps(5) both; }
 @keyframes gt-in { 0% { opacity: 0; filter: brightness(3); } 100% { opacity: 1; filter: none; } }
@@ -8,9 +7,4 @@
 .gt-name b { font-weight: normal; font-size: 32px; line-height: 32px; color: #fff8e6; text-shadow: var(--text-ink-2), 0 0 14px var(--gt-c, #8af0ff); }
 .gt-name i { font-style: normal; font-size: 16px; line-height: 16px; color: var(--gt-c, #8af0ff); text-shadow: var(--text-ink), 0 0 8px var(--gt-c, #8af0ff); }
 .gt-name.shut b { color: #b8b0a0; text-shadow: var(--text-ink-2); }
-.gt-tro { max-width: min(30vw, 340px); }
-.gt-tro b { display: block; font-weight: normal; font-size: 32px; line-height: 32px; color: #fff4cf; text-shadow: var(--text-ink-2), 0 0 12px #f0b048; }
-.gt-tro i { display: block; margin-top: 8px; font-style: normal; font-size: 16px; line-height: 18px; color: #e8dcc0; text-shadow: var(--text-ink-2); }
-.gt-tro small { display: block; margin-top: 8px; font-size: 16px; line-height: 16px; color: #f2c46a; text-shadow: var(--text-ink); }
-.gt-tro.lock b { color: #a8a498; text-shadow: var(--text-ink-2); }
 .nx-title.mr.diving .gt, .nx-title.mr.lit .gt { display: none; }

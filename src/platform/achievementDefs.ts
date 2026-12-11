@@ -2,11 +2,12 @@
 // `node scripts/steam-ach.mjs`; keep this file free of imports so the script can read it, one entry per line).
 // The API names are what Steamworks stores: never rename one after the app is live.
 // How each is earned lives in src/platform/steam.ts (game events on the bus).
-// Round 34: 112 of them across every system. Each has a 3D icon built from the game's own models
-// (src/ui/menus/rooms/trophies.ts reads `icon`; `cat` picks its mount and light): rendered to the Steam PNGs by
-// `node scripts/steam-ach.mjs --icons <dev server>` and shown on the shelves of the gate room's trophy cabinet.
-//   icon   parts joined by '+', the first is the hero: item:<item key> · hub:<facility model kind> · sp:<inhabitant>
-//          (a zoo species, posed) · jar:<inhabitant> (a specimen jar) · case:<item> (a find in a vitrine)
+// Round 34: 135 of them across every system, Steam's alone (the game shows no achievement anywhere). Each icon is a
+// bespoke 3D model keyed by its API name (src/content/achModels/), finished as pixel art on its category's field
+// (`cat`: the glow, the emblem, the rim light) and rendered to the Steam PNGs by
+// `node scripts/steam-ach.mjs --icons <dev server>`.
+//   icon   the subject, as a note for the model: item:<item key> · hub:<facility> · sp:<inhabitant> · jar:<inhabitant>
+//          · case:<item> (parts joined by '+', the first is the hero)
 
 export type AchCat = 'first' | 'unit' | 'inhab' | 'lab' | 'field' | 'press' | 'craft' | 'hotel' | 'gate' | 'secret';
 export interface SteamAchDef { api: string; name: string; desc: string; cat: AchCat; icon: string; hidden?: boolean }
@@ -154,7 +155,6 @@ export const STEAM_ACHIEVEMENTS: SteamAchDef[] = [
   { api: 'ACH_CREW', name: 'Full Crew', desc: 'Play with three other units at once.', cat: 'gate', icon: 'item:walkie_talkie+item:field_radio_dead' },
   { api: 'ACH_GIVE', name: 'Team Player', desc: 'Hand an item to another unit.', cat: 'gate', icon: 'item:duffel_bag' },
   { api: 'ACH_INVITE', name: 'Plus One', desc: 'Ring a friend\'s line from the switchboard.', cat: 'gate', icon: 'item:ringer_bell' },
-  { api: 'ACH_TROPHY', name: 'Display Case', desc: 'Open the trophy cabinet.', cat: 'gate', icon: 'item:pg_gold_star' },
   // ---- the secrets
   { api: 'ACH_ESCAPE', name: 'Escape Velocity', desc: 'Leave the backrooms for good.', cat: 'secret', icon: 'item:root_key', hidden: true },
   { api: 'ACH_FREE_AGENT', name: 'Free Agent', desc: 'Get the band off for good.', cat: 'secret', icon: 'item:bolt_cutters', hidden: true },
