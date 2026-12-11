@@ -21,6 +21,8 @@ const EXTRA = {
   violet: [0x2a1446, 0x4a2a7a, 0x7a4ab8, 0xb08ae8],
   copper: [0x5a2a10, 0x9a4a20, 0xd07a40, 0xf0b080],
   wine: [0x2a0610, 0x5a1020, 0x8a1a2e, 0xb83a4e],
+  dusk: [0x4a3238, 0x7a5a62, 0xa8848c, 0xd0aab0, 0xf0d0d4],
+  moss: [0x1e2a14, 0x3a4a24, 0x5e6e3a, 0x8a9a5a],
 };
 const PAL: RGB[] = [...GUN, ...AMB, ...GRN, ...RED, ...CYN, ...Object.values(EXTRA).flat(), 0xffffff].map(hex);
 const near = new Map<number, RGB>();
@@ -102,7 +104,7 @@ export function finish(src: ImageData, cat: AchCat): { art: RGB[]; locked: RGB[]
   }
   const bg = field(cat);
   const inn = new Uint8Array(N * N);
-  for (let i = 0; i < N * N; i++) inn[i] = alpha[i] >= 0.45 ? 1 : 0;
+  for (let i = 0; i < N * N; i++) inn[i] = alpha[i] >= 0.22 ? 1 : 0;
   const isIn = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && inn[y * N + x] === 1;
   const art: RGB[] = bg.slice();
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

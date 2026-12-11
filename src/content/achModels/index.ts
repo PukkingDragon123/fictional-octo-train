@@ -8,6 +8,10 @@ import { INHAB } from './inhab';
 import { GATE } from './gate';
 import { HOTEL } from './hotel';
 import { UNIT } from './unit';
+import { LAB } from './lab';
+import { FIELD } from './field';
+import { PRESS } from './press';
+import { SECRET } from './secret';
 
-export const ACH_MODELS: Record<string, AchModel> = { ...CRAFT, ...INHAB, ...GATE, ...HOTEL, ...UNIT };
+export const ACH_MODELS: Record<string, AchModel> = { ...CRAFT, ...INHAB, ...GATE, ...HOTEL, ...UNIT, ...LAB, ...FIELD, ...PRESS, ...SECRET };
 export const achModel = (api: string): AchModel | undefined => ACH_MODELS[api];

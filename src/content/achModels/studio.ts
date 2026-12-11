@@ -49,7 +49,7 @@ export async function runStudio() {
   const grab = document.createElement('canvas'); grab.width = R; grab.height = R;
   const gc = grab.getContext('2d', { willReadFrequently: true })!;
 
-  const shot = async (api: string) => {
+  const shot = async (api: string, raw = false) => {
     const def = STEAM_ACHIEVEMENTS.find((a) => a.api === api);
     const m = achModel(api);
     if (!def || !m) return null;
@@ -90,6 +90,7 @@ export async function runStudio() {
     renderer.render(scene, cam);
     gc.clearRect(0, 0, R, R);
     gc.drawImage(renderer.domElement, 0, 0);
+    if (raw) return { png: grab.toDataURL('image/png'), gray: '' };
     const f = finish(gc.getImageData(0, 0, R, R), def.cat);
     return { png: toPng(f.art), gray: toPng(f.locked) };
   };
