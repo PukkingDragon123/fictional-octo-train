@@ -146,6 +146,28 @@ function weathered(pc: PixelCanvas, base: number, seed: number, plank = 8, verti
 }
 
 // ================================================================ textures
+/** a pond bed: fine silt with a grain to it (no big blotches), soft ripple lines, small rounded pebbles lit from
+ *  the top left, a little green fur of algae (ripple 0..1 how strong the ripples read: shallows show them most) */
+function pondBed(pc: PixelCanvas, base: number, sd: number, pebbles: number, cols: number[], ripple: number) {
+  pc.wrap = true;
+  const R = makeRamp(base, 6, { spread: 0.14 });
+  pc.each((x, y) => {
+    let v = 2.5 + (tileFbm(x, y, 32, 32, 2, 2, sd) - 0.5) * 1.2 + (ph(x, y, sd + 1) - 0.5) * 1.1;
+    const rp = Math.sin((x * 0.5 + y) * 0.9 + Math.sin(x * 0.4) * 1.2);
+    if (rp > 0.82) v += ripple; else if (rp < -0.9) v -= ripple * 0.6;
+    pc.set(x, y, R[Math.max(0, Math.min(5, Math.round(v)))]);
+  });
+  for (let k = 0; k < pebbles; k++) {
+    const cx = hashf(k, 1, sd + 2) * 32, cy = hashf(k, 2, sd + 2) * 32, r = 0.8 + hashf(k, 3, sd + 2) * 1.2, c = cols[k % cols.length];
+    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+      const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / (r * 0.8));
+      const X = (x + 32) % 32, Y = (y + 32) % 32;
+      if (d <= 1) pc.set(X, Y, (x - cx) + (y - cy) < -0.6 ? mixHex(c, 0xffffff, 0.22) : d > 0.7 ? mixHex(c, 0x000000, 0.18) : c);
+      else if (d <= 1.35 && (x - cx) + (y - cy) > 0) pc.set(X, Y, mixHex(pc.get(X, Y), 0x000000, 0.18));
+    }
+  }
+  pc.each((x, y) => { if (tileFbm(x, y, 32, 32, 3, 2, sd + 3) > 0.68 && ph(x, y, sd + 4) < 0.5) pc.set(x, y, mixHex(pc.get(x, y), 0x5a7a3a, 0.35)); });
+}
 addTextureModule(() => {
   const A = atlas();
   // ---------------------------------------------------------------- floors
@@ -228,18 +250,7 @@ addTextureModule(() => {
     pc.line(4, 21, 12, 27, 0x4a463e);
     pc.each((x, y) => { if (ph(x, y, 37072) < 0.04) pc.set(x, y, 0x5a5448); });
   });
-  A.add('jp_pondbed', 32, 32, (pc) => {
-    // the shallows: clean sandy silt and rounded pebbles in greys and rust, a sunk leaf, a thread of weed
-    pc.wrap = true;
-    const R = makeRamp(0x8a8666, 6, { spread: 0.18 });
-    fillNoise(pc, R, 0.5, 0.1, 3, 37081, 0.04);
-    for (let k = 0; k < 22; k++) {
-      const cx = hashf(k, 1, 37082) * 32, cy = hashf(k, 2, 37082) * 32, r = 0.9 + hashf(k, 3, 37082) * 1.6, c = [0x9a968a, 0x7a7466, 0xb0a890, 0x8a6a4a, 0x6a6a62][k % 5];
-      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / (r * 0.8)); if (d > 1) continue; pc.set((x + 32) % 32, (y + 32) % 32, d > 0.75 ? mixHex(c, 0x000000, 0.3) : (x - cx) + (y - cy) < -0.5 ? mixHex(c, 0xffffff, 0.25) : c); }
-    }
-    pc.ellipse(22, 9, 1.6, 0.8, 0x9a5a2a); pc.ellipse(7, 25, 1.4, 0.7, 0x7a4a22);
-    for (let t = 0; t < 6; t++) pc.set((12 + (t >> 1)) % 32, 18 - t, t > 3 ? 0x7aa04a : 0x4a7a34);
-  });
+  A.add('jp_pondbed', 32, 32, (pc) => pondBed(pc, 0x8e8a6a, 37081, 14, [0x9a968a, 0x7a7466, 0xb0a890, 0x8a6a4a, 0x6a6a62], 0.9));
   A.add('jp_paddy', 32, 32, (pc) => {
     const R = makeRamp(0x5a5a42, 6, { spread: 0.4 });
     fillNoise(pc, R, 0.5, 0.14, 3, 37091, 0.1);
@@ -494,7 +505,7 @@ addTextureModule(() => {
     // the lime skin over the earth: grimy cream, water run down from the cap in streaks, a damp band at the foot,
     // hairline cracks, and patches flaked away to the clay (cut out, with the broken edge drawn thick)
     pc.wrap = false;
-    const R = makeRamp(0xe4dccb, 6, { spread: 0.36 });
+    const R = makeRamp(0xe2ddd2, 6, { spread: 0.34 });
     const hole = (x: number, y: number) => tileFbm(x, y, 32, 32, 3, 3, sd) > 0.66 && y > 4;
     pc.each((x, y) => {
       if (hole(x, y)) return;
@@ -521,16 +532,9 @@ addTextureModule(() => {
     for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.42; for (let t = 1; t < 14; t++) { const X = Math.round(8 + Math.cos(a) * t + Math.sin(t * 0.3) * (k - 2) * 0.4), Y = Math.round(15 + Math.sin(a) * t); if (!inPc(pc, X, Y)) continue; pc.set(X, Y, 0x3a6a2a); if (t > 3 && t % 2 === 0) for (const s of [-1, 1]) { const X2 = X + s * Math.round(Math.max(1, (14 - t) * 0.25)); if (inPc(pc, X2, Y)) pc.set(X2, Y, t > 10 ? 0x8ab04a : 0x5a8a3a); } } }
   });
   A.add('jp_moss_patch', 16, 16, (pc) => { pc.wrap = false; const R = makeRamp(0x5a7a34, 5, { spread: 0.5 }); pc.each((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5) / 7.5 + (tileFbm(x, y, 16, 16, 3, 2, 37995) - 0.5) * 0.7; if (d > 0.85 || ph(x, y, 37996) < 0.12) return; pc.set(x, y, R[Math.max(0, Math.min(4, 2 + Math.floor((0.6 - d) * 3) + (ph(x, y, 37997) < 0.2 ? 1 : 0)))]); }); });
-  A.add('jp_pondbed_mid', 32, 32, (pc) => {
-    // deeper: olive-teal silt going blue, waterweed strands, a sunk leaf or two
-    pc.wrap = true;
-    const R = makeRamp(0x6e7a5e, 6, { spread: 0.18 });
-    fillNoise(pc, R, 0.5, 0.1, 3, 37998, 0.04);
-    for (let k = 0; k < 7; k++) { let x = Math.floor(hashf(k, 1, 37999) * 32), y = Math.floor(hashf(k, 2, 37999) * 32); for (let t = 0; t < 7; t++) { pc.set((x + 32) % 32, (y + 32) % 32, t > 4 ? 0x6a9a4a : 0x3e6a34); y--; if (hashf(k, t, 38000) < 0.4) x++; } }
-    for (let k = 0; k < 4; k++) pc.ellipse(Math.floor(hashf(k, 3, 37999) * 30), Math.floor(hashf(k, 4, 37999) * 30), 1.4, 0.8, [0x7a4a2a, 0x9a5a2a][k % 2]);
-  });
+  A.add('jp_pondbed_mid', 32, 32, (pc) => pondBed(pc, 0x7a8062, 37998, 8, [0x7a7a6a, 0x5e6252, 0x8a8470, 0x6a5a44], 0.5));
   A.add('jp_waterweed', 16, 32, (pc) => { pc.wrap = false; for (let k = 0; k < 6; k++) { const x0 = 2 + k * 2.4, h = 16 + (k * 7) % 14; for (let y = 31; y > 31 - h; y--) { const X = Math.round(x0 + Math.sin((31 - y) * 0.35 + k) * 1.2); if (inPc(pc, X, y)) { pc.set(X, y, (31 - y) > h * 0.7 ? 0x5e8a46 : k % 2 ? 0x2e5a2e : 0x3a6a34); if ((31 - y) % 4 === 2 && inPc(pc, X + 1, y)) pc.set(X + 1, y, 0x6a9a3e); } } } });
-  A.add('jp_pondbed_deep', 32, 32, (pc) => { pc.wrap = true; const R = makeRamp(0x4c6660, 6, { spread: 0.16 }); fillNoise(pc, R, 0.5, 0.09, 3, 38001, 0.04); for (let k = 0; k < 5; k++) pc.ellipse(Math.floor(hashf(k, 1, 38002) * 30), Math.floor(hashf(k, 2, 38002) * 30), 2.2, 1.2, 0x284448); });
+  A.add('jp_pondbed_deep', 32, 32, (pc) => pondBed(pc, 0x5e7266, 38001, 4, [0x5a6a62, 0x44544e, 0x6a7268], 0.2));
   A.add('jp_pondbank', 32, 32, (pc) => {
     // the bank under the water line: rounded stones set in mud, green-slimed at the top
     pc.wrap = true;
@@ -2179,8 +2183,8 @@ defObj({
     const v = (s.v as number) ?? 0, sd = 38200 + v * 7;
     // rounded pebbles in greys and rust bedded in the silt, a clump of waterweed swaying, a sunk leaf
     for (let k = 0; k < 6; k++) {
-      const x = (hashf(k, 1, sd) - 0.5) * 0.9, z = (hashf(k, 2, sd) - 0.5) * 0.9, r = 0.035 + hashf(k, 3, sd) * 0.06;
-      rockBlob(mb, x, -0.015, z, r, r * 0.6, r * 0.85, sd + k, 'stone_rough', 6, 3, { flat: 0.4, color: [0x8a8a82, 0x6e6c64, 0x8a7a64, 0xa09c90, 0x5a5c58][(k + v) % 5] });
+      const x = (hashf(k, 1, sd) - 0.5) * 0.9, z = (hashf(k, 2, sd) - 0.5) * 0.9, r = 0.02 + hashf(k, 3, sd) * 0.035;
+      rockBlob(mb, x, -0.012, z, r, r * 0.55, r * 0.8, sd + k, 'jp_granite', 6, 3, { flat: 0.45, color: [0x9a9a94, 0x7a7a76, 0xa89a88, 0xb8b4aa, 0x6a6c6a][(k + v) % 5] });
     }
     for (let k = 0; k < (v % 3 === 1 ? 0 : 1 + (v % 2)); k++) mb.cross((hashf(k, 4, sd) - 0.5) * 0.6, 0, (hashf(k, 5, sd) - 0.5) * 0.6, 0.3, 0.4 + (k % 2) * 0.2, 'jp_waterweed', { rot: k * 0.9 + v, sway: 0.8 });
     if (v % 3 === 0) mb.flat(0.2, 0.01, -0.2, 0.14, 0.14, 'jp_one_maple', { rot: v });
@@ -2616,7 +2620,7 @@ defObj({
       { const mh = 0.26 + hashf(1, sz + 7, sd) * 0.14, mu = uo + (sz > 0 ? 0 : 0.5); mb.quadRaw([F(-0.5, y0 - 0.01, -0.004), F(0.5, y0 - 0.01, -0.004), F(0.5, y0 + mh, -0.004), F(-0.5, y0 + mh, -0.004)], UV(mu, 0, mu + 1, 1), 'jp_moss_band', 0xffffff, 1, 0, 0, N); }
       for (let k = 0; k < 2; k++) mb.cross(-0.3 + k * 0.55 + hashf(k, sz + 10, sd) * 0.1, 0.05, sz * 0.36, 0.3, 0.28, 'jp_fern', { rot: k + sz, sway: 0.6 });
     }
-    for (const sx of [-0.5, 0.5]) mb.quadRaw([[sx, y0, -zb], [sx, y0, zb], [sx, y1, zt], [sx, y1, -zt]], UV(0, 0, 0.5, 2), 'jp_tsuchi', 0xa89a86, 1, 0, 0, [sx * 2, 0, 0]);
+    for (const sx of [-0.5, 0.5]) mb.quadRaw([[sx, y0, -zb], [sx, y0, zb], [sx, y1, zt], [sx, y1, -zt]], UV(0, 0, 0.5, 2), 'jp_shikkui', 0xe0dace, 1, 0, 0, [sx * 2, 0, 0]);
     // the cap: a little roof of grey tiles, round tiles in rows down both slopes, discs at the eaves, the ridge
     const ry = y1 + 0.26, ey = y1 + 0.06, ez = 0.42;
     mb.box(0, y1 - 0.02, 0, 1.0, 0.07, 0.48, 'jp_wood_old', { color: 0x5a4a3c, bevel: false });

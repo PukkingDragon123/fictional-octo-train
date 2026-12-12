@@ -64,7 +64,7 @@ export function generateKisaragi(z: Zone, seed: number) {
     const d = Math.hypot((x + 0.5 - POND.cx) / POND.rx, (y + 0.5 - POND.cy) / POND.ry) + (hh(x, y, seed ^ 0x51) - 0.5) * 0.08;
     // one level bed (no terraces): the depth reads from the bed itself, sandy shallows going olive then blue-green
     // toward the middle, the bands broken up so no tile line shows; the stones along the bank hide the edge
-    if (d < 1) { const dd = d + (hh(x, y, seed ^ 0x57) - 0.5) * 0.2; b.fillFloor(x, y, x, y, dd < 0.5 ? 'jp_pond_deep' : dd < 0.8 ? 'jp_pond_mid' : 'jp_pond', -0.55); }
+    if (d < 1) { const dd = d + (hh(x, y, seed ^ 0x57) - 0.5) * 0.07; b.fillFloor(x, y, x, y, dd < 0.5 ? 'jp_pond_deep' : dd < 0.8 ? 'jp_pond_mid' : 'jp_pond', -0.55); }
     else if (d < 1.22) b.fillFloor(x, y, x, y, 'jp_earth');
   }
   b.fillFloor(1, 37, 13, H - 2, 'jp_earth');
@@ -181,7 +181,8 @@ export function generateKisaragi(z: Zone, seed: number) {
     const water = fl === 'jp_pond' || fl === 'jp_pond_mid' || fl === 'jp_pond_deep';
     if (water) {
       const e = (wetAt(x, y - 1) ? 0 : 1) | (wetAt(x + 1, y) ? 0 : 2) | (wetAt(x, y + 1) ? 0 : 4) | (wetAt(x - 1, y) ? 0 : 8);
-      if (e) { Q('jp_pond_edge', x, y, 0, { v: V(4, x, y), e }); if (r2 < 0.3) Q('jp_reeds', x, y, 0, { v: x + y }); continue; }
+      // (the bank stones are bedded up from 0.3 under the bank, not from the bed, so they stand proud of the water)
+      if (e) { Q('jp_pond_edge', x, y, 0, { v: V(4, x, y), e, y: -0.3 - z.heightAt(x, y) }); if (r2 < 0.3) Q('jp_reeds', x, y, 0, { v: x + y }); continue; }
       // (floating: raised from the bottom to the still surface, just under the bank's height)
       if ((fl !== 'jp_pond' && r < 0.15) || (fl === 'jp_pond' && r < 0.06)) Q('jp_lilypads', x, y, 0, { v: V(8, x, y), y: -0.015 - z.heightAt(x, y) });
       else if (r2 < 0.62) Q('jp_pond_floor', x, y, 0, { v: V(6, x, y) });

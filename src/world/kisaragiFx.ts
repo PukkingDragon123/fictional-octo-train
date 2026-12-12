@@ -9,7 +9,7 @@ import { atlas } from '../gfx/atlas';
 import { addTextureModule } from '../gfx/textures/index';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
-import { rod } from '../content/furniture/b_common';
+import { KoiPond } from './kisaragiKoi';
 import { ksPhase, KS_ZONE } from '../game/kisaragi';
 import type { Zone } from './zone';
 
@@ -19,30 +19,6 @@ addTextureModule(() => {
   A.add('c_ks_maple', 4, 4, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y) % 3 === 0 ? 0xc82a14 : y === 3 ? 0xa81e10 : 0xe84a1e)); });
   A.add('c_ks_ginkgo', 4, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y === 3 ? 0xc89a18 : 0xf0c830)); });
   A.add('c_ks_fly', 2, 2, (pc) => { pc.fill(0xe8ff9a); pc.set(0, 0, 0xffffe0); });
-  // koi skins, fitted round the body: x runs nose (0) to tail (8) down the near flank and back to the nose (16)
-  // round the far one, y from the spine (0) to the belly (15); so a patch on the back is drawn on both flanks
-  // near the top rows. Kohaku, showa, ogon, asagi, tancho.
-  type Spot = [number, number, number, number, number];
-  const skins: [number, Spot[], number][] = [
-    [0xf8f4ec, [[0.2, 1, 1.8, 3.6, 0xe0401a], [0.5, 0, 2.2, 4.4, 0xd8361a], [0.82, 1, 1.4, 3, 0xe8481e]], 0xfff8f0],
-    [0x24202a, [[0.15, 1, 1.6, 4, 0xd8381a], [0.45, 2, 1.8, 3.4, 0xf4f0e8], [0.7, 0, 1.6, 4, 0xe0441e], [0.9, 3, 1, 2.4, 0xf4f0e8]], 0x2a2628],
-    [0xe8a828, [[0.5, 0, 8, 1.8, 0xffd860], [0.5, 12, 8, 3, 0xd8a040]], 0xf8c040],
-    [0x7088a0, [[0.5, 11, 8, 4.6, 0xe8682a], [0.1, 9, 1.2, 3, 0xe8682a]], 0xb8c4cc],
-    [0xf8f4ec, [], 0xfff8f0],
-  ];
-  const paintSkin = (pc: { set: (x: number, y: number, c: number) => void; blend: (x: number, y: number, c: number, a: number) => void }, base: number, spots: Spot[]) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) pc.set(x, y, base);
-    for (const [sAlong, y0, rx, ry, c] of spots) for (const cx of [sAlong * 8, 16 - sAlong * 8]) {
-      for (let y = Math.max(0, Math.floor(y0 - ry)); y <= Math.min(15, y0 + ry); y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
-        const w = ((x - cx) / rx) ** 2 + ((y - y0) / ry) ** 2 + Math.sin(x * 2.1 + y * 1.3) * 0.18;
-        if (w <= 1) pc.set((x + 32) % 16, y, c);
-      }
-    }
-    // the scale net, faint, and the belly paler
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if ((x + (y >> 1)) % 3 === 0 && y > 1 && y < 11) pc.blend(x, y, 0x000000, 0.07); if (y > 11) pc.blend(x, y, 0xfff4e8, 0.25); }
-  };
-  skins.forEach(([base, spots], i) => A.add('c_ks_koi' + i, 16, 16, (pc) => paintSkin(pc, base, spots)));
-  A.add('c_ks_fin', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x % 2 ? 0xf0e8dc : 0xe0d4c4)); for (let y = 0; y < 8; y++) pc.blend(0, y, 0xd84a20, 0.3); });
 });
 
 const NF = 70, NP = 110;
@@ -57,7 +33,6 @@ function bump(x: number, y: number): [number, number, number] {
   if (q <= 0) return [0, 0, 0];
   return [q * q, (2 * q * -2 * u) / BW, (2 * q * -2 * v) / BH];
 }
-const KOI_HEAD = [0xfff8f0, 0x2a2628, 0xf8c040, 0xb8c4cc, 0xfff8f0];
 const geo = (fn: (mb: ModelBuilder) => void) => { const mb = new ModelBuilder(); fn(mb); return mb.build(); };
 const rnd = Math.random;
 interface Flake { x: number; y: number; z: number; vx: number; vz: number; sp: number; ph: number; rest: number; kind: number }
@@ -81,8 +56,8 @@ class KisaragiFx {
   private wallScan = 0;
   private crackGeo?: THREE.BufferGeometry; private wallMat?: THREE.Material; private skinMat?: THREE.Material;
   private built = false;
-  // koi under the pond's surface: a slow wander round the deep water, tail beating, now and then a rise
-  private koi: { g: THREE.Group; tail: THREE.Mesh; x: number; z: number; a: number; tx: number; tz: number; sp: number; d: number; ph: number }[] = [];
+  // koi under the pond's surface (src/world/kisaragiKoi.ts)
+  private pond = new KoiPond(this.root);
 
   private build() {
     this.built = true;
@@ -162,62 +137,9 @@ class KisaragiFx {
     // ---- the wall that breathes
     this.wallTick(dt, t, z, p);
     // ---- koi in the pond
-    this.koiTick(dt, t, z);
+    this.pond.update(dt, t, (z.meta.kisaragi as { pond?: { cx: number; cy: number; rx: number; ry: number } } | undefined)?.pond);
     // ---- the ones that are only heard
     this.sounds(dt, p, z, ph);
-  }
-
-  private koiTick(dt: number, t: number, z: Zone) {
-    const P = (z.meta.kisaragi as { pond?: { cx: number; cy: number; rx: number; ry: number } } | undefined)?.pond;
-    if (!P) return;
-    const pick = (k: { tx: number; tz: number }) => { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.68; k.tx = P.cx + Math.cos(a) * P.rx * r; k.tz = P.cy + Math.sin(a) * P.ry * r; };
-    if (!this.koi.length) {
-      const bodyM = worldMaterial({}), finM = worldMaterial({ doubleSide: true });
-      for (let i = 0; i < 9; i++) {
-        const L = 0.46 + rnd() * 0.18, sk = i % 5;
-        const body = geo((mb) => {
-          // a deep-shouldered body tapering to the wrist (two fitted ellipsoids), a blunt head, the dorsal ridge,
-          // pectoral and pelvic fins spread flat, the barbels
-          const tx = 'c_ks_koi' + sk, F = { fit: true, bevel: false as const };
-          mb.push(); mb.translate(L * 0.06, 0, 0); mb.scale(L * 0.36, 0.085, 0.12); mb.sphere(0, 0, 0, 1, 14, 8, tx, F); mb.pop();
-          mb.push(); mb.translate(-L * 0.22, 0.004, 0); mb.scale(L * 0.27, 0.06, 0.07); mb.sphere(0, 0, 0, 1, 12, 7, tx, F); mb.pop();
-          mb.push(); mb.translate(L * 0.36, -0.006, 0); mb.scale(L * 0.13, 0.065, 0.085); mb.sphere(0, 0, 0, 1, 10, 6, tx, { ...F, color: KOI_HEAD[sk] }); mb.pop();
-          if (sk === 4) { mb.push(); mb.translate(L * 0.36, 0.05, 0); mb.scale(0.04, 0.02, 0.04); mb.sphere(0, 0, 0, 1, 8, 4, 'plastic_white', { color: 0xe0201a, bevel: false }); mb.pop(); }
-          for (const sd of [-1, 1]) {
-            mb.flat(L * 0.2, -0.03, sd * 0.13, 0.1, 0.07, 'c_ks_fin', { rot: sd * 0.6 });
-            mb.flat(-L * 0.12, -0.04, sd * 0.07, 0.06, 0.04, 'c_ks_fin', { rot: sd * 0.4 });
-            rod(mb, L * 0.48, -0.02, sd * 0.02, L * 0.52, -0.03, sd * 0.045, 0.003, 3, 'plastic_white', { color: 0xe8d8c0 });
-          }
-          mb.box(-L * 0.04, 0.06, 0, L * 0.34, 0.03, 0.006, 'c_ks_fin', { color: 0xe8dccc, bevel: false });
-        });
-        const tail = new THREE.Mesh(geo((mb) => {
-          // the forked tail fan: two lobes off a narrow wrist, flat in the water
-          mb.quadRaw([[0, 0.005, -0.025], [0, 0.005, 0.025], [-0.17, 0.005, 0.09], [-0.2, 0.005, 0]], [[0, 0], [0, 1], [1, 1], [1, 0.5]], 'c_ks_fin', 0xffffff, 1, 0, 0);
-          mb.quadRaw([[0, 0.005, -0.025], [-0.2, 0.005, 0], [-0.17, 0.005, -0.09], [0, 0.005, 0.025]], [[0, 0], [1, 0.5], [1, 0], [0, 1]], 'c_ks_fin', 0xffffff, 1, 0, 0);
-        }), finM);
-        tail.position.x = -L * 0.46;
-        const g = new THREE.Group(); g.add(new THREE.Mesh(body, bodyM)); g.add(tail);
-        const k = { g, tail, x: 0, z: 0, a: rnd() * 6.28, tx: 0, tz: 0, sp: 0.22 + rnd() * 0.2, d: 0.16 + rnd() * 0.14, ph: rnd() * 6 };
-        pick(k); k.x = k.tx; k.z = k.tz; pick(k);
-        this.koi.push(k); this.root.add(g);
-      }
-    }
-    for (const k of this.koi) {
-      const dx = k.tx - k.x, dz = k.tz - k.z, dist = Math.hypot(dx, dz);
-      if (dist < 0.6) pick(k);
-      // turn toward the next spot at a lazy rate, slower through the turn; the tail beats harder when turning
-      let da = Math.atan2(dz, dx) - k.a; da = Math.atan2(Math.sin(da), Math.cos(da));
-      const turn = Math.max(-1, Math.min(1, da)) * 0.9 * dt;
-      k.a += turn;
-      const sp = k.sp * (0.55 + 0.45 * Math.cos(da)) * (0.8 + 0.2 * Math.sin(t * 0.4 + k.ph));
-      k.x += Math.cos(k.a) * sp * dt; k.z += Math.sin(k.a) * sp * dt;
-      k.ph += dt * (3.5 + sp * 10 + Math.abs(turn) * 60);
-      const wag = Math.sin(k.ph);
-      const rise = Math.max(0, Math.sin(t * 0.13 + k.ph * 0.02 + k.sp * 40)) ** 6 * 0.1;
-      k.g.position.set(k.x, -0.06 - k.d + rise, k.z);
-      k.g.rotation.set(0, -k.a + wag * 0.08, 0);
-      k.tail.rotation.y = wag * 0.55;
-    }
   }
 
   private wallTick(dt: number, t: number, z: Zone, p: { x: number; z: number }) {

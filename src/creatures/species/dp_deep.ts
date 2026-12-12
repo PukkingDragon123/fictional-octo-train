@@ -90,7 +90,7 @@ function rideY(rig: Rig, c: Creature, dt: number, fallback: number, k = 3): numb
 // =====================================================================================
 const PG = registerPage(new Page('c_dpdeep', 256, 256, [
   ['MOLD', 48, 48], ['MOLDIN', 24, 24], ['SPORE', 16, 16], ['HYPHA', 16, 8], ['FUZZ', 32, 16], ['FUZZK', 32, 16], ['PATCH', 48, 48],
-  ['FISH', 32, 16], ['FFIN', 16, 16], ['FEYE', 8, 8], ['FTOOTH', 8, 8], ['FTUM', 16, 16],
+  ['FISH', 48, 32], ['FFIN', 24, 24], ['FEYE', 8, 8], ['FTOOTH', 8, 8], ['FTUM', 16, 16],
   ['DSKIN', 64, 48], ['DBELLY', 32, 32], ['DRAW', 32, 32], ['DGUM', 32, 16], ['DTOOTH', 8, 8], ['DEYE', 8, 8], ['DFIN', 32, 24], ['DBONE', 8, 8],
   ['ASKIN', 64, 64], ['ABELLY', 32, 32], ['ATOOTH', 8, 16], ['AEYE', 8, 8], ['AMOUTH', 32, 32], ['AFIN', 32, 24], ['ESCA', 16, 16], ['ILLI', 8, 16],
   ['MSKIN', 32, 32], ['SEAM', 16, 16], ['PHOTO', 8, 8],
@@ -174,7 +174,7 @@ PG.paint((P, v) => {
       if (vv > 0.2 && vv < 0.3 && Math.abs(u - 0.5) < 0.38) c = mixHex(c, 0x8a1a22, 0.55);
       P.set(r, x, y, c);
     }
-    for (let i = 0; i < 7; i++) { const x = P.rng.int(2, r.w - 3), y = P.rng.int(4, r.h - 3); P.spot(r, x, y, 1.9, 1.5, 0xe8b0a0, 0.9); P.spot(r, x, y, 1.1, 0.9, 0x9a1c1c, 1); P.set(r, x, y, 0x4a0808); }
+    for (let i = 0; i < 9; i++) { const x = P.rng.int(2, r.w - 3), y = P.rng.int(6, r.h - 3); P.spot(r, x, y, 2.2, 1.8, 0xe8b0a0, 0.9); P.spot(r, x, y, 1.1, 0.9, 0x9a1c1c, 1); P.set(r, x, y, 0x4a0808); }
     for (let i = 0; i < 5; i++) P.glint(r, P.rng.int(0, r.w - 3), P.rng.int(2, r.h - 4), 2, 0xfffff0, 0.55);
   }
   {
@@ -522,33 +522,82 @@ const MOLD = def({
 // MUTANT FISH (a school is one creature)
 // =====================================================================================
 const FISH_N = 14;
-function fishGeo(ob: OB, kind = 0) {
+// the body profile, head (z 0.17) to the wrist: deep-bodied and narrow like a bream, the head blunt
+const FZ = [0.172, 0.158, 0.135, 0.1, 0.06, 0.02, -0.02, -0.058, -0.092, -0.12, -0.14];
+const FRX = [0.006, 0.019, 0.028, 0.035, 0.038, 0.036, 0.031, 0.024, 0.016, 0.011, 0.007];
+const FUP = [0.01, 0.034, 0.052, 0.067, 0.073, 0.07, 0.06, 0.046, 0.031, 0.02, 0.013];
+const FDN = [0.01, 0.031, 0.05, 0.064, 0.067, 0.061, 0.05, 0.036, 0.024, 0.016, 0.011];
+/** the joints the swim bends at: the front half pivots into the rear at FJ1, the tail fin at FJ2 */
+const FJ1 = -0.02, FJ2 = -0.13;
+const fring = (i: number, dz = 0, k = 1) => bodyRing(FZ[i] + dz, 0, FRX[i] * k, FUP[i] * k, FDN[i] * k, 13, 2.1);
+const arcPts = (n: number, f: (k: number) => V3) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+// tumours bulging out of the flanks and the head (two kinds of fish in the school)
+const FTUMS: [number, number, number, number][][] = [
+  [[-0.033, 0.01, 0.06, 0.02], [0.028, 0.035, -0.04, 0.017], [0.02, -0.04, 0.08, 0.012]],
+  [[0.03, 0.03, 0.02, 0.022], [-0.026, -0.03, -0.06, 0.016], [0.012, 0.06, 0.12, 0.013]],
+];
+function tumour(ob: OB, Tu: Reg, x: number, y: number, z: number, r: number) {
+  ob.blob([x, y, z], [r, r * 0.9, r * 1.1], 8, 5, Tu, {});
+  ob.blob([x * 1.25, y * 1.1 + r * 0.4, z + r * 0.3], [r * 0.55, r * 0.5, r * 0.55], 6, 4, Tu, {});
+}
+/** the head and the front half of the body, to the first joint (local to the fish's origin) */
+function fishFront(ob: OB, kind = 0) {
   const F = PG.reg('FISH'), Fn = PG.reg('FFIN'), E = PG.reg('FEYE'), T = PG.reg('FTOOTH'), Tu = PG.reg('FTUM');
-  const zs = [0.16, 0.12, 0.05, -0.03, -0.1, -0.15], rx = [0.012, 0.028, 0.036, 0.032, 0.018, 0.008], up = [0.024, 0.055, 0.07, 0.06, 0.035, 0.014], dn = [0.022, 0.05, 0.065, 0.052, 0.028, 0.012];
-  ob.loft(zs.map((z, i) => ({ pts: bodyRing(z, 0, rx[i], up[i], dn[i], 11, 2), v: 1 - i / 5 })), F, { start: 'pole', end: 'pole', startBulge: 0.008 });
-  ob.strip([[0, 0.012, -0.15], [0, -0.012, -0.15]], [[0, 0.075, -0.25], [0, -0.07, -0.24]], Fn, { double: true });
-  ob.strip([[0, 0.065, 0.06], [0, 0.06, -0.06]], [[0, 0.12, -0.02], [0, 0.085, -0.11]], Fn, { double: true });
-  ob.strip([[0, -0.055, -0.02], [0, -0.04, -0.09]], [[0, -0.1, -0.06], [0, -0.07, -0.13]], Fn, { double: true });
-  for (const sx of [-1, 1]) ob.strip([[sx * 0.03, -0.01, 0.07], [sx * 0.03, -0.025, 0.05]], [[sx * 0.09, -0.04, 0.0], [sx * 0.08, -0.05, -0.01]], Fn, { double: true });
+  ob.loft([0, 1, 2, 3, 4, 5, 6].map((i) => ({ pts: fring(i), v: 1 - i / 10 })), F, { start: 'pole', end: 'flat', startBulge: 0.008 });
+  // the dorsal: a ragged sail down the back from the shoulder
+  ob.strip(arcPts(6, (k) => { const z = 0.085 - k * 0.1; return [0, 0.069 - k * 0.006, z]; }), arcPts(6, (k) => { const z = 0.07 - k * 0.11; return [0, 0.08 + 0.045 * Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.85), z - 0.01]; }), Fn, { double: true });
+  // the pectorals: limp paddles spread behind the gills
+  for (const sx of [-1, 1]) {
+    ob.strip(arcPts(4, (k) => [sx * 0.03, -0.022, 0.085 - k * 0.03]), arcPts(4, (k) => [sx * (0.05 + 0.045 * Math.sin(k * Math.PI * 0.9 + 0.2)), -0.045 - k * 0.008, 0.07 - k * 0.07]), Fn, { double: true });
+    ob.strip(arcPts(3, (k) => [sx * 0.018, -0.058, 0.02 - k * 0.025]), arcPts(3, (k) => [sx * (0.035 + 0.025 * Math.sin(k * Math.PI)), -0.08, -0.0 - k * 0.04]), Fn, { double: true });
+  }
   // too many eyes: a pair where they belong, one more high on the left, one low on the right, too far back
-  for (const [x, y, z, r] of [[0.03, 0.022, 0.11, 0.013], [-0.03, 0.022, 0.11, 0.013], [-0.032, 0.045, 0.03, 0.01], [0.034, -0.01, 0.0, 0.009]] as const) ob.blob([x, y, z], [r, r, r], 7, 5, E, { emis: 0.1 });
+  for (const [x, y, z, r] of [[0.024, 0.02, 0.122, 0.012], [-0.024, 0.02, 0.122, 0.012], [-0.03, 0.046, 0.045, 0.009], [0.033, -0.012, 0.02, 0.008]] as const) ob.blob([x, y, z], [r, r, r], 8, 5, E, { emis: 0.1 });
   // a human mouth: soft lips, a row of square teeth
-  ob.blob([0, -0.012, 0.155], [0.022, 0.014, 0.012], 7, 4, F, {});
-  for (let i = 0; i < 4; i++) ob.blob([(i - 1.5) * 0.008, -0.006, 0.166], [0.0042, 0.006, 0.003], 4, 3, T, {});
-  // tumours bulging out of the flanks and the head (two kinds of fish in the school)
-  const tum: [number, number, number, number][] = kind ? [[0.03, 0.03, 0.02, 0.022], [-0.026, -0.03, -0.06, 0.016], [0.012, 0.06, 0.12, 0.013]] : [[-0.033, 0.01, 0.06, 0.02], [0.028, 0.035, -0.04, 0.017], [0.02, -0.04, 0.08, 0.012]];
-  for (const [x, y, z, r] of tum) { ob.blob([x, y, z], [r, r * 0.9, r * 1.1], 7, 5, Tu, {}); ob.blob([x * 1.25, y * 1.1 + r * 0.4, z + r * 0.3], [r * 0.55, r * 0.5, r * 0.55], 5, 4, Tu, {}); }
+  ob.blob([0, -0.012, 0.165], [0.022, 0.014, 0.012], 8, 4, F, {});
+  for (let i = 0; i < 4; i++) ob.blob([(i - 1.5) * 0.008, -0.006, 0.176], [0.0042, 0.006, 0.003], 4, 3, T, {});
+  for (const [x, y, z, r] of FTUMS[kind]) if (z > FJ1) tumour(ob, Tu, x, y, z, r);
+}
+/** the rear half, from the first joint to the wrist (local to that joint) */
+function fishRear(ob: OB, kind = 0) {
+  const F = PG.reg('FISH'), Fn = PG.reg('FFIN'), Tu = PG.reg('FTUM');
+  ob.push(); ob.translate(0, 0, -FJ1);
+  // its first ring sits a hair inside the front's last and a touch fuller, so the bend never opens a gap
+  ob.loft([{ pts: fring(5, 0, 1.03), v: 0.52 }, ...[6, 7, 8, 9, 10].map((i) => ({ pts: fring(i, 0, i === 6 ? 1.02 : 1), v: 1 - i / 10 }))], F, { start: 'flat', end: 'pole', endBulge: 0.004 });
+  // the anal fin, ragged, under the tail stock
+  ob.strip(arcPts(4, (k) => [0, -0.04 + k * 0.022, -0.06 - k * 0.05]), arcPts(4, (k) => [0, -0.07 + k * 0.03, -0.075 - k * 0.05]), Fn, { double: true });
+  for (const [x, y, z, r] of FTUMS[kind]) if (z <= FJ1) tumour(ob, Tu, x, y, z, r);
+  ob.pop();
+}
+/** the tail: a deep fork with rotted, torn lobes (local to the wrist joint) */
+function fishTail(ob: OB) {
+  const Fn = PG.reg('FFIN');
+  ob.push(); ob.translate(0, 0, -FJ2);
+  ob.strip(arcPts(7, (k) => [0, (0.5 - k) * 0.034, -0.128 - Math.abs(k - 0.5) * 0.01]), arcPts(7, (k) => {
+    const s = (k - 0.5) * 2, lobe = Math.abs(s);
+    return [0, s * (0.06 + 0.035 * lobe), -0.25 + 0.07 * (1 - lobe) ** 1.5 + 0.015 * Math.sin(lobe * Math.PI)];
+  }), Fn, { double: true });
+  ob.pop();
 }
 
 function buildFish(): Rig {
   const rig = newRig(0.3);
   for (let i = 0; i < FISH_N; i++) {
-    const g = bpart(rig, 'f' + i, rig.body, [0, 0, 0], PG, i % 2 ? 'fish2' : 'fish', i % 2 ? (ob) => fishGeo(ob, 1) : (ob) => fishGeo(ob, 0));
+    const kind = i % 2;
+    const g = bpart(rig, 'f' + i, rig.body, [0, 0, 0], PG, kind ? 'fish2' : 'fish', (ob) => fishFront(ob, kind));
+    const r = bpart(rig, 'f' + i + 'r', g, [0, 0, FJ1], PG, kind ? 'fishr2' : 'fishr', (ob) => fishRear(ob, kind));
+    bpart(rig, 'f' + i + 't', r, [0, 0, FJ2 - FJ1], PG, 'fisht', (ob) => fishTail(ob));
     const s = 0.8 + hsh(i, 9) * 0.55;
     g.scale.setScalar(s);
   }
   rig.eyes = [];
   return rig;
+}
+/** the swim: a wave down the body (front yaws a little against it, the rear more, the tail most) */
+function swimPose(rig: Rig, i: number, ph: number, amp: number) {
+  const r = rig.parts['f' + i + 'r'], tl = rig.parts['f' + i + 't'];
+  if (r) r.rotation.y = Math.sin(ph) * 0.32 * amp;
+  if (tl) tl.rotation.y = Math.sin(ph - 1.2) * 0.55 * amp;
 }
 const _v = new THREE.Vector3();
 function animateFish(rig: Rig, c: Creature, t: number, dt: number) {
@@ -582,10 +631,15 @@ function animateFish(rig: Rig, c: Creature, t: number, dt: number) {
     }
     const ox = g.position.x, oz = g.position.z, k = damp(3 + ud.sc * 4, dt);
     g.position.x += (tx - g.position.x) * k; g.position.y += (ty - g.position.y) * k; g.position.z += (tz - g.position.z) * k;
-    const vx = g.position.x - ox, vz = g.position.z - oz;
-    if (Math.abs(vx) + Math.abs(vz) > 1e-5) g.rotation.y = Math.atan2(vx, vz);
-    g.rotation.z = Math.sin(t * 14 + i) * 0.12;
-    g.rotation.x = -(ty - g.position.y) * 2;
+    const vx = g.position.x - ox, vz = g.position.z - oz, v = Math.hypot(vx, vz) / Math.max(dt, 1e-3);
+    // turn smoothly onto the direction of travel (no snapping), banking into the turn
+    let turn = 0;
+    if (v > 0.02) { let da = Math.atan2(vx, vz) - g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); turn = da * damp(6, dt); g.rotation.y += turn; }
+    g.rotation.z += (-turn / Math.max(dt, 1e-3) * 0.04 - g.rotation.z) * damp(4, dt);
+    g.rotation.x = Math.max(-0.5, Math.min(0.5, -(ty - g.position.y) * 2));
+    const fu = g.userData as { ph?: number };
+    fu.ph = (fu.ph ?? hsh(i, 6) * TAU) + dt * (7 + Math.min(3, v) * 9 + ud.sc * 10);
+    swimPose(rig, i, fu.ph, 0.6 + Math.min(1, v * 0.8));
   }
   if (c.dead || !p) return;
   if (c.visibleToLocal && dist(p, c) < 6) thinkOnce(p, 'dp_fish', ['White fish. Each one has a mouth like mine.', 'They have teeth. People teeth.'][Math.floor(t * 0.2) % 2], 80);
@@ -1168,7 +1222,7 @@ MOLD.animateGallery = (rig: Rig, t: number) => {
 };
 FISH.animateGallery = (rig: Rig, t: number) => {
   rig.root.position.y = 1;
-  for (let i = 0; i < FISH_N; i++) { const g = rig.parts['f' + i]; const R = 0.35 + hsh(i, 1) * 0.8, a = t * (0.7 + hsh(i, 2) * 0.6) + hsh(i, 3) * TAU; g.position.set(Math.cos(a) * R, (hsh(i, 4) - 0.5) * 0.7, Math.sin(a) * R * 0.75); g.rotation.y = a + Math.PI; g.rotation.z = Math.sin(t * 14 + i) * 0.12; }
+  for (let i = 0; i < FISH_N; i++) { const g = rig.parts['f' + i]; const R = 0.35 + hsh(i, 1) * 0.8, a = t * (0.7 + hsh(i, 2) * 0.6) + hsh(i, 3) * TAU; g.position.set(Math.cos(a) * R, (hsh(i, 4) - 0.5) * 0.7, Math.sin(a) * R * 0.75); g.rotation.y = a + Math.PI; g.rotation.z = 0; swimPose(rig, i, t * 8 + i, 1); }
 };
 DOLPHIN.animateGallery = (rig: Rig, t: number) => {
   rig.root.position.y = 1.2;
