@@ -786,9 +786,9 @@ defFloor({ key: 'jp_gravel', name: 'Raked Gravel', tex: ['jp_gravel'], sound: 'g
 defFloor({ key: 'jp_earth', name: 'Packed Earth', tex: ['jp_earth'], sound: 'dirt', outdoor: true, rotate: true, diggable: true });
 defFloor({ key: 'jp_tatami', name: 'Tatami', tex: ['jp_tatami'], sound: 'carpet', flammable: 0.5 });
 defFloor({ key: 'jp_doma', name: 'Shop Floor', tex: ['jp_doma'], sound: 'concrete' });
-defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_pondbank' });
+defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed_mid'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_pondbank' });
 defFloor({ key: 'jp_pond_mid', name: 'Pond', tex: ['jp_pondbed_mid'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.5, wet: 0.2, cold: -4, side: 'jp_pondbank' });
-defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed_deep'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_pondbank' });
+defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed_mid'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_pondbank' });
 defFloor({ key: 'jp_paddy', name: 'Rice Paddy', tex: ['jp_paddy'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.6, wet: 0.015, side: 'jp_earth' });
 defFloor({ key: 'jp_plank', name: 'Weathered Planks', tex: ['jp_plank'], sound: 'wood', outdoor: true, side: 'jp_wood_old' });
 FLOOR_GLOSS.jp_road = 0.22; FLOOR_GLOSS.jp_stone = 0.18; FLOOR_GLOSS.jp_doma = 0.12; FLOOR_GLOSS.jp_plank = 0.08;
