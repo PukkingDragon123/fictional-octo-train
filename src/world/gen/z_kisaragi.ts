@@ -62,8 +62,9 @@ export function generateKisaragi(z: Zone, seed: number) {
   b.fillFloor(14, 33, 46, 33, 'jp_earth');
   for (let y = 41; y <= 65; y++) for (let x = 54; x <= 79; x++) {
     const d = Math.hypot((x + 0.5 - POND.cx) / POND.rx, (y + 0.5 - POND.cy) / POND.ry) + (hh(x, y, seed ^ 0x51) - 0.5) * 0.08;
-    // a bowl, not a box: the bed shelves down ring by ring from the bank to the deep middle
-    if (d < 1) { const k = Math.min(1, (1 - d) / 0.72), h = -0.3 - 0.8 * Math.pow(k, 1.15); b.fillFloor(x, y, x, y, d < 0.45 ? 'jp_pond_deep' : d < 0.74 ? 'jp_pond_mid' : 'jp_pond', h); }
+    // one level bed (no terraces): the depth reads from the bed itself, sandy shallows going olive then blue-green
+    // toward the middle, the bands broken up so no tile line shows; the stones along the bank hide the edge
+    if (d < 1) { const dd = d + (hh(x, y, seed ^ 0x57) - 0.5) * 0.2; b.fillFloor(x, y, x, y, dd < 0.5 ? 'jp_pond_deep' : dd < 0.8 ? 'jp_pond_mid' : 'jp_pond', -0.55); }
     else if (d < 1.22) b.fillFloor(x, y, x, y, 'jp_earth');
   }
   b.fillFloor(1, 37, 13, H - 2, 'jp_earth');
@@ -182,8 +183,8 @@ export function generateKisaragi(z: Zone, seed: number) {
       const e = (wetAt(x, y - 1) ? 0 : 1) | (wetAt(x + 1, y) ? 0 : 2) | (wetAt(x, y + 1) ? 0 : 4) | (wetAt(x - 1, y) ? 0 : 8);
       if (e) { Q('jp_pond_edge', x, y, 0, { v: V(4, x, y), e }); if (r2 < 0.3) Q('jp_reeds', x, y, 0, { v: x + y }); continue; }
       // (floating: raised from the bottom to the still surface, just under the bank's height)
-      if ((fl !== 'jp_pond' && r < 0.26) || (fl === 'jp_pond' && r < 0.1)) Q('jp_lilypads', x, y, 0, { v: V(4, x, y), y: -0.015 - z.heightAt(x, y) });
-      else if (r2 < 0.55) Q('jp_pond_floor', x, y, 0, { v: V(6, x, y) });
+      if ((fl !== 'jp_pond' && r < 0.15) || (fl === 'jp_pond' && r < 0.06)) Q('jp_lilypads', x, y, 0, { v: V(8, x, y), y: -0.015 - z.heightAt(x, y) });
+      else if (r2 < 0.62) Q('jp_pond_floor', x, y, 0, { v: V(6, x, y) });
     }
     else if (fl === 'jp_earth' && r < 0.2) Q('jp_reeds', x, y, 0, { v: x });
     else if (fl === 'jp_earth' && r < 0.27) Q('jp_rock', x, y, 0, { v: V(4, x, y) });
@@ -235,8 +236,8 @@ export function generateKisaragi(z: Zone, seed: number) {
   z.power.set(C_OUT, true); z.power.set(C_SHOP, true);
   z.env = {
     ...z.env,
-    ambient: 0x7a6488, ambientI: 0.6, fog: 0x6a5478, fogNear: 22, fogFar: 66, void: 0x2a2036, temp: 21,
-    sky: true, sun: 0xff9a5a, sunI: 0.62, skyColor: 0x8a7ac0, outdoorAmbient: 0x9a84b0,
+    ambient: 0x9c98a8, ambientI: 0.6, fog: 0x8a8aa8, fogNear: 30, fogFar: 92, void: 0x283048, temp: 21,
+    sky: true, sun: 0xffb46e, sunI: 0.98, skyColor: 0x92aee0, outdoorAmbient: 0xaaa8b8,
     grade: 'kisaragi', reverb: 'outdoor', ambience: 'kisaragi', music: 'musicbox', weather: 'none',
   };
   z.spawnTable = [['yk_kasa', 1], ['yk_chochin', 0.7]];

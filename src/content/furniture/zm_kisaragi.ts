@@ -231,8 +231,8 @@ addTextureModule(() => {
   A.add('jp_pondbed', 32, 32, (pc) => {
     // the shallows: clean sandy silt and rounded pebbles in greys and rust, a sunk leaf, a thread of weed
     pc.wrap = true;
-    const R = makeRamp(0x8a8462, 6, { spread: 0.3 });
-    fillNoise(pc, R, 0.5, 0.16, 3, 37081, 0.06);
+    const R = makeRamp(0x8a8666, 6, { spread: 0.18 });
+    fillNoise(pc, R, 0.5, 0.1, 3, 37081, 0.04);
     for (let k = 0; k < 22; k++) {
       const cx = hashf(k, 1, 37082) * 32, cy = hashf(k, 2, 37082) * 32, r = 0.9 + hashf(k, 3, 37082) * 1.6, c = [0x9a968a, 0x7a7466, 0xb0a890, 0x8a6a4a, 0x6a6a62][k % 5];
       for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / (r * 0.8)); if (d > 1) continue; pc.set((x + 32) % 32, (y + 32) % 32, d > 0.75 ? mixHex(c, 0x000000, 0.3) : (x - cx) + (y - cy) < -0.5 ? mixHex(c, 0xffffff, 0.25) : c); }
@@ -481,16 +481,21 @@ addTextureModule(() => {
   A.add('jp_tsuchi', 32, 32, (pc) => {
     // rammed earth: ochre clay laid in courses, chopped straw all through it, grit and the odd pebble
     pc.wrap = true;
-    const R = makeRamp(0xa27a4c, 6, { spread: 0.45, hueShift: 0.03 });
+    const R = makeRamp(0x86664a, 6, { spread: 0.42, hueShift: 0.02 });
     pc.each((x, y) => { const f = tileFbm(x, y, 32, 32, 4, 2, 37970); let k = 2 + Math.floor(f * 2.6); if (y % 8 === 0) k -= 1; if (y % 8 === 1) k += 1; if (ph(x, y, 37971) < 0.05) k -= 2; pc.set(x, y, R[Math.max(0, Math.min(5, k))]); });
-    for (let k = 0; k < 34; k++) { const x = Math.floor(hashf(k, 1, 37972) * 32), y = Math.floor(hashf(k, 2, 37972) * 32), a = hashf(k, 3, 37972) * Math.PI, L = 2 + Math.floor(hashf(k, 4, 37972) * 3); for (let t = 0; t < L; t++) pc.set((x + Math.round(Math.cos(a) * t) + 32) % 32, (y + Math.round(Math.sin(a) * t) + 32) % 32, k % 3 ? 0xe0c878 : 0xc8a858); }
+    for (let k = 0; k < 34; k++) { const x = Math.floor(hashf(k, 1, 37972) * 32), y = Math.floor(hashf(k, 2, 37972) * 32), a = hashf(k, 3, 37972) * Math.PI, L = 2 + Math.floor(hashf(k, 4, 37972) * 3); for (let t = 0; t < L; t++) pc.set((x + Math.round(Math.cos(a) * t) + 32) % 32, (y + Math.round(Math.sin(a) * t) + 32) % 32, k % 3 ? 0xd8c070 : 0xb89850); }
+  });
+  A.add('jp_moss_band', 32, 16, (pc) => {
+    // moss creeping up the foot of a wall: dense at the bottom, breaking into tufts and specks higher up
+    pc.wrap = false; const R = makeRamp(0x56763a, 5, { spread: 0.5 });
+    pc.each((x, y) => { const up = (15 - y) / 15, f = tileFbm(x, y, 32, 16, 4, 2, 37998); if (f + (ph(x, y, 37999) - 0.5) * 0.25 < up * 1.15 - 0.05) return; pc.set(x, y, R[Math.max(0, Math.min(4, 1 + Math.floor(f * 3) + (y < 6 ? 1 : 0)))]); });
   });
   for (const [nm, sd] of [['jp_dobei_skin', 37980], ['jp_dobei_skin_b', 37990]] as const) A.add(nm, 32, 32, (pc) => {
     // the lime skin over the earth: grimy cream, water run down from the cap in streaks, a damp band at the foot,
     // hairline cracks, and patches flaked away to the clay (cut out, with the broken edge drawn thick)
     pc.wrap = false;
-    const R = makeRamp(0xe2d6bc, 6, { spread: 0.32 });
-    const hole = (x: number, y: number) => tileFbm(x, y, 32, 32, 3, 3, sd) > 0.64 && y > 4;
+    const R = makeRamp(0xe4dccb, 6, { spread: 0.36 });
+    const hole = (x: number, y: number) => tileFbm(x, y, 32, 32, 3, 3, sd) > 0.66 && y > 4;
     pc.each((x, y) => {
       if (hole(x, y)) return;
       const f = tileFbm(x, y, 32, 32, 5, 2, sd + 1);
@@ -502,7 +507,7 @@ addTextureModule(() => {
       if (edge) k = 1;
       pc.set(x, y, R[Math.max(0, Math.min(5, k))]);
     });
-    for (let c = 0; c < 4; c++) { let x = 3 + Math.floor(hashf(c, 1, sd + 5) * 26), y = 1 + Math.floor(hashf(c, 2, sd + 5) * 20); for (let j = 0; j < 12; j++) { if (inPc(pc, x, y) && pc.alpha(x, y) > 0) pc.set(x, y, 0x6a5e4a); x += hashf(c, j, sd + 6) < 0.45 ? 1 : hashf(c, j, sd + 7) < 0.5 ? -1 : 0; y++; } }
+    for (let c = 0; c < 2; c++) { let x = 3 + Math.floor(hashf(c, 1, sd + 5) * 26), y = 1 + Math.floor(hashf(c, 2, sd + 5) * 20); for (let j = 0; j < 12; j++) { if (inPc(pc, x, y) && pc.alpha(x, y) > 0) pc.set(x, y, 0x7a705e); x += hashf(c, j, sd + 6) < 0.45 ? 1 : hashf(c, j, sd + 7) < 0.5 ? -1 : 0; y++; } }
   });
   A.add('jp_komai', 16, 16, (pc) => {
     // the bamboo lath under the clay: split strips woven square, tied at the crossings
@@ -519,12 +524,13 @@ addTextureModule(() => {
   A.add('jp_pondbed_mid', 32, 32, (pc) => {
     // deeper: olive-teal silt going blue, waterweed strands, a sunk leaf or two
     pc.wrap = true;
-    const R = makeRamp(0x4a6a58, 6, { spread: 0.3 });
-    fillNoise(pc, R, 0.5, 0.16, 3, 37998, 0.06);
+    const R = makeRamp(0x6e7a5e, 6, { spread: 0.18 });
+    fillNoise(pc, R, 0.5, 0.1, 3, 37998, 0.04);
     for (let k = 0; k < 7; k++) { let x = Math.floor(hashf(k, 1, 37999) * 32), y = Math.floor(hashf(k, 2, 37999) * 32); for (let t = 0; t < 7; t++) { pc.set((x + 32) % 32, (y + 32) % 32, t > 4 ? 0x6a9a4a : 0x3e6a34); y--; if (hashf(k, t, 38000) < 0.4) x++; } }
     for (let k = 0; k < 4; k++) pc.ellipse(Math.floor(hashf(k, 3, 37999) * 30), Math.floor(hashf(k, 4, 37999) * 30), 1.4, 0.8, [0x7a4a2a, 0x9a5a2a][k % 2]);
   });
-  A.add('jp_pondbed_deep', 32, 32, (pc) => { pc.wrap = true; const R = makeRamp(0x2c4e52, 6, { spread: 0.28 }); fillNoise(pc, R, 0.5, 0.14, 3, 38001, 0.05); for (let k = 0; k < 5; k++) pc.ellipse(Math.floor(hashf(k, 1, 38002) * 30), Math.floor(hashf(k, 2, 38002) * 30), 2.2, 1.2, 0x284448); });
+  A.add('jp_waterweed', 16, 32, (pc) => { pc.wrap = false; for (let k = 0; k < 6; k++) { const x0 = 2 + k * 2.4, h = 16 + (k * 7) % 14; for (let y = 31; y > 31 - h; y--) { const X = Math.round(x0 + Math.sin((31 - y) * 0.35 + k) * 1.2); if (inPc(pc, X, y)) { pc.set(X, y, (31 - y) > h * 0.7 ? 0x5e8a46 : k % 2 ? 0x2e5a2e : 0x3a6a34); if ((31 - y) % 4 === 2 && inPc(pc, X + 1, y)) pc.set(X + 1, y, 0x6a9a3e); } } } });
+  A.add('jp_pondbed_deep', 32, 32, (pc) => { pc.wrap = true; const R = makeRamp(0x4c6660, 6, { spread: 0.16 }); fillNoise(pc, R, 0.5, 0.09, 3, 38001, 0.04); for (let k = 0; k < 5; k++) pc.ellipse(Math.floor(hashf(k, 1, 38002) * 30), Math.floor(hashf(k, 2, 38002) * 30), 2.2, 1.2, 0x284448); });
   A.add('jp_pondbank', 32, 32, (pc) => {
     // the bank under the water line: rounded stones set in mud, green-slimed at the top
     pc.wrap = true;
@@ -753,12 +759,9 @@ addTextureModule(() => {
   });
   // namako-kabe: square dark tiles set on the diagonal with raised white plaster joints between them
   A.add('jp_namako', 32, 32, (pc) => {
-    const R = makeRamp(0x3a3e44, 5, { spread: 0.35 });
-    pc.each((x, y) => {
-      const u = (x + y) % 16, w = (x - y + 32) % 16;
-      if (u < 2 || w < 2) pc.set(x, y, u === 0 || w === 0 ? 0xfaf8f0 : 0xd8d4c8);
-      else pc.set(x, y, R[2 + (tileFbm(x, y, 32, 32, 4, 2, 37815) > 0.6 ? 1 : 0) - (ph(x, y, 37816) < 0.05 ? 1 : 0) + (u < 4 || w < 4 ? -1 : 0)]);
-    });
+    // the tiles behind the joints: dark fired clay, warm black with a dull sheen, pitted (the joints are modelled)
+    const R = makeRamp(0x36302c, 5, { spread: 0.3 });
+    pc.each((x, y) => pc.set(x, y, R[2 + (tileFbm(x, y, 32, 32, 4, 2, 37815) > 0.6 ? 1 : 0) - (ph(x, y, 37816) < 0.06 ? 1 : 0) + (tileFbm(x, y, 32, 32, 8, 2, 37817) < 0.3 ? -1 : 0)]));
   });
   // corrugated cardboard with its printed side: a tomato crate's red mark, a fragile glass, packing tape
   A.add('jp_cardboard', 32, 32, (pc) => {
@@ -909,6 +912,22 @@ defObj({
     mb.box(0, 0, 0, 2, 0.4, 2, 'jp_granite_moss', { bevel: 0.03 });
     mb.box(0, 0.4, 0, 1.8, 3.3, 1.8, { sides: 'jp_shikkui', top: 'jp_cedar', north: 'jp_shikkui', south: 'jp_shikkui' }, { bevel: false });
     mb.box(0, 0.4, 0, 1.86, 1.3, 1.86, 'jp_namako', { bevel: false, uvScale: 1.6 });
+    // the namako joints: fat rounded ribs of white lime on the diagonal, both ways, over the dark tiles (not across the door)
+    for (const [ax, sgn] of [['z', 1], ['z', -1], ['x', 1], ['x', -1]] as const) {
+      const pos = (u: number, y: number) => (ax === 'z' ? [u, y, sgn * 0.938] : [sgn * 0.938, y, u]) as [number, number, number];
+      const ya = 0.44, yb = 1.66, ym = (ya + yb) / 2, U = 0.9, gap = ax === 'z' && sgn > 0 ? 0.47 : 0;
+      for (const dir of [1, -1]) for (let c = -2.6; c <= 2.6; c += 0.27) {
+        // the line u = c + dir * (y - ym), clipped to the skirt and split round the door
+        let y0 = Math.max(ya, Math.min(ym + (-U - c) / dir, ym + (U - c) / dir)), y1 = Math.min(yb, Math.max(ym + (-U - c) / dir, ym + (U - c) / dir));
+        if (y1 - y0 < 0.02) continue;
+        const pieces: [number, number][] = [];
+        if (gap) {
+          const yg0 = Math.min(ym + (-gap - c) / dir, ym + (gap - c) / dir), yg1 = Math.max(ym + (-gap - c) / dir, ym + (gap - c) / dir);
+          if (yg0 > y0) pieces.push([y0, Math.min(y1, yg0)]); if (yg1 < y1) pieces.push([Math.max(y0, yg1), y1]);
+        } else pieces.push([y0, y1]);
+        for (const [p0, p1] of pieces) { if (p1 - p0 < 0.02) continue; const a = pos(c + dir * (p0 - ym), p0), b = pos(c + dir * (p1 - ym), p1); rod(mb, a[0], a[1], a[2], b[0], b[1], b[2], 0.017, 6, 'jp_shikkui', { color: 0xf2eee4 }); }
+      }
+    }
     mb.box(0, 1.68, 0, 1.9, 0.08, 1.9, 'jp_shikkui', { color: 0xe8e4d8, bevel: 0.02 });
     for (const [x, z] of [[-0.93, -0.93], [0.93, -0.93], [-0.93, 0.93], [0.93, 0.93]] as const) mb.box(x, 0.4, z, 0.08, 1.3, 0.08, 'jp_lacquer', { bevel: false });
     mb.box(0, 3.62, 0, 1.94, 0.12, 1.94, 'jp_shikkui', { color: 0xe0dcd0, bevel: 0.02 });
@@ -1153,10 +1172,10 @@ defObj({
 defObj({
   key: 'jp_trash_bags', name: 'Trash Bags', w: 1, d: 1, height: 0.7, block: 'low', sound: 'plastic', variant: STATE_V,
   tags: [...T, 'trash'], container: { capacity: 8, kind: 'trash', loot: 'jp_trash' },
-  desc: 'Bags put out for collection under a blue crow net, weighted with a brick. Something has been at one of them from the inside.',
+  desc: 'Bags put out for collection under a green crow net, weighted with a brick. Something has been at one of them from the inside.',
   model: (mb, s) => {
     const n = 3 + ((s.v ?? 0) % 3);
-    // bags put out under a blue crow net: each bag tied off in a twisted neck with its ears, a printed band,
+    // bags put out under a green crow net: each bag tied off in a twisted neck with its ears, a printed band,
     // things pressing through the film; the net weighed down with a brick and a stone, one bag torn and spilling
     for (let k = 0; k < n; k++) {
       const a = k * 2.1, r = 0.12 + (k % 2) * 0.12, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.36 + (k % 2) * 0.1;
@@ -1166,10 +1185,20 @@ defObj({
       mb.cylinder(x, h * 0.42, z, 0.2 + (k % 3) * 0.04 - 0.01, 0.03, 9, 'plastic_white', { color: [0xe85a3a, 0x3a8ae8, 0x3ac85a][k % 3], caps: false });
       if (k === 1) { for (let j = 0; j < 4; j++) mb.box(x + 0.15 + j * 0.05, 0, z + 0.1 + (j % 2) * 0.06, 0.06, 0.02, 0.05, ['cardboard', 'plastic_white', 'metal_brushed', 'paper'][j], { color: [0xd8b888, 0xf0f0e8, 0xc83a2a, 0xe8e0d0][j], bevel: false }); mb.cylinderX(x + 0.2, 0.03, z + 0.2, 0.025, 0.08, 6, 'metal_brushed', { color: 0x3a6ac8 }); }
     }
-    // the crow net draped over the heap: high over the bags, slumping to a hem on the ground, held by a brick and a stone
-    const sm = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-    const netH = (u: number, v: number) => 0.025 + 0.5 * (1 - sm(0.55, 0.96, Math.abs(u))) * (1 - sm(0.55, 0.96, Math.abs(v))) * (1 + 0.06 * Math.sin(u * 7 + v * 5));
-    netSheet(mb, (s, t) => { const u = s * 2 - 1, v = t * 2 - 1; return [u * 0.49, netH(u, v), v * 0.47]; }, 14, 14, 0.0055, 0x2a64d0, { hem: 0.012 });
+    // the crow net thrown over the heap: it lies on the bags themselves (the max of their humps, a little proud of the
+    // film), sags into the gaps between them and slumps out to a hem on the ground, held by a brick and a stone
+    const bags = Array.from({ length: n }, (_, k) => { const a = k * 2.1, r = 0.12 + (k % 2) * 0.12; return [Math.cos(a) * r, Math.sin(a) * r, 0.2 + (k % 3) * 0.04 + 0.05, 0.36 + (k % 2) * 0.1 + 0.03]; });
+    const netH = (u: number, v: number) => {
+      const x = u * 0.49, z = v * 0.47;
+      let H = 0;
+      for (const [bx, bz, br, bh] of bags) {
+        const q = Math.hypot(x - bx, (z - bz) * 1.1) / br;
+        const f = q < 0.8 ? Math.sqrt(1 - q * q * 0.9) : q < 1.6 ? 0.53 * Math.pow(1 - (q - 0.8) / 0.8, 1.6) : 0;
+        H = Math.max(H, bh * f);
+      }
+      return 0.012 + H + 0.008 * Math.sin(u * 9 + v * 6);
+    };
+    netSheet(mb, (s, t) => { const u = s * 2 - 1, v = t * 2 - 1; return [u * 0.49, netH(u, v), v * 0.47]; }, 20, 20, 0.0045, 0x2e8a52, { hem: 0.012 });
     { const u = 0.82, v = 0.86; mb.box(u * 0.49, netH(u, v) - 0.03, v * 0.47, 0.2, 0.1, 0.1, 'stone_rough', { color: 0xb05a3a }); }
     { const u = -0.84, v = -0.84; rockBlob(mb, u * 0.49, netH(u, v) - 0.03, v * 0.47, 0.1, 0.1, 0.09, 37415, 'jp_granite', 6, 3); }
   },
@@ -1184,7 +1213,7 @@ defObj({
     for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) { mb.box(x, 0, z, 0.05, 1.1, 0.05, 'metal_painted_green', { color: 0x3a7a4a }); mb.box(x, 0, z, 0.09, 0.02, 0.09, 'metal_dark'); }
     for (const z of [-0.45, 0.45]) for (const y of [0.05, 0.55, 1.05]) mb.box(0, y, z, 1.9, 0.035, 0.035, 'metal_painted_green', { color: 0x3a7a4a });
     for (const x of [-0.95, 0.95]) for (const y of [0.05, 1.05]) mb.box(x, y, 0, 0.035, 0.035, 0.9, 'metal_painted_green', { color: 0x3a7a4a });
-    const NB = 0x2a64d0, no = { straight: true, hem: 0.008 };
+    const NB = 0x2a6a40, no = { straight: true, hem: 0.008 };
     for (const z of [-0.455, 0.455]) netSheet(mb, (s, t) => [-0.93 + s * 1.86, 0.07 + t * 0.98, z], 22, 12, 0.006, NB, no);
     for (const x of [-0.955, 0.955]) netSheet(mb, (s, t) => [x, 0.07 + t * 0.98, -0.43 + s * 0.86], 10, 12, 0.006, NB, no);
     mb.push(); mb.translate(0, 1.1, -0.45); mb.rotateX(-0.08);
@@ -2056,12 +2085,13 @@ defObj({
   desc: 'Lily pads on the pond, overlapping, one flower open. Under them the water is very deep, and something is holding the stems.',
   model: (mb, s) => {
     const v = s.v ?? 0;
+    mb.translate((hashf(v, 1, 37618) - 0.5) * 0.5, 0, (hashf(v, 2, 37618) - 0.5) * 0.5);
     // a cluster of notched round pads lying flat on the water, overlapping (each a hair higher than the last);
     // a few curl up at the rim and show their red underside. Built flat: nothing here is tilted.
-    const n = 4 + (v % 3);
+    const n = 3 + (v % 3);
     for (let k = 0; k < n; k++) {
-      const a = hashf(k, 1, 37620 + v) * Math.PI * 2, rr = k === 0 ? 0 : 0.12 + hashf(k, 2, 37620 + v) * 0.24;
-      const cx = Math.cos(a) * rr, cz = Math.sin(a) * rr, R = 0.09 + hashf(k, 3, 37620 + v) * 0.14, y = -0.036 + k * 0.0025;
+      const a = hashf(k, 1, 37620 + v) * Math.PI * 2, rr = k === 0 ? 0 : 0.22 + hashf(k, 2, 37620 + v) * 0.2;
+      const cx = Math.cos(a) * rr, cz = Math.sin(a) * rr, R = 0.2 + hashf(k, 3, 37620 + v) * 0.2, y = -0.036 + k * 0.0025;
       const notch = hashf(k, 4, 37620 + v) * Math.PI * 2, N = 16, gap = 0.32;
       const green = [0xffffff, 0xd8f0c8, 0xf0fff0, 0xc8e0b0, 0xe8f8d0][(k + v) % 5];
       const pts: [number, number][] = [];
@@ -2090,7 +2120,8 @@ defObj({
     // the flower: a water lily open on the pads (pink or white), two rings of pointed petals round a gold heart;
     // on others a closed bud on a short stem
     if (v % 2 === 0) {
-      const fx = 0.04, fz = -0.03, fy = -0.02, white = v % 4 === 2;
+      mb.push(); mb.scale(1.7, 1.7, 1.7);
+      const fx = 0.04, fz = -0.03, fy = -0.012, white = v % 4 === 2;
       for (const [ring, tilt, L, off] of [[0, 0.35, 0.09, 0], [1, 0.75, 0.075, 0.4], [2, 1.1, 0.055, 0.15]] as const) {
         const N = ring === 2 ? 6 : 9;
         for (let i = 0; i < N; i++) {
@@ -2103,11 +2134,56 @@ defObj({
       }
       mb.cylinder(fx, fy, fz, 0.022, 0.022, 10, 'plastic_white', { color: 0xf0c030, emissive: 0.15 });
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; rod(mb, fx + Math.cos(a) * 0.012, fy + 0.02, fz + Math.sin(a) * 0.012, fx + Math.cos(a) * 0.02, fy + 0.038, fz + Math.sin(a) * 0.02, 0.003, 3, 'plastic_white', { color: 0xf8d040 }); }
+      mb.pop();
     } else {
       const bx = -0.1, bz = 0.08;
       rod(mb, bx, -0.04, bz, bx + 0.02, 0.12, bz, 0.007, 5, 'jp_lilypad', { color: 0x6a9a4a });
       mb.push(); mb.translate(bx + 0.02, 0.12, bz); mb.scale(0.75, 1.3, 0.75); mb.sphere(0, 0.03, 0, 0.035, 10, 6, 'jp_lily_petal', { color: 0xffffff }); mb.pop();
     }
+  },
+});
+defObj({
+  key: 'jp_pond_edge', name: 'Pond Edge', w: 1, d: 1, height: 0.6, block: 'none', sound: 'ceramic', variant: (s) => `${s.v ?? 0}_${s.e ?? 0}`,
+  tags: [...T, 'rock', 'nature', 'water'],
+  desc: 'Rounded stones set along the edge of the pond, green at the water line. They were set by hand, a long time ago.',
+  model: (mb, s) => {
+    const v = (s.v as number) ?? 0, e = (s.e as number) ?? 0, sd = 38100 + v * 11;
+    // set along each side that meets the bank: big rounded stones bedded from the pond floor up past the bank,
+    // moss on their crowns and green slime at the water line, smaller stones and a fern between them
+    const sides: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    sides.forEach(([dx, dz], i) => {
+      if (!(e & (1 << i))) return;
+      const n = 3 + ((v + i) % 2);
+      for (let k = 0; k < n; k++) {
+        const t = -0.42 + (k + 0.5) * (0.84 / n) + (hashf(k, i, sd) - 0.5) * 0.08, off = 0.36 + hashf(k, i + 4, sd) * 0.1;
+        const x = dx ? dx * off : t, z = dz ? dz * off : t, r = 0.17 + hashf(k, i + 8, sd) * 0.08, h = 0.42 + hashf(k, i + 12, sd) * 0.2;
+        rockBlob(mb, x, 0, z, r, h, r * 0.85, sd + i * 17 + k, 'jp_granite', 8, 5, { flat: 0.3, jit: 0.18, color: [0xc0b8a8, 0xb0a898, 0xa8a49a][(k + v) % 3] });
+        rockBlob(mb, x, h * 0.62, z, r * 0.8, h * 0.4, r * 0.7, sd + i * 17 + k + 50, 'jp_granite_moss', 7, 3, { flat: 0.5, color: 0xa8c080 });
+        mb.cylinder(x, 0.24, z, r * 1.02, 0.05, 9, 'jp_moss', { color: 0x6a8a4a, caps: false });
+        if (k < n - 1) rockBlob(mb, x + (dz ? r * 0.9 : 0) - dx * 0.1, 0, z + (dx ? r * 0.9 : 0) - dz * 0.1, 0.08, 0.2, 0.07, sd + i * 17 + k + 90, 'jp_granite', 5, 3, { color: 0x9a968a });
+      }
+      // a cushion of moss and a few pebbles tucked into the gap behind the stones, on the bank side
+      if ((v + i) % 2 === 0) {
+        const mx = dx * 0.46 + (dz ? 0.12 : 0), mz = dz * 0.46 + (dx ? 0.12 : 0);
+        rockBlob(mb, mx, 0.28, mz, 0.13, 0.07, 0.1, sd + i * 31, 'jp_moss', 7, 3, { flat: 0.6, color: 0x7a9a52 });
+        for (let q = 0; q < 3; q++) rockBlob(mb, mx + (hashf(q, i, sd + 5) - 0.5) * 0.2, 0.3, mz + (hashf(q, i, sd + 6) - 0.5) * 0.2, 0.03, 0.025, 0.03, sd + q + i * 7, 'jp_granite', 5, 2, { color: 0xb8b0a0 });
+      }
+    });
+  },
+});
+defObj({
+  key: 'jp_pond_floor', name: 'Pond Bed', w: 1, d: 1, height: 0.3, block: 'none', sound: 'ceramic', noShadow: true, foliage: true, variant: STATE_V,
+  tags: [...T, 'nature', 'water'],
+  desc: 'Pebbles and weed on the bottom of the pond, clear through the water. Something has stirred the silt here.',
+  model: (mb, s) => {
+    const v = (s.v as number) ?? 0, sd = 38200 + v * 7;
+    // rounded pebbles in greys and rust bedded in the silt, a clump of waterweed swaying, a sunk leaf
+    for (let k = 0; k < 6; k++) {
+      const x = (hashf(k, 1, sd) - 0.5) * 0.9, z = (hashf(k, 2, sd) - 0.5) * 0.9, r = 0.035 + hashf(k, 3, sd) * 0.06;
+      rockBlob(mb, x, -0.015, z, r, r * 0.6, r * 0.85, sd + k, 'stone_rough', 6, 3, { flat: 0.4, color: [0x8a8a82, 0x6e6c64, 0x8a7a64, 0xa09c90, 0x5a5c58][(k + v) % 5] });
+    }
+    for (let k = 0; k < (v % 3 === 1 ? 0 : 1 + (v % 2)); k++) mb.cross((hashf(k, 4, sd) - 0.5) * 0.6, 0, (hashf(k, 5, sd) - 0.5) * 0.6, 0.3, 0.4 + (k % 2) * 0.2, 'jp_waterweed', { rot: k * 0.9 + v, sway: 0.8 });
+    if (v % 3 === 0) mb.flat(0.2, 0.01, -0.2, 0.14, 0.14, 'jp_one_maple', { rot: v });
   },
 });
 defObj({
@@ -2506,11 +2582,28 @@ defObj({
       // holes, water run down from the cap, cracks; the bamboo lath bared where a big piece has come away
       const F = (x: number, y: number, inset = 0) => [x, y, sz * (zb + ((zt - zb) * (y - y0)) / (y1 - y0) - inset)];
       const N = [0, 0.12, sz];
-      mb.quadRaw([F(-0.5, y0, 0.024), F(0.5, y0, 0.024), F(0.5, y1, 0.024), F(-0.5, y1, 0.024)], UV(uo, 0, uo + 1, 2.2), 'jp_tsuchi', 0xd8c8b0, 1, 0, 0, N);
-      if ((v + sz + 3) % 2 === 0) mb.quadRaw([F(-0.28, 0.62, 0.012), F(0.16, 0.62, 0.012), F(0.16, 1.18, 0.012), F(-0.28, 1.18, 0.012)], UV(0, 0, 1.6, 2), 'jp_komai', 0xffffff, 1, 0, 0, N);
+      mb.quadRaw([F(-0.5, y0, 0.024), F(0.5, y0, 0.024), F(0.5, y1, 0.024), F(-0.5, y1, 0.024)], UV(uo, 0, uo + 1, 2.2), 'jp_tsuchi', 0xc8b8a0, 1, 0, 0, N);
       const sa = (v + (sz > 0 ? 0 : 1)) % 2 ? 'jp_dobei_skin_b' : 'jp_dobei_skin', sb = sa === 'jp_dobei_skin' ? 'jp_dobei_skin_b' : 'jp_dobei_skin';
-      mb.quadRaw([F(-0.5, y0), F(0.5, y0), F(0.5, ym), F(-0.5, ym)], UV(uo, 0, uo + 1, 1), sa, 0xf8f4ec, 1, 0, 0, N);
-      mb.quadRaw([F(-0.5, ym), F(0.5, ym), F(0.5, y1), F(-0.5, y1)], UV(uo + 0.5, 0, uo + 1.5, 1), sb, 0xffffff, 1, 0, 0, N);
+      // the lime skin, laid as rects with UVs from their position (lower and upper sheets), so a hole can be left
+      const skin = (xa: number, xb: number, ya: number, yb: number) => {
+        for (const [lo, hi, tex, du, col] of [[y0, ym, sa, 0, 0xf4f0e6], [ym, y1, sb, 0.5, 0xfaf8f0]] as const) {
+          const a = Math.max(ya, lo), b = Math.min(yb, hi); if (b <= a) continue;
+          const va = (a - lo) / (hi - lo), vb = (b - lo) / (hi - lo), ua = uo + du + xa + 0.5, ub = uo + du + xb + 0.5;
+          mb.quadRaw([F(xa, a), F(xb, a), F(xb, b), F(xa, b)], [[ua, va], [ub, va], [ub, vb], [ua, vb]], tex, col, 1, 0, 0, N);
+        }
+      };
+      if ((v + sz + 3) % 2 === 0) {
+        // a big piece of the skin has come away: the clay and its straw at the broken rim, the bamboo lath bared
+        // in the middle, the lime's own thickness showing round the edge
+        const hx0 = -0.3 + (v % 2) * 0.1, hx1 = hx0 + 0.5, hy0 = 0.6, hy1 = 1.24;
+        skin(-0.5, hx0, y0, y1); skin(hx1, 0.5, y0, y1); skin(hx0, hx1, y0, hy0); skin(hx0, hx1, hy1, y1);
+        mb.quadRaw([F(hx0 + 0.06, hy0 + 0.07, 0.014), F(hx1 - 0.07, hy0 + 0.07, 0.014), F(hx1 - 0.07, hy1 - 0.08, 0.014), F(hx0 + 0.06, hy1 - 0.08, 0.014)], UV(0, 0, 1.4, 2), 'jp_komai', 0xffffff, 1, 0, 0, N);
+        const lip = (p0: number[], p1: number[], n: number[]) => mb.quadRaw([p0, p1, [p1[0], p1[1], p1[2] - sz * 0.024], [p0[0], p0[1], p0[2] - sz * 0.024]], UV(0, 0, 1, 0.1), 'jp_shikkui', 0xb8ac94, 1, 0, 0, n);
+        lip(F(hx0, hy0), F(hx1, hy0), [0, 1, 0]); lip(F(hx1, hy1), F(hx0, hy1), [0, -1, 0]);
+        lip(F(hx0, hy1), F(hx0, hy0), [1, 0, 0]); lip(F(hx1, hy0), F(hx1, hy1), [-1, 0, 0]);
+        // straw ends sticking out of the broken clay
+        for (let k = 0; k < 7; k++) { const t = hashf(k, sz + 20, sd), side = k % 4, px = side < 2 ? hx0 + t * (hx1 - hx0) : side === 2 ? hx0 + 0.02 : hx1 - 0.02, py = side === 0 ? hy0 + 0.03 : side === 1 ? hy1 - 0.03 : hy0 + t * (hy1 - hy0); const a = F(px, py, 0.016), b = F(px + (hashf(k, 21, sd) - 0.5) * 0.08, py + (hashf(k, 22, sd) - 0.5) * 0.08, -0.004); rod(mb, a[0], a[1], a[2], b[0], b[1], b[2], 0.004, 3, 'jp_straw', { color: 0xd8bc70 }); }
+      } else skin(-0.5, 0.5, y0, y1);
       // a deep crack running down from under the cap, jagged
       let cx = -0.3 + hashf(1, sz + 3, sd) * 0.6, cy = y1 - 0.05;
       for (let j = 0; j < 7; j++) {
@@ -2520,10 +2613,10 @@ defObj({
         cx = nx; cy = ny;
       }
       // moss creeping up from the footing, ferns in the joint at the foot
-      for (let k = 0; k < 4; k++) { const x = -0.4 + k * 0.27 + hashf(k, sz + 7, sd) * 0.06, y = y0 + hashf(k, sz + 8, sd) * 0.22, r = 0.08 + hashf(k, sz + 9, sd) * 0.07; mb.quadRaw([F(x - r, y - r * 0.6, -0.004), F(x + r, y - r * 0.6, -0.004), F(x + r, y + r * 0.6, -0.004), F(x - r, y + r * 0.6, -0.004)], UV(0, 0, 1, 1), 'jp_moss_patch', 0xffffff, 1, 0, 0, N); }
+      { const mh = 0.26 + hashf(1, sz + 7, sd) * 0.14, mu = uo + (sz > 0 ? 0 : 0.5); mb.quadRaw([F(-0.5, y0 - 0.01, -0.004), F(0.5, y0 - 0.01, -0.004), F(0.5, y0 + mh, -0.004), F(-0.5, y0 + mh, -0.004)], UV(mu, 0, mu + 1, 1), 'jp_moss_band', 0xffffff, 1, 0, 0, N); }
       for (let k = 0; k < 2; k++) mb.cross(-0.3 + k * 0.55 + hashf(k, sz + 10, sd) * 0.1, 0.05, sz * 0.36, 0.3, 0.28, 'jp_fern', { rot: k + sz, sway: 0.6 });
     }
-    for (const sx of [-0.5, 0.5]) mb.quadRaw([[sx, y0, -zb], [sx, y0, zb], [sx, y1, zt], [sx, y1, -zt]], UV(0, 0, 0.5, 2), 'jp_tsuchi', 0xc8b8a0, 1, 0, 0, [sx * 2, 0, 0]);
+    for (const sx of [-0.5, 0.5]) mb.quadRaw([[sx, y0, -zb], [sx, y0, zb], [sx, y1, zt], [sx, y1, -zt]], UV(0, 0, 0.5, 2), 'jp_tsuchi', 0xa89a86, 1, 0, 0, [sx * 2, 0, 0]);
     // the cap: a little roof of grey tiles, round tiles in rows down both slopes, discs at the eaves, the ridge
     const ry = y1 + 0.26, ey = y1 + 0.06, ez = 0.42;
     mb.box(0, y1 - 0.02, 0, 1.0, 0.07, 0.48, 'jp_wood_old', { color: 0x5a4a3c, bevel: false });

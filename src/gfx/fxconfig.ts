@@ -171,9 +171,9 @@ export const ZONEFX: Record<string, Partial<ZoneFx>> = {
   corrupt: { haze: [1.05, 0.8, 1.1], hazeDens: 0.02, mist: [0.3, 0.12, 0.35], mistDens: 0.06, mistLit: 1.0, bloom: 1.0, bloomTh: 0.6 },
   exit: { exposure: 1.1, haze: [1, 1, 1], hazeDens: 0.03, mist: [0.9, 0.9, 0.92], mistDens: 0.12, mistMax: 0.5, bloom: 1.1, bloomTh: 0.6 },
   void: { hazeDens: 0.01, mistDens: 0.0, bloom: 0.5 },
-  // round 37, Kisaragi: a low western sun through a thin violet ground haze, lantern pools that bloom warm, the
-  // stone and wet tile glinting; exposure kept up so twilight reads bright and clear, never a murk
-  kisaragi: { exposure: 1.55, rim: 0.85, blob: 0.45, rimTint: [0.09, 0.05, 0.1], haze: [1.08, 0.86, 0.92], hazeDens: 0.006, hazeFall: 0.12, volTop: 6, gridMul: 0.6, sunShafts: 0.9, mist: [0.56, 0.44, 0.62], mistDens: 0.03, mistFall: 1.1, mistLit: 0.8, mistMax: 0.14, bloom: 0.8, bloomTh: 0.72, ao: 0.85, reflect: 0.6, sheen: 0.6, motes: 0.9, dirt: 0.4, contrast: 0.2, keyShadow: 0.8, pool: 0.95, glow: 2.2, vib: 1.12, splitLo: [0.97, 0.95, 1.06], splitHi: [1.06, 1.0, 0.92], bounce: [1.06, 0.94, 0.9] },
+  // round 37, Kisaragi: a clear evening, a low gold western sun, only a breath of ground mist, lantern pools that
+  // bloom warm, the stone and wet tile glinting; exposure and contrast up so it reads bright and clean, never a murk
+  kisaragi: { exposure: 1.62, rim: 0.85, blob: 0.45, rimTint: [0.08, 0.06, 0.05], haze: [1.04, 0.97, 0.9], hazeDens: 0.0025, hazeFall: 0.12, volTop: 6, gridMul: 0.6, sunShafts: 0.8, mist: [0.66, 0.62, 0.62], mistDens: 0.01, mistFall: 1.2, mistLit: 0.6, mistMax: 0.07, bloom: 0.75, bloomTh: 0.78, ao: 0.85, reflect: 0.6, sheen: 0.6, motes: 0.7, dirt: 0.3, contrast: 0.3, keyShadow: 0.8, pool: 1.0, glow: 2.4, vib: 1.2, splitLo: [0.98, 0.99, 1.03], splitHi: [1.06, 1.0, 0.9], bounce: [1.07, 0.98, 0.88] },
   house: { rim: 0.9, blob: 0.55, haze: [1.05, 0.95, 0.82], hazeDens: 0.02, mist: [0.35, 0.3, 0.24], mistDens: 0.02, bloom: 0.6, sheen: 0.45, motes: 1.0 },
 };
 

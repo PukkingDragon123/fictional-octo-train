@@ -123,12 +123,13 @@ export function ksOffend(kind: string, c: Creature | null, explicit = false): 'w
 // ---------------------------------------------------------------- the hour (the light)
 interface Look { sunI: number; amb: number; hemi: number; sun: number; fog: number; sky: number; sunY: number }
 const LOOKS: Record<KsPhase, Look> = {
-  twilight: { sunI: 0.62, amb: 0.6, hemi: 0.9, sun: 0xff9a5a, fog: 0x6a5478, sky: 0x8a7ac0, sunY: 9 },
-  dusk: { sunI: 0.46, amb: 0.54, hemi: 0.78, sun: 0xff7448, fog: 0x5a4670, sky: 0x6a5aa8, sunY: 6 },
-  // night proper: a high lilac moon, the lanterns doing the work; kept bright enough to read the street
-  dark: { sunI: 0.2, amb: 0.46, hemi: 0.6, sun: 0x9a8ad8, fog: 0x3a3258, sky: 0x4a4288, sunY: 18 },
+  // a clear evening: a strong low gold sun, a blue sky overhead, light ambient so the colours stay clean
+  twilight: { sunI: 0.98, amb: 0.56, hemi: 0.85, sun: 0xffb46e, fog: 0x8a8aa8, sky: 0x92aee0, sunY: 9 },
+  dusk: { sunI: 0.74, amb: 0.5, hemi: 0.76, sun: 0xff8c52, fog: 0x6c6c92, sky: 0x7c8ed4, sunY: 6 },
+  // night proper: a high cool moon, the lanterns doing the work; kept bright enough to read the street
+  dark: { sunI: 0.34, amb: 0.44, hemi: 0.62, sun: 0xaabcf0, fog: 0x3a3e5e, sky: 0x5a6cac, sunY: 18 },
 };
-const cur = { sunI: 0.62, amb: 0.6, hemi: 0.9, sunY: 9, k: 0 };
+const cur = { sunI: 0.98, amb: 0.56, hemi: 0.85, sunY: 9, k: 0 };
 const tmpC = { a: 0, b: 0 };
 function mixHex(a: number, b: number, t: number) {
   const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, bl = (a & 255) + ((b & 255) - (a & 255)) * t;
