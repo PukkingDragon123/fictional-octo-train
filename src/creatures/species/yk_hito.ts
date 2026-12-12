@@ -8,7 +8,7 @@ import { ModelBuilder } from '../../gfx/modelBuilder';
 import { ph } from '../../gfx/pixel';
 import { HumanRig, type Appearance, type Outfit, type Pose as HPose } from '../../entities/humanRig';
 import { rod, torus, mixHex, hashf } from '../../content/furniture/b_common';
-import { sculpt, tube, ribbon, lathe, limb, coil, strip, leaf } from '../../content/furniture/zm_kisaragi_kit';
+import { sculpt, tube, ttube, ribbon, lathe, limb, coil, strip, leaf, teethRow, headL, headPt } from '../../content/furniture/zm_kisaragi_kit';
 import type { Creature } from '../creature';
 type V3 = number[];
 import type { Player } from '../../entities/player';
@@ -87,10 +87,19 @@ function foxMask(): THREE.Object3D {
   g.add(mesh((mb) => {
     // the shell: wrapped round the face, a domed brow
     sculpt(mb, 16, 12, (p) => { const x = p.x * 0.09, w = x * x * 9; p.set(x, 0.03 + p.y * 0.072 + Math.max(0, p.y) * Math.max(0, p.z) * 0.012, (p.z > 0 ? p.z * 0.03 : p.z * 0.008) - w * 0.4 + 0.01); }, 'c_yk_silk', { color: 0xfaf6ee });
-    // the snout: out and down over the nose, a black lacquer nose, vermilion lips down both sides of it
-    sculpt(mb, 12, 9, (p) => { const t = (p.z + 1) / 2, r = 1 - t * 0.62; p.set(p.x * 0.042 * r, -0.006 + p.y * 0.03 * r - t * 0.022 + Math.max(0, p.y) * 0.008 * r, 0.02 + t * 0.11); }, 'c_yk_silk', { color: 0xf6f2ea });
-    mb.sphere(0, -0.02, 0.128, 0.014, 7, 5, 'jp_lacquer', { sy: 0.8 });
-    for (const s of [-1, 1]) tube(mb, [[s * 0.004, -0.04, 0.124], [s * 0.022, -0.046, 0.08], [s * 0.04, -0.04, 0.03], [s * 0.05, -0.024, 0.014]], 0.0035, 'c_yk_verm', { rs: 4 });
+    // the snout: far too long, out and down over the mouth and bent off to one side at the end, a black lacquer
+    // nose, vermilion lips down both sides; under it a row of small needle teeth that are not painted on
+    const sn = (t: number): V3 => [t * t * 0.03, -0.006 - t * 0.03 - t * t * 0.03, 0.02 + t * 0.17];
+    sculpt(mb, 14, 10, (p) => { const t = (p.z + 1) / 2, r = 1 - t * 0.66, c = sn(t); p.set(c[0] + p.x * 0.042 * r, c[1] + p.y * 0.03 * r + Math.max(0, p.y) * 0.008 * r, c[2]); }, 'c_yk_silk', { color: 0xf6f2ea });
+    { const e = sn(1); mb.sphere(e[0], e[1] - 0.004, e[2] + 0.004, 0.013, 7, 5, 'jp_lacquer', { sy: 0.8 }); }
+    for (const s of [-1, 1]) tube(mb, [0.96, 0.7, 0.4, 0.1].map((t) => { const c = sn(t); return [c[0] + s * 0.042 * (1 - t * 0.66) * 0.9, c[1] - 0.016 * (1 - t * 0.5), c[2]]; }), 0.0035, 'c_yk_verm', { rs: 4 });
+    for (const s of [-1, 1]) teethRow(mb, (t) => { const u = 0.15 + t * 0.78, c = sn(u); return [c[0] + s * 0.034 * (1 - u * 0.66), c[1] - 0.022 * (1 - u * 0.5), c[2]]; }, 9, true, 0.012, 9330 + s, { gum: 0x6a1a1a });
+    // a crack across it from the brow down through one eye to the cheek, and a chip broken out under the other
+    // eye with something orange and furred showing in the hole
+    ttube(mb, [[-0.03, 0.1, 0.03], [-0.036, 0.075, 0.034], [-0.03, 0.055, 0.036], [-0.046, 0.03, 0.032], [-0.04, 0.008, 0.034], [-0.058, -0.012, 0.024]], [0.0016, 0.0022, 0.0018, 0.0022, 0.0015, 0.0008], 'jp_lacquer', { color: 0x1a1010, rs: 4 });
+    for (const [a, b] of [[[-0.036, 0.075, 0.034], [-0.052, 0.082, 0.028]], [[-0.046, 0.03, 0.032], [-0.03, 0.02, 0.036]]] as V3[][]) ttube(mb, [a, b], [0.0014, 0.0006], 'jp_lacquer', { color: 0x1a1010, rs: 3 });
+    mb.push(); mb.translate(0.046, 0.012, 0.03); mb.scale(1, 0.75, 0.35); mb.sphere(0, 0, 0, 0.016, 9, 6, 'jp_lacquer', { color: 0x2a1410 }); mb.pop();
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; strip(mb, [[0.046 + Math.cos(a) * 0.004, 0.012 + Math.sin(a) * 0.003, 0.033], [0.046 + Math.cos(a) * 0.01, 0.012 + Math.sin(a) * 0.007, 0.036]], [0.003, 0.001], [0, 0, 1], 'c_yk_silk', [0xc87a30, 0xa85a20]); }
     for (const s of [-1, 1]) {
       // the eye holes: dark slits slanting up and out, rimmed in gold, something wet catching the light inside
       mb.push(); mb.translate(s * 0.042, 0.04, 0.034 - 0.042 * 0.042 * 3.6); mb.rotateZ(s * 0.35); mb.scale(1, 0.38, 0.4);
@@ -109,7 +118,7 @@ function foxMask(): THREE.Object3D {
     lathe(mb, 0, 0.068, 0.04, [[0.0001, 0], [0.01, 0.006], [0.012, 0.016], [0.006, 0.026], [0.0001, 0.032]], 8, 'brass', { color: 0xe0b848, emissive: 0.15 });
     for (const s of [-1, 1]) tube(mb, [[s * 0.088, 0.03, -0.02], [s * 0.1, 0.02, -0.08], [s * 0.06, 0.01, -0.15], [0, 0.0, -0.17]], 0.003, 'c_yk_verm', { rs: 3 });
   }));
-  g.position.set(0, 0.13, 0.1);
+  g.position.set(0.004, 0.058, 0.098); g.rotation.set(0.04, 0.09, 0.13);
   return g;
 }
 /** a fox's tail from under the hem: a long brush trailing on the ground behind, tufted, a pale tip (hips frame) */
@@ -211,7 +220,7 @@ const KUCHI: { app: Appearance; o: Outfit } = {
     face: { tex: 'c_mask', color: 0xf6f6f2, item: 'face_mask' } },
 };
 const TSURU: { app: Appearance; o: Outfit } = {
-  app: { skin: 0xd8c0a8, hair: 0x0e0c0a, hairStyle: 'long', face: 1, build: 'broad', height: 1.06, bodyShape: 0.25, age: 0.85, eyeColor: 0x3a2a12 },
+  app: { skin: 0xd8c0a8, hair: 0x0e0c0a, hairStyle: 'bald', face: 1, build: 'broad', height: 1.06, bodyShape: 0.25, age: 0.85, eyeColor: 0x3a2a12 },
   o: { torso: { tex: 'c_shirt_button', color: 0x6a6450, sleeve: 'long' }, torsoOuter: { tex: 'c_coat', color: 0x4a4434, sleeve: 'long' }, legs: { tex: 'c_slacks', color: 0x3a3428 }, legsKind: 'pants' },
 };
 
@@ -294,39 +303,76 @@ function thinkFox(c: Creature): boolean {
 }
 
 // ---- the drop from the camphor
+const TS_S = 6;
 function buildTsurube(): Rig {
-  const hr = humanRig(TSURU.app, TSURU.o, { hairVolume: 1.6 });
+  const hr = humanRig(TSURU.app, TSURU.o, { hairVolume: 1.6, eyeGap: 1.2, eyeH: 1.4, eyeW: 1.1 });
   const R = wrap(hr, 'tsurube', 0, 3);
   // only the head comes down: everything under the neck folds away to nothing at the hips (the head bone scales
   // back up), and the head is the size of a well bucket and a half
   hr.j.hips.scale.setScalar(0.001); hr.j.head.scale.setScalar(1000);
-  R.body.scale.setScalar(2.6);
+  R.body.scale.setScalar(TS_S);
   // the well rope it hangs from, up into the leaves (body units: x2.6)
   // round 37c: a real well rope, two strands of hemp twisted together, black with damp; it doesn't tie to anything.
   // At the bottom an iron bucket hook is driven into the crown of the head, the scalp crusted dark round it, the
   // rope knotted three times above. Long tangled strands of hair hang below the chin with dead leaves and twigs
   // caught in them from the tree it lives in
   const rope = mesh((mb) => {
-    const y0 = 1.27, L = 4.15, N = 300;
+    const y0 = 1.27, L = 1.85, N = 240;
     for (let st = 0; st < 2; st++) {
       const pts: V3[] = [];
       for (let i = 0; i <= N; i++) { const y = y0 + (i / N) * L, a = (y - y0) * 90 + st * Math.PI; pts.push([Math.cos(a) * 0.0055, y, -0.02 + Math.sin(a) * 0.0055]); }
-      tube(mb, pts, 0.0062, 'jp_straw', { color: st ? 0x6a5a3a : 0x7a6844, segs: N, rs: 4 });
+      tube(mb, pts, 0.0048, 'jp_straw', { color: st ? 0x6a5a3a : 0x7a6844, segs: N, rs: 4 });
     }
     for (let k = 0; k < 3; k++) torus(mb, 0, y0 + 0.012 + k * 0.014, -0.02, 0.012, 0.006, 10, 4, 'jp_straw', { color: 0x6a5a3a });
     tube(mb, [[0, y0 + 0.004, -0.02], [0.004, y0 - 0.02, -0.02], [0.016, y0 - 0.045, -0.024], [0.02, y0 - 0.07, -0.03]], 0.0045, 'metal_dark', { color: 0x4a3a30, rs: 5 });
     torus(mb, 0, y0 + 0.004, -0.02, 0.008, 0.003, 8, 4, 'metal_dark', { color: 0x5a4a3a });
     mb.push(); mb.translate(0.012, y0 - 0.052, -0.024); mb.scale(1, 0.35, 1); mb.sphere(0, 0, 0, 0.02, 9, 5, 'c_yk_flesh', { color: 0x4a1a14 }); mb.pop();
-    for (let k = 0; k < 16; k++) {
-      const a = Math.PI * (0.15 + (k / 15) * 0.7) + Math.PI, cs = Math.cos(a), sn = Math.sin(a), Lh = 0.2 + hashf(k, 1, 9771) * 0.25;
-      const x0 = cs * 0.085, z0 = -0.02 + sn * 0.07 - 0.02, yb = 1.02;
-      const pts: V3[] = [[x0, yb, z0], [x0 * 1.05 + (hashf(k, 2, 9771) - 0.5) * 0.03, yb - Lh * 0.4, z0 - 0.01], [x0 * 0.95 + (hashf(k, 3, 9771) - 0.5) * 0.05, yb - Lh * 0.75, z0], [x0 * 0.9 + (hashf(k, 4, 9771) - 0.5) * 0.06, yb - Lh, z0 + 0.01]];
-      strip(mb, pts, [0.012, 0.01, 0.007, 0.002], [cs, 0, sn], 'c_yk_hair', [0x0e0c0a, 0x080706, 0x141210], { shadeBack: 0.5, sway: [0, 0.3, 0.6, 1] });
-      if (k % 3 === 0) { const q = pts[2]; mb.push(); mb.translate(q[0], q[1], q[2]); mb.rotateZ(Math.PI + (hashf(k, 5, 9771) - 0.5)); mb.rotateY(a); leaf(mb, k % 2 ? 'dry' : 'maple', 0.045, 9780 + k, { sway: 0.6 }); mb.pop(); }
-      if (k % 5 === 2) { const q = pts[1]; tube(mb, [[q[0] - 0.03, q[1] + 0.01, q[2]], [q[0], q[1] - 0.005, q[2] + 0.005], [q[0] + 0.035, q[1] - 0.02, q[2] - 0.004]], 0.0025, 'jp_wood_old', { color: 0x4a3a28, rs: 3 }); }
+    // its own hair: long, greasy, thinning, from the crown round the hook down over the skull and hanging far
+    // below the chin; a few strands straggle across the face; dead leaves and twigs caught in it
+    for (let k = 0; k < 46; k++) {
+      const a = (k / 46) * Math.PI * 2 + (hashf(k, 6, 9771) - 0.5) * 0.12, cs = Math.cos(a), sn = Math.sin(a), face = Math.abs(Math.atan2(sn, cs)) < 0.95;
+      if (face && k % 6) continue;
+      const fr = (base: number, amp: number) => base + amp * Math.abs(cs), Lh = 0.16 + hashf(k, 1, 9771) * 0.26, jx = (hashf(k, 2, 9771) - 0.5) * 0.03, jz = (hashf(k, 3, 9771) - 0.5) * 0.03;
+      const P = (r: number, y: number, o = 0): V3 => [sn * (r + o), y, -0.004 + cs * (r + o)];
+      const pts: V3[] = [P(0.03, 1.222), P(fr(0.07, 0.022), 1.185, 0.012), P(fr(0.074, 0.03), 1.1, 0.014), P(fr(0.068, 0.034), 1.0, 0.016), P(fr(0.07, 0.03), 1.0 - Lh * 0.5, 0.016), P(fr(0.07, 0.03), 1.0 - Lh, 0.02)];
+      pts[4][0] += jx; pts[4][2] += jz; pts[5][0] += jx * 1.6; pts[5][2] += jz * 1.6;
+      strip(mb, pts, [0.004, 0.012, 0.014, 0.012, 0.009, 0.002], [sn, 0.1, cs], 'c_yk_hair', [0x0e0c0a, 0x080706, 0x141210], { shadeBack: 0.5, sway: [0, 0, 0.1, 0.3, 0.6, 1] });
+      if (k % 4 === 1) { const q = pts[4]; mb.push(); mb.translate(q[0], q[1], q[2]); mb.rotateZ(Math.PI + (hashf(k, 5, 9771) - 0.5)); mb.rotateY(a); leaf(mb, k % 2 ? 'dry' : 'maple', 0.014, 9780 + k, { sway: 0.6 }); mb.pop(); }
+      if (k % 7 === 2) { const q = pts[3]; tube(mb, [[q[0] - 0.02, q[1] + 0.006, q[2]], [q[0], q[1] - 0.004, q[2] + 0.004], [q[0] + 0.024, q[1] - 0.014, q[2] - 0.003]], 0.0018, 'jp_wood_old', { color: 0x4a3a28, rs: 3 }); }
     }
   });
   R.body.add(rope); R.bits.rope = rope;
+  // far too many teeth: the mouth gapes cheek to cheek, the lower lip dragged down in the middle, and it is
+  // crowded with two rows of a person's teeth above and two below, thin and long and far too many, pushing the
+  // lips back off the gums. Laid on the head's own surface (headPt) at the mouth's real height
+  const L = headL(hr);
+  const yU = (a: number) => L.mouth + 0.011 - (a / 1.25) * (a / 1.25) * 0.004;
+  const yD = (a: number) => L.mouth - 0.026 + (a / 1.25) * (a / 1.25) * 0.033;
+  const teeth = mesh((mb) => {
+    // the dark of the open mouth, a thin wet shell on the face between the lips
+    sculpt(mb, 28, 10, (p) => { const a = p.x * 1.25, v = (p.y + 1) / 2, q = headPt(L, yD(a) + (yU(a) - yD(a)) * v, a, 0.0016 + p.z * 0.0009); p.set(q[0], q[1], q[2]); }, 'c_yk_flesh', { color: 0x160404 });
+    // a tongue lolling in the bottom of it
+    sculpt(mb, 12, 8, (p) => { const a = p.x * 0.42, v = (p.y + 1) / 2, q = headPt(L, yD(a) + 0.002 + v * 0.011, a, 0.0028 + Math.max(0, p.z) * 0.004 * (1 - Math.abs(p.x) * 0.6)); p.set(q[0], q[1], q[2]); }, 'c_yk_flesh', { color: 0x8a3a3e });
+    for (let row = 0; row < 2; row++) {
+      const o = 0.0032 - row * 0.0012, span = 1.18 - row * 0.12;
+      teethRow(mb, (t) => { const a = (t - 0.5) * 2 * span; return headPt(L, yU(a) - row * 0.003, a, o); }, 36 - row * 6, true, 0.0092 - row * 0.0016, 9790 + row, { gum: 0x9a4a4a, gap: row === 0 ? [7, 26] : [] });
+      teethRow(mb, (t) => { const a = (t - 0.5) * 2 * span; return headPt(L, yD(a) + row * 0.003, a, o); }, 34 - row * 6, false, 0.0086 - row * 0.0016, 9794 + row, { gum: 0x9a4a4a, gap: row === 0 ? [12] : [] });
+    }
+    // the lips, thin and grey, stretched back to the corners and split there
+    const lipPts = (f: (a: number) => number, dy: number) => [-1.3, -1.0, -0.6, -0.25, 0, 0.25, 0.6, 1.0, 1.3].map((a) => headPt(L, f(a) + dy, a, 0.0042));
+    ttube(mb, lipPts(yU, 0.0034), [0.0012, 0.0024, 0.0032, 0.0036, 0.0036, 0.0036, 0.0032, 0.0024, 0.0012], 'c_yk_flesh', { color: 0x8a5a54, rs: 6 });
+    ttube(mb, lipPts(yD, -0.0034), [0.0012, 0.0026, 0.0036, 0.0042, 0.0044, 0.0042, 0.0036, 0.0026, 0.0012], 'c_yk_flesh', { color: 0x7a4a46, rs: 6 });
+    // the skin creased and torn where the corners have been pulled too far
+    for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const a0 = sx * 1.3, y0 = yU(1.3) + (k - 1.5) * 0.008;
+      ttube(mb, [0, 0.5, 1].map((u) => headPt(L, y0 + (k - 1.5) * 0.006 * u, a0 + sx * (0.08 + k * 0.03) * u, 0.0016)), [0.0014, 0.0011, 0.0005], 'c_yk_flesh', { color: k === 1 ? 0x6a1414 : 0x9a7a66, rs: 4 });
+    }
+    // strings of spit hanging off the lower lip
+    for (let k = 0; k < 3; k++) { const a = -0.5 + k * 0.48, q = headPt(L, yD(a) - 0.004, a, 0.005), Ld = 0.02 + hashf(k, 2, 9799) * 0.03; ttube(mb, [q, [q[0], q[1] - Ld * 0.5, q[2] + 0.002], [q[0], q[1] - Ld, q[2] + 0.001]], [0.0008, 0.0006, 0.0016], 'c_yk_bone', { color: 0xc8c4b4, rs: 4 }); }
+  });
+  hr.j.head.add(teeth); R.bits.teeth = teeth;
+  // and the head is too long for its width
+  hr.j.head.scale.set(940, 1140, 1000);
   hr.setExpression('fear');
   return R;
 }
@@ -337,9 +383,8 @@ function animateTsurube(rig: Rig, c: Creature, t: number, dt: number) {
   const target = md === 'hide' ? 0 : md === 'warn' ? 0.92 : md === 'bite' ? 1.04 : 0;
   const rate = md === 'hide' ? 1.1 : 9;
   const d = sm(m, 'd', target, rate, dt);
-  // the head sits 2.86 m over the wrapper (hips height x2.6)
-  const top = 2.14;
-  R.body.position.y = top - d * 3.8;
+  // the head joint sits hips-height x TS_S over the body: up in the leaves at ~5.2 m, its chin down at ~0.9 m
+  R.body.position.y = 5.2 - d * 4.3 - R.hr.j.hips.position.y * TS_S;
   // it turns slowly on the rope, and shudders when it bites
   R.body.rotation.y = Math.sin(t * 0.7) * 0.5 * (1 - d) + (md === 'bite' ? Math.sin(t * 30) * 0.06 : 0);
   R.body.rotation.z = Math.sin(t * 1.3) * 0.05 * (1 - d * 0.5);
@@ -390,8 +435,36 @@ function buildKuchi(): Rig {
     lathe(mb, 0, 0, 0, [[0.0001, 0.006], [0.008, 0.006], [0.009, 0.0], [0.008, -0.006], [0.0001, -0.006]], 8, 'brass', { color: 0xc8a050 });
     mb.pop();
   });
-  sh.position.set(0, -0.06, 0.03); sh.rotation.set(Math.PI, 0, 0);
+  sh.position.set(0, -0.06, 0.03); sh.rotation.set(Math.PI, 0, 0); sh.scale.setScalar(1.55);
   hr.j.handR.add(sh); R.bits.shears = sh;
+  // the cut: from each corner of the mouth back along the cheek to the ear, gaping open on the side teeth, the
+  // edges raw and swollen, sewn across with black thread that has torn through; old blood run down from it
+  // round 37c: laid along the head's own surface (headPt), so it sits on the skin at the mouth's real height
+  const L = headL(hr);
+  const cut = mesh((mb) => {
+    for (const sx of [-1, 1]) {
+      // t 0 at the corner of the mouth .. 1 under the ear; dy up/down across the cut, out off the skin
+      const C = (t: number, dy: number, out = 0.002): V3 => headPt(L, L.mouth + 0.0015 + Math.pow(t, 1.4) * (L.nose - L.mouth + 0.004) + dy * (1 - t * 0.55), sx * (0.17 + t * 1.42), out);
+      const gape = (t: number) => 0.0022 + Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.0034;
+      const lip = (up: number) => [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map((t) => C(t, up * (gape(t) + 0.0016), 0.0032));
+      // the open wound: dark and wet, wider halfway along where it has torn furthest
+      ribbon(mb, (t) => C(t, 0, 0.0022), (t) => gape(t) * (1 - t * 0.35) + 0.0006, () => 0.0012, 'c_yk_flesh', { color: 0x2a0608, side: [0, 1, 0], segs: 20 });
+      // the raw, swollen edges
+      ttube(mb, lip(1), [0.0022, 0.0028, 0.003, 0.003, 0.0028, 0.0024, 0.0018, 0.001], 'c_yk_flesh', { color: 0x9a2a26, rs: 5 });
+      ttube(mb, lip(-1), [0.0022, 0.0028, 0.0031, 0.003, 0.0028, 0.0024, 0.0018, 0.001], 'c_yk_flesh', { color: 0x7a1c1a, rs: 5 });
+      // the side teeth bared all the way back, upper and lower
+      teethRow(mb, (t) => C(0.04 + t * 0.62, gape(0.04 + t * 0.62) * 0.7, 0.0026), 9, true, 0.0058, 9420 + sx, { gum: 0x6a1a1a });
+      teethRow(mb, (t) => C(0.04 + t * 0.62, -gape(0.04 + t * 0.62) * 0.7, 0.0026), 9, false, 0.0052, 9424 + sx, { gum: 0x6a1a1a });
+      // black thread sewn across it, torn through
+      for (let k = 0; k < 6; k++) { const t = 0.1 + k * 0.14, a = C(t - 0.025, gape(t) + 0.005, 0.0042), b = C(t + 0.025, -gape(t) - 0.005, 0.0042), mid = C(t, 0, 0.0052); ttube(mb, k % 3 === 1 ? [a, mid] : [a, mid, b], k % 3 === 1 ? [0.0009, 0.0006] : [0.0009, 0.0011, 0.0009], 'jp_lacquer', { color: 0x0e0a0a, rs: 3 }); }
+      // old blood run down the cheek and jaw from the lower edge, following the skin
+      for (let k = 0; k < 3; k++) {
+        const t0 = 0.18 + k * 0.28, Ld = 0.016 + hashf(k, sx + 3, 9431) * 0.026, a0 = sx * (0.17 + t0 * 1.42), y0 = L.mouth + 0.0015 + Math.pow(t0, 1.4) * (L.nose - L.mouth + 0.004) - gape(t0) - 0.002;
+        ttube(mb, [0, 0.33, 0.66, 1].map((u) => headPt(L, y0 - u * Ld, a0 + sx * u * 0.04, 0.0018)), [0.0018, 0.0015, 0.0012, 0.0008], 'c_yk_flesh', { color: 0x5a0c0c, rs: 4 });
+      }
+    }
+  });
+  cut.visible = false; hr.j.head.add(cut); R.bits.cut = cut;
   hr.setExpression('neutral');
   return R;
 }
@@ -405,6 +478,7 @@ function animateKuchi(rig: Rig, c: Creature, t: number, dt: number) {
     if (off) delete o.face;
     R.hr.setOutfit(o);
     R.hr.setExpression(off ? 'happy' : 'neutral');
+    if (R.bits.cut) R.bits.cut.visible = off;
     kuchiMaskOff = off;
   }
   const m = R.m, go = sm(m, 'go', n.go ?? 0, 5, dt);

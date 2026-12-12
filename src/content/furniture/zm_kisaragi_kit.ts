@@ -40,6 +40,55 @@ addTextureModule(() => {
   }, 0.3, 0.3);
   // hand-loomed cotton: an open plain weave, slubs in the thread, near white
   A.add('c_yk_cotton', 16, 16, (pc) => { pc.each((x, y) => { const n = ph(x, y, 38061), w = (x % 2) ^ (y % 2); pc.set(x, y, n < 0.06 ? 0xd8d0c0 : w ? 0xfcfaf4 : n > 0.8 ? 0xf0ece2 : 0xf4f0e8); }); }, 0.12, 0.12);
+  // round 37c (2): a drowned thing's hide. Mottled grey-green going olive and bruise-blue, the blotches big enough
+  // to read from across a street; wrinkles in long wavy creases, pale wart-pimples, a wet sheen in pale flecks
+  A.add('c_yk_kskin3', 64, 64, (pc) => {
+    pc.each((x, y) => {
+      const f = tf(x, y, 64, 38101), g = tf(x, y, 64, 38102), w = tf(x * 3, y, 192, 38103), n = ph(x, y, 38104);
+      let c = mixHex(0x4a5a4c, 0x8e9e86, f);
+      if (g > 0.62) c = mixHex(c, 0x3e4a2c, (g - 0.62) * 1.8);
+      if (g < 0.3) c = mixHex(c, 0x6a7a8a, (0.3 - g) * 1.4);
+      const cr = Math.abs(Math.sin(y * 0.55 + w * 9 + f * 3));
+      if (cr < 0.12) c = mixHex(c, 0x26302a, 0.55 * (1 - cr / 0.12)); else if (cr < 0.24) c = mixHex(c, 0xb8c8b0, 0.18);
+      if (n > 0.985) c = mixHex(c, 0xd8e4d0, 0.55); else if (n > 0.965) c = mixHex(c, 0x9aa890, 0.4);
+      pc.set(x, y, c);
+    });
+  }, 0.42, 0.42);
+  // old granite weathered for a century by the pond: grey speckle, rain streaks running down, lichen rosettes
+  // (pale grey-green and mustard), moss dark in the hollows
+  A.add('c_yk_stone', 64, 64, (pc) => {
+    pc.each((x, y) => {
+      const f = tf(x, y, 64, 38111), g = tf(x * 2, y * 2, 128, 38115), n = ph(x, y, 38112), st = tf(x * 4, y * 0.25, 64, 38113), li = tf(x, y, 64, 38114);
+      let c = mixHex(0x8e8a7c, 0xbcb8aa, f * 0.7 + g * 0.3);
+      if (n < 0.1) c = mixHex(c, 0x4e4c44, 0.28); else if (n > 0.92) c = mixHex(c, 0xe4e0d4, 0.25);
+      if (st > 0.6) c = mixHex(c, 0x56544a, Math.min(0.55, (st - 0.6) * 1.5));
+      if (li > 0.74) c = mixHex(c, g > 0.5 ? 0xccccA4 : 0xbcac50, Math.min(0.7, (li - 0.74) * 4));
+      if (li < 0.2) c = mixHex(c, 0x4e6e30, Math.min(0.7, (0.2 - li) * 3.5));
+      pc.set(x, y, c);
+    });
+  }, 0.5, 0.5);
+  // the filth-licker's skin: raw red going brown, a mesh of fine wrinkles, darker in the folds, scabby patches
+  A.add('c_yk_aka2', 48, 48, (pc) => {
+    pc.each((x, y) => {
+      const f = tf(x, y, 48, 38121), w = tf(x * 2, y * 2, 96, 38122), n = ph(x, y, 38123);
+      let c = mixHex(0x7a2418, 0xa83a28, f);
+      const cr = Math.min(Math.abs(Math.sin(y * 0.8 + w * 7)), Math.abs(Math.sin(x * 0.7 - w * 6 + y * 0.2)));
+      if (cr < 0.1) c = mixHex(c, 0x3a0c08, 0.6 * (1 - cr / 0.1)); else if (cr < 0.2) c = mixHex(c, 0xc86a50, 0.15);
+      if (tf(x, y, 48, 38124) > 0.72) c = mixHex(c, 0x6a4028, 0.5);
+      if (n > 0.98) c = mixHex(c, 0xe0a088, 0.4);
+      pc.set(x, y, c);
+    });
+  }, 0.3, 0.3);
+  // a zōri's sole: rice straw plaited in tight rows, the rows ribbed, a darker worn footprint
+  A.add('c_yk_weave', 32, 32, (pc) => {
+    pc.each((x, y) => {
+      const row = y % 4, sl = ((x + (Math.floor(y / 4) % 2) * 2) % 4), n = ph(x, y, 38131);
+      let c = row === 0 ? 0x8a6a30 : sl === 0 ? 0xb08a48 : mixHex(0xd8bc78, 0xe8d090, n);
+      if (row === 2) c = mixHex(c, 0xf0dca0, 0.25);
+      if (n < 0.04) c = 0x6a4a20;
+      pc.set(x, y, c);
+    });
+  }, 0.12, 0.12);
   // pale human-ish skin for eyelids and sockets: a faint pore grain
   A.add('c_yk_skin', 16, 16, (pc) => { pc.each((x, y) => { const n = ph(x, y, 38071); pc.set(x, y, n < 0.12 ? 0xe8d4c4 : n > 0.9 ? 0xfff0e6 : 0xf6e4d6); }); }, 0.1, 0.1);
 });
@@ -400,6 +449,44 @@ export function tube(mb: MB, pts: V3[], r: number, tex: string, o: { color?: num
   mb.geom(g, tex, { color: o.color, emissive: o.emissive, uv: 'box' });
   g.dispose();
 }
+/** a tapered limb through pts (a smooth curve), radius varying along it through radii (spread evenly from end to
+ *  end), with rounded ends: one continuous welded surface, no joints, no flat caps. bulge(t, a) can push the
+ *  radius about (knuckles, tendons, folds); a is the angle round the tube */
+export function ttube(mb: MB, pts: V3[], radii: number[], tex: string, o: { color?: number; emissive?: number; segs?: number; rs?: number; bulge?: (t: number, a: number) => number; flat?: number } = {}) {
+  const v = pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const curve = v.length > 2 ? new THREE.CatmullRomCurve3(v, false, 'centripetal') : new THREE.LineCurve3(v[0], v[1]);
+  const N = o.segs ?? Math.max(8, pts.length * 6), RS = o.rs ?? 10, CAP = 4;
+  const fr = curve.computeFrenetFrames(N, false);
+  const rad = (t: number) => { const f = t * (radii.length - 1), i = Math.min(radii.length - 2, Math.floor(f)), u = f - i; return radii.length === 1 ? radii[0] : radii[i] + (radii[i + 1] - radii[i]) * (u * u * (3 - 2 * u)); };
+  const pos: number[] = [], rings: number[][] = [];
+  const ring = (c: THREE.Vector3, n: THREE.Vector3, b: THREE.Vector3, r: number, t: number) => {
+    const idx: number[] = [];
+    for (let j = 0; j < RS; j++) {
+      const a = (j / RS) * Math.PI * 2, k = r * (1 + (o.bulge ? o.bulge(t, a) : 0)), ca = Math.cos(a) * k, sa = Math.sin(a) * k * (o.flat ?? 1);
+      idx.push(pos.length / 3); pos.push(c.x + n.x * ca + b.x * sa, c.y + n.y * ca + b.y * sa, c.z + n.z * ca + b.z * sa);
+    }
+    rings.push(idx);
+  };
+  const T0 = fr.tangents[0], T1 = fr.tangents[N], P0 = curve.getPointAt(0), P1 = curve.getPointAt(1), r0 = rad(0), r1 = rad(1);
+  const tip = (p: THREE.Vector3, tg: THREE.Vector3, r: number, sg: number) => { const i = pos.length / 3; pos.push(p.x + tg.x * r * sg, p.y + tg.y * r * sg, p.z + tg.z * r * sg); return i; };
+  const startTip = tip(P0, T0, r0, -1);
+  for (let k = CAP - 1; k >= 1; k--) { const a = (k / CAP) * Math.PI / 2, c = P0.clone().addScaledVector(T0, -Math.sin(a) * r0); ring(c, fr.normals[0], fr.binormals[0], r0 * Math.cos(a), 0); }
+  for (let i = 0; i <= N; i++) { const t = i / N; ring(curve.getPointAt(t), fr.normals[i], fr.binormals[i], rad(t), t); }
+  for (let k = 1; k < CAP; k++) { const a = (k / CAP) * Math.PI / 2, c = P1.clone().addScaledVector(T1, Math.sin(a) * r1); ring(c, fr.normals[N], fr.binormals[N], r1 * Math.cos(a), 1); }
+  const endTip = tip(P1, T1, r1, 1);
+  const ix: number[] = [];
+  for (let j = 0; j < RS; j++) ix.push(startTip, rings[0][(j + 1) % RS], rings[0][j]);
+  for (let r = 0; r < rings.length - 1; r++) for (let j = 0; j < RS; j++) {
+    const a = rings[r][j], b = rings[r][(j + 1) % RS], c = rings[r + 1][j], d = rings[r + 1][(j + 1) % RS];
+    ix.push(a, b, c, b, d, c);
+  }
+  const L = rings[rings.length - 1];
+  for (let j = 0; j < RS; j++) ix.push(endTip, L[j], L[(j + 1) % RS]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
+  mb.geom(g, tex, { color: o.color, emissive: o.emissive, uv: 'box' });
+  g.dispose();
+}
 /** a coil spring from a to b along y (at the builder's transform): radius R, wire r, turns n */
 export function coil(mb: MB, x: number, y0: number, z: number, h: number, R: number, r: number, n: number, tex: string, color?: number) {
   const pts: V3[] = [];
@@ -529,4 +616,31 @@ export function teethRow(mb: MB, P: (t: number) => V3, n: number, upper: boolean
   const g: V3[] = [];
   for (let i = 0; i <= 8; i++) { const q = P(i / 8); g.push([q[0], q[1] - sg * size * 0.1, q[2]]); }
   tube(mb, g, size * 0.3, 'c_yk_flesh', { color: o.gum ?? 0xc86070, rs: 5 });
+}
+
+/**
+ * Landmarks of a HumanRig's head in head-bone space (from the gg skin's own proportions), and a point on its
+ * surface: the head is two chamfered segments (jaw, cranium), approximated here as a boxy superellipse per
+ * height. Anything worn on the skin (a cut, a maw) is laid along this so it sits on the face, not inside it.
+ */
+export interface HeadL { hu: number; chin: number; mouth: number; nose: number; eye: number; brow: number; zf: number; hcz: number; hd: number; hw: number; fem: number }
+export function headL(hr: object): HeadL {
+  const g = hr as unknown as { gg?: { P?: Record<string, number> }; dims?: { rest: { head: number[] } } };
+  const P = g.gg?.P, rh = g.dims?.rest.head;
+  if (!P || !rh) return { hu: 0.26, chin: -0.052, mouth: -0.005, nose: 0.024, eye: 0.078, brow: 0.104, zf: 0.141, hcz: 0.031, hd: 0.11, hw: 0.085, fem: 0.5 };
+  return { hu: P.hu, chin: P.chin - rh[1], mouth: P.mouthY - rh[1], nose: P.noseY - rh[1], eye: P.eyeY - rh[1], brow: P.browY - rh[1], zf: P.zf - rh[2], hcz: P.hcz - rh[2], hd: P.hd, hw: P.hw, fem: P.fem };
+}
+export function headPt(L: HeadL, y: number, a: number, out = 0): V3 {
+  const hu = L.hu, jt = L.nose + 0.02 * hu;
+  let cz: number, ax: number, az: number;
+  if (y < jt) {
+    const t = Math.max(0, Math.min(1, (y - L.chin) / (jt - L.chin)));
+    cz = L.zf - (0.17 + 0.16 * t) * hu; az = (0.15 + 0.18 * t) * hu; ax = 0.165 * hu + (L.hw * (0.95 - 0.03 * L.fem) - 0.165 * hu) * t;
+  } else {
+    const t = Math.max(0, Math.min(1, (y - L.nose) / (L.hu * 0.85)));
+    cz = L.hcz - 0.036 * hu * t; az = L.hd - 0.024 * hu * t; ax = L.hw * (1 - 0.1 * t);
+  }
+  const n = 3.5, sa = Math.sin(a), ca = Math.cos(a);
+  const px = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / n), pz = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / n);
+  return [px * (ax + out), y, cz + pz * (az + out)];
 }

@@ -22,7 +22,7 @@ import { addTextureModule } from '../../gfx/textures/index';
 import { FLOOR_GLOSS } from '../../gfx/wetmap';
 import { makeRamp, mixHex, ph, tileFbm, hashf, fillNoise, woodFill, rod, torus, rockBlob, disc, discY, pushSeg } from './b_common';
 import type { PixelCanvas } from '../../gfx/pixel';
-import { leafAt, scatterLeaves, fern, weed, mossPad, spiderLily, reeds, pineNeedles, chips, leaf, tube, coil, lathe, sculpt, limb as klimb, ribbon, rbox, strip, eyeball, eyelid, type LeafKind } from './zm_kisaragi_kit';
+import { leafAt, scatterLeaves, fern, weed, mossPad, spiderLily, reeds, pineNeedles, chips, leaf, tube, ttube, pushNormal, coil, lathe, sculpt, limb as klimb, ribbon, rbox, strip, eyeball, eyelid, type LeafKind } from './zm_kisaragi_kit';
 import type { ModelBuilder, TexSpec } from '../../gfx/modelBuilder';
 
 const T = ['kisaragi', 'jp'];
@@ -2691,74 +2691,112 @@ defObj({
   container: { capacity: 4, kind: 'box', loot: 'jp_kappa_offer' },
   desc: 'A stone kappa squatting at the pond\'s edge, too thin, arms wound twice round its knees. Its head was broken off once and mortared back on the wrong way round, so it looks behind it. The beak is broken off; under it someone carved teeth. Cucumbers on a plate before it, and a child\'s sandal. Bow to the pond. Be polite.',
   model: (mb) => {
-    // round 37c (rebuilt): a stone kappa squatting on two flat stones, carved too thin and too long. Its arms wrap
-    // twice round its drawn-up knees and the long fingers knit together in front of its shins; its back is a worn
-    // shell with the scutes cut into it. The head hangs forward and looks up from under the brow out of two empty
-    // sockets; the beak has broken off at the root, and under the stump is a lipless mouth with a row of small
-    // human teeth carved into it. Water stands in the dish on its crown in a ring of moss; carved lank hair hangs
-    // round it. Someone has tied a faded red bib round its neck as you would on a jizō, and a straw rope with
-    // paper streamers round its middle. Before it: the cucumbers on a plate, a cup of sake, and one small wet
-    // child's sandal
-    const ST = 'jp_granite', SM = 'jp_granite_moss', SC = 0xb0aca0;
-    rockBlob(mb, 0, 0, 0, 0.42, 0.1, 0.38, 37800, ST, 9, 3, { flat: 0.6, color: 0xa8a49a });
-    rockBlob(mb, 0.02, 0.08, -0.02, 0.33, 0.08, 0.29, 37801, SM, 8, 3, { flat: 0.6 });
+    // round 37c (carved again): one weathered granite kappa squatting on two flat stones, everything in soft worn
+    // carved forms, no joins: a pear of a body leaning over drawn-up knees, the shell on its back with the scutes
+    // cut in as soft grooves, the arms one long sweep from the shoulders round the outsides of the knees to long
+    // fingers knit in front of the shins. Its head was broken off once and mortared back on facing the wrong way:
+    // a crooked collar of pale mortar round the neck with drips squeezed out of it, and above it the wide flat
+    // skull turned right round, tipped up and over, staring back over the shell out of two deep empty sockets, the
+    // beak snapped off, a lipless mouth of small human teeth cut under it. Rain has streaked it, lichen crusts its
+    // shoulders, moss fills every crevice. A faded red bib, a straw rope with paper streamers; cucumbers, sake and
+    // one small wet child's sandal before it
+    const ST = 'c_yk_stone', SC = 0xe4e0d4, SD = 0xc8c4b6;
+    const ss = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    const wob = (x: number, y: number, z: number, k: number) => Math.sin(x * 9.1 + y * 3.7 + k) * Math.sin(y * 7.3 - z * 5.1 + k * 2) * Math.sin(z * 6.7 + x * 2.3 + k * 3);
+    rockBlob(mb, 0, 0, 0, 0.42, 0.1, 0.38, 37800, ST, 10, 3, { flat: 0.6, color: 0xd4d0c4 });
+    rockBlob(mb, 0.02, 0.08, -0.02, 0.33, 0.08, 0.29, 37801, ST, 9, 3, { flat: 0.6, color: 0xc4c4b0 });
     const B = 0.15;
-    // the haunches and the hunched body, leaning forward over its knees
-    sculpt(mb, 16, 12, (p) => { const yn = (p.y + 1) / 2, r = 0.13 + 0.06 * Math.sin(Math.PI * Math.min(1, (1 - yn) * 1.05)); p.set(p.x * r, B + yn * 0.42, p.z * r * 0.85 - yn * 0.05 + yn * yn * 0.09); }, ST, { color: SC });
-    // the shell on its back with the scutes cut in
-    mb.push(); mb.translate(0, B + 0.24, -0.1); mb.rotateX(-0.35);
-    sculpt(mb, 16, 12, (p) => { p.set(p.x * 0.19, p.y * 0.22, p.z > 0 ? p.z * 0.03 : p.z * 0.11); }, ST, { color: 0x9a988c });
-    for (let k = 0; k < 4; k++) { const v = 0.55 - k * 0.36; tube(mb, [[-0.17 * Math.sqrt(1 - v * v), v * 0.22, -0.11 * Math.sqrt(Math.max(0, 1 - v * v - 0.8)) - 0.07], [0, v * 0.22, -0.11 * Math.sqrt(1 - v * v) - 0.004], [0.17 * Math.sqrt(1 - v * v), v * 0.22, -0.07]], 0.006, ST, { color: 0x5a5a50, rs: 4 }); }
-    tube(mb, [[0, 0.21, -0.03], [0, 0.1, -0.1], [0, -0.1, -0.108], [0, -0.21, -0.03]], 0.006, ST, { color: 0x5a5a50, rs: 4 });
-    for (let k = 0; k < 4; k++) { const a = hashf(k, 1, 37811) * Math.PI * 2, r = 0.1 + hashf(k, 2, 37811) * 0.08; rockBlob(mb, Math.cos(a) * r * 0.9, Math.sin(a) * r, -0.06 - hashf(k, 3, 37811) * 0.03, 0.035, 0.012, 0.03, 37812 + k, SM, 6, 2, { color: 0x7a9a5a }); }
-    mb.pop();
-    // the knees drawn up to its chest, the shins, the long feet gripping the edge of the stone
-    for (const s of [-1, 1]) {
-      klimb(mb, [s * 0.1, B + 0.06, 0.02], [s * 0.12, B + 0.3, 0.2], [[0.06, 0], [0.055, 0.6], [0.045, 1]], 9, ST, { color: SC });
-      mb.sphere(s * 0.12, B + 0.3, 0.2, 0.05, 9, 6, ST, { color: 0xb8b4a8 });
-      klimb(mb, [s * 0.12, B + 0.3, 0.2], [s * 0.13, B + 0.02, 0.25], [[0.042, 0], [0.034, 0.7], [0.036, 1]], 9, ST, { color: SC });
-      for (let k = 0; k < 4; k++) { const a = (k - 1.5) * 0.25; klimb(mb, [s * 0.13 + Math.sin(a) * 0.02, B + 0.012, 0.27], [s * 0.13 + Math.sin(a) * 0.08, B - 0.03 - k % 2 * 0.005, 0.27 + Math.cos(a) * 0.1], [[0.012, 0], [0.009, 0.8], [0.006, 1]], 6, ST, { color: 0xa8a498 }); }
+    // the figure itself is carved a little over life size for a child: everything up to the rope is scaled up
+    mb.push(); mb.translate(0, B, -0.02); mb.scale(1.22, 1.22, 1.22); mb.translate(0, -B, 0);
+    // the body: haunches spreading on the stone, a soft belly, the chest hunched forward, shoulders sloping
+    sculpt(mb, 28, 20, (p) => {
+      const yn = (p.y + 1) / 2, r = 0.125 + 0.07 * Math.sin(Math.PI * Math.min(1, (1 - yn) * 1.05)) + ss(0.78, 0.92, yn) * 0.03 * (1 - ss(0.92, 1, yn));
+      const belly = Math.max(0, p.z) * Math.sin(Math.PI * Math.min(1, yn * 1.6)) * 0.04, w = wob(p.x, p.y, p.z, 1) * 0.006;
+      p.set(p.x * (r * (Math.abs(p.x) > 0.5 && yn > 0.75 ? 1.08 : 1) + w), B + yn * 0.44, p.z * (r * 0.86 + belly + w) - yn * 0.05 + yn * yn * 0.1);
+    }, ST, { color: SC });
+    // the shell, the scutes cut in as worn grooves, the margin scalloped; moss in the grooves low down
+    const SX = 0.205, SY = 0.235, SZ = 0.12;
+    mb.push(); mb.translate(0, B + 0.25, -0.1); mb.rotateX(-0.35);
+    const grooveD = (u: number, v: number) => {
+      const r = Math.hypot(u / 1.0, v / 1.0), lines = [Math.abs(r - 0.8), Math.abs(Math.abs(u) - 0.3 - v * v * 0.08) + (r > 0.8 ? 1 : 0)];
+      for (const vv of [-0.45, -0.12, 0.2, 0.52]) lines.push(Math.abs(v - vv) + (Math.abs(u) > 0.3 ? 1 : 0));
+      for (const vv of [-0.38, 0.0, 0.38]) lines.push(Math.abs(v - vv) + (Math.abs(u) < 0.3 || r > 0.8 ? 1 : 0));
+      for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), along = u * ca + v * sa, perp = Math.abs(-u * sa + v * ca); lines.push(perp + (along < 0.8 || along > 1.02 ? 1 : 0)); }
+      return Math.min(...lines);
+    };
+    sculpt(mb, 32, 24, (p) => {
+      if (p.z > 0) { p.set(p.x * SX * 0.96, p.y * SY * 0.96, p.z * 0.03); return; }
+      const u = p.x, v = p.y, a = Math.atan2(v, u), rim = 1 - ss(0, 0.35, -p.z);
+      const g = Math.exp(-((grooveD(u, v) / 0.05) ** 2)) * 0.1, sc = 1 + Math.cos(a * 18) * 0.025 * rim, w = wob(u, v, p.z, 2) * 0.03;
+      p.set(u * SX * sc * (1 - g * 0.3), v * SY * sc * (1 - g * 0.3), p.z * SZ * (1 - g + w));
+    }, ST, { color: SD });
+    for (const [u, v, r] of [[-0.55, -0.62, 0.035], [0.62, -0.5, 0.03], [0.1, -0.83, 0.028], [-0.3, -0.12, 0.022], [0.35, 0.2, 0.02], [-0.82, 0.05, 0.026]] as const) {
+      const q = Math.max(0, 1 - u * u - v * v);
+      pushNormal(mb, [u * SX, v * SY, -Math.sqrt(q) * SZ + 0.004], [u / SX, v / SY, -Math.sqrt(q) / SZ]); mb.rotateX(Math.PI / 2); mossPad(mb, 0, 0, 0, r, 37812 + Math.round(r * 1000), { color: 0x4e7a2e }); mb.pop();
     }
-    // the arms: from the shoulders round the outsides of the knees, wound back round the shins, the fingers knit
+    mb.pop();
+    // the legs: thigh, knee drawn up to the chest, shin, in one worn sweep; long feet gripping the stone's edge
     for (const s of [-1, 1]) {
-      const sh: V3 = [s * 0.17, B + 0.4, 0.04], el: V3 = [s * 0.21, B + 0.18, 0.13], w1: V3 = [s * 0.17, B + 0.1, 0.3], w2: V3 = [s * 0.03, B + 0.13, 0.33];
-      mb.sphere(sh[0], sh[1], sh[2], 0.045, 8, 6, ST, { color: SC });
-      tube(mb, [sh, [s * 0.2, B + 0.3, 0.07], el, [s * 0.22, B + 0.11, 0.24], w1, [s * 0.1, B + 0.1, 0.34], w2], 0.026, ST, { color: SC, segs: 30, rs: 8 });
-      mb.sphere(el[0], el[1], el[2], 0.032, 7, 5, ST, { color: 0xb8b4a8 });
+      ttube(mb, [[s * 0.09, B + 0.07, -0.02], [s * 0.12, B + 0.2, 0.1], [s * 0.13, B + 0.34, 0.21], [s * 0.135, B + 0.2, 0.25], [s * 0.13, B + 0.04, 0.27]], [0.07, 0.062, 0.052, 0.04, 0.042], ST, { color: SC, rs: 14, segs: 40, bulge: (t, a) => (Math.abs(t - 0.5) < 0.12 ? 0.12 * (1 - Math.abs(t - 0.5) / 0.12) : 0) * Math.max(0, Math.sin(a)) });
+      sculpt(mb, 14, 10, (p) => { p.set(s * 0.13 + p.x * 0.05, B + 0.015 + p.y * 0.02 + Math.max(0, p.z) * -0.006, 0.3 + p.z * 0.07); }, ST, { color: SC });
+      for (let k = 0; k < 4; k++) { const a = (k - 1.5) * 0.28, x0 = s * 0.13 + Math.sin(a) * 0.03; ttube(mb, [[x0, B + 0.02, 0.33], [x0 + Math.sin(a) * 0.05, B + 0.02, 0.33 + Math.cos(a) * 0.06], [x0 + Math.sin(a) * 0.08, B - 0.0, 0.34 + Math.cos(a) * 0.1], [x0 + Math.sin(a) * 0.09, B - 0.04, 0.35 + Math.cos(a) * 0.11]], [0.014, 0.012, 0.01, 0.007], ST, { color: SC, rs: 7 }); }
+      mossPad(mb, s * 0.2, B + 0.01, 0.22, 0.045, 37840 + s);
+      mossPad(mb, s * 0.12, B + 0.005, -0.18, 0.05, 37842 + s);
+    }
+    // the arms: shoulder, round the outside of the knee, the forearm wrapping across the shins, fingers knit
+    for (const s of [-1, 1]) {
+      ttube(mb, [[s * 0.15, B + 0.42, 0.04], [s * 0.21, B + 0.33, 0.06], [s * 0.23, B + 0.2, 0.12], [s * 0.215, B + 0.12, 0.25], [s * 0.15, B + 0.1, 0.34], [s * 0.04, B + 0.13, 0.36]], [0.045, 0.034, 0.03, 0.026, 0.024, 0.024], ST, { color: SC, rs: 12, segs: 44, bulge: (t, a) => (Math.abs(t - 0.4) < 0.07 ? 0.15 : 0) * Math.max(0, Math.cos(a)) });
+      sculpt(mb, 12, 8, (p) => { p.set(s * 0.03 + p.x * 0.03, B + 0.14 + p.y * 0.035, 0.362 + p.z * 0.014); }, ST, { color: SC });
       for (let k = 0; k < 4; k++) {
-        const y = B + 0.11 + k * 0.022, a: V3 = [s * 0.03, y + 0.01, 0.335], m: V3 = [-s * 0.03, y + 0.002, 0.35], e: V3 = [-s * 0.07, y - 0.01, 0.33];
-        tube(mb, [a, m, e], 0.008, ST, { color: 0xb4b0a4, rs: 5 });
-        mb.sphere(e[0], e[1], e[2], 0.007, 5, 4, ST, { color: 0xc8c4b8 });
+        const y = B + 0.105 + k * 0.022;
+        ttube(mb, [[s * 0.02, y + 0.008, 0.37], [-s * 0.03, y + 0.004, 0.378], [-s * 0.075, y - 0.004, 0.36], [-s * 0.095, y - 0.014, 0.33]], [0.0095, 0.009, 0.008, 0.006], ST, { color: SC, rs: 7 });
       }
     }
+    // lichen crusting the shoulders and knees, moss in the crotch of the arms and the shell's edge
+    for (const [x, y, z, r, k] of [[0.12, B + 0.44, 0.06, 0.035, 0], [-0.14, B + 0.43, 0.02, 0.028, 1], [0.13, B + 0.37, 0.22, 0.03, 2], [-0.14, B + 0.355, 0.21, 0.024, 3], [0.02, B + 0.17, 0.39, 0.02, 4]] as const) rockBlob(mb, x, y, z, r, 0.008, r * 0.85, 37850 + k, ST, 7, 2, { flat: 0.7, color: k % 2 ? 0xe0dca0 : 0xc8d0a0 });
+    for (const s of [-1, 1]) { mossPad(mb, s * 0.19, B + 0.16, -0.06, 0.04, 37856 + s); mossPad(mb, s * 0.17, B + 0.36, 0.05, 0.028, 37858 + s); }
     // the neck stooped forward, the red bib tied round it
-    klimb(mb, [0, B + 0.38, 0.06], [0, B + 0.54, 0.15], [[0.06, 0], [0.045, 0.6], [0.05, 1]], 10, ST, { color: SC });
-    { const pts: V3[] = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; pts.push([Math.cos(a) * 0.058, B + 0.43 + Math.sin(a) * 0.01, 0.1 + Math.sin(a) * 0.058]); } tube(mb, pts, 0.006, 'c_yk_cotton', { color: 0x8a2a20, closed: true, segs: 36, rs: 4 }); }
-    strip(mb, [[0, B + 0.43, 0.16], [0, B + 0.36, 0.2], [0.004, B + 0.28, 0.22], [0.01, B + 0.24, 0.225]], [0.075, 0.07, 0.05, 0.012], [0, 0.35, 1], 'c_yk_cotton', [0xa8382a, 0x983024, 0x7a2a20], { sway: [0, 0.15, 0.3] });
-    // the head was broken off once and mortared back on facing the wrong way: a crooked seam round the neck with
-    // grey mortar squeezed out of it, and above it the flat wide skull turned right round over its shoulder,
-    // tilted, looking back at whoever comes up behind it
-    { const pts: V3[] = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; pts.push([Math.cos(a) * 0.05, B + 0.47 + Math.sin(a * 1 + 0.5) * 0.012, 0.115 + Math.sin(a) * 0.05]); } tube(mb, pts, 0.008, ST, { color: 0x6a6a60, closed: true, segs: 40, rs: 4 }); for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.3; tube(mb, [[Math.cos(a) * 0.052, B + 0.47, 0.115 + Math.sin(a) * 0.052], [Math.cos(a) * 0.056, B + 0.45 - k * 0.006, 0.115 + Math.sin(a) * 0.056]], 0.006, ST, { color: 0x8a8a80, rs: 4 }); } }
-    mb.push(); mb.translate(0, B + 0.5, 0.15); mb.rotateY(Math.PI * 0.82); mb.rotateZ(0.42); mb.rotateX(0.15);
-    sculpt(mb, 18, 12, (p) => { const brow = Math.max(0, p.z) * Math.max(0, 1 - Math.abs(p.y - 0.35) * 3) * 0.25, lo = Math.max(0, -p.y); p.set(p.x * (0.12 + lo * 0.02) * (1 + brow * 0.2), 0.1 + p.y * 0.08 * (p.y > 0.5 ? 0.85 : 1) + brow * 0.02, p.z * 0.125 * (p.z > 0 ? 1.05 + brow : 0.95) - lo * 0.015); }, ST, { color: 0xb8b4a8 });
-    // the empty sockets under the brow
-    for (const s of [-1, 1]) { mb.push(); mb.translate(s * 0.052, 0.13, 0.1); mb.scale(1, 0.75, 0.6); mb.sphere(0, 0, 0, 0.032, 9, 6, 'c_yk_flesh', { color: 0x141412 }); mb.pop(); torus(mb, s * 0.052, 0.13, 0.104, 0.032, 0.008, 12, 4, ST, { color: 0xa8a498 }); }
-    // the snapped stump of the beak, its broken face paler
-    sculpt(mb, 10, 7, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.04 * (1 - t * 0.3) + (t > 0.8 ? (hashf(Math.round(p.x * 9), Math.round(p.y * 9), 37821) - 0.5) * 0.01 : 0), 0.085 + p.y * 0.026 * (1 - t * 0.2), 0.1 + t * 0.045); }, ST, { color: 0xa09c90 });
-    mb.push(); mb.translate(0, 0.085, 0.146); mb.scale(1, 0.65, 0.3); mb.sphere(0, 0, 0, 0.03, 8, 5, ST, { color: 0xd0ccc0 }); mb.pop();
-    // the mouth under it: a lipless slot, too wide, a row of small square human teeth top and bottom
-    mb.push(); mb.translate(0, 0.045, 0.105); mb.scale(1, 0.32, 0.55); mb.sphere(0, 0, 0, 0.06, 12, 5, 'c_yk_flesh', { color: 0x1a1a16 }); mb.pop();
-    for (let k = 0; k < 11; k++) {
-      const a = Math.PI * 0.2 + (k / 10) * Math.PI * 0.6, x = Math.cos(a) * 0.062, z = Math.sin(a) * 0.055 + 0.07;
-      rbox(mb, x, 0.054, z, 0.0095, 0.014, 0.008, ST, { color: 0xd8d4c8, e: 0.4, seg: 6 });
-      rbox(mb, x * 0.97, 0.036, z - 0.002, 0.009, 0.012, 0.008, ST, { color: 0xccc8bc, e: 0.4, seg: 6 });
+    ttube(mb, [[0, B + 0.36, 0.04], [0, B + 0.46, 0.09], [0, B + 0.55, 0.13]], [0.07, 0.054, 0.056], ST, { color: SC, rs: 12 });
+    { const pts: V3[] = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; pts.push([Math.cos(a) * 0.06, B + 0.44 + Math.sin(a) * 0.012, 0.085 + Math.sin(a) * 0.06]); } tube(mb, pts, 0.006, 'c_yk_cotton', { color: 0x8a2a20, closed: true, segs: 36, rs: 4 }); }
+    strip(mb, [[0, B + 0.44, 0.15], [0, B + 0.37, 0.19], [0.004, B + 0.29, 0.21], [0.01, B + 0.25, 0.215]], [0.08, 0.075, 0.055, 0.012], [0, 0.35, 1], 'c_yk_cotton', [0xa8382a, 0x983024, 0x7a2a20], { sway: [0, 0.15, 0.3] });
+    // the mortar: a crooked collar of it round the neck, squeezed out and run down in drips, paler than the stone
+    { const pts: V3[] = []; for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; pts.push([Math.cos(a) * (0.058 + hashf(i, 1, 37861) * 0.006), B + 0.515 + Math.sin(a + 0.6) * 0.016, 0.125 + Math.sin(a) * (0.058 + hashf(i, 2, 37861) * 0.006)]); } tube(mb, pts, 0.013, ST, { color: 0xfff8e4, closed: true, segs: 56, rs: 6 });
+      for (let k = 0; k < 6; k++) { const a = k * 1.05 + 0.4, x = Math.cos(a) * 0.062, z = 0.125 + Math.sin(a) * 0.062, y = B + 0.515 + Math.sin(a + 0.6) * 0.016, L = 0.03 + hashf(k, 3, 37861) * 0.05; ttube(mb, [[x, y, z], [x * 1.05, y - L * 0.5, z + (z - 0.125) * 0.06], [x * 1.04, y - L, z + (z - 0.125) * 0.04]], [0.01, 0.007, 0.005], ST, { color: 0xf4eedc, rs: 6 }); } }
+    // the head, turned right round on the neck, tipped over and up: it stares back over the shell
+    mb.push(); mb.translate(0, B + 0.53, 0.125); mb.rotateY(-Math.PI * 0.8); mb.rotateZ(-0.3); mb.rotateX(-0.42);
+    const HX = 0.145, HY = 0.09, HZ = 0.145;
+    sculpt(mb, 28, 20, (p) => {
+      // sockets pressed deep under a heavy brow, the cheeks hollow, the back of the skull worn smooth
+      let dent = 0;
+      for (const sx of [-1, 1]) { const dx = p.x - sx * 0.4, dy = p.y - 0.25, dz = p.z - 0.88; dent += Math.exp(-(dx * dx + dy * dy * 1.6 + dz * dz) / 0.03) * 0.22; }
+      const brow = Math.max(0, p.z) * Math.exp(-((p.y - 0.55) ** 2) / 0.02) * 0.08, lo = Math.max(0, -p.y), w = wob(p.x, p.y, p.z, 4) * 0.025;
+      const k = 1 - dent + brow + w;
+      p.set(p.x * (HX + lo * 0.02) * k, 0.09 + p.y * HY * (p.y > 0 ? 1 : 1.15) * (1 + brow * 0.5), p.z * HZ * (p.z > 0 ? 1.05 : 0.95) * k - lo * 0.02);
+    }, ST, { color: SC });
+    for (const sx of [-1, 1]) { mb.push(); mb.translate(sx * 0.056, 0.115, 0.115); mb.scale(1, 0.8, 0.5); mb.sphere(0, 0, 0, 0.034, 10, 7, 'c_yk_flesh', { color: 0x100e0c }); mb.pop(); }
+    // the snapped stump of the beak, its broken face paler and rough
+    sculpt(mb, 14, 10, (p) => { const t = (p.z + 1) / 2, rough = t > 0.82 ? wob(p.x * 3, p.y * 3, 0, 5) * 0.006 : 0; p.set(p.x * 0.05 * (1 - t * 0.3), 0.07 + p.y * 0.03 * (1 - t * 0.2) + rough, 0.12 + t * 0.05 + rough); }, ST, { color: SD });
+    // the mouth under it: a lipless cut, too wide, small square human teeth worn round
+    mb.push(); mb.translate(0, 0.035, 0.115); mb.scale(1, 0.3, 0.5); mb.sphere(0, 0, 0, 0.075, 14, 6, 'c_yk_flesh', { color: 0x161412 }); mb.pop();
+    for (let k = 0; k < 13; k++) {
+      const a = Math.PI * 0.16 + (k / 12) * Math.PI * 0.68, x = Math.cos(a) * 0.076, z = Math.sin(a) * 0.06 + 0.087;
+      rbox(mb, x, 0.044, z, 0.0105, 0.016, 0.009, ST, { color: 0xfffcf0, e: 0.45, seg: 6 });
+      rbox(mb, x * 0.97, 0.024, z - 0.002, 0.01, 0.014, 0.009, ST, { color: 0xf0ece0, e: 0.45, seg: 6 });
     }
-    // the dish in the crown, standing water, a ring of moss, the carved lank hair round it
-    lathe(mb, 0, 0.162, -0.01, [[0.001, 0.0], [0.07, 0.0], [0.085, 0.012], [0.09, 0.03], [0.08, 0.034], [0.062, 0.016], [0.001, 0.012]], 16, ST, { color: 0x9c988c });
-    mb.cylinder(0, 0.179, -0.01, 0.064, 0.006, 14, 'glass', { color: 0x6a9a8a, emissive: 0.15, bevel: false });
-    torus(mb, 0, 0.192, -0.01, 0.088, 0.011, 16, 4, SM, { color: 0x7a9a5a });
-    for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), L = sn > 0.5 ? 0.04 : 0.07 + hashf(k, 1, 37823) * 0.05; ribbon(mb, (t) => [cs * (0.1 + Math.sin(t * 1.6) * 0.03), 0.17 - t * L, sn * (0.1 + Math.sin(t * 1.6) * 0.03) - 0.01], (t) => 0.014 * (1 - t * 0.5), () => 0.006, ST, { color: k % 2 ? 0x8a887e : 0x9a988c, side: [-sn, 0, cs], segs: 8 }); }
-    for (let k = 0; k < 5; k++) rockBlob(mb, Math.cos(k * 1.3) * 0.11, 0.16 + (k % 2) * 0.03, Math.sin(k * 1.3) * 0.1 - 0.02, 0.03, 0.012, 0.025, 37830 + k, SM, 6, 2, { color: 0x6a8a4a });
+    // the dish in the crown, rainwater standing in it, moss round its lip
+    lathe(mb, 0, 0.165, -0.01, [[0.001, 0.0], [0.07, 0.0], [0.088, 0.012], [0.094, 0.028], [0.084, 0.034], [0.066, 0.018], [0.001, 0.014]], 20, ST, { color: SD });
+    mb.cylinder(0, 0.18, -0.01, 0.068, 0.006, 16, 'glass', { color: 0x5a8a7a, emissive: 0.15, bevel: false });
+    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3; mossPad(mb, Math.cos(a) * 0.09, 0.195, Math.sin(a) * 0.09 - 0.01, 0.022, 37870 + k, { color: 0x5a8a34 }); }
+    // the carved hair: thick worn locks from the dish's rim down the back and sides of the skull
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a);
+      if (sn > 0.45) continue;
+      const pts: V3[] = [], L = 0.02 + hashf(k, 1, 37881) * 0.03;
+      for (const yn of [0.92, 0.6, 0.15, -0.3]) { const r = Math.sqrt(Math.max(0.05, 1 - yn * yn)); pts.push([cs * HX * r * 1.0, 0.09 + yn * HY, sn * HZ * r * 1.0 - 0.01]); }
+      pts.push([cs * HX * 1.0, 0.09 - HY * 0.6 - L, sn * HZ * 1.0 - 0.01]);
+      ttube(mb, pts, [0.013, 0.016, 0.017, 0.013, 0.005], ST, { color: k % 2 ? SD : 0xd4d0c2, rs: 7 });
+    }
+    rockBlob(mb, -0.06, 0.17, -0.11, 0.03, 0.008, 0.025, 37890, ST, 7, 2, { flat: 0.7, color: 0xe0dca0 });
     mb.pop();
     // the straw rope round its middle, the folded paper streamers hanging off it
     { const pts: V3[] = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push([Math.cos(a) * 0.23, B + 0.28 + Math.sin(a * 2) * 0.008, -0.02 + Math.sin(a) * 0.23]); } for (let st = 0; st < 2; st++) tube(mb, pts.map((q, i) => [q[0] * (1 + Math.sin(i * 2.2 + st * 3) * 0.04), q[1] + Math.cos(i * 2.2 + st * 3) * 0.008, q[2] * (1 + Math.sin(i * 2.2 + st * 3) * 0.04)]), 0.013, 'jp_straw', { color: 0xc8b078, closed: true, segs: 48, rs: 5 }); }
@@ -2767,6 +2805,7 @@ defObj({
       const pts: V3[] = []; for (let j = 0; j < 5; j++) { const o = (j % 2 ? 1 : -1) * 0.015; pts.push([x + tx * o + Math.cos(a) * 0.006 * j, B + 0.26 - j * 0.045, z + tz * o + Math.sin(a) * 0.006 * j]); }
       strip(mb, pts, [0.014, 0.014, 0.014, 0.014, 0.014], [Math.cos(a), 0, Math.sin(a)], 'c_yk_wpaper', [0xfaf8f0, 0xe8e4d4], { sway: [0.2, 0.4, 0.6, 0.8] });
     }
+    mb.pop();
     // the offering: a white plate of cucumbers, a cup of sake, and a small red child's sandal lying wet on its side
     lathe(mb, 0, 0, 0.46, [[0.001, 0.004], [0.1, 0.004], [0.14, 0.014], [0.165, 0.026], [0.16, 0.03], [0.13, 0.02], [0.001, 0.016]], 18, 'porcelain', { color: 0xf4f0e4 });
     for (let k = 0; k < 3; k++) {

@@ -6,8 +6,9 @@ import { addTextureModule } from '../../gfx/textures/index';
 import { worldMaterial } from '../../gfx/materials';
 import { ph } from '../../gfx/pixel';
 import { rod, torus, hashf, mixHex } from '../../content/furniture/b_common';
-import { tube, coil, lathe, limb, sculpt, strip, ribbon, rbox, eyeball, eyelid, geta, teethRow } from '../../content/furniture/zm_kisaragi_kit';
-import type { ModelBuilder } from '../../gfx/modelBuilder';
+import { tube, ttube, pushNormal, coil, lathe, limb, sculpt, strip, ribbon, rbox, eyeball, eyelid, geta, teethRow } from '../../content/furniture/zm_kisaragi_kit';
+import { ModelBuilder } from '../../gfx/modelBuilder';
+import { HumanRig, type Appearance, type Pose as HPose } from '../../entities/humanRig';
 type V3 = number[];
 import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
@@ -468,85 +469,113 @@ function thinkBetobeto(c: Creature, dt: number): boolean {
   return true;
 }
 
-// ------------------------------------------------------------------ bake-zōri
-// a worn straw sandal stood up on its heel. The sole is a real coil of twisted straw rope wound round and round
-// into an oval, a second course behind it, loose straws fraying off the worn heel; the hanao is two strands of red
-// cloth twisted together from a fat toe knot to the sides. One huge eye opens in the weave, under a lid of plaited
-// straw, and a slit mouth lolls a tongue. Its arms and legs are bundles of straw bound with cord, splaying into
-// fingers and toes of loose straw
-function zoriCoil(mb: ModelBuilder, z: number, col: number, turns: number, seed: number) {
-  const pts: V3[] = [], n = Math.round(turns * 28);
-  for (let i = 0; i <= n; i++) {
-    const a = (i / 28) * Math.PI * 2, f = i / n, rx = 0.01 + f * 0.058, ry = rx * 2.05 + 0.025;
-    const pinch = 1 - 0.12 * Math.max(0, Math.sin(a)) * f;
-    pts.push([Math.cos(a) * rx * pinch, 0.13 + Math.sin(a) * ry, z + (hashf(i, seed, 9641) - 0.5) * 0.002]);
-  }
-  tube(mb, pts, 0.0062, 'jp_straw', { color: col, segs: n * 2, rs: 5 });
-}
-function strawBundle(mb: ModelBuilder, a: V3, b: V3, r: number, n: number, seed: number, col = 0xc8a868) {
-  for (let i = 0; i < n; i++) {
-    const ang = (i / n) * Math.PI * 2, tw = 1.2;
-    const off = (t: number): V3 => [Math.cos(ang + t * tw) * r, Math.sin(ang + t * tw) * r * 0.8, Math.sin(ang + t * tw + 1) * r * 0.6];
-    const P = (t: number): V3 => { const o = off(t); return [a[0] + (b[0] - a[0]) * t + o[0], a[1] + (b[1] - a[1]) * t + o[1], a[2] + (b[2] - a[2]) * t + o[2]]; };
-    tube(mb, [P(0), P(0.33), P(0.66), P(1)], r * 0.55, 'jp_straw', { color: mixHex(col, 0x7a5a30, hashf(i, seed, 9643) * 0.4), rs: 3, segs: 6 });
-  }
+// ------------------------------------------------------------------ bake-zōri (round 37c, third pass)
+// a straw sandal grown far too big, stood up on its heel and leaning back: a woven straw top over a darker sole, a
+// braided rim, the red velvet thong. Where a foot would rest a single human eye has opened in the weave, the straw
+// burst back round a puckered lid of skin; under it, across the heel, a mouth of crowded human teeth with a long
+// grey tongue lolling out over the edge. It hops on one thin bare human leg (HumanRig: everything but the left
+// leg folds away to nothing at the hips) that comes out of the underside of the heel through a binding of straw
+const ZORI_LEG: Appearance = { skin: 0xd2c0ae, hair: 0x101010, hairStyle: 'bald', face: 1, build: 'slim', height: 0.8, bodyShape: 0.85, age: 0.25 };
+const ZL = 0.3, ZW = 0.13, ZT = 0.036, ZTILT = -0.5;
+interface ZRig extends TRig { hr?: HumanRig; L1?: number; L2?: number; ah?: number }
+function zoriOutline(y: number) { const t = y / ZL; return ZW * (1 - 0.13 * Math.exp(-(((t + 0.15) / 0.3) ** 2))) * (t > 0 ? 1 - t * t * 0.08 : 1 - t * t * 0.1); }
+function zoriSlab(mb: ModelBuilder, z0: number, th: number, grow: number, tex: string, col: number) {
+  sculpt(mb, 28, 18, (p) => {
+    const y = p.y * (ZL + grow), w = zoriOutline(p.y * ZL) + grow, k = Math.min(1, Math.abs(p.z) * 2.6);
+    p.set(p.x * w, y, z0 + th * 0.5 + Math.sign(p.z) * k * th * 0.5);
+  }, tex, { color: col });
 }
 function buildZori(): Rig {
-  const R = newRig(0.5) as TRig; R.m = {};
-  const bod = part(R, 'sole', R.body, [0, 0.18, 0], (mb) => {
-    zoriCoil(mb, 0.0, 0xd8c088, 5.2, 1);
-    zoriCoil(mb, -0.011, 0xb89a60, 5.2, 2);
-    // the outer braid binding the edge, and the worn, frayed heel
-    { const pts: V3[] = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, rx = 0.071, ry = 0.171, pinch = 1 - 0.12 * Math.max(0, Math.sin(a)); pts.push([Math.cos(a) * rx * pinch, 0.13 + Math.sin(a) * ry, -0.006]); } tube(mb, pts, 0.0085, 'jp_straw', { color: 0xc8a868, closed: true, segs: 80, rs: 5 }); }
-    for (let k = 0; k < 9; k++) { const x = -0.05 + k * 0.012, a = -0.6 + hashf(k, 1, 9645) * 1.2; tube(mb, [[x, -0.03, -0.004], [x + Math.sin(a) * 0.02, -0.055, 0.004], [x + Math.sin(a) * 0.035, -0.07 - hashf(k, 2, 9645) * 0.02, 0.012]], 0.0022, 'jp_straw', { color: 0xc0a060, rs: 3 }); }
-    // the hanao: two strands of red cloth twisted together, a fat knot at the toe, stoppers at the side holes
-    for (const sx of [-1, 1]) for (let st = 0; st < 2; st++) {
+  const R = newRig(1.0) as ZRig; R.m = {};
+  const hop = part(R, 'hop', R.body, [0, 0.6, 0], () => {});
+  const cT = Math.cos(ZTILT), sT = Math.sin(ZTILT), hy0 = -ZL, hz0 = -0.02;
+  const sole = part(R, 'sole', hop, [0, -(hy0 * cT - hz0 * sT), -(hy0 * sT + hz0 * cT)], (mb) => {
+    // the sole: a darker straw base, the woven top over it, a braided rim of two twisted strands round the edge
+    zoriSlab(mb, -0.02, 0.022, 0.006, 'jp_straw', 0x7a5a32);
+    zoriSlab(mb, 0, ZT, 0, 'c_yk_weave', 0xffffff);
+    for (let st = 0; st < 2; st++) {
       const pts: V3[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14, base: V3 = [sx * 0.058 * t, 0.272 - t * 0.15, 0.012 + Math.sin(t * Math.PI) * 0.035], a = t * 9 + st * Math.PI;
-        pts.push([base[0] + Math.cos(a) * 0.004, base[1] + Math.sin(a) * 0.004 * 0.5, base[2] + Math.sin(a) * 0.004]);
-      }
-      tube(mb, pts, 0.0048, 'c_yk_cotton', { color: st ? 0x8a1410 : 0xc02a1e, rs: 5, segs: 28 });
+      for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, y = Math.sin(a) * ZL * 1.0, w = zoriOutline(y) + 0.004, tw = i * 1.9 + st * Math.PI; pts.push([Math.cos(a) * w + Math.cos(tw) * 0.004 * Math.cos(a), y + Math.cos(tw) * 0.004 * Math.sin(a), ZT * 0.55 + Math.sin(tw) * 0.006]); }
+      tube(mb, pts, 0.0075, 'jp_straw', { color: st ? 0xb08a48 : 0xc8a460, closed: true, segs: 144, rs: 5 });
     }
-    mb.sphere(0, 0.272, 0.016, 0.016, 8, 6, 'c_yk_cotton', { color: 0xa81e16 });
-    for (const x of [-0.058, 0.058]) mb.sphere(x, 0.122, 0.012, 0.009, 6, 4, 'c_yk_cotton', { color: 0x8a1410 });
-    // the mouth: a split in the weave, dark inside, the tongue hanging out of it
-    mb.sphere(0, 0.07, 0.004, 0.034, 9, 6, 'c_yk_flesh', { sy: 0.4, color: 0x4a1012 });
-    for (let k = 0; k < 6; k++) { const x = -0.03 + k * 0.012; tube(mb, [[x, 0.083, 0.008], [x + 0.002, 0.077 - hashf(k, 3, 9647) * 0.008, 0.012]], 0.002, 'jp_straw', { color: 0xc8a868, rs: 3 }); }
-    teethRow(mb, (t) => [-0.026 + t * 0.052, 0.082, 0.012 + Math.sin(t * Math.PI) * 0.006], 7, true, 0.012, 5);
-    ribbon(mb, (t) => [Math.sin(t * 3) * 0.008, 0.066 - t * 0.09, 0.014 + t * 0.03 - t * t * 0.02], (t) => 0.018 * (1 - 0.5 * t), (t) => 0.006, 'c_yk_tng', { color: 0xe06878, segs: 12 });
-    // the eye socket: a roll of plaited straw round it
-    mb.push(); mb.translate(0, 0.165, 0.008); mb.scale(1, 1, 0.55); torus(mb, 0, 0, 0, 0.05, 0.011, 16, 5, 'jp_straw', { color: 0xb89858 }); mb.pop();
+    // fraying straws off the worn heel
+    for (let k = 0; k < 9; k++) { const x = -0.06 + k * 0.015, a = (hashf(k, 1, 9645) - 0.5) * 1.2; tube(mb, [[x, -ZL + 0.01, ZT * 0.5], [x + Math.sin(a) * 0.02, -ZL - 0.02, ZT * 0.4], [x + Math.sin(a) * 0.035, -ZL - 0.035 - hashf(k, 2, 9645) * 0.02, ZT * 0.2]], 0.0025, 'jp_straw', { color: 0xc0a060, rs: 3 }); }
+    // the hanao: two padded straps of red velvet from a fat knot at the toe hole to the holes at the sides
+    const toe: V3 = [0, ZL * 0.62, ZT + 0.006];
+    for (const sx of [-1, 1]) {
+      const end: V3 = [sx * (zoriOutline(-ZL * 0.12) - 0.012), -ZL * 0.12, ZT + 0.004];
+      for (let st = 0; st < 2; st++) {
+        const pts: V3[] = [];
+        for (let i = 0; i <= 18; i++) { const t = i / 18, a = t * 10 + st * Math.PI; pts.push([toe[0] + (end[0] - toe[0]) * t + Math.cos(a) * 0.004, toe[1] + (end[1] - toe[1]) * t, toe[2] + Math.sin(t * Math.PI) * 0.075 + Math.sin(a) * 0.004]); }
+        tube(mb, pts, 0.009, 'c_yk_cotton', { color: st ? 0x7a1010 : 0xa81a16, rs: 6, segs: 36 });
+      }
+      mb.sphere(end[0], end[1], end[2] - 0.004, 0.012, 7, 5, 'c_yk_cotton', { color: 0x6a0e0c, sy: 0.6 });
+    }
+    mb.sphere(toe[0], toe[1], toe[2] + 0.006, 0.02, 9, 6, 'c_yk_cotton', { color: 0x8a1410 });
+    tube(mb, [[0, toe[1] + 0.01, toe[2] + 0.016], [0.006, toe[1] + 0.03, toe[2] + 0.012], [0.004, toe[1] + 0.045, toe[2] + 0.004]], 0.004, 'c_yk_cotton', { color: 0x7a1010, rs: 4 });
+    // the eye socket: the straw burst back in a ring of broken ends round a puckered lip of a person's skin
+    const ey = -ZL * 0.06;
+    mb.push(); mb.translate(0, ey, ZT + 0.002); mb.scale(1, 0.92, 0.5); torus(mb, 0, 0, 0, 0.08, 0.013, 20, 6, 'c_yk_skin', { color: 0xcab4a2 }); mb.pop();
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2 + hashf(k, 3, 9646) * 0.2, r0 = 0.088, L = 0.012 + hashf(k, 4, 9646) * 0.02; tube(mb, [[Math.cos(a) * r0, ey + Math.sin(a) * r0 * 0.92, ZT], [Math.cos(a) * (r0 + L * 0.4), ey + Math.sin(a) * (r0 + L * 0.4) * 0.92, ZT + L * 0.8], [Math.cos(a) * (r0 + L), ey + Math.sin(a) * (r0 + L) * 0.92, ZT + L * 1.1]], 0.0024, 'jp_straw', { color: 0xd0b070, rs: 3 }); }
+    // the mouth across the heel: lips of skin, crowded human teeth, a dark throat going down into the straw
+    const my = -ZL * 0.66;
+    mb.push(); mb.translate(0, my, ZT); mb.scale(1, 0.42, 0.5); mb.sphere(0, 0, 0, 0.07, 14, 7, 'c_yk_flesh', { color: 0x2a0a0c }); mb.pop();
+    { const pts: V3[] = []; for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; pts.push([Math.cos(a) * 0.074, my + Math.sin(a) * 0.032 + (Math.sin(a) > 0 ? 0.004 : 0), ZT + 0.004]); } tube(mb, pts, 0.008, 'c_yk_skin', { color: 0xc09888, closed: true, segs: 56, rs: 6 }); }
+    teethRow(mb, (t) => [-0.06 + t * 0.12, my + 0.022 - Math.sin(t * Math.PI) * 0.004, ZT + 0.006], 12, true, 0.011, 9648, { gum: 0x9a4a50, gap: [3] });
+    teethRow(mb, (t) => [-0.056 + t * 0.112, my - 0.022 + Math.sin(t * Math.PI) * 0.004, ZT + 0.006], 11, false, 0.01, 9649, { gum: 0x9a4a50, gap: [7] });
   });
-  const eye = part(R, 'eye', bod, [0, 0.165, 0.004], (mb) => {
-    eyeball(mb, 0.042, 0x3a2414, { pupil: 'round', ir: 0.44, white: 0xfff0e6 });
-    mb.push(); mb.rotateX(2.05); eyelid(mb, 0.042, 'jp_straw', 0xc8a868); mb.pop();
+  part(R, 'tongue', sole, [0, -ZL * 0.66 - 0.01, ZT + 0.01], (mb) => {
+    const tc = (t: number): V3 => [Math.sin(t * 5) * 0.016, -0.04 * t - 0.28 * t * t, 0.012 + 0.05 * Math.sin(t * Math.PI * 0.5) - 0.2 * t * t];
+    ribbon(mb, tc, (t) => 0.026 * (1 - 0.35 * t), (t) => 0.008 * (1 - 0.3 * t), 'c_yk_tng', { color: 0xa87c84, side: [1, 0, 0], segs: 20 });
+    { const e = tc(1); mb.sphere(e[0], e[1] - 0.01, e[2] - 0.006, 0.005, 5, 4, 'c_yk_water', { color: 0xe8f4f0, emissive: 0.15, sy: 1.8 }); }
   });
-  part(R, 'lid', eye, [0, 0, 0], (mb) => { eyelid(mb, 0.042, 'jp_straw', 0xd0b070, { lash: 7, lashCol: 0xb89050, lashLen: 0.7 }); });
-  for (const s of [-1, 1]) {
-    part(R, s < 0 ? 'armL' : 'armR', bod, [s * 0.07, 0.17, 0], (mb) => {
-      strawBundle(mb, [0, 0, 0], [s * 0.06, -0.04, 0.02], 0.006, 4, s + 3);
-      strawBundle(mb, [s * 0.06, -0.04, 0.02], [s * 0.105, -0.1, 0.03], 0.0055, 4, s + 5);
-      for (const [x, y, z] of [[s * 0.06, -0.04, 0.02], [s * 0.105, -0.1, 0.03]]) torus(mb, x, y, z, 0.009, 0.0025, 8, 3, 'c_yk_cotton', { color: 0x6a4a2a });
-      for (let k = -2; k <= 2; k++) tube(mb, [[s * 0.105, -0.1, 0.03], [s * (0.115 + Math.abs(k) * 0.004), -0.125, 0.035 + k * 0.008], [s * (0.118 + Math.abs(k) * 0.008), -0.14, 0.04 + k * 0.013]], 0.0022, 'jp_straw', { color: 0xc8a868, rs: 3 });
-    });
-    part(R, s < 0 ? 'legL' : 'legR', bod, [s * 0.04, -0.02, 0], (mb) => {
-      strawBundle(mb, [0, 0, 0], [0, -0.16, 0.0], 0.007, 5, s + 7);
-      torus(mb, 0, -0.08, 0, 0.011, 0.003, 8, 3, 'c_yk_cotton', { color: 0x6a4a2a });
-      torus(mb, 0, -0.145, 0, 0.011, 0.003, 8, 3, 'c_yk_cotton', { color: 0x6a4a2a });
-      for (let k = -2; k <= 2; k++) tube(mb, [[0, -0.15, 0], [k * 0.006, -0.162, 0.02], [k * 0.012, -0.168, 0.05 + (2 - Math.abs(k)) * 0.006]], 0.0026, 'jp_straw', { color: 0xc8a868, rs: 3 });
-    });
-  }
+  const eye = part(R, 'eye', sole, [0, -ZL * 0.06, ZT + 0.004], (mb) => {
+    eyeball(mb, 0.07, 0x4a3018, { pupil: 'round', ir: 0.42, white: 0xf4ece2 });
+    mb.push(); mb.rotateX(2.2); eyelid(mb, 0.07, 'c_yk_skin', 0xc8b0a0, { lash: 10, lashCol: 0x1a1210, lashLen: 0.5, rim: 0.15 }); mb.pop();
+  });
+  part(R, 'lid', eye, [0, 0, 0], (mb) => { eyelid(mb, 0.07, 'c_yk_skin', 0xd0b8a6, { lash: 12, lashCol: 0x1a1210, lashLen: 0.9, rim: 0.15 }); });
+  // the leg: a person's, bare, thin, the left leg of a HumanRig with the rest of the body folded away to nothing
+  const hr = new HumanRig(ZORI_LEG, worldMaterial({}));
+  hr.setOutfit({});
+  (hr.skin as unknown as { clone: () => THREE.Object3D }).clone = () => new THREE.Group();
+  const hipsY = hr.j.hips.position.y, L1 = Math.abs(hr.j.shinL.position.y), L2 = Math.abs(hr.j.footL.position.y);
+  R.L1 = L1; R.L2 = L2; R.ah = Math.max(0.03, hipsY + hr.j.thighL.position.y - L1 - L2);
+  hr.j.hips.scale.setScalar(0.001); hr.j.thighL.scale.set(720, 1000, 760);
+  hr.root.position.set(0, -hipsY, 0);
+  hop.add(hr.root); R.hr = hr;
+  // the straw binding the top of the thigh into the heel, raw skin showing at its lower edge, loose straws
+  const cuff = new THREE.Mesh((() => {
+    const mb = new ModelBuilder();
+    coil(mb, 0, -0.07, 0, 0.08, 0.062, 0.008, 7, 'jp_straw', 0x8a6a34);
+    torus(mb, 0, -0.074, 0, 0.056, 0.007, 12, 4, 'c_yk_flesh', { color: 0x7a2a26 });
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; tube(mb, [[Math.cos(a) * 0.066, 0.0, Math.sin(a) * 0.066], [Math.cos(a) * 0.078, -0.05, Math.sin(a) * 0.078], [Math.cos(a) * 0.082, -0.09 - hashf(k, 1, 9650) * 0.04, Math.sin(a) * 0.082]], 0.0025, 'jp_straw', { color: 0xa88848, rs: 3 }); }
+    return mb.build();
+  })(), worldMaterial({}));
+  cuff.castShadow = true;
+  hr.j.thighL.add(cuff);
   return R;
 }
+const _zP: HPose = {};
 function animateZori(rig: Rig, c: Creature, t: number, dt: number) {
-  const R = rig as TRig, m = R.m, sp = Math.hypot(c.vx, c.vz);
-  m.ph = (m.ph ?? 0) + dt * (2 + sp * 14);
-  const s = Math.sin(m.ph);
-  rot(R, 'legL', s * 0.7, 0, 0); rot(R, 'legR', -s * 0.7, 0, 0);
-  rot(R, 'armL', -s * 0.8, 0, 0.3); rot(R, 'armR', s * 0.8, 0, -0.3);
-  rot(R, 'sole', 0.1, Math.sin(t * 2) * 0.2, s * 0.12);
-  const so = R.parts.sole; if (so) so.position.y = 0.18 + Math.abs(Math.cos(m.ph)) * 0.04;
+  const R = rig as ZRig, m = R.m, sp = Math.hypot(c.vx, c.vz), go = Math.min(1, sp / 1.2);
+  m.ph = (m.ph ?? hashf(c.id.length, 1, 9651)) + dt * (0.9 + go * 1.6);
+  const u = m.ph % 1, L1 = R.L1 ?? 0.33, L2 = R.L2 ?? 0.33, ah = R.ah ?? 0.06, Ls = L1 + L2;
+  // the hop: on the ground it sinks into a crouch and springs; in the air the leg hangs straight, toes pointed
+  const Hs = ah + Ls * 0.93, hopH = 0.035 + go * 0.2;
+  const ground = u < 0.42, H = ground ? Hs - Math.sin((u / 0.42) * Math.PI) * (0.08 + go * 0.06) : Hs + Math.sin(((u - 0.42) / 0.58) * Math.PI) * hopH;
+  const hop = R.parts.hop; if (hop) { hop.position.y = H; hop.rotation.set(go * 0.15 * (ground ? 1 : -0.5), Math.sin(t * 0.8) * 0.25 * (1 - go), Math.sin(m.ph * Math.PI) * 0.08); }
+  const D = Math.min(Ls - 0.004, Math.max(0.12, H - ah));
+  const al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
+  const be = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))));
+  const bend = Math.PI - be, air = !ground && H - ah > Ls - 0.01 ? 1 : 0;
+  const P = _zP;
+  for (const k of Object.keys(P)) delete (P as Record<string, unknown>)[k];
+  (P as Record<string, number[]>).thighL = [-al, 0, 0];
+  (P as Record<string, number[]>).shinL = [bend, 0, 0];
+  (P as Record<string, number[]>).footL = [al - bend + air * 0.7, 0, 0];
+  R.hr?.applyPose(P);
+  const so = R.parts.sole; if (so) so.rotation.set(ZTILT + (ground ? Math.sin((u / 0.42) * Math.PI) * 0.12 : -0.05), 0, 0);
+  const tg = R.parts.tongue; if (tg) tg.rotation.set(Math.sin(t * 3 + 1) * 0.15 + (ground ? 0 : 0.25), Math.sin(t * 2.1) * 0.2, 0);
   rot(R, 'eye', -0.3 + Math.sin(t * 1.3) * 0.15, Math.sin(t * 0.9) * 0.4, 0);
   const blink = (t * 0.41 + c.id.length * 0.3) % 2.6 < 0.12 ? 1 : 0;
   rot(R, 'lid', blink ? 0.05 : -1.75, 0, 0);
@@ -565,108 +594,208 @@ function thinkZori(c: Creature, dt: number): boolean {
   return true;
 }
 
-// ------------------------------------------------------------------ akaname
-// Sekien's filth-licker: a squat child-sized thing of raw red, warty hide. A hunched pot-bellied body, ribs and a
-// knobbed spine showing on the back, a rag fundoshi on a cord; a wide flat toad's head that is mostly mouth, a
-// lipless gape with small teeth, frog eyes high on top in turrets of skin, long pointed ears, wild black hair. One
-// great black claw on each foot, three long fingers to a hand, and a tongue far too long
-const AK = 'c_yk_aka';
+// ------------------------------------------------------------------ akaname (round 37c, third pass)
+// Sekien's filth-licker, twisted: a starved child-sized thing squatting on its heels with its knees up by its
+// shoulders, wrinkled raw-red hide hanging off a frame of bone: a spine of knobs, ribs you could count, a slack
+// pot of a belly, stick arms to three long clawed fingers, and on each long foot a single toe ending in a hooked
+// black claw. A big bald head pushed forward on a stalk of neck, the skull showing through, small sunk yellow
+// eyes set too close, no nose but two slits, wisps of lank hair; the jaw hangs open on a mouth that runs back
+// almost to the ears, crowded with a child's small teeth, and out of it pours a tongue far too long: down to the
+// ground, back under it between its heels and out behind for most of two metres, dragging through the dirt
+const AK = 'c_yk_aka2';
+const AKS = 1.4;
+const AKC = 0xb8948a;
+interface AKRig extends TRig { v?: THREE.Vector3; q?: THREE.Quaternion; q2?: THREE.Quaternion }
+function akTongue(mb: ModelBuilder, pts: V3[], w0: number, w1: number, tip = false) {
+  const cv = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+  const c = (t: number): V3 => { const q = cv.getPoint(t); return [q.x, q.y, q.z]; };
+  const w = (t: number) => (tip ? Math.max(0.003, (w0 + (w1 - w0) * t) * (t > 0.82 ? 1 - (t - 0.82) * 4.2 : 1)) : w0 + (w1 - w0) * t);
+  ribbon(mb, c, w, (t) => w(t) * 0.36, 'c_yk_tng', { color: 0xc86474, side: [1, 0, 0], segs: Math.max(14, pts.length * 8), round: 3 });
+  // the groove down the middle, a darker underside, papillae, strings of spit
+  tube(mb, [0.04, 0.3, 0.55, 0.8].map((t) => { const q = c(t); return [q[0], q[1] + w(t) * 0.17, q[2]]; }), w0 * 0.1, 'c_yk_tng', { color: 0x8a2a3a, rs: 3 });
+  for (let k = 0; k < 9; k++) { const t = 0.05 + k * 0.1, q = c(t); mb.sphere(q[0] + (hashf(k, 1, 9661) - 0.5) * w(t) * 0.6, q[1] + w(t) * 0.16, q[2], 0.003, 4, 3, 'c_yk_tng', { color: 0xe898a4 }); }
+  for (let k = 0; k < 4; k++) { const t = 0.15 + k * 0.22, q = c(t); mb.sphere(q[0] + w(t) * 0.5, q[1] + 0.002, q[2], 0.004, 5, 4, 'c_yk_water', { color: 0xe8f4f0, emissive: 0.15, sy: 1.4 }); }
+}
 function buildAkaname(): Rig {
-  const R = newRig(0.7) as TRig; R.m = {};
-  const hip = part(R, 'hip', R.body, [0, 0.22, 0], (mb) => {
-    sculpt(mb, 16, 12, (p) => {
-      const yn = (p.y + 1) / 2, belly = Math.max(0, p.z) * Math.max(0, 1 - Math.abs(yn - 0.35) * 2.2) * 0.35;
-      const r = 0.12 + 0.05 * Math.sin(Math.PI * Math.min(1, (1 - yn) * 0.9 + 0.1));
-      p.set(p.x * r * (1 + belly * 0.5), 0.03 + yn * 0.26 + p.z * 0.03 * yn, p.z * r * (1 + belly) - yn * yn * 0.05);
-    }, AK, { color: 0xffffff });
-    // ribs and a knobbed spine through the hide of the back
-    for (const [y, rr] of [[0.19, 0.142], [0.215, 0.138], [0.24, 0.128]] as const) { const pts: V3[] = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * 1.12 + (i / 10) * Math.PI * 0.76; pts.push([Math.cos(a) * rr, y - Math.abs(i - 5) * 0.004, Math.sin(a) * rr * 0.9 - y * y * 0.05]); } tube(mb, pts, 0.0065, AK, { color: 0xc8402e, rs: 4 }); }
-    for (let k = 0; k < 6; k++) { const y = 0.1 + k * 0.035; mb.sphere(0, y, -0.12 - y * 0.07 + k * 0.004, 0.013 - k * 0.0008, 6, 4, AK, { color: 0xd04a34 }); }
-    mb.sphere(0, 0.1, 0.165, 0.008, 5, 4, AK, { color: 0x6a1410 });
-    // the fundoshi: a twisted cord round the hips, a torn front flap and a strip between the legs
-    { const pts: V3[] = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push([Math.cos(a) * 0.148, 0.055 + Math.sin(a * 3) * 0.004, Math.sin(a) * 0.152]); } tube(mb, pts, 0.008, 'c_yk_cotton', { color: 0x7a6a52, closed: true, segs: 48, rs: 5 }); }
-    strip(mb, [[0, 0.055, 0.155], [0, 0.0, 0.165], [0.004, -0.06, 0.16], [0.01, -0.1, 0.15]], [0.05, 0.048, 0.044, 0.03], [0, 0, 1], 'c_yk_cotton', [0x9a8a70, 0x8a7a60, 0x7a6a52], { sway: [0, 0.3, 0.6] });
-    strip(mb, [[0, 0.06, -0.15], [0, 0.0, -0.13], [0, -0.03, -0.05], [0, -0.035, 0.05], [0, 0.0, 0.14]], [0.035, 0.032, 0.03, 0.03, 0.035], [0, 1, 0], 'c_yk_cotton', [0x8a7a60]);
+  const R = newRig(0.75) as AKRig; R.m = {};
+  R.body.scale.setScalar(AKS);
+  const hip = part(R, 'hip', R.body, [0, 0.18, 0], (mb) => {
+    // the trunk, up the spine: a pelvis of bone, a pinched waist, a slack pot belly creased across, a narrow
+    // ribbed chest, shoulders like coat-hanger ends
+    const rx = (yn: number) => 0.066 + 0.028 * Math.exp(-(((yn - 0.08) / 0.12) ** 2)) + 0.024 * Math.exp(-(((yn - 0.74) / 0.16) ** 2)) - 0.014 * Math.exp(-(((yn - 0.42) / 0.1) ** 2));
+    const rz = (yn: number) => 0.05 + 0.022 * Math.exp(-(((yn - 0.72) / 0.18) ** 2));
+    sculpt(mb, 24, 18, (p) => {
+      const yn = (p.y + 1) / 2, belly = Math.max(0, p.z) * 0.05 * Math.exp(-(((yn - 0.3) / 0.13) ** 2)), sag = Math.max(0, p.z) * Math.exp(-(((yn - 0.2) / 0.08) ** 2)) * 0.012;
+      p.set(p.x * rx(yn), -0.02 + yn * 0.33 - sag, p.z * (rz(yn) + belly) - (p.z < 0 ? yn * yn * 0.01 : 0));
+    }, AK, { color: AKC });
+    // ribs round the chest, the breastbone, the collarbones; the hip bones jutting through
+    for (let k = 0; k < 6; k++) {
+      const yn = 0.52 + k * 0.07, y = -0.02 + yn * 0.33, a0 = -Math.PI * 0.42, pts: V3[] = [];
+      for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * Math.PI * 0.95; pts.push([Math.cos(a) * rx(yn) * 1.02, y - (1 - i / 8) * 0.016 - Math.abs(i - 6) * 0.002, Math.sin(a) * rz(yn) * 1.04]); }
+      for (const s of [-1, 1]) ttube(mb, pts.map((q) => [q[0] * s, q[1], q[2]]), [0.003, 0.0055, 0.005, 0.003], AK, { color: 0xd8907c, rs: 5 });
+    }
+    ttube(mb, [[0, 0.16, rz(0.55) + 0.004], [0, 0.22, rz(0.73) + 0.006], [0, 0.27, rz(0.88) + 0.002]], [0.006, 0.008, 0.006], AK, { color: 0xd8907c, rs: 6 });
+    for (const s of [-1, 1]) ttube(mb, [[s * 0.008, 0.292, 0.055], [s * 0.05, 0.296, 0.05], [s * 0.09, 0.3, 0.01]], [0.005, 0.007, 0.006], AK, { color: 0xd8907c, rs: 6 });
+    for (const s of [-1, 1]) { mb.push(); mb.translate(s * 0.075, 0.035, 0.03); mb.scale(0.7, 1, 1.4); mb.sphere(0, 0, 0, 0.018, 7, 5, AK, { color: 0xd88a74 }); mb.pop(); }
+    for (let k = 0; k < 3; k++) ttube(mb, [[-0.05, 0.05 + k * 0.022, 0.07], [0, 0.046 + k * 0.022, 0.1 - k * 0.004], [0.05, 0.05 + k * 0.022, 0.07]], [0.002, 0.004, 0.002], AK, { color: 0x4a1410, rs: 4 });
+    mb.sphere(0, 0.09, 0.098, 0.006, 5, 4, AK, { color: 0x3a0e0a });
+    // the spine: a row of knobs standing up all the way down the back, the shoulder blades jutting
+    for (let k = 0; k < 9; k++) {
+      const yn = 0.1 + k * 0.1, y = -0.02 + yn * 0.33, z = -rz(yn) - yn * yn * 0.01, h = 0.016 + Math.sin(yn * Math.PI) * 0.008;
+      pushNormal(mb, [0, y, z + 0.006], [0, 0.25, -1]);
+      sculpt(mb, 8, 6, (p) => { const t = (p.y + 1) / 2; p.set(p.x * 0.011 * (1 - t * 0.6), p.y * h * 0.5 + h * 0.25, p.z * 0.014 * (1 - t * 0.4)); }, AK, { color: 0xe09a84 });
+      mb.pop();
+    }
+    for (const s of [-1, 1]) { pushNormal(mb, [s * 0.05, 0.24, -rz(0.8) - 0.004], [s * 0.4, 0.1, -1]); sculpt(mb, 10, 7, (p) => { p.set(p.x * 0.036 * (1 - Math.max(0, p.z) * 0.4), p.y * 0.008 + 0.006, p.z * 0.05); }, AK, { color: 0xd88a74 }); mb.pop(); }
+    // a rag on a cord round the hips, gone the colour of the filth it licks
+    { const pts: V3[] = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push([Math.cos(a) * 0.088, 0.02 + Math.sin(a * 3) * 0.004, Math.sin(a) * 0.066]); } tube(mb, pts, 0.005, 'c_yk_cotton', { color: 0x5a4a38, closed: true, segs: 48, rs: 4 }); }
+    strip(mb, [[0, 0.02, 0.07], [0.004, -0.03, 0.078], [0.01, -0.07, 0.07], [0.02, -0.1, 0.06]], [0.04, 0.038, 0.03, 0.012], [0, 0, 1], 'c_yk_cotton', [0x6a5a44, 0x5a4a36, 0x4a3a2a], { sway: [0, 0.3, 0.6, 0.9] });
   });
-  const head = part(R, 'head', hip, [0, 0.27, 0.02], (mb) => {
-    // the skull and upper jaw: wide, flat, a broad blunt snout over the gape
-    sculpt(mb, 18, 12, (p) => {
-      const brow = Math.max(0, p.z) * Math.max(0, p.y) * 0.25, low = p.y < 0 ? 0.55 : 1;
-      p.set(p.x * 0.165 * (1 - Math.max(0, p.y) * 0.18), 0.06 + p.y * 0.075 * low + brow * 0.08, p.z * 0.135 + Math.max(0, p.z) * 0.02 - Math.max(0, -p.z) * p.y * 0.03);
-    }, AK);
-    // the lower jaw hanging open, the gums and small sharp teeth, a thick lip all round the gape
-    sculpt(mb, 16, 8, (p) => { p.set(p.x * 0.15, 0.0 + p.y * 0.035 - Math.max(0, p.z) * 0.012, p.z * 0.12 + 0.012); }, AK, { color: 0xe8e0d8 });
-    mb.sphere(0, 0.03, 0.04, 0.12, 12, 6, 'c_yk_flesh', { sy: 0.28, color: 0x6a1418 });
-    // a person's teeth in a toad's mouth: flat, square, crowded, two of them gone
-    teethRow(mb, (t) => { const a = Math.PI * 0.14 + t * Math.PI * 0.72; return [Math.cos(a) * 0.142, 0.046, Math.sin(a) * 0.122 + 0.01]; }, 14, true, 0.02, 6, { gap: [4, 10] });
-    teethRow(mb, (t) => { const a = Math.PI * 0.18 + t * Math.PI * 0.64; return [Math.cos(a) * 0.132, 0.008, Math.sin(a) * 0.112 + 0.01]; }, 12, false, 0.016, 7);
-    { const pts: V3[] = []; for (let i = 0; i <= 16; i++) { const a = Math.PI * 0.06 + (i / 16) * Math.PI * 0.88; pts.push([Math.cos(a) * 0.158, 0.045 + Math.abs(i - 8) * 0.001, Math.sin(a) * 0.14 + 0.012]); } tube(mb, pts, 0.009, AK, { color: 0xb02a20, rs: 5 }); }
-    // nostril pits on the snout
-    for (const s of [-1, 1]) mb.sphere(s * 0.025, 0.1, 0.152, 0.007, 5, 4, 'c_yk_flesh', { color: 0x1a0606 });
-    // frog eyes up on top in turrets of skin
-    for (const s of [-1, 1]) { mb.push(); mb.translate(s * 0.075, 0.13, 0.065); mb.scale(1, 0.75, 1); mb.sphere(0, 0, 0, 0.038, 10, 7, AK, { color: 0xe05a44 }); mb.pop(); }
-    // ears: long, pointed, swept back, the inside darker
+  const neck = part(R, 'neck', hip, [0, 0.305, 0.012], (mb) => {
+    // a stalk of neck: the windpipe and two cords standing out in front, a knob of vertebra at the back
+    ttube(mb, [[0, -0.02, 0], [0, 0.04, 0.004], [0, 0.1, 0]], [0.03, 0.018, 0.022], AK, { color: AKC, rs: 10 });
+    for (const s of [-1, 1]) ttube(mb, [[s * 0.016, -0.005, 0.016], [s * 0.01, 0.05, 0.014], [s * 0.006, 0.095, 0.016]], [0.004, 0.0035, 0.003], AK, { color: 0xd88a74, rs: 5 });
+    for (let k = 0; k < 3; k++) { mb.push(); mb.translate(0, 0.01 + k * 0.03, -0.02); mb.scale(0.8, 0.8, 1.2); mb.sphere(0, 0, 0, 0.009, 6, 4, AK, { color: 0xe09a84 }); mb.pop(); }
+  });
+  const head = part(R, 'head', neck, [0, 0.1, 0], (mb) => {
+    // the skull: big, bald, the bone showing through, hollow temples, the brow a shelf over two deep sockets
+    sculpt(mb, 24, 18, (p) => {
+      let dent = 0;
+      for (const sx of [-1, 1]) { const dx = p.x - sx * 0.33, dy = p.y + 0.02, dz = p.z - 0.92; dent += Math.exp(-(dx * dx * 1.4 + dy * dy * 2 + dz * dz) / 0.04) * 0.2; }
+      const temple = Math.exp(-((Math.abs(p.x) - 0.9) ** 2 / 0.03 + (p.y - 0.1) ** 2 / 0.1)) * 0.07 * Math.max(0, p.z + 0.5);
+      const brow = Math.max(0, p.z) * Math.exp(-(((p.y - 0.18) / 0.12) ** 2)) * 0.07, lo = Math.max(0, -p.y);
+      const k = 1 - dent - temple + brow;
+      p.set(p.x * (0.072 - lo * 0.018) * k, 0.07 + p.y * (p.y > 0 ? 0.078 : 0.06), p.z * 0.084 * k + Math.max(0, p.z) * lo * 0.012);
+    }, AK, { color: AKC });
+    // creases across the brow and down the hollow cheeks
+    for (let k = 0; k < 3; k++) ttube(mb, [[-0.045, 0.11 + k * 0.014, 0.068 - k * 0.006], [0, 0.114 + k * 0.014, 0.084 - k * 0.006], [0.045, 0.11 + k * 0.014, 0.068 - k * 0.006]], [0.0015, 0.0028, 0.0015], AK, { color: 0x5a1610, rs: 4 });
+    for (const s of [-1, 1]) ttube(mb, [[s * 0.044, 0.06, 0.064], [s * 0.052, 0.035, 0.06], [s * 0.056, 0.012, 0.048]], [0.0015, 0.003, 0.0015], AK, { color: 0x5a1610, rs: 4 });
+    // the sockets: dark and deep, small yellow eyes far back in them, set too close together, wrinkled lids
     for (const s of [-1, 1]) {
-      ribbon(mb, (t) => [s * (0.15 + t * 0.12), 0.1 + t * 0.05 + t * t * 0.03, -0.01 - t * 0.06], (t) => 0.035 * (1 - t * 0.9), (t) => 0.008 * (1 - t * 0.6), AK, { color: 0xe05040, side: [0, 1, 0.3], segs: 12 });
-      ribbon(mb, (t) => [s * (0.152 + t * 0.1), 0.104 + t * 0.045 + t * t * 0.025, -0.004 - t * 0.05], (t) => 0.02 * (1 - t * 0.9), (t) => 0.004, 'c_yk_flesh', { color: 0x7a2420, side: [0, 1, 0.3], segs: 10 });
+      mb.push(); mb.translate(s * 0.024, 0.068, 0.064); mb.scale(1, 0.8, 0.6); mb.sphere(0, 0, 0, 0.017, 8, 6, 'c_yk_flesh', { color: 0x1e0806 }); mb.pop();
+      mb.push(); mb.translate(s * 0.024, 0.068, 0.062); torus(mb, 0, 0, 0.004, 0.016, 0.004, 12, 4, AK, { color: 0xb05a48 }); mb.pop();
     }
-    // thin greasy black hair, an old woman's, parted in the middle and hanging long and lank over the skull, down
-    // the back and over the shoulders; a few strands stuck across the face
-    for (let k = 0; k < 30; k++) {
-      const a = (k / 30) * Math.PI * 2 + hashf(k, 1, 9651) * 0.1, cs = Math.cos(a), sn = Math.sin(a), front = sn > 0.45;
-      if (front && k % 4) continue;
-      const L = front ? 0.12 : 0.16 + hashf(k, 3, 9651) * 0.16, rx = 0.168, rz = 0.14;
-      const jt = (hashf(k, 6, 9651) - 0.5) * 0.05, jx = -sn * jt, jz = cs * jt;
-      const pts: V3[] = [[cs * 0.012, 0.137, sn * 0.012 - 0.02], [cs * rx * 0.55 + jx * 0.6, 0.128 + hashf(k, 7, 9651) * 0.008, sn * rz * 0.55 - 0.02 + jz * 0.6], [cs * (rx * 0.9 + 0.004) + jx, 0.09, sn * (rz * 0.9 + 0.004) - 0.02 + jz], [cs * (rx + 0.008), 0.09 - L * 0.5, sn * (rz + 0.01) - 0.02], [cs * (rx + 0.012) + (hashf(k, 4, 9651) - 0.5) * 0.03, 0.09 - L, sn * (rz + 0.016) - 0.02]];
-      strip(mb, pts, [0.002, 0.005, 0.007, 0.006, 0.0012], [cs, 0.3, sn], 'c_yk_hairb', [0x141010, 0x0c0a0a, 0x1e1816], { shadeBack: 0.5, sway: [0, 0, 0.1, 0.4, 0.8] });
+    // no nose: two slits in a flat of skin
+    for (const s of [-1, 1]) { mb.push(); mb.translate(s * 0.007, 0.04, 0.083); mb.rotateZ(s * 0.4); mb.scale(0.35, 1, 0.5); mb.sphere(0, 0, 0, 0.008, 6, 4, 'c_yk_flesh', { color: 0x1a0606 }); mb.pop(); }
+    // the upper jaw: a mouth cut back almost to the ears, a child's small crowded teeth, a ridge of gum
+    const ue = (t: number): V3 => { const a = Math.PI * 0.08 + t * Math.PI * 0.84; return [Math.cos(a) * 0.066, 0.018 + Math.abs(Math.cos(a)) * 0.012, Math.sin(a) * 0.08 - 0.008]; };
+    teethRow(mb, ue, 22, true, 0.0085, 9663, { gum: 0x8a2a2a, gap: [6, 15] });
+    { const pts: V3[] = []; for (let i = 0; i <= 16; i++) { const q = ue(i / 16); pts.push([q[0] * 1.06, q[1] + 0.006, q[2] * 1.04 + 0.002]); } tube(mb, pts, 0.005, AK, { color: 0x9a3a2c, rs: 5 }); }
+    mb.push(); mb.translate(0, 0.01, 0.025); mb.scale(1, 0.5, 1); mb.sphere(0, 0, 0, 0.062, 12, 7, 'c_yk_flesh', { color: 0x3a0c10 }); mb.pop();
+    // ears: small, pointed, set far back and low, the lobes torn
+    for (const s of [-1, 1]) ribbon(mb, (t) => [s * (0.068 + t * 0.03), 0.06 + t * 0.045, -0.02 - t * 0.035], (t) => 0.026 * (1 - t * 0.92), () => 0.005, AK, { color: 0xc8644e, side: [0, 1, 0.4], segs: 10 });
+    // wisps of thin black hair, clumped and greasy, from the crown and over the back of the skull
+    for (let k = 0; k < 14; k++) {
+      const a = Math.PI * (0.85 + (k / 13) * 1.3) + (hashf(k, 1, 9665) - 0.5) * 0.2, cs = Math.cos(a), sn = Math.sin(a), L = 0.08 + hashf(k, 2, 9665) * 0.12;
+      const pts: V3[] = [[cs * 0.03, 0.145, sn * 0.035], [cs * 0.06, 0.125, sn * 0.07], [cs * 0.074, 0.08, sn * 0.085], [cs * 0.08 + (hashf(k, 3, 9665) - 0.5) * 0.02, 0.08 - L * 0.6, sn * 0.09], [cs * 0.082 + (hashf(k, 4, 9665) - 0.5) * 0.03, 0.08 - L, sn * 0.095]];
+      strip(mb, pts, [0.002, 0.005, 0.005, 0.003, 0.001], [cs, 0.2, sn], 'c_yk_hairb', [0x141010, 0x0c0a0a, 0x1e1816], { shadeBack: 0.5, sway: [0, 0, 0.15, 0.5, 0.9] });
     }
   });
-  const eyes: [string, number][] = [['eyeL', -1], ['eyeR', 1]];
-  for (const [nm, s] of eyes) {
-    const e = part(R, nm, head, [s * 0.075, 0.14, 0.08], (mb) => { eyeball(mb, 0.027, 0x9a7a34, { pupil: 'round', ir: 0.5, white: 0xece0b8 }); mb.push(); mb.rotateX(2.1); eyelid(mb, 0.027, AK, 0xd04a36); mb.pop(); });
-    part(R, 'lid' + nm.slice(3), e, [0, 0, 0], (mb) => { eyelid(mb, 0.027, AK, 0xd85040); });
-  }
-  part(R, 'tongue', head, [0, 0.03, 0.13], (mb) => {
-    const c = (t: number): V3 => [Math.sin(t * 5) * 0.012, -t * 0.03 - Math.max(0, t - 0.7) * 0.12, t * 0.34];
-    ribbon(mb, c, (t) => 0.034 * (1 - 0.55 * t), (t) => 0.01 * (1 - 0.4 * t), 'c_yk_tng', { color: 0xe86878, side: [1, 0, 0], segs: 20 });
-    tube(mb, [0.05, 0.3, 0.6, 0.85].map((t) => { const q = c(t); return [q[0], q[1] + 0.009 * (1 - 0.4 * t), q[2]]; }), 0.0025, 'c_yk_tng', { color: 0xb03848, rs: 3 });
+  part(R, 'jaw', head, [0, 0.022, -0.02], (mb) => {
+    // the lower jaw hanging open off its hinge: a thin U of bone under slack skin, the small lower teeth
+    sculpt(mb, 16, 8, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.058 * (1 - t * 0.35), -0.012 + p.y * 0.014 - t * 0.008, 0.0 + p.z * 0.052 + 0.045); }, AK, { color: AKC });
+    const le = (t: number): V3 => { const a = Math.PI * 0.12 + t * Math.PI * 0.76; return [Math.cos(a) * 0.056, 0.0, Math.sin(a) * 0.07 + 0.026]; };
+    teethRow(mb, le, 18, false, 0.0075, 9667, { gum: 0x8a2a2a, gap: [4, 12] });
+    mb.push(); mb.translate(0, -0.003, 0.05); mb.scale(1, 0.3, 1); mb.sphere(0, 0, 0, 0.05, 10, 6, 'c_yk_flesh', { color: 0x4a1218 }); mb.pop();
   });
   for (const s of [-1, 1]) {
     const sd = s < 0 ? 'L' : 'R';
-    part(R, 'arm' + sd, hip, [s * 0.14, 0.18, 0.02], (mb) => {
-      mb.sphere(0, 0, 0, 0.034, 8, 6, AK, { color: 0xe05040 });
-      limb(mb, [0, 0, 0], [s * 0.04, -0.1, 0.03], [[0.026, 0], [0.02, 0.5], [0.017, 1]], 8, AK);
-      mb.sphere(s * 0.04, -0.1, 0.03, 0.018, 7, 5, AK, { color: 0xc83a2c });
-      limb(mb, [s * 0.04, -0.1, 0.03], [s * 0.06, -0.19, 0.07], [[0.017, 0], [0.013, 0.7], [0.016, 1]], 8, AK);
+    const e = part(R, 'eye' + sd, head, [s * 0.024, 0.068, 0.058], (mb) => { eyeball(mb, 0.0115, 0xd8b030, { pupil: 'round', ir: 0.62, white: 0xd8c8a0 }); mb.push(); mb.rotateX(2.1); eyelid(mb, 0.0115, AK, 0xb85a46, { rim: 0.25 }); mb.pop(); });
+    part(R, 'lid' + sd, e, [0, 0, 0], (mb) => { eyelid(mb, 0.0115, AK, 0xc0604a, { rim: 0.25 }); });
+  }
+  // the tongue: from the mouth to the ground (aimed at the ground every frame), then lying along the ground,
+  // looping back under it and out behind in two lengths that slither
+  part(R, 'tg', head, [0, 0.012, 0.055], (mb) => {
+    akTongue(mb, [[0, 0.004, 0], [0.004, -0.06, 0.016], [-0.004, -0.14, 0.02], [0.003, -0.24, 0.012], [0, -0.36, 0]], 0.03, 0.034);
+  });
+  const tr0 = part(R, 'tr0', R.body, [0, 0, 0.45], (mb) => {
+    akTongue(mb, [[0, 0.012, -0.01], [0.02, 0.01, 0.04], [0.065, 0.01, 0.01], [0.06, 0.01, -0.16], [0.0, 0.01, -0.34], [-0.04, 0.01, -0.5], [-0.045, 0.01, -0.6], [-0.047, 0.01, -0.66]], 0.034, 0.03);
+  });
+  part(R, 'tr1', tr0, [-0.045, 0, -0.6], (mb) => {
+    akTongue(mb, [[0.002, 0.0102, 0.06], [0, 0.01, 0], [-0.01, 0.01, -0.15], [0.05, 0.009, -0.32], [0.03, 0.008, -0.48], [-0.02, 0.007, -0.6]], 0.03, 0.022, true);
+  });
+  for (const s of [-1, 1]) {
+    const sd = s < 0 ? 'L' : 'R';
+    // the arms: sticks of bone with the hide hanging off them, knobbed elbows, three long fingers with black claws
+    const ua = part(R, 'uarm' + sd, hip, [s * 0.088, 0.29, 0.0], (mb) => {
+      ttube(mb, [[0, 0.012, 0], [s * 0.004, -0.105, 0.004], [0, -0.21, 0]], [0.018, 0.011, 0.014], AK, { color: AKC, rs: 8, bulge: (t, a) => (t > 0.85 ? 0.25 * Math.max(0, -Math.cos(a)) : 0) });
+      strip(mb, [[0, -0.02, -0.012], [s * 0.004, -0.1, -0.02], [0, -0.19, -0.014]], [0.006, 0.016, 0.004], [s, 0, 0], AK, [0xa84a3a, 0x8a3a2c], { shadeBack: 0.6, sway: [0, 0.3, 0.2] });
+    });
+    const fa = part(R, 'farm' + sd, ua, [0, -0.21, 0], (mb) => {
+      ttube(mb, [[0, 0, 0], [0, -0.105, 0.006], [0, -0.21, 0]], [0.012, 0.009, 0.011], AK, { color: AKC, rs: 8 });
+    });
+    part(R, 'hand' + sd, fa, [0, -0.21, 0], (mb) => {
+      mb.push(); mb.translate(0, -0.018, 0.004); mb.scale(1, 1.2, 0.45); mb.sphere(0, 0, 0, 0.018, 8, 6, AK); mb.pop();
       for (let k = -1; k <= 1; k++) {
-        const a: V3 = [s * 0.06, -0.19, 0.07], m: V3 = [s * (0.065 + k * 0.012), -0.225, 0.09 + Math.abs(k) * -0.01], b: V3 = [s * (0.068 + k * 0.02), -0.255, 0.11 - Math.abs(k) * 0.015];
-        limb(mb, a, m, [[0.007, 0], [0.006, 1]], 5, AK); limb(mb, m, b, [[0.006, 0], [0.004, 1]], 5, AK);
-        limb(mb, b, [b[0] + s * 0.004, b[1] - 0.018, b[2] + 0.012], [[0.004, 0], [0.0005, 1]], 5, 'c_yk_horn', { color: 0x1a1410 });
+        const a = k * 0.3, L = k === 0 ? 0.1 : 0.085;
+        const b: V3 = [Math.sin(a) * 0.012, -0.035, 0.004], m1: V3 = [Math.sin(a) * (0.012 + L * 0.45), -0.035 - Math.cos(a) * L * 0.45, 0.02], e: V3 = [Math.sin(a) * (0.012 + L), -0.035 - Math.cos(a) * L * 0.9, 0.03];
+        ttube(mb, [b, m1, e], [0.0055, 0.0045, 0.0035], AK, { rs: 6, bulge: (t, an) => (Math.abs(t - 0.45) < 0.08 ? 0.3 : 0) * Math.max(0, Math.cos(an)) });
+        ttube(mb, [e, [e[0] * 1.08, e[1] - 0.016, e[2] + 0.012], [e[0] * 1.1, e[1] - 0.03, e[2] + 0.004]], [0.0035, 0.0022, 0.0004], 'c_yk_horn', { color: 0x14100e, rs: 5 });
       }
     });
-    part(R, 'leg' + sd, hip, [s * 0.08, 0.0, 0], (mb) => {
-      limb(mb, [0, 0.02, 0], [s * 0.04, -0.09, 0.05], [[0.04, 0], [0.034, 0.6], [0.026, 1]], 8, AK);
-      mb.sphere(s * 0.04, -0.09, 0.05, 0.026, 7, 5, AK, { color: 0xc83a2c });
-      limb(mb, [s * 0.04, -0.09, 0.05], [s * 0.045, -0.2, 0.0], [[0.024, 0], [0.018, 0.8], [0.022, 1]], 8, AK);
-      // the foot: broad, warty, one great hooked black claw
-      sculpt(mb, 10, 7, (p) => { p.set(s * 0.045 + p.x * 0.034, -0.205 + p.y * 0.016 + Math.max(0, -p.z) * 0.008, 0.035 + p.z * 0.055); }, AK);
-      tube(mb, [[s * 0.045, -0.2, 0.08], [s * 0.046, -0.198, 0.115], [s * 0.047, -0.21, 0.14], [s * 0.048, -0.226, 0.148]], 0.0085, 'c_yk_horn', { color: 0x14100e, rs: 6 });
-      lathe(mb, s * 0.048, -0.236, 0.15, [[0.006, 0.012], [0.0005, 0.0]], 6, 'c_yk_horn', { color: 0x14100e });
+    // the legs: thigh, a big knob of knee, a long shin; the foot long and narrow with one toe and its claw
+    const th = part(R, 'thigh' + sd, hip, [s * 0.06, 0.0, 0.0], (mb) => {
+      ttube(mb, [[0, 0.015, 0], [s * 0.004, -0.11, 0.006], [0, -0.22, 0]], [0.028, 0.019, 0.02], AK, { color: AKC, rs: 9 });
+      mb.push(); mb.translate(0, -0.22, 0.016); mb.scale(1, 1, 0.9); mb.sphere(0, 0, 0, 0.022, 8, 6, AK, { color: 0xe09a84 }); mb.pop();
+    });
+    const sh = part(R, 'shin' + sd, th, [0, -0.22, 0], (mb) => {
+      ttube(mb, [[0, 0, 0], [0, -0.15, -0.008], [0, -0.3, 0]], [0.018, 0.013, 0.014], AK, { color: AKC, rs: 8 });
+      for (const sx of [-1, 1]) mb.sphere(sx * 0.012, -0.296, 0, 0.007, 5, 4, AK, { color: 0xe09a84 });
+    });
+    part(R, 'foot' + sd, sh, [0, -0.3, 0], (mb) => {
+      sculpt(mb, 12, 8, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.02 * (0.8 + t * 0.3), -0.008 + p.y * 0.012 * (1 - t * 0.4), 0.04 + p.z * 0.065); }, AK, { color: AKC });
+      ttube(mb, [[0, -0.008, 0.095], [0, -0.008, 0.14], [0, -0.012, 0.18]], [0.011, 0.009, 0.008], AK, { rs: 7, bulge: (t, a) => (Math.abs(t - 0.5) < 0.1 ? 0.2 : 0) * Math.max(0, Math.sin(a)) });
+      ttube(mb, [[0, -0.008, 0.178], [0, 0.002, 0.2], [0, -0.006, 0.226], [0, -0.022, 0.236]], [0.0085, 0.0065, 0.004, 0.0006], 'c_yk_horn', { color: 0x14100e, rs: 6 });
+      for (const sx of [-1, 1]) mb.sphere(sx * 0.013, -0.012, 0.09, 0.005, 5, 4, AK, { color: 0xb05a48 });
     });
   }
   return R;
 }
+const _akV = new THREE.Vector3(), _akD = new THREE.Vector3(), _akQ = new THREE.Quaternion(), _akQ2 = new THREE.Quaternion(), _akDown = new THREE.Vector3(0, -1, 0);
 function animateAkaname(rig: Rig, c: Creature, t: number, dt: number) {
-  const R = rig as TRig, m = R.m, sp = Math.hypot(c.vx, c.vz), n = netOf(c) as { md?: string };
-  m.ph = (m.ph ?? 0) + dt * (sp * 10 + 0.5);
-  const s = Math.sin(m.ph), lick = n.md === 'lick' ? 1 : 0;
-  rot(R, 'legL', s * 0.6 * Math.min(1, sp), 0, 0); rot(R, 'legR', -s * 0.6 * Math.min(1, sp), 0, 0);
-  rot(R, 'armL', -s * 0.5, 0, 0.2); rot(R, 'armR', s * 0.5, 0, -0.2);
-  rot(R, 'hip', lick * 0.7, 0, 0);
-  rot(R, 'head', lick * (0.3 + Math.sin(t * 9) * 0.15), Math.sin(t * 0.8) * 0.3 * (1 - lick), 0);
-  const tg = R.parts.tongue; if (tg) { tg.scale.z = lick ? 0.6 + Math.abs(Math.sin(t * 8)) * 0.8 : 0.3; tg.rotation.x = lick ? 0.6 : 0.2; }
+  const R = rig as AKRig, m = R.m, sp = Math.hypot(c.vx, c.vz), n = netOf(c) as { md?: string };
+  m.ph = (m.ph ?? 0) + dt * (sp * 9 + 0.4);
+  const s = Math.sin(m.ph), cc = Math.cos(m.ph), go = Math.min(1, sp / 0.6);
+  m.lk = (m.lk ?? 0) + ((n.md === 'lick' ? 1 : 0) - (m.lk ?? 0)) * Math.min(1, dt * 4);
+  const lk = m.lk, lap = Math.sin(t * 7.5) * lk;
+  // squatting on its heels like a child, knees up by its chest, the head pushed forward; licking, it folds
+  // forward over its knees and the head works up and down
+  const hp = 0.45 + lk * 0.3 + lap * 0.04;
+  rot(R, 'hip', hp, Math.sin(t * 0.6) * 0.05, s * 0.06 * go);
+  rot(R, 'neck', 0.75 - lk * 0.2 + lap * 0.12, Math.sin(t * 0.7) * 0.2 * (1 - lk), 0);
+  rot(R, 'head', -0.7 + lk * 0.3 + lap * 0.18, Math.sin(t * 0.45) * 0.25 * (1 - lk) + Math.sin(t * 3.1) * 0.08 * lk, Math.sin(t * 0.3) * 0.12);
+  rot(R, 'jaw', 0.42 + lk * 0.18 + lap * 0.12);
+  for (const [sd, sg] of [['L', -1], ['R', 1]] as const) {
+    const sw = sg * s * go, lift = Math.max(0, sg * cc) * go;
+    const tt = -2.15 + sw * 0.3 + lift * 0.25, ts = 0.35 - sw * 0.2;
+    rot(R, 'thigh' + sd, tt - hp, 0, sg * 0.45);
+    rot(R, 'shin' + sd, ts - tt - lift * 0.3, 0, -sg * 0.12);
+    rot(R, 'foot' + sd, -ts + lift * 0.3, 0, 0);
+    const tu = -0.35 - sw * 0.35 + lift * 0.3 + (sg > 0 ? lap * 0.08 : 0) - lk * 0.25, tf = -0.3 + lift * 0.2 - lk * 0.2;
+    rot(R, 'uarm' + sd, tu - hp, 0, sg * 0.12);
+    rot(R, 'farm' + sd, tf - tu, 0, 0);
+    rot(R, 'hand' + sd, -1.2 - tf + lift * 0.4, 0, 0);
+  }
   const blink = (t * 0.35 + c.id.length * 0.5) % 2.8 < 0.12 ? 1 : 0;
-  for (const sd of ['L', 'R']) { rot(R, 'lid' + sd, blink ? 0.05 : -1.7, 0, 0); rot(R, 'eye' + sd, -0.55, Math.sin(t * 0.7) * 0.3, 0); }
+  for (const sd of ['L', 'R']) { rot(R, 'lid' + sd, blink ? 0.05 : -1.65, 0, 0); rot(R, 'eye' + sd, -0.2, Math.sin(t * 0.7) * 0.25, 0); }
+  // the tongue: aim the hanging length from the mouth at a spot on the ground just ahead of it (stretching it to
+  // reach), and lay the rest out along the ground from there; licking, that spot sweeps back and forth
+  const tg = R.parts.tg, head = R.parts.head, tr0 = R.parts.tr0, tr1 = R.parts.tr1;
+  if (tg && head && tr0) {
+    tg.getWorldPosition(_akV); R.body.worldToLocal(_akV);
+    const gx = _akV.x * 0.4 + Math.sin(t * 3.7) * 0.03 * lk, gz = _akV.z + 0.05 + Math.sin(t * 7.5) * 0.035 * lk;
+    _akD.set(gx - _akV.x, 0.008 - _akV.y, gz - _akV.z);
+    const L = _akD.length();
+    if (L > 0.05 && L < 2) {
+      R.body.getWorldQuaternion(_akQ); head.getWorldQuaternion(_akQ2);
+      _akD.normalize().applyQuaternion(_akQ).applyQuaternion(_akQ2.invert());
+      tg.quaternion.setFromUnitVectors(_akDown, _akD);
+      tg.scale.set(1, Math.max(0.3, Math.min(2.5, L / 0.36)), 1);
+      tr0.position.set(gx, 0, gz);
+    }
+    tr0.rotation.y = Math.sin(t * 1.1) * 0.08 + Math.sin(m.ph * 0.5) * 0.12 * go;
+    if (tr1) tr1.rotation.y = Math.sin(t * 1.1 - 1.2) * 0.22 + Math.sin(m.ph * 0.5 - 1) * 0.3 * go;
+  }
 }
 function thinkAkaname(c: Creature, dt: number): boolean {
   const m = c.mem, n = net(c) as { md?: string };
