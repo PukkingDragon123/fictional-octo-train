@@ -1,6 +1,7 @@
 // THE APIARY (round 36): hidden at the start, opened by the lattice's Apiary node (src/game/facilityTree.ts fz_hive,
-// src/game/labUnlocks.ts 'apiary'). An eye-level room in the facility's green and yellow kit, bright under troughs and
-// a frosted daylight window, built round the colony (src/game/apiary.ts) and worked with the hands:
+// src/game/labUnlocks.ts 'apiary'). An eye-level room in the facility's green and yellow kit, clean and warm: cream
+// tile over a sage dado, a terrazzo floor, daylight through a window in the back wall laying its panes across the
+// floor, a warm key on the hive; built round the colony (src/game/apiary.ts) and worked with the hands:
 //   the hive        middle of the room on its platform scale: the brood box, the honey super (a second with the Honey
 //                   Super node), the entrance feeder, the scale's dial (the honey in it), the colony gauge (health,
 //                   mood). Go in close and the roof comes off: drag a frame up out of the super (cold, without smoke,
@@ -9,7 +10,7 @@
 //                   (wax into the chute); bare enough and the frame goes into the extractor: drag its crank round and
 //                   round and the honey runs into the jar under the gate (honeycomb into the chute). Queen cells on a
 //                   frame's foot: press one for royal jelly (and research). The jars on the shelf are what it has given.
-//   the bed         left wall: a trough of flowers under grow lamps. Drag a bunch onto the landing board (or press);
+//   the bed         left wall: a potting bench of lavender, clover and foxgloves under grow lamps. Drag a bunch onto the landing board (or press);
 //                   the bed takes hours to bloom again. The syrup jar on the bench: drag it to the feeder (or press).
 // Everything said is a number floating off the thing it came from; the rest is the room.
 import * as THREE from 'three';
@@ -17,11 +18,11 @@ import type { FMats } from '../scene/pixtex';
 import { Dust, shaftMesh, Puffs } from '../scene/fx';
 import type { Hot, StageRoom, Grade } from '../monitor/stage';
 import { FacetBuilder, at, cbox, prism, lathe, hull, tube, bolt, C, LedBank, slab, glowCard, uiSound, gameSound, roomAudio } from '../monitor/props';
-import { grime } from './research';
 import { Dresser } from './dress';
 import { hive, flying, smoke, disturb, feed, uncap, extract, takeJelly, onHive, FRAMES } from '../../../game/apiary';
 import { facRank } from '../../../game/facilityTree';
-import { buildHive, buildFrame, buildBed, Swarm, jar, hiveMats, fillComb, uncapBand, capsLeft, HV, FRAME_Z, FRAME, type FrameObj, type HiveObj, type Bed } from './apiaryKit';
+import { buildHive, buildFrame, buildBed, bunchModel, Swarm, jar, hiveMats, glassMat, fillComb, uncapBand, capsLeft, HV, FRAME_Z, FRAME, type FrameObj, type HiveObj, type Bed, type Surf } from './apiaryKit';
+import { apiaryMats, windowTex } from './apiaryTex';
 import './apiary.css';
 
 const W = 3.2, BACK = -3.0, FRONT = 3.0, H = 3.3, L = Math.PI / 2;
@@ -65,7 +66,9 @@ export class ApiaryRoom implements StageRoom {
   scene = new THREE.Scene();
   cam = new THREE.PerspectiveCamera(58, 16 / 9, 0.03, 40);
   hots: Hot[] = [];
-  grade: Grade = { exposure: 1.3, lift: [0.96, 0.97, 1.0], gain: [1.05, 1.03, 0.97], vig: 0.34, sat: 1.12, contrast: 1.08, haze: 0.08, hazeColor: 0xb8b0a0, ao: 0.8, scatter: 0.3, bounce: 0.26, shafts: [new THREE.Vector3(0, H - 0.45, -1.2), new THREE.Vector3(0, 1.95, BACK + 0.05), new THREE.Vector3(BED_X + 0.1, 2.0, BED_Z)], shaftK: 0.42, shaftColor: 0xfff0d8 };
+  // warm and open: the lift pushes back against the stage's cold shadow tint (monitor/stage.ts applyGrade), almost no
+  // vignette or haze, a generous bounce so the tile and terrazzo carry the light round the room
+  grade: Grade = { exposure: 0.95, lift: [1.16, 1.0, 0.8], gain: [1.0, 1.0, 1.0], vig: 0.08, sat: 1.06, contrast: 1.0, haze: 0.015, hazeColor: 0xf4ece0, ao: 0.38, aoRad: 0.12, scatter: 0.04, bounce: 0.07, shafts: [new THREE.Vector3(0, 1.95, BACK - 0.3)], shaftK: 0.16, shaftColor: 0xfff4e0 };
   deco = new THREE.Group();
   floor = { minX: -W + 1.1, maxX: W - 1.2, minZ: 0.4, maxZ: 2.4, y: 0 };
   surfaces: { minX: number; maxX: number; minZ: number; maxZ: number; y: number }[] = [];
@@ -84,7 +87,7 @@ export class ApiaryRoom implements StageRoom {
   private leds = new LedBank(80);
   private dress!: Dresser;
   private dust: Dust; private pollen: Dust;
-  private hemi = new THREE.HemisphereLight(0xdce4ec, 0x5a4a38, 1.0);
+  private hemi = new THREE.HemisphereLight(0xfff4e6, 0xb8a890, 1.02);
   private tubes: { light: THREE.SpotLight; mat: THREE.MeshBasicMaterial; base: number; seed: number; flick: number; shaft: ReturnType<typeof shaftMesh> }[] = [];
   private growL: THREE.SpotLight[] = [];
   // ---- the hive and its frames
@@ -97,7 +100,8 @@ export class ApiaryRoom implements StageRoom {
   private sup2 = false;
   // ---- the bed and the bees
   private bed!: Bed;
-  private swarm = new Swarm(64, 16);
+  private swarm = new Swarm(64, 24, [0, 0, 2, 1, 3, 0, 3, 2]);
+  private perch!: FrameObj;
   private visit: THREE.Vector3[] = [];
   private bunchProto!: THREE.Group;
   private bunch: { g: THREE.Group; mode: 'drag' | 'fly' | 'lie' | 'back'; fl: Flight | null; t: number } | null = null;
@@ -130,9 +134,11 @@ export class ApiaryRoom implements StageRoom {
   private dirty = true;
 
   constructor(mats: FMats) {
-    this.mats = mats;
+    this.mats = apiaryMats(mats);
     const S = this.scene;
-    S.background = new THREE.Color(0x000000);
+    S.background = new THREE.Color(0xdfe8f0);
+    S.environment = this.envMap();
+    S.environmentIntensity = 0.22;
     this.dust = new Dust(160, new THREE.Box3(new THREE.Vector3(-W + 0.4, 0.2, BACK + 0.4), new THREE.Vector3(W - 0.4, H - 0.3, FRONT - 0.6)));
     this.pollen = new Dust(90, new THREE.Box3(new THREE.Vector3(-W + 0.1, 0.6, BED_Z - BED_LEN / 2), new THREE.Vector3(-W + 0.7, 2.0, BED_Z + BED_LEN / 2)));
     hitRoot = this.hits; this.hits.name = 'hits';
@@ -146,40 +152,59 @@ export class ApiaryRoom implements StageRoom {
     onHive(() => { this.dirty = true; });
     this.setupSwarm();
     this.refresh();
+    this.swarm.scatter();
   }
 
   // ================================================================== the shell
+  /** what glass and steel reflect: the room painted round a sphere (cream tile, the sage dado, the floor, the window's
+   *  daylight behind, the troughs overhead) */
+  private envMap(): THREE.Texture {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const x = cv.getContext('2d')!;
+    const sky = x.createLinearGradient(0, 0, 0, 128);
+    sky.addColorStop(0, '#fbf8f2'); sky.addColorStop(0.35, '#f2ece0'); sky.addColorStop(0.55, '#e8e0cc'); sky.addColorStop(0.62, '#b8c6a8'); sky.addColorStop(0.75, '#a8b898'); sky.addColorStop(0.78, '#d8d0c0'); sky.addColorStop(1, '#c8bca8');
+    x.fillStyle = sky; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = '#ffffff'; x.fillRect(46, 26, 36, 26);
+    x.fillStyle = '#e4f0fa'; x.fillRect(48, 28, 32, 22);
+    x.fillStyle = '#fffaf0'; for (const u of [20, 100, 150, 210]) x.fillRect(u, 6, 26, 4);
+    const t = new THREE.CanvasTexture(cv);
+    t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
   private shell(): THREE.Group {
     const g = new THREE.Group();
     const b = new FacetBuilder();
-    slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0x9a9c90, 0.004, 0.8);
-    slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x5a5c58);
-    for (let x = -W + 0.6; x < W; x += 0.6) b.add('metal', cbox(0.05, 0.12, FRONT - BACK, 0.006), 0x3a3c3a, at(x, H - 0.06, (FRONT + BACK) / 2));
-    const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'paint', x0, x1, 0, 1.2, z0, z1, 0x56623f, 0.004, 0.5); slab(b, 'tile', x0, x1, 1.2, H, z0, z1, 0xf2eee4, 0.004, 0.9); };
-    wall(-W, W, BACK - 0.2, BACK); wall(-W - 0.2, -W, BACK, FRONT); wall(W, W + 0.2, BACK, FRONT); wall(-W, W, FRONT, FRONT + 0.2);
-    const rail = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'paint', x0, x1, 1.18, 1.24, z0, z1, 0xd8b030, 0.008); slab(b, 'rubber', x0, x1, 0, 0.1, z0, z1, 0x222222, 0.006); };
-    rail(-W, -1.1, BACK, BACK + 0.03); rail(1.1, W, BACK, BACK + 0.03);
+    const DADO = 0xa4b892, TILE = 0xf4f0e8;
+    slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0xe2d8c8, 0.004, 1.6);
+    slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0xf4f0e8);
+    for (const x of [-1.6, 0, 1.6]) b.add('paint', cbox(0.06, 0.1, FRONT - BACK, 0.006), 0xf2eee6, at(x, H - 0.05, (FRONT + BACK) / 2));
+    const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'paint', x0, x1, 0, 1.2, z0, z1, DADO, 0.004, 0.5); slab(b, 'tile', x0, x1, 1.2, H, z0, z1, TILE, 0.004, 1.2); };
+    wall(-W - 0.2, -W, BACK, FRONT); wall(W, W + 0.2, BACK, FRONT); wall(-W, W, FRONT, FRONT + 0.2);
+    // the back wall round the window's opening (it throws the window's shape across the floor)
+    const WY = 1.95, WW = 2.0, WH = 1.15, wy0 = WY - WH / 2, wy1 = WY + WH / 2, Z0 = BACK - 0.2;
+    slab(b, 'paint', -W, W, 0, 1.2, Z0, BACK, DADO, 0.004, 0.5);
+    slab(b, 'tile', -W, -WW / 2, 1.2, H, Z0, BACK, TILE, 0.004, 1.2); slab(b, 'tile', WW / 2, W, 1.2, H, Z0, BACK, TILE, 0.004, 1.2);
+    slab(b, 'tile', -WW / 2, WW / 2, 1.2, wy0, Z0, BACK, TILE, 0.004, 1.2); slab(b, 'tile', -WW / 2, WW / 2, wy1, H, Z0, BACK, TILE, 0.004, 1.2);
+    const rail = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'paint', x0, x1, 1.18, 1.24, z0, z1, 0xe6bc3a, 0.008); slab(b, 'rubber', x0, x1, 0, 0.1, z0, z1, 0x6a645c, 0.006); };
+    rail(-W, W, BACK, BACK + 0.03);
     rail(-W, -W + 0.03, BACK, FRONT); rail(W - 0.03, W, BACK, FRONT);
-    // the daylight window in the back wall: a steel frame, frosted panes in a muntin grid, a deep sill
-    const WY = 1.95, WW = 2.0, WH = 1.15;
-    for (const s of [-1, 1]) { b.add('metal', cbox(WW + 0.16, 0.08, 0.1, 0.01), 0x4e5658, at(0, WY + s * (WH / 2 + 0.04), BACK + 0.05)); b.add('metal', cbox(0.08, WH, 0.1, 0.01), 0x4e5658, at(s * (WW / 2 + 0.04), WY, BACK + 0.05)); }
-    b.add('lamp', cbox(WW, WH, 0.01, 0.002), 0xc8d8e0, at(0, WY, BACK + 0.04));
-    for (let i = 1; i < 4; i++) b.add('metal', cbox(0.03, WH, 0.03, 0.005), 0x3e4446, at(-WW / 2 + (WW / 4) * i, WY, BACK + 0.06));
-    b.add('metal', cbox(WW, 0.03, 0.03, 0.005), 0x3e4446, at(0, WY, BACK + 0.06));
-    b.add('paint', cbox(WW + 0.3, 0.05, 0.22, 0.008), 0xd8b030, at(0, WY - WH / 2 - 0.1, BACK + 0.1));
-    for (let x = -WW / 2 - 0.05; x <= WW / 2 + 0.06; x += WW / 4 + 0.025) b.add('chrome', bolt(0.01, 0.007), 0xb8bcb8, at(x, WY + WH / 2 + 0.05, BACK + 0.065, L));
-    // a rubber mat under the hive, a drain in the floor, worn paths to the bench and the bed
-    b.add('rubber', cbox(1.5, 0.012, 1.3, 0.004), 0x2a2c2a, at(0, 0.006, HIVE.z + 0.05));
-    for (let i = -6; i <= 6; i++) b.add('rubber', cbox(1.46, 0.004, 0.02, 0.001), 0x1a1c1a, at(0, 0.013, HIVE.z + 0.05 + i * 0.1));
-    b.add('chrome', prism(0.1, 0.008, 12), 0x8a8e8a, at(-0.9, 0.004, 0.5));
-    for (let i = -3; i <= 3; i++) b.add('rubber', cbox(0.15, 0.01, 0.012, 0.002), 0x1a1a1a, at(-0.9, 0.006, 0.5 + i * 0.025));
-    b.add('hazard', cbox(1.8, 0.006, 0.1, 0.002), 0xffffff, at(0, 0.004, HIVE.z + 0.85), { rep: 0.25 });
+    // the window: painted reveals, a cream steel frame and its glazing bars (two rows of four lights), a stone sill
+    for (const s of [-1, 1]) { b.add('paint', cbox(0.02, WH, 0.2, 0.004), 0xf6f2ea, at(s * (WW / 2 - 0.01), WY, BACK - 0.1)); b.add('paint', cbox(WW, 0.02, 0.2, 0.004), 0xf6f2ea, at(0, WY + s * (WH / 2 - 0.01), BACK - 0.1)); }
+    for (const s of [-1, 1]) { b.add('paint', cbox(WW - 0.04, 0.05, 0.05, 0.006), 0xece8de, at(0, WY + s * (WH / 2 - 0.045), BACK - 0.12)); b.add('paint', cbox(0.05, WH - 0.04, 0.05, 0.006), 0xece8de, at(s * (WW / 2 - 0.045), WY, BACK - 0.12)); }
+    for (let i = 1; i < 4; i++) b.add('paint', cbox(0.026, WH - 0.08, 0.03, 0.004), 0xe8e4da, at(-WW / 2 + (WW / 4) * i, WY, BACK - 0.12));
+    b.add('paint', cbox(WW - 0.08, 0.026, 0.03, 0.004), 0xe8e4da, at(0, WY, BACK - 0.12));
+    for (let i = 0; i < 4; i++) b.add('brass', cbox(0.012, 0.05, 0.012, 0.003), 0xffffff, at(-WW / 2 + (WW / 4) * (i + 0.5), wy0 + 0.06, BACK - 0.1));
+    b.add('floor', cbox(WW + 0.24, 0.045, 0.26, 0.008), 0xf6f0e4, at(0, wy0 - 0.022, BACK + 0.03), { rep: 0.8 });
+    // a brass drain in the floor
+    b.add('brass', prism(0.1, 0.008, 16), 0xffffff, at(-0.9, 0.004, 0.5));
+    for (let i = -3; i <= 3; i++) b.add('rubber', cbox(0.15, 0.01, 0.012, 0.002), 0x2a2420, at(-0.9, 0.006, 0.5 + i * 0.025));
     g.add(b.build(this.mats));
-    const glow = glowCard(WW * 1.4, WH * 1.5, 0xeaf4ff, 0.12); glow.position.set(0, WY, BACK + 0.1); g.add(glow);
-    const bw = grime(W * 2, H, 31, 0.12); bw.position.set(0, H / 2, BACK + 0.012); g.add(bw);
-    const lw = grime(FRONT - BACK, 1.2, 57, 0.14); lw.rotation.y = L; lw.position.set(-W + 0.012, 0.6, (BACK + FRONT) / 2); g.add(lw);
-    const rw = grime(FRONT - BACK, 1.2, 83, 0.14); rw.rotation.y = -L; rw.position.set(W - 0.012, 0.6, (BACK + FRONT) / 2); g.add(rw);
-    const fl = grime(W * 2 - 0.4, FRONT - BACK - 0.4, 17, 0.2); fl.rotation.x = -L; fl.position.set(0, 0.004, 0); g.add(fl);
+    // the view: sky over trees, the lower panes frosted; a sheet of glass in the frame that takes the room's reflections
+    const view = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.6), new THREE.MeshBasicMaterial({ map: windowTex(), toneMapped: false, color: 0xf2f2f2 }));
+    view.position.set(0, WY + 0.05, BACK - 0.9); view.userData.noGlow = true; g.add(view);
+    const pm = glassMat().clone(); pm.opacity = 0.07; pm.side = THREE.FrontSide;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(WW - 0.06, WH - 0.06), pm); pane.position.set(0, WY, BACK - 0.125); pane.renderOrder = 3; g.add(pane);
+    const glow = glowCard(WW * 1.5, WH * 1.6, 0xfff4e4, 0.04); glow.position.set(0, WY, BACK + 0.02); g.add(glow);
     return g;
   }
 
@@ -201,31 +226,38 @@ export class ApiaryRoom implements StageRoom {
       const sh = shaftMesh(10);
       sh.mesh.position.set(x, y - 0.02, z); sh.mesh.scale.set(1.0, (y - 0.1) * 0.92, 0.7); sh.u.uColor.value.setHex(0xfff0d8); sh.u.uInt.value = 0.016;
       g.add(sh.mesh);
-      this.tubes.push({ light: Ls, mat, base: shadow ? 20 : 15, seed: i * 3.7, flick: 0, shaft: sh });
+      this.tubes.push({ light: Ls, mat, base: shadow ? 15 : 11, seed: i * 3.7, flick: 0, shaft: sh });
       const pool = glowCard(2.4, 2.8, 0xfff0dc, 0.05); pool.rotation.x = -L; pool.position.set(x, 0.005, z); g.add(pool);
     });
     // the grow lamps over the bed: a long white hood on chains, a magenta-and-white LED panel
     const gz0 = BED_Z - BED_LEN / 2 + 0.15, gz1 = BED_Z + BED_LEN / 2 - 0.15, gy = 2.12, gx = BED_X + 0.04;
     b.add('enamel', hull([[gx - 0.2, 0, gz0], [gx + 0.2, 0, gz0], [gx - 0.2, 0, gz1], [gx + 0.2, 0, gz1], [gx - 0.24, -0.08, gz0 - 0.02], [gx + 0.24, -0.08, gz0 - 0.02], [gx - 0.24, -0.08, gz1 + 0.02], [gx + 0.24, -0.08, gz1 + 0.02]]), 0xeeeae0, at(0, gy + 0.08, 0));
-    for (let z = gz0 + 0.05; z < gz1; z += 0.09) for (const dx of [-0.11, -0.04, 0.04, 0.11]) b.add('lamp', cbox(0.03, 0.01, 0.03, 0.003), (Math.round((z - gz0) / 0.09) + Math.round(dx * 30)) % 3 ? 0xff8ad8 : 0xfff4fa, at(gx + dx, gy - 0.002, z));
+    for (let z = gz0 + 0.05; z < gz1; z += 0.09) for (const dx of [-0.11, -0.04, 0.04, 0.11]) b.add('lamp', cbox(0.03, 0.01, 0.03, 0.003), (Math.round((z - gz0) / 0.09) + Math.round(dx * 30)) % 4 ? 0xfff8fc : 0xff9ad8, at(gx + dx, gy - 0.002, z));
     for (const z of [gz0 + 0.1, gz1 - 0.1]) b.add('chrome', tube([[gx, gy + 0.08, z], [gx, H, z]], 0.004, 4, 3, false), 0xb8bcbc);
     b.add('rubber', tube([[gx + 0.15, gy + 0.08, gz1 - 0.2], [gx + 0.25, gy + 0.6, gz1 - 0.1], [-W + 0.02, gy + 0.7, gz1]], 0.006, 8, 4), 0x1a1a1a);
     g.add(b.build(this.mats, { cast: false }));
     for (const z of [gz0 + (gz1 - gz0) * 0.25, gz0 + (gz1 - gz0) * 0.75]) {
-      const s = new THREE.SpotLight(0xffc8ec, 6, 3.2, 0.85, 0.75, 1.5);
+      const s = new THREE.SpotLight(0xfff0f6, 6, 3.2, 0.85, 0.75, 1.5);
       s.position.set(gx, gy - 0.02, z); s.target.position.set(gx + 0.05, 0.6, z);
       g.add(s, s.target); this.growL.push(s);
     }
-    const gp = glowCard(0.9, BED_LEN, 0xff9ad8, 0.12); gp.rotation.x = -L; gp.position.set(gx, 0.66, BED_Z); g.add(gp);
-    // the window's daylight across the hive, warm fills, a spot on the bench and one in the extractor
-    const day = new THREE.SpotLight(0xe0ecff, 5, 7, 0.75, 0.8, 1.3);
-    day.position.set(0, 2.0, BACK + 0.2); day.target.position.set(0, 0.6, 0.2);
+    const gp = glowCard(0.9, BED_LEN, 0xffe8f2, 0.06); gp.rotation.x = -L; gp.position.set(gx, 0.66, BED_Z); g.add(gp);
+    // the sun through the window: a hard warm beam from high outside, its panes laid across the floor by the frame;
+    // a soft sky fill from the window, a warm key on the hive, warm fills, a spot on the bench, one in the extractor
+    const sun = new THREE.SpotLight(0xfff0d6, 4, 14, 0.32, 0.12, 0);
+    sun.position.set(2.6, 4.9, BACK - 3.4); sun.target.position.set(-1.6, 0, -0.9);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 2; sun.shadow.camera.far = 10; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+    const day = new THREE.SpotLight(0xe8f0ff, 2.2, 7, 0.9, 1, 1.2);
+    day.position.set(0, 2.0, BACK + 0.1); day.target.position.set(0, 0.6, 0.4);
+    const key = new THREE.SpotLight(0xffdcb0, 7, 9, 0.62, 0.85, 1.3);
+    key.position.set(1.7, 2.95, 0.7); key.target.position.set(0, 0.72, HIVE.z);
+    g.add(sun, sun.target, key, key.target);
     const bench = new THREE.SpotLight(0xfff0d8, 5, 3.4, 0.8, 0.6, 1.4);
     bench.position.set(W - 0.9, H - 0.2, -1.35); bench.target.position.set(W - 0.3, BENCH_Y, -1.3);
     const ext = new THREE.PointLight(0xffe8c8, 1.6, 2.2, 1.6); ext.position.set(EXT.x - 0.4, 1.4, EXT.z + 0.3);
-    const f0 = new THREE.PointLight(0xffe2c0, 1.6, 5.5, 1.5); f0.position.set(-1.6, 2.4, 0.4);
-    const f1 = new THREE.PointLight(0xffe2c0, 1.5, 5.5, 1.5); f1.position.set(1.6, 2.4, 0.2);
-    const f2 = new THREE.PointLight(0xfff0dc, 1.1, 4.5, 1.5); f2.position.set(0, 1.6, -0.2);
+    const f0 = new THREE.PointLight(0xffe6c8, 1.2, 6, 1.4); f0.position.set(-1.6, 2.4, 0.4);
+    const f1 = new THREE.PointLight(0xffe6c8, 1.1, 6, 1.4); f1.position.set(1.6, 2.4, 0.2);
+    const f2 = new THREE.PointLight(0xfff2e0, 0.8, 4.5, 1.5); f2.position.set(0, 1.6, -0.2);
     g.add(day, day.target, bench, bench.target, ext, f0, f1, f2);
     return g;
   }
@@ -248,7 +280,23 @@ export class ApiaryRoom implements StageRoom {
       this.hots.push({ key: 'frame:' + i, objs: [hit], glow: [o.g], label: '', sub: '', press: () => this.pull(i) });
     }
     this.hots.push({ key: 'hive', objs: [hitBox(0.62, 0.8, 0.62, at(HIVE.x, 0.72, HIVE.z))], glow: [hv.g], label: 'Hive', sub: '', press: () => this.focus('hive') });
-    this.hots.push({ key: 'feeder', objs: [hitBox(0.14, 0.24, 0.16, at(this.feederW.x, this.feederW.y - 0.08, this.feederW.z))], glow: [hv.syrup], label: '', sub: '', press: () => this.pour() });
+    this.hots.push({ key: 'feeder', objs: [hitBox(0.17, 0.26, 0.14, at(this.feederW.x - 0.045, this.feederW.y + 0.09, this.feederW.z - 0.03))], glow: [hv.syrup], label: '', sub: '', press: () => this.pour() });
+    // a frame perch beside the hive: two pine uprights the lugs sit on, a brood frame up to the light (capped brood,
+    // larvae and eggs, a ring of pollen, honey in the top corners), bees walking it
+    const perch = new THREE.Group(), pb = new FacetBuilder();
+    for (const s of [-1, 1]) {
+      pb.add('wood', cbox(0.036, 0.8, 0.036, 0.004), 0xe2c69a, at(s * 0.25, 0.4, 0));
+      pb.add('wood', cbox(0.05, 0.03, 0.32, 0.004), 0xd8b888, at(s * 0.25, 0.015, 0), { grain: 'z' });
+      pb.add('wood', cbox(0.04, 0.012, 0.03, 0.002), 0xb89060, at(s * 0.25, 0.806, 0));
+    }
+    pb.add('wood', cbox(0.5, 0.024, 0.024, 0.003), 0xdcc094, at(0, 0.22, 0), { grain: 'x' });
+    perch.add(pb.build(this.mats));
+    const pf = this.perch = buildFrame(this.mats, 97, 'brood');
+    pf.queens.visible = false;
+    pf.g.position.set(0, 0.812 - FRAME.h / 2 + 0.01, 0);
+    perch.add(pf.g);
+    perch.position.set(HIVE.x - 0.68, 0, HIVE.z + 0.16); perch.rotation.y = 0.18;
+    g.add(perch);
     // ---- the smoker on its crate: a galvanised fire can, a spout, a heat guard, leather bellows on two boards
     const sb = new FacetBuilder();
     sb.add('wood', cbox(0.3, 0.32, 0.3, 0.012), 0xa88452, at(SMOKER.x, 0.16, SMOKER.z), { grain: 'x' });
@@ -289,13 +337,13 @@ export class ApiaryRoom implements StageRoom {
     // a stainless top on a green steel cabinet: drawers with pulls, a rubber kick, a tiled splash
     b.add('chrome', cbox(0.62, 0.04, bl, 0.006), 0xd8dcdc, at(bx, BENCH_Y - 0.02, bz), { rep: 0.5 });
     b.add('chrome', cbox(0.64, 0.012, bl + 0.02, 0.003), 0xb8bcbc, at(bx, BENCH_Y - 0.046, bz));
-    b.add('paint', cbox(0.58, BENCH_Y - 0.14, bl - 0.04, 0.008), 0x56623f, at(bx + 0.01, (BENCH_Y - 0.14) / 2 + 0.1, bz));
-    b.add('rubber', cbox(0.56, 0.1, bl - 0.06, 0.004), 0x1e1e1e, at(bx + 0.02, 0.05, bz));
+    b.add('paint', cbox(0.58, BENCH_Y - 0.14, bl - 0.04, 0.008), 0x8aa67a, at(bx + 0.01, (BENCH_Y - 0.14) / 2 + 0.1, bz));
+    b.add('rubber', cbox(0.56, 0.1, bl - 0.06, 0.004), 0x5a5650, at(bx + 0.02, 0.05, bz));
     const n = 4;
     for (let i = 0; i < n; i++) {
       const z = BZ0 + 0.04 + (bl - 0.08) * (i + 0.5) / n;
       for (const y of [0.32, 0.62]) {
-        b.add('paint', cbox(0.012, 0.27, (bl - 0.08) / n - 0.02, 0.004), 0x5e6c46, at(bx - 0.28, y, z));
+        b.add('paint', cbox(0.012, 0.27, (bl - 0.08) / n - 0.02, 0.004), 0x94b084, at(bx - 0.28, y, z));
         b.add('chrome', cbox(0.016, 0.018, 0.12, 0.004), 0xc8ccd0, at(bx - 0.292, y + 0.08, z));
       }
     }
@@ -332,7 +380,7 @@ export class ApiaryRoom implements StageRoom {
     this.hots.push({ key: 'queen', objs: [], glow: [], label: 'Queen cell', sub: '', off: true, press: (p) => this.queen(p) });
     this.hots.push({ key: 'stand', objs: [hitBox(0.36, 0.3, 0.6, at(tx, BENCH_Y + 0.15, tz))], glow: [], label: '', sub: '', press: () => { if (this.sec !== 'bench') this.focus('bench'); else if (this.out?.mode === 'stand') this.pass(); } });
     // the syrup jar: sugar water in a big mason jar
-    const sj = this.syrupJar = jar(this.mats, 0.068, 0.2, hiveMats().syrup, 0xd8dcdc);
+    const sj = this.syrupJar = jar(this.mats, 0.068, 0.2, hiveMats().syrup, 0xd8dcdc, true);
     sj.g.position.copy(SYRUP);
     g.add(sj.g);
     hitBox(0.16, 0.24, 0.16, at(0, 0.11, 0), sj.g);
@@ -351,7 +399,7 @@ export class ApiaryRoom implements StageRoom {
     const sh = new FacetBuilder();
     const SY = 1.58;
     sh.add('wood', cbox(0.28, 0.03, bl - 0.1, 0.006), 0xa88452, at(W - 0.14, SY, bz), { grain: 'z' });
-    for (const z of [BZ0 + 0.15, bz, BZ1 - 0.15]) { sh.add('paint', cbox(0.02, 0.18, 0.03, 0.004), 0x56623f, at(W - 0.02, SY - 0.1, z)); sh.add('paint', tube([[W - 0.02, SY - 0.18, z], [W - 0.22, SY - 0.02, z]], 0.008, 4, 4, false), 0x56623f); }
+    for (const z of [BZ0 + 0.15, bz, BZ1 - 0.15]) { sh.add('paint', cbox(0.02, 0.18, 0.03, 0.004), 0x8aa67a, at(W - 0.02, SY - 0.1, z)); sh.add('paint', tube([[W - 0.02, SY - 0.18, z], [W - 0.22, SY - 0.02, z]], 0.008, 4, 4, false), 0x8aa67a); }
     g.add(sh.build(this.mats));
     for (let i = 0; i < 12; i++) {
       const j = jar(this.mats, 0.04, 0.1, hiveMats().honey);
@@ -360,11 +408,10 @@ export class ApiaryRoom implements StageRoom {
       g.add(j.g); this.shelfJars.push(j.g);
     }
     for (let i = 0; i < 6; i++) {
-      const vb = new FacetBuilder();
-      vb.add('glass', lathe([[0.014, 0], [0.016, 0.004], [0.016, 0.06], [0.01, 0.068], [0.01, 0.075], [0, 0.075]], 10), 0xeef6f8);
-      vb.add('rubber', lathe([[0.011, 0], [0.012, 0.012], [0, 0.014]], 10), 0x3a5a3a, at(0, 0.072, 0));
-      const v = vb.build(this.mats, { cast: false });
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.04, 10), hiveMats().jelly); f.position.y = 0.024; v.add(f);
+      const v = new THREE.Group();
+      const vg = new THREE.Mesh(new THREE.LatheGeometry([[0.014, 0], [0.016, 0.004], [0.016, 0.06], [0.01, 0.068], [0.01, 0.075]].map(([r, y]) => new THREE.Vector2(r, y)), 18), glassMat()); vg.renderOrder = 3; v.add(vg);
+      const vs = new FacetBuilder(); vs.add('rubber', lathe([[0.011, 0], [0.012, 0.012], [0, 0.014]], 12), 0x4a7a4a, at(0, 0.072, 0)); v.add(vs.build(this.mats, { cast: false }));
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.04, 14), hiveMats().jelly); f.position.y = 0.024; v.add(f);
       v.position.set(W - 0.1, SY + 0.015, BZ1 - 0.62 + i * 0.045);
       g.add(v); this.shelfVials.push(v);
     }
@@ -440,15 +487,8 @@ export class ApiaryRoom implements StageRoom {
     bed.g.updateMatrixWorld(true);
     this.visit = bed.visit.map((p) => p.clone().applyMatrix4(bed.g.matrixWorld));
     this.hots.push({ key: 'bed', objs: [hitBox(0.6, 0.8, BED_LEN, at(BED_X, 0.85, BED_Z))], glow: [], label: 'Flowers', sub: '', press: () => this.cut() });
-    // a cut bunch (cloned when one is taken): lavender, clover, a poppy, tied with twine
-    const bp = this.bunchProto = new THREE.Group();
-    const b = new FacetBuilder();
-    for (let i = 0; i < 7; i++) { const a = i * 0.9; b.add('paint', tube([[0, -0.1, 0], [Math.cos(a) * 0.01, 0, Math.sin(a) * 0.01], [Math.cos(a) * 0.03, 0.12, Math.sin(a) * 0.03]], 0.003, 4, 3), 0x3e6a2a); }
-    b.add('leather', cbox(0.03, 0.02, 0.03, 0.008), 0xc8a868, at(0, -0.04, 0));
-    for (let i = 0; i < 3; i++) { const a = i * 2.1; for (let j = 0; j < 7; j++) b.add('paint', cbox(0.008, 0.007, 0.008, 0.002), j % 2 ? 0x8a5ad0 : 0x9e72e0, at(Math.cos(a) * 0.03, 0.1 + j * 0.008, Math.sin(a) * 0.03)); }
-    for (let i = 0; i < 3; i++) { const a = i * 2.1 + 1; for (let j = 0; j < 10; j++) b.add('paint', cbox(0.007, 0.01, 0.007, 0.002), j % 3 ? 0xf4e8f0 : 0xe8a0c0, at(Math.cos(a) * 0.028 + Math.cos(j * 2.4) * 0.01, 0.13 + Math.sin(j) * 0.006, Math.sin(a) * 0.028 + Math.sin(j * 2.4) * 0.01)); }
-    for (let a = 0; a < 4; a++) b.add('paint', cbox(0.028, 0.004, 0.024, 0.002), a % 2 ? 0xd8281c : 0xe8382a, at(Math.cos(a * L) * 0.012, 0.14, Math.sin(a * L) * 0.012, 0.5 * Math.sin(a * L), -a * L, 0.5 * Math.cos(a * L)));
-    bp.add(b.build(this.mats));
+    // a cut bunch (cloned when one is taken): lavender, clover heads and a foxglove spike tied with twine
+    this.bunchProto = bunchModel();
     return g;
   }
 
@@ -456,7 +496,6 @@ export class ApiaryRoom implements StageRoom {
   private dressing(): THREE.Group {
     const d = this.dress = new Dresser(this.mats, this.leds);
     d.clock(at(-1.75, 2.55, BACK + 0.01), 0.15);
-    d.vent(at(1.75, 2.6, BACK + 0.01), 0.5, 0.3);
     d.extinguisher(at(W - 0.01, 1.05, 1.6, 0, -L));
     d.boxes(at(-2.9, 0, -2.65, 0, 0.3), 2, { seed: 7 });
     d.boxes(at(-2.85, 0, 1.9, 0, L - 0.2), 1, { seed: 23 });
@@ -472,17 +511,26 @@ export class ApiaryRoom implements StageRoom {
 
   // ================================================================== the swarm's map
   private setupSwarm() {
-    const sw = this.swarm;
-    sw.targets = [{ p: this.door.clone(), w: 0, r: 0.07 }];
-    for (const p of this.visit) sw.targets.push({ p, w: 1, r: 0.05 });
-    sw.targets.push({ p: this.feederW.clone(), w: 3, r: 0.05 });
-    sw.targets.push({ p: new THREE.Vector3(0, 1.8, BACK + 0.25), w: 1.2, r: 0.35 });
-    sw.targets.push({ p: STAND.clone().add(new THREE.Vector3(-0.08, 0, 0)), w: 0, r: 0.12 });
-    sw.targets.push({ p: this.door.clone().add(new THREE.Vector3(0, 0.02, 0.08)), w: 0, r: 0.05 });
-    const { boxW, boxD, stand } = HV;
+    const sw = this.swarm, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    sw.targets = [{ p: this.door.clone(), w: 0, r: 0.06 }];
+    for (const p of this.visit) sw.targets.push({ p, w: 0.55, r: 0.05 });
+    sw.targets.push({ p: this.feederW.clone().add(V(-0.03, 0.05, -0.01)), w: 0.45, r: 0.15 });
+    // orientation flights bobbing in front of the door, loose loops through the room's air (under the lights, by the
+    // window, over the bench, along the flowers)
+    sw.targets.push({ p: this.door.clone().add(V(0, 0.14, 0.4)), w: 1.6, r: 0.26 });
+    for (const q of [[0, 1.8, BACK + 0.4], [-1.2, 1.5, -1.6], [1.0, 1.4, -1.9], [-0.7, 1.1, -0.6], [0.8, 1.7, -0.8], [-1.9, 1.3, -0.3], [0.35, 1.25, -2.4], [-2.2, 1.6, -1.8], [1.9, 1.5, -1.2]] as [number, number, number][]) sw.targets.push({ p: V(...q), w: 0.7, r: 0.34 });
+    sw.targets.push({ p: STAND.clone().add(V(-0.08, 0, 0)), w: 0, r: 0.12 });
+    sw.targets.push({ p: this.door.clone().add(V(0, 0.02, 0.08)), w: 0, r: 0.05 });
+    const surf = (q: [THREE.Vector3, THREE.Vector3, THREE.Vector3], on = true): Surf => ({ o: q[0].clone().add(HIVE), u: q[1].clone(), v: q[2].clone(), n: V(0, 1, 0), on });
+    // the perch's brood frame: its front face of comb, in the world
+    this.scene.updateMatrixWorld(true);
+    const pm = this.perch.g.matrixWorld, pq = new THREE.Quaternion().setFromRotationMatrix(pm);
+    const po = V(-FRAME.cw / 2, -0.006 - FRAME.ch / 2, 0.0125).applyMatrix4(pm);
     sw.surfs = [
-      { o: new THREE.Vector3(HIVE.x - boxW / 2 + 0.04, stand + 0.021, HIVE.z + boxD / 2 + 0.004), u: new THREE.Vector3(boxW - 0.08, 0, 0), v: new THREE.Vector3(0, 0, 0.11), n: new THREE.Vector3(0, 1, 0), on: true },
-      { o: new THREE.Vector3(STAND.x - 0.013, STAND.y - 0.006 - FRAME.ch / 2, STAND.z - FRAME.cw / 2), u: new THREE.Vector3(0, 0, FRAME.cw), v: new THREE.Vector3(0, FRAME.ch, 0), n: new THREE.Vector3(-1, 0, 0), on: false },
+      surf(this.hv.landing),
+      { o: V(STAND.x - 0.013, STAND.y - 0.006 - FRAME.ch / 2, STAND.z - FRAME.cw / 2), u: V(0, 0, FRAME.cw), v: V(0, FRAME.ch, 0), n: V(-1, 0, 0), on: false },
+      surf(this.hv.tray),
+      { o: po, u: V(FRAME.cw, 0, 0).applyQuaternion(pq), v: V(0, FRAME.ch, 0).applyQuaternion(pq), n: V(0, 0, 1).applyQuaternion(pq), on: true },
     ];
   }
   /** the room from the colony: frames' combs, the shelf, the bed, the supers */
@@ -629,7 +677,7 @@ export class ApiaryRoom implements StageRoom {
     if (this.sec === 'bench' || this.sec === 'spin' || this.sec === 'bed') this.focus('room');
     const g = this.syrupJar.g;
     this.jarMode = 'fly';
-    const p1 = this.feederW.clone().add(this.v.set(0.13, 0.12, 0.05));
+    const p1 = this.feederW.clone().add(this.v.set(0.21, 0.215, 0.03));
     this.jarFl = { p0: g.position.clone(), q0: g.quaternion.clone(), p1, q1: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 1.9)), t: 0, dur: 1.1, arc: 0.3, done: () => {
       this.jarMode = 'pour'; this.jarT = 0;
       gameSound('pour', 0.5, 1.0);
@@ -972,7 +1020,7 @@ export class ApiaryRoom implements StageRoom {
     for (const h of this.bed.heads) {
       const k = 0.35 + 0.65 * Math.min(1, this.bloomK * 1.1 + h.k * 0.1);
       h.o.scale.setScalar(damp(h.o.scale.x, k, 1.5, dt));
-      h.o.rotation.z = Math.sin(t * 0.6 + h.k * 9) * 0.04 - (1 - this.bloomK) * 0.35;
+      h.o.rotation.z = ((h.o.userData.rz as number) ?? 0) + Math.sin(t * 0.6 + h.k * 9) * 0.04 - (1 - this.bloomK) * 0.35;
     }
     // ---- the smoker's bellows
     this.puffT = Math.max(0, this.puffT - dt);

@@ -20,7 +20,10 @@ import { op, defOp, isReplaying } from '../../game/ops';
 import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
 import { TF, type Zone, type TileObject } from '../../world/zone';
-import { objDef } from '../../world/objects';
+import { objDef, objectGeometry } from '../../world/objects';
+import { objectMatrix } from '../../world/chunkMesher';
+import { worldMaterial } from '../../gfx/materials';
+import { ModelBuilder } from '../../gfx/modelBuilder';
 import { createItem } from '../../items/factory';
 import { queueAt } from '../../actions/basic';
 import { UseObjectAction } from '../../actions/world';
@@ -37,7 +40,8 @@ const GUISES: Guise[] = ['chair', 'cabinet', 'crate', 'lamp', 'key'];
 const GUISE_NAME: Record<Guise, string> = { chair: 'Wooden Chair', cabinet: 'Cabinet', crate: 'Wooden Crate', lamp: 'Floor Lamp', key: 'Brass Key' };
 const VERB: Record<Guise, [string, string]> = { chair: ['Sit down', 'Sit'], cabinet: ['Open the cabinet', 'Open'], crate: ['Open the crate', 'Open'], lamp: ['Switch the lamp on', 'Switch on'], key: ['Pick up the key', 'Pick up'] };
 const MIMIC_ZONES = new Set(['house', 'office', 'lobby', 'hospital', 'mall', 'school', 'lab', 'hotel', 'suburbs', 'showroom', 'annex', 'market', 'depot']);
-const NEST_KINDS = new Set(['cabinet', 'wardrobe', 'crate', 'locker', 'trunk', 'box', 'desk', 'drawer']);
+const NEST_KINDS = new Set(['cabinet', 'wardrobe', 'crate', 'locker', 'trunk', 'box']);
+const LID_KINDS = new Set(['crate', 'trunk', 'box']);
 const L = Math.PI / 2;
 const live = () => !!G && !!(G as any).players;
 const angTo = (c: { x: number; z: number }, x: number, z: number) => Math.atan2(z - c.z, x - c.x);
@@ -663,6 +667,7 @@ function buildClutch(): Rig {
 function animateClutch(rig: Rig, c: Creature, t: number, dt: number) {
   applyLook(rig, c, PG, 0.02);
   const n = netOf(c), P = rig.parts;
+  seatInBox(rig, c, dt);
   const left = n.e ?? EGGS.length, hatched = !!n.h;
   for (let i = 0; i < EGGS.length; i++) {
     const e = P['egg' + i], s = P['shell' + i];
@@ -671,18 +676,160 @@ function animateClutch(rig: Rig, c: Creature, t: number, dt: number) {
     s.visible = (hatched && i < Math.max(left, 4)) || (!hatched && i >= left && i < EGGS.length);
     if (on) { const k = 1 + Math.sin(t * (2.2 + i * 0.3) + i) * 0.04 + (Math.sin(t * 0.7 + i * 2) > 0.96 ? 0.08 : 0); e.scale.set(k * (0.85 + ((i * 37) % 10) / 30), (2 - k) * (0.85 + ((i * 37) % 10) / 30), k * (0.85 + ((i * 37) % 10) / 30)); e.rotation.z = Math.sin(t * 3 + i) * 0.05; }
   }
-  P.strands.scale.y = 1 + Math.sin(t * 0.8) * 0.02;
+  P.strands.scale.y = ((rig as any).strandY ?? 1) * (1 + Math.sin(t * 0.8) * 0.02);
   void dt;
+}
+// ---- the container it was laid in, opened: the static furniture mesh is hidden (state.hideMesh) and drawn again
+// here from its own geometry, cut along its front (or top), the doors (or lid) swung open on their hinges, a dark
+// carcass inside, a shelf where it is tall enough; the nest sits on the shelf (or the floor of the box)
+interface BoxRep { g: THREE.Group; hinges: { o: THREE.Object3D; axis: 'x' | 'y'; to: number }[]; seat: THREE.Vector3; open: number; o: TileObject; M: THREE.Matrix4; fit: number; strandY: number; strandZ: number }
+const REPS = new WeakMap<Rig, BoxRep>();
+const _L = new THREE.Matrix4(), _I = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+/** the triangles of a non-indexed geometry that pass `keep`, every attribute carried over */
+function subGeo(g: THREE.BufferGeometry, keep: Uint8Array, want: number): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  let n = 0; for (let i = 0; i < keep.length; i++) if (keep[i] === want) n++;
+  for (const [k, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    const sz = a.itemSize, src = a.array as Float32Array, arr = new Float32Array(n * 3 * sz);
+    let w = 0;
+    for (let t = 0; t < keep.length; t++) if (keep[t] === want) { arr.set(src.subarray(t * 3 * sz, t * 3 * sz + 3 * sz), w); w += 3 * sz; }
+    out.setAttribute(k, new THREE.BufferAttribute(arr, sz));
+  }
+  return out;
+}
+/** the box's measurements from its model: the main front (or top) plane and its extent, the back, the floor */
+function boxPlane(g: THREE.BufferGeometry, lid: boolean) {
+  const P = g.attributes.position as THREE.BufferAttribute, N = g.attributes.normal as THREE.BufferAttribute, T = P.count / 3;
+  const hist = new Map<number, number>();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const axis = lid ? 1 : 2;
+  for (let t = 0; t < T; t++) {
+    const nz = lid ? N.getY(t * 3) : N.getZ(t * 3);
+    if (nz < 0.9) continue;
+    a.fromBufferAttribute(P, t * 3); b.fromBufferAttribute(P, t * 3 + 1); c.fromBufferAttribute(P, t * 3 + 2);
+    const area = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+    const k = Math.round(((a.getComponent(axis) + b.getComponent(axis) + c.getComponent(axis)) / 3) * 200);
+    hist.set(k, (hist.get(k) ?? 0) + area);
+  }
+  let best = 0, plane = NaN;
+  for (const [k, ar] of hist) if (ar > best) { best = ar; plane = k / 200; }
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let t = 0; t < T; t++) {
+    const nz = lid ? N.getY(t * 3) : N.getZ(t * 3);
+    if (nz < 0.9) continue;
+    for (let j = 0; j < 3; j++) { a.fromBufferAttribute(P, t * 3 + j); if (Math.abs(a.getComponent(axis) - plane) > 0.006) continue; for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], a.getComponent(q)); hi[q] = Math.max(hi[q], a.getComponent(q)); } }
+  }
+  return { plane, lo, hi };
+}
+function buildRep(o: TileObject, z: Zone): BoxRep | null {
+  const d = objDef(o.key); if (!d) return null;
+  const src = objectGeometry(d, o); if (!src) return null;
+  const g = src.index ? src.toNonIndexed() : src.clone();
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const lid = LID_KINDS.has(d.container?.kind ?? '');
+  const pl = boxPlane(g, lid);
+  if (!isFinite(pl.plane)) return null;
+  const P = g.attributes.position as THREE.BufferAttribute, T = P.count / 3;
+  const [xLo, yLo, zLo] = pl.lo, [xHi, yHi, zHi] = pl.hi;
+  const W = xHi - xLo, two = !lid && W > 0.62, cx = (xLo + xHi) / 2;
+  // 0 carcass, 1 left door / lid, 2 right door
+  const keep = new Uint8Array(T);
+  for (let t = 0; t < T; t++) {
+    const x = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, y = (P.getY(t * 3) + P.getY(t * 3 + 1) + P.getY(t * 3 + 2)) / 3, zz = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
+    if (lid) { if (y > pl.plane - 0.035 && x > xLo - 0.01 && x < xHi + 0.01 && zz > zLo - 0.01 && zz < zHi + 0.01) keep[t] = 1; }
+    else if (zz > pl.plane - 0.035 && y > yLo + (yHi - yLo > 0.6 ? 0.06 : -0.005) && y < yHi + 0.005 && x > xLo - 0.01 && x < xHi + 0.01) keep[t] = two && x > cx ? 2 : 1;
+  }
+  const mat = worldMaterial({});
+  const grp = new THREE.Group(); grp.matrixAutoUpdate = false;
+  const mesh = (geo: THREE.BufferGeometry) => { if (o.tint && o.tint !== 0xffffff) { const col = geo.attributes.color as THREE.BufferAttribute, tc = new THREE.Color(o.tint); for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * tc.r, col.getY(i) * tc.g, col.getZ(i) * tc.b); } const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; return m; };
+  grp.add(mesh(subGeo(g, keep, 0)));
+  const hinges: BoxRep['hinges'] = [];
+  const hinge = (want: number, px: number, py: number, pz: number, axis: 'x' | 'y', to: number) => {
+    const geo = subGeo(g, keep, want); if (!(geo.attributes.position as THREE.BufferAttribute).count) return;
+    geo.translate(-px, -py, -pz);
+    const piv = new THREE.Group(); piv.position.set(px, py, pz); const dm = mesh(geo); dm.material = worldMaterial({ doubleSide: true }); dm.castShadow = true; piv.add(dm); grp.add(piv);
+    hinges.push({ o: piv, axis, to });
+  };
+  // the inside: a dark carcass facing in, a shelf; the opening left clear
+  const t = 0.018, sound = d.sound ?? 'wood';
+  const tex = sound === 'wood' ? 'wood_dark' : sound === 'plastic' ? 'plastic_white' : 'metal_brushed';
+  const inCol = sound === 'wood' ? 0x9a8068 : sound === 'plastic' ? 0xb0aca4 : 0xa4a8a8;
+  const mb = new ModelBuilder().setFacets(false), sb = new ModelBuilder();
+  let seat: THREE.Vector3, iw: number, idp: number, clear: number;
+  if (lid) {
+    const y0 = Math.max(bb.min.y, pl.plane - 0.9);
+    iw = W - t * 2; idp = zHi - zLo - t * 2; clear = pl.plane - y0 - t;
+    mb.box(cx, y0 + t, (zLo + zHi) / 2, iw, pl.plane - y0 - t - 0.004, idp, tex, { color: inCol, skip: ['top'] });
+    seat = new THREE.Vector3(cx, y0 + t, (zLo + zHi) / 2);
+    hinge(1, cx, pl.plane, zLo, 'x', -1.85);
+  } else {
+    const zB = bb.min.z, H = yHi - yLo;
+    iw = W - t * 2; idp = pl.plane - zB - t - 0.004; clear = H - t * 2;
+    const zc = (zB + t + pl.plane - 0.004) / 2;
+    mb.box(cx, yLo + t, zc, iw, H - t * 2, idp, tex, { color: inCol, skip: ['south'] });
+    let sy = yLo + t;
+    if (H > 1.05) {
+      sy = yLo + Math.min(1.0, H * 0.48);
+      sb.box(cx, sy - 0.022, zc + 0.004, iw, 0.022, idp - 0.008, tex, { color: sound === 'wood' ? 0xc4a888 : 0xc8ccce });
+      if (H > 1.5) sb.box(cx, Math.min(yHi - t - 0.06, sy + 0.6), zc + 0.004, iw, 0.022, idp - 0.008, tex, { color: sound === 'wood' ? 0xb49878 : 0xbcc0c2 });
+      clear = Math.min(yHi - t, sy + 0.6) - sy - 0.03;
+    }
+    seat = new THREE.Vector3(cx, sy, zc + idp * 0.1);
+    if (two) { hinge(1, xLo, 0, pl.plane, 'y', -2.55); hinge(2, xHi, 0, pl.plane, 'y', 2.55); }
+    else hinge(1, xLo, 0, pl.plane, 'y', -2.45);
+  }
+  const inner = mb.build();
+  // turn the box inside out: wound the other way, lit from inside
+  const ix = inner.index!; for (let i = 0; i < ix.count; i += 3) { const b2 = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, b2); }
+  const nn = inner.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i));
+  // lit, not shadowed by its own carcass: the eggs have to read from the survey camera
+  const im = new THREE.Mesh(inner, mat); grp.add(im);
+  if (!sb.isEmpty) { const sm = new THREE.Mesh(sb.build(), mat); sm.receiveShadow = true; grp.add(sm); }
+  // the nest fits the space: no wider than the box, no deeper; the strands reach the back and up the sides
+  const fit = Math.max(0.5, Math.min(1.45, (iw * 0.92) / 0.52, idp / 0.38, (clear * 0.95) / 0.26));
+  return { g: grp, hinges, seat, open: 0, o, M: objectMatrix(z, o, d), fit, strandY: Math.min(1, (clear * 0.92) / (0.85 * fit)), strandZ: Math.min(1, (idp * 0.5) / (0.36 * fit)) };
+}
+function seatInBox(rig: Rig, c: Creature, dt: number) {
+  let r = REPS.get(rig);
+  if (!r) {
+    const n = netOf(c), z = G.getZone?.(c.zoneKey) as Zone | undefined;
+    const o = typeof n.bx === 'number' ? z?.objects.get(n.bx) : undefined;
+    if (!o || !z || !o.state?.hideMesh) return;
+    let b: BoxRep | null = null;
+    try { b = buildRep(o, z); } catch (e) { console.error('clutch box', e); }
+    if (!b) return;
+    r = b; REPS.set(rig, r); rig.root.add(r.g);
+  }
+  const shown = !!r.o.state?.hideMesh;
+  r.g.visible = shown;
+  if (!shown) return;
+  // the box in the rig's frame (the rig stands in front of it)
+  rig.root.updateMatrix();
+  _L.multiplyMatrices(_I.copy(rig.root.matrix).invert(), r.M);
+  r.g.matrix.copy(_L); r.g.matrixWorldNeedsUpdate = true;
+  r.open = Math.min(1, r.open + dt / 0.8);
+  // the doors swing out with a little overshoot and settle
+  const k = r.open >= 1 ? 1 : 1 - Math.pow(1 - r.open, 3) + Math.sin(r.open * Math.PI) * 0.06;
+  for (const h of r.hinges) h.o.rotation[h.axis] = h.to * k;
+  _L.decompose(_v, _q, _s);
+  rig.body.position.copy(r.seat).applyMatrix4(_L);
+  rig.body.quaternion.copy(_q);
+  const inner = rig.body.children[0];
+  if (inner) inner.scale.setScalar(r.fit);
+  const st = rig.parts.strands; if (st) { st.scale.x = 1; st.scale.z = r.strandZ; }
+  (rig as any).strandY = r.strandY;
 }
 function thinkClutch(c: Creature, dt: number): boolean {
   const m = c.mem, n = net(c);
   c.speed = 0; c.vx = c.vz = 0;
   if (m.post) { c.x = m.post.x; c.z = m.post.z; c.facing = c.targetFacing = m.post.f; }
   if (n.e === undefined) n.e = m.eggs ?? 7;
+  if (n.bx === undefined && m.box) n.bx = m.box.uid;
   const crusher = poked(c, 'crush');
-  if (crusher && !c.dead) { clearBox(m.box); playAt('gore_squelch', c, 0.8, 10, 0.9); playAt('bh_crack', c, 0.7, 10, 1.2); CS().kill(c, G.getZone(c.zoneKey) as Zone, crusher); return true; }
+  if (crusher && !c.dead) { clearBox(m.box, true); playAt('gore_squelch', c, 0.8, 10, 0.9); playAt('bh_crack', c, 0.7, 10, 1.2); CS().kill(c, G.getZone(c.zoneKey) as Zone, crusher); return true; }
   const taker = poked(c, 'egg');
-  if (taker && G.time - (m.takeAt ?? -9) > 0.6 && n.e > 0 && !n.h) { n.e -= 1; m.takeAt = G.time; if (n.e <= 0) { clearBox(m.box); CS().remove(c); return true; } }
+  if (taker && G.time - (m.takeAt ?? -9) > 0.6 && n.e > 0 && !n.h) { n.e -= 1; m.takeAt = G.time; if (n.e <= 0) { clearBox(m.box, true); CS().remove(c); return true; } }
   const hrs = G.clock?.hours ?? 0;
   if (!n.h && hrs >= (m.hatchAt ?? hrs + 10)) {
     n.h = 1; m.hatchedAt = G.time;
@@ -690,14 +837,14 @@ function thinkClutch(c: Creature, dt: number): boolean {
     hatch(c.zoneKey, c.x, c.z, Math.min(3, Math.ceil(n.e / 2)));
     clearBox(m.box);
   }
-  if (n.h && G.time - (m.hatchedAt ?? G.time) > 180) CS().remove(c);
+  if (n.h && G.time - (m.hatchedAt ?? G.time) > 180) { clearBox(m.box, true); CS().remove(c); }
   void dt;
   return true;
 }
 const CLUTCH = def({
   key: 'mimic_clutch', name: 'Mimic Clutch', code: 'MM-36E // OVA, CLUTCH', temperament: 'hazard', threat: 0,
   rule: { name: 'CRUSH IT', text: 'A clutch of Mimic eggs in a nest at the back of a cabinet or a crate. Crush it, or take an egg first for the lab. Left alone it hatches, sooner once it has been opened to the air.', tell: 'Eggs. In a cabinet. Something in them is turning over.' },
-  hp: 14, walk: 0, run: 0, turn: 0, radius: 0.32, height: 0.3, sight: 0, fov: 0.1, hearing: 0,
+  hp: 14, walk: 0, run: 0, turn: 0, radius: 0.32, height: 0.9, sight: 0, fov: 0.1, hearing: 0,
   zones: ['house', 'office', 'lobby', 'hotel', 'school', 'mall', 'lab'], weight: 0, maxPerZone: 4, diet: 'none',
   flags: { noCorpse: true },
   sounds: { hurt: 'tc_squish', death: 'gore_squelch' },
@@ -733,7 +880,29 @@ function boxCentre(o: TileObject): { x: number; z: number; fx: number; fz: numbe
   const a = -o.rot * L;
   return { x: o.x + rw / 2, z: o.y + rd / 2, fx: Math.sin(a), fz: Math.cos(a), d: o.rot % 2 ? w : d };
 }
-function clearBox(box: { z: string; uid: number } | undefined) { if (box) op('objState', { z: box.z, uid: box.uid, patch: { clutch: null } }); }
+/** the clutch is gone from the box; `close`: the box is drawn as itself again (the opened copy goes) */
+function clearBox(box: { z: string; uid: number } | undefined, close = false) { if (box) op('objState', { z: box.z, uid: box.uid, patch: close ? { clutch: null, hideMesh: 0 } : { clutch: null } }); }
+/** host: a box drawn open with no clutch left in front of it is drawn closed again (a lost creature, a reload) */
+function healBoxes(zk: string) {
+  const z = G.zones.get(zk) as Zone | undefined; if (!z) return;
+  for (const o of z.objects.values()) {
+    if (!o.state?.hideMesh) continue;
+    let held = false;
+    for (const c of CS().creatures.values()) if (c.zoneKey === zk && c.sp?.key === 'mimic_clutch' && c.mem.box?.uid === o.uid) { held = true; break; }
+    if (!held) op('objState', { z: zk, uid: o.uid, patch: { hideMesh: 0 } });
+  }
+}
+/** a box a clutch can be laid in and shown in, opened: a free-standing cabinet, wardrobe, locker, crate or trunk */
+function nestable(o: TileObject): boolean {
+  const d = objDef(o.key), k = d?.container?.kind;
+  if (!d || !k || !NEST_KINDS.has(k) || d.onWall || d.dynamic || d.ceiling || o.inv?.locked || o.state?.tq) return false;
+  try {
+    const g = objectGeometry(d, o); if (!g) return false;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!;
+    return b.max.x - b.min.x >= 0.4 && b.max.z - b.min.z >= 0.3 && b.max.y - b.min.y >= 0.4;
+  } catch { return false; }
+}
 function hatch(zk: string, x: number, z0: number, n: number) {
   const zone = G.getZone(zk) as Zone;
   for (let i = 0; i < n; i++) {
@@ -752,14 +921,18 @@ defOp('mimicClutch', (a: { z: string; uid: number }) => {
   const o = z.objects.get(a.uid); const cl = o?.state?.clutch; if (!o || !cl || cl.seen) return;
   const hrs = G.clock?.hours ?? 0;
   cl.seen = hrs;
+  // every peer: the box is drawn opened by the clutch from now on (its own mesh steps aside)
+  o.state.hideMesh = 1;
+  for (const [x, y] of z.footprint(o, objDef(o.key) ?? {})) z.markDirty(x, y);
   if (G.role === 'client' || isReplaying() || !G.creatures) return;
   const b = boxCentre(o);
-  const c = CS().spawn('mimic_clutch', a.z, b.x + b.fx * (b.d / 2 + 0.32), b.z + b.fz * (b.d / 2 + 0.32));
+  const c = CS().spawn('mimic_clutch', a.z, b.x + b.fx * (b.d / 2 + 0.3), b.z + b.fz * (b.d / 2 + 0.3));
   if (!c) return;
   c.facing = c.targetFacing = Math.atan2(b.fz, b.fx);
   c.mem.post = { x: c.x, z: c.z, f: c.facing };
   c.mem.persistent = true; c.mem.noCap = 1;
   c.mem.box = { z: a.z, uid: a.uid };
+  net(c).bx = a.uid;
   c.mem.eggs = cl.n ?? 7;
   c.mem.hatchAt = Math.min((cl.at ?? hrs) + 10, hrs + 1.5);
   net(c).e = c.mem.eggs;
@@ -793,7 +966,7 @@ function seed(zk: string) {
     meta.mimicSeeded = 1;
     meta.mimicWant = 1 + (Math.random() < 0.55 ? 1 : 0) + (Math.random() < 0.6 ? 1 : 0);
     // clutches in one or two of its containers
-    const boxes = [...z.objects.values()].filter((o) => { const k = objDef(o.key)?.container?.kind; return !!k && NEST_KINDS.has(k) && !o.inv?.locked && Math.hypot(o.x + 0.5 - p.x, o.y + 0.5 - p.z) > 6; });
+    const boxes = [...z.objects.values()].filter((o) => Math.hypot(o.x + 0.5 - p.x, o.y + 0.5 - p.z) > 6 && nestable(o));
     const nb = boxes.length ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0;
     for (let i = 0; i < nb && boxes.length; i++) {
       const o = boxes.splice(Math.floor(Math.random() * boxes.length), 1)[0];
@@ -845,6 +1018,6 @@ bus.on('enterZone', (z: Zone) => {
     acc += dt; if (acc < 5) return; acc = 0;
     if (G.role === 'client') return;
     const zs = new Set<string>(); for (const p of G.players.values()) zs.add(p.zoneKey);
-    for (const zk of zs) { try { seed(zk); hatchUnseen(zk); } catch (e) { console.error('mimics', e); } }
+    for (const zk of zs) { try { seed(zk); hatchUnseen(zk); healBoxes(zk); } catch (e) { console.error('mimics', e); } }
   } });
 });

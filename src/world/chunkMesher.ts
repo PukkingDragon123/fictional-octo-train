@@ -122,7 +122,8 @@ export function buildChunk(zone: Zone, cx: number, cy: number): ChunkMeshes {
     if (objs) for (const o of objs) {
       if (o.x !== x || o.y !== y) continue;
       const d = objDef(o.key);
-      if (!d || d.dynamic) continue;
+      // drawn by something else for now (a mimic clutch's opened box: src/creatures/species/mimic.ts)
+      if (!d || d.dynamic || o.state?.hideMesh) continue;
       const g = objectGeometry(d, o);
       if (!g) continue;
       const m = objectMatrix(zone, o, d);
