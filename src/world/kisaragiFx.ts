@@ -10,14 +10,12 @@ import { addTextureModule } from '../gfx/textures/index';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import { KoiPond } from './kisaragiKoi';
+import { leafGeometry, type LeafKind } from '../content/furniture/zm_kisaragi_kit';
 import { ksPhase, KS_ZONE } from '../game/kisaragi';
 import type { Zone } from './zone';
 
 addTextureModule(() => {
   const A = atlas();
-  A.add('c_ks_petal', 4, 4, (pc) => { pc.each((x, y) => pc.set(x, y, (x === 0 && y === 0) || (x === 3 && y === 3) ? 0xf8d8e4 : y === 0 ? 0xffeef4 : 0xf8c8d8)); });
-  A.add('c_ks_maple', 4, 4, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y) % 3 === 0 ? 0xc82a14 : y === 3 ? 0xa81e10 : 0xe84a1e)); });
-  A.add('c_ks_ginkgo', 4, 4, (pc) => { pc.each((x, y) => pc.set(x, y, y === 3 ? 0xc89a18 : 0xf0c830)); });
   A.add('c_ks_fly', 2, 2, (pc) => { pc.fill(0xe8ff9a); pc.set(0, 0, 0xffffe0); });
 });
 
@@ -35,7 +33,9 @@ function bump(x: number, y: number): [number, number, number] {
 }
 const geo = (fn: (mb: ModelBuilder) => void) => { const mb = new ModelBuilder(); fn(mb); return mb.build(); };
 const rnd = Math.random;
-interface Flake { x: number; y: number; z: number; vx: number; vz: number; sp: number; ph: number; rest: number; kind: number }
+interface Flake { x: number; y: number; z: number; vx: number; vz: number; sp: number; ph: number; rest: number; kind: number; yaw: number }
+// what drifts down: cherry petals most, red and orange maple, a little ginkgo; each kind in a few shapes and shades
+const FLAKES: [LeafKind, number, number][] = [['petal', 0.034, 0], ['petal', 0.03, 1], ['petal', 0.036, 2], ['maple', 0.1, 0], ['maple', 0.09, 2], ['maple_y', 0.095, 1], ['ginkgo', 0.07, 0], ['ginkgo', 0.065, 1]];
 interface Fly { x: number; y: number; z: number; ph: number; hx: number; hz: number; blink: number }
 
 class KisaragiFx {
@@ -43,6 +43,7 @@ class KisaragiFx {
   private root = new THREE.Group();
   private flies!: THREE.InstancedMesh;
   private flakes: THREE.InstancedMesh[] = [];
+  private flakeH: number[] = [];
   private F: Fly[] = [];
   private P: Flake[] = [];
   private m = new THREE.Matrix4();
@@ -63,15 +64,16 @@ class KisaragiFx {
     this.built = true;
     this.root.name = 'ks_fx';
     this.flies = new THREE.InstancedMesh(geo((mb) => { mb.sphere(0, 0, 0, 0.035, 5, 3, 'c_ks_fly', { emissive: 1 }); }), worldMaterial({ unlit: true }), NF);
-    const leaf = (tex: string, w: number, d: number) => geo((mb) => { mb.flat(0, 0, 0, w, d, tex); });
-    for (const [tex, w, d] of [['c_ks_petal', 0.06, 0.05], ['c_ks_maple', 0.11, 0.1], ['c_ks_ginkgo', 0.08, 0.07]] as const) {
-      const im = new THREE.InstancedMesh(leaf(tex, w, d), worldMaterial({ doubleSide: true }), NP);
-      im.frustumCulled = false; this.flakes.push(im); this.root.add(im);
+    for (const [kind, size, v] of FLAKES) {
+      const g = leafGeometry(ModelBuilder, kind, size, v, 1);
+      const im = new THREE.InstancedMesh(g, worldMaterial({ doubleSide: true }), NP);
+      im.castShadow = true;
+      im.frustumCulled = false; this.flakes.push(im); this.flakeH.push((g.boundingBox!.max.y - g.boundingBox!.min.y) / 2); this.root.add(im);
     }
     this.flies.frustumCulled = false;
     this.root.add(this.flies);
     for (let i = 0; i < NF; i++) this.F.push({ x: 0, y: 0, z: 0, ph: rnd() * 6, hx: 0, hz: 0, blink: rnd() * 6 });
-    for (let i = 0; i < NP; i++) this.P.push({ x: 0, y: -99, z: 0, vx: 0, vz: 0, sp: 0, ph: rnd() * 6, rest: 0, kind: 0 });
+    for (let i = 0; i < NP; i++) this.P.push({ x: 0, y: -99, z: 0, vx: 0, vz: 0, sp: 0, ph: rnd() * 6, rest: 0, kind: 0, yaw: 0 });
   }
 
   update(dt: number) {
@@ -109,24 +111,29 @@ class KisaragiFx {
     }
     this.flies.instanceMatrix.needsUpdate = true;
     // ---- petals and leaves: drifting down round the unit, resting a while, then gone
-    const counts = [0, 0, 0];
+    const counts = this.flakes.map(() => 0);
     const mats = this.flakes;
     for (let i = 0; i < NP; i++) {
       const k = this.P[i];
       if (k.y < -50 || Math.hypot(k.x - cx, k.z - cz) > 15) {
-        k.kind = rnd() < 0.5 ? 0 : rnd() < 0.75 ? 1 : 2;
+        const r = rnd();
+        k.kind = r < 0.5 ? Math.floor(rnd() * 3) : r < 0.85 ? 3 + Math.floor(rnd() * 3) : 6 + Math.floor(rnd() * 2);
         k.x = cx + (rnd() - 0.5) * 26; k.z = cz + (rnd() - 0.5) * 26; k.y = hAt(k.x, k.z) + 3 + rnd() * 4;
-        k.vx = 0.25 + rnd() * 0.25; k.vz = 0.1 + (rnd() - 0.5) * 0.2; k.sp = 0.35 + rnd() * 0.3; k.rest = 0;
+        k.vx = 0.25 + rnd() * 0.25; k.vz = 0.1 + (rnd() - 0.5) * 0.2; k.sp = (k.kind < 3 ? 0.3 : 0.45) + rnd() * 0.3; k.rest = 0; k.yaw = rnd() * 6.28;
       }
-      const ground = hAt(k.x, k.z) + 0.02;
+      const hh = this.flakeH[k.kind] ?? 0.005;
+      const ground = hAt(k.x, k.z) + hh + 0.004;
       if (k.y > ground) {
-        k.ph += dt * (2 + (i % 3));
+        // a petal flutters and spins; a leaf rocks side to side, slips, and tumbles over now and then
+        k.ph += dt * (k.kind < 3 ? 2.6 + (i % 3) : 1.6 + (i % 3) * 0.4);
         k.x += (k.vx + Math.sin(k.ph) * 0.4) * dt; k.z += (k.vz + Math.cos(k.ph * 0.8) * 0.3) * dt;
         k.y -= k.sp * dt * (0.8 + Math.sin(k.ph * 1.7) * 0.4);
-        this.e.set(Math.sin(k.ph) * 1.2, k.ph * 0.6, Math.cos(k.ph * 1.3) * 1.1);
+        const rock = Math.sin(k.ph * 1.1) * (k.kind < 3 ? 1.3 : 0.75);
+        this.e.set(rock + (k.kind >= 3 && Math.sin(k.ph * 0.23 + i) > 0.92 ? k.ph * 2 : 0), k.yaw + k.ph * 0.5, Math.cos(k.ph * 1.3) * 0.9);
       } else {
+        // landed: lying on its back now and then, tipped as it settled
         k.y = ground; k.rest += dt;
-        this.e.set(0, k.ph, 0);
+        this.e.set((i % 5 === 0 ? Math.PI : 0) + Math.sin(i * 1.7) * 0.12, k.yaw + k.ph * 0.5, Math.cos(i * 2.3) * 0.12);
         if (k.rest > 12) k.y = -99;
       }
       const im = mats[k.kind], n = counts[k.kind]++;
