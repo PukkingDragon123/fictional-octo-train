@@ -38,7 +38,11 @@ class KisaragiFx {
   private e = new THREE.Euler();
   private v = new THREE.Vector3();
   private s = new THREE.Vector3();
-  private soundT = { azuki: 14, yanari: 20 };
+  private soundT = { azuki: 14, yanari: 20, wall: 6 };
+  // the nurikabe breathes: a slow swell under the lime on both faces, cracks that crawl and open and close
+  private walls = new Map<number, { g: THREE.Group; bellies: THREE.Mesh[]; cracks: THREE.Mesh[]; x: number; z: number }>();
+  private wallScan = 0;
+  private bellyGeo?: THREE.BufferGeometry; private crackGeo?: THREE.BufferGeometry; private wallMat?: THREE.Material;
   private built = false;
 
   private build() {
@@ -116,8 +120,48 @@ class KisaragiFx {
       im.setMatrixAt(n, this.m);
     }
     for (let j = 0; j < mats.length; j++) { mats[j].count = counts[j]; mats[j].instanceMatrix.needsUpdate = true; }
+    // ---- the wall that breathes
+    this.wallTick(dt, t, z, p);
     // ---- the ones that are only heard
     this.sounds(dt, p, z, ph);
+  }
+
+  private wallTick(dt: number, t: number, z: Zone, p: { x: number; z: number }) {
+    this.wallScan -= dt;
+    if (this.wallScan <= 0) {
+      this.wallScan = 0.4;
+      const seen = new Set<number>();
+      for (const o of z.objects.values()) {
+        if (o.key !== 'jp_nurikabe_wall' || (o.state as { broken?: boolean }).broken) continue;
+        seen.add(o.uid);
+        if (this.walls.has(o.uid)) continue;
+        if (!this.bellyGeo) {
+          this.bellyGeo = geo((mb) => { mb.sphere(0, 0, 0, 1, 12, 8, 'jp_shikkui', { color: 0xf2eadc }); });
+          this.crackGeo = geo((mb) => { mb.box(0, -0.5, 0, 0.014, 1, 0.01, 'q_void', { color: 0x2a2018, bevel: false }); });
+          this.wallMat = worldMaterial({});
+        }
+        const g = new THREE.Group(), bellies: THREE.Mesh[] = [], cracks: THREE.Mesh[] = [];
+        g.position.set(o.x + 0.5, z.heightAt(o.x, o.y), o.y + 0.5); g.rotation.y = (o.rot % 2) * Math.PI / 2;
+        for (const sz of [-1, 1]) {
+          const b = new THREE.Mesh(this.bellyGeo, this.wallMat); b.position.set(0, 1.25, sz * 0.205); b.scale.set(0.36, 0.5, 0.02); g.add(b); bellies.push(b);
+          for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(this.crackGeo, this.wallMat); c.position.set(-0.3 + i * 0.3, 1.8 - i * 0.3, sz * 0.236); c.userData.sz = sz; g.add(c); cracks.push(c); }
+        }
+        this.root.add(g);
+        this.walls.set(o.uid, { g, bellies, cracks, x: o.x + 0.5, z: o.y + 0.5 });
+      }
+      for (const [u, w] of this.walls) if (!seen.has(u)) { this.root.remove(w.g); this.walls.delete(u); }
+    }
+    let near = 99, nx = 0, nz = 0;
+    for (const w of this.walls.values()) {
+      // one breath runs along the wall as a wave
+      const br = Math.max(0, Math.sin(t * 1.25 - w.x * 0.7 - w.z * 0.7));
+      w.bellies.forEach((b, i) => { b.scale.z = 0.015 + br * 0.075 + i * 0.004; b.position.y = 1.2 + br * 0.04; });
+      w.cracks.forEach((c, i) => { const k = t * 0.35 + i * 2.1 + w.x; c.position.y = 1.85 - (i % 3) * 0.3 + Math.sin(k) * 0.12; c.position.x = -0.32 + (i % 3) * 0.3 + Math.sin(k * 0.7) * 0.06; c.rotation.z = Math.sin(k * 0.6) * 0.5; c.scale.y = 0.25 + 0.25 * (0.5 + 0.5 * Math.sin(k * 1.3)) + br * 0.1; });
+      const d = Math.hypot(w.x - p.x, w.z - p.z); if (d < near) { near = d; nx = w.x; nz = w.z; }
+    }
+    // and now and then the lime creaks as it fills
+    this.soundT.wall -= dt;
+    if (this.soundT.wall <= 0) { this.soundT.wall = 7 + rnd() * 8; if (near < 10) (G as unknown as { audio?: { at?: (k: string, x: number, z: number, v: number) => void } }).audio?.at?.('plaster_crack', nx, nz, 0.18); }
   }
 
   private sounds(dt: number, p: { x: number; z: number }, z: Zone, ph: string) {

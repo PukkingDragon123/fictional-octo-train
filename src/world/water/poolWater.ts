@@ -30,7 +30,7 @@ const HS = 400, SS = 110;      // texture encodings: height (byte per metre), sl
 const FLOATERS = new Set(['pl_noodle', 'float_ring']);
 const POOL_ZONES = new Set(['plunge', 'pools', 'hotel', 'deepend', 'kisaragi']);
 /** the colour the water lays over what is under it: clear pool water, unless the zone's water is something else */
-const TINTS: Record<string, [number, number, number]> = { kisaragi: [0.64, 0.82, 0.74] };
+const TINTS: Record<string, [number, number, number]> = { kisaragi: [0.76, 0.92, 0.9] };
 
 interface Sim {
   zone: Zone;

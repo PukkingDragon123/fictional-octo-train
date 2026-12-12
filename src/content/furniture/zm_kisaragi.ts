@@ -14,6 +14,7 @@
 //              the kappa's shrine at the pond, salt cones, the nurikabe (an inhabitant that is a wall)
 //   station    the platform, rails into the fog, the tram, a clock
 // Texture prefix: jp_
+import * as THREE from 'three';
 import { defObj } from '../../world/objects';
 import { defFloor, defWall, wallpaperId, WALL_H } from '../../world/defs';
 import { atlas } from '../../gfx/atlas';
@@ -49,6 +50,78 @@ function leafBlob(pc: PixelCanvas, base: number, seed: number, holes = 0.06, dot
     const x = Math.floor(hashf(k, 1, seed) * W), y = Math.floor(hashf(k, 2, seed) * H);
     if (pc.alpha(x, y) > 0) { pc.set(x, y, dots[k % dots.length]); if (x + 1 < W && pc.alpha(x + 1, y) > 0) pc.set(x + 1, y, mixHex(dots[k % dots.length], 0x000000, 0.25)); }
   }
+}
+// ---------------------------------------------------------------- 37c: sprays for cut-out foliage cards
+// Each spray is a clump seen from above: separate leaves or flowers on a few twigs, with clear gaps between them
+// (the foliage pass cuts the empty pixels away), so a crown built from many of them shows sky and branches.
+const inPc = (pc: PixelCanvas, x: number, y: number) => x >= 0 && y >= 0 && x < pc.w && y < pc.h;
+/** a seven-lobed maple leaf at (cx, cy), radius R, the tip lobe pointing along a */
+function mapleLeaf(pc: PixelCanvas, cx: number, cy: number, R: number, a: number, base: number) {
+  const Rm = makeRamp(base, 6, { hueShift: 0.05, spread: 0.55 });
+  for (let y = Math.floor(cy - R - 1); y <= Math.ceil(cy + R + 1); y++) for (let x = Math.floor(cx - R - 1); x <= Math.ceil(cx + R + 1); x++) {
+    if (!inPc(pc, x, y)) continue;
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), th = Math.atan2(dy, dx) - a;
+    const f = 0.5 + 0.5 * Math.cos(th * 7), edge = R * (0.38 + 0.62 * Math.pow(f, 0.6));
+    if (r > edge) continue;
+    let k = 3 + (dx * -0.55 + dy * -0.8 > 0 ? 1 : 0) - (r > edge - 1.1 ? 1 : 0) - (r < R * 0.28 ? 1 : 0);
+    if (f > 0.94 && r > 0.7 && r < edge - 0.9) k = 1;
+    pc.set(x, y, Rm[Math.max(0, Math.min(5, k))]);
+  }
+  for (let t = 0; t < R * 0.8; t++) { const X = Math.round(cx - Math.cos(a) * (R * 0.4 + t)), Y = Math.round(cy - Math.sin(a) * (R * 0.4 + t)); if (inPc(pc, X, Y) && pc.alpha(X, Y) === 0) pc.set(X, Y, mixHex(base, 0x2a1408, 0.55)); }
+}
+/** a pointed oval leaf (persimmon, hydrangea): base at (cx, cy), length L along a, half-width W; serrated edge */
+function ovalLeaf(pc: PixelCanvas, cx: number, cy: number, L: number, W: number, a: number, base: number, serr = false) {
+  const Rm = makeRamp(base, 6, { hueShift: 0.04, spread: 0.5 }), ca = Math.cos(a), sa = Math.sin(a);
+  for (let y = Math.floor(cy - L - 1); y <= Math.ceil(cy + L + 1); y++) for (let x = Math.floor(cx - L - 1); x <= Math.ceil(cx + L + 1); x++) {
+    if (!inPc(pc, x, y)) continue;
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = dx * ca + dy * sa, v = -dx * sa + dy * ca, t = u / L;
+    if (t < 0 || t > 1) continue;
+    const w = W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.75);
+    if (Math.abs(v) > w || (serr && Math.abs(v) > w - 0.9 && (Math.floor(u * 1.3) % 2 === 0))) continue;
+    let k = 3 + (v < 0 ? 1 : 0) - (Math.abs(v) > w - 1 ? 1 : 0);
+    if (Math.abs(v) < 0.55 && t > 0.08) k = 1;
+    pc.set(x, y, Rm[Math.max(0, Math.min(5, k))]);
+  }
+}
+/** a five-petalled cherry flower: notched petals round a deep-pink eye with gold stamens */
+function blossom(pc: PixelCanvas, cx: number, cy: number, R: number, rot: number, pale: number, deep: number) {
+  const P = makeRamp(pale, 4, { spread: 0.25 });
+  for (let i = 0; i < 5; i++) {
+    const a = rot + (i * Math.PI * 2) / 5, px = cx + Math.cos(a) * R * 0.5, py = cy + Math.sin(a) * R * 0.5, pr = R * 0.56;
+    const tx = cx + Math.cos(a) * R * 1.02, ty = cy + Math.sin(a) * R * 1.02;
+    for (let y = Math.floor(py - pr - 1); y <= Math.ceil(py + pr + 1); y++) for (let x = Math.floor(px - pr - 1); x <= Math.ceil(px + pr + 1); x++) {
+      if (!inPc(pc, x, y)) continue;
+      const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); if (d > pr) continue;
+      if (Math.hypot(x + 0.5 - tx, y + 0.5 - ty) < R * 0.24) continue;
+      const rr = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / R;
+      pc.set(x, y, rr < 0.3 ? deep : rr < 0.55 ? mixHex(P[2], deep, 0.4) : P[(x + 0.5 - cx) + (y + 0.5 - cy) < 0 ? 3 : 2]);
+    }
+  }
+  if (inPc(pc, Math.floor(cx), Math.floor(cy))) pc.set(Math.floor(cx), Math.floor(cy), 0xf0c840);
+  for (let i = 0; i < 3; i++) { const a = rot + i * 2.1, X = Math.round(cx + Math.cos(a) * R * 0.32), Y = Math.round(cy + Math.sin(a) * R * 0.32); if (inPc(pc, X, Y)) pc.set(X, Y, 0xe8b838); }
+}
+/** a burst of pine needles from (cx, cy) */
+function needleBurst(pc: PixelCanvas, cx: number, cy: number, R: number, n: number, seed: number, cols: number[], squash = 1, a0 = 0, span = Math.PI * 2) {
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * span + (hashf(i, 1, seed) - 0.5) * 0.35, L = R * (0.6 + hashf(i, 2, seed) * 0.4);
+    for (let t = 1; t <= L; t++) {
+      const X = Math.round(cx + Math.cos(a) * t), Y = Math.round(cy + Math.sin(a) * t * squash);
+      if (inPc(pc, X, Y)) pc.set(X, Y, t < L * 0.35 ? cols[0] : t < L * 0.8 ? cols[1] : cols[2]);
+    }
+  }
+}
+/** the spiral layout of a spray: n positions out from the card's centre, each with an outward angle */
+function sprayAt(pc: PixelCanvas, n: number, seed: number, fill = 0.4): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const r = Math.sqrt((k + 0.6) / n) * pc.w * fill, a = k * 2.39996 + seed * 0.37 + (hashf(k, 3, seed) - 0.5) * 0.5;
+    out.push([pc.w / 2 + Math.cos(a) * r, pc.h / 2 + Math.sin(a) * r, a + (hashf(k, 4, seed) - 0.5) * 0.7]);
+  }
+  return out;
+}
+function twigs(pc: PixelCanvas, pts: [number, number, number][], col: number) {
+  const cx = pc.w / 2, cy = pc.h / 2;
+  for (const [x, y] of pts) { const L = Math.hypot(x - cx, y - cy); for (let t = 0; t < L; t += 0.7) { const X = Math.round(cx + (x - cx) * t / L), Y = Math.round(cy + (y - cy) * t / L); if (inPc(pc, X, Y)) pc.set(X, Y, col); } }
 }
 /** a pictogram painted from rows of characters */
 function stamp(pc: PixelCanvas, x0: number, y0: number, rows: string[], pal: Record<string, number>) {
@@ -156,15 +229,16 @@ addTextureModule(() => {
     pc.each((x, y) => { if (ph(x, y, 37072) < 0.04) pc.set(x, y, 0x5a5448); });
   });
   A.add('jp_pondbed', 32, 32, (pc) => {
-    // the pond seen from the bank: deep green-teal water over soft silt, long pale ripple lines catching the
-    // twilight, a few sunk leaves showing through (the surface pass tints and moves it)
-    const R = makeRamp(0x3e6a5c, 6, { spread: 0.3 });
-    fillNoise(pc, R, 0.5, 0.14, 3, 37081, 0.06);
-    for (let k = 0; k < 6; k++) { const x = Math.floor(hashf(k, 1, 37082) * 30), y = Math.floor(hashf(k, 2, 37082) * 30); pc.ellipse(x, y, 1.5, 0.7, k % 2 ? 0x4a5a3a : 0x355a4c); }
-    for (let k = 0; k < 9; k++) {
-      const y = Math.floor(hashf(k, 3, 37082) * 32), x0 = Math.floor(hashf(k, 4, 37082) * 32), L = 3 + Math.floor(hashf(k, 5, 37082) * 6);
-      for (let j = 0; j < L; j++) pc.set((x0 + j) % 32, y, j === 0 || j === L - 1 ? 0x6a9a88 : k % 3 ? 0x8abcaa : 0xd8b8a0);
+    // the shallows: clean sandy silt and rounded pebbles in greys and rust, a sunk leaf, a thread of weed
+    pc.wrap = true;
+    const R = makeRamp(0x8a8462, 6, { spread: 0.3 });
+    fillNoise(pc, R, 0.5, 0.16, 3, 37081, 0.06);
+    for (let k = 0; k < 22; k++) {
+      const cx = hashf(k, 1, 37082) * 32, cy = hashf(k, 2, 37082) * 32, r = 0.9 + hashf(k, 3, 37082) * 1.6, c = [0x9a968a, 0x7a7466, 0xb0a890, 0x8a6a4a, 0x6a6a62][k % 5];
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / (r * 0.8)); if (d > 1) continue; pc.set((x + 32) % 32, (y + 32) % 32, d > 0.75 ? mixHex(c, 0x000000, 0.3) : (x - cx) + (y - cy) < -0.5 ? mixHex(c, 0xffffff, 0.25) : c); }
     }
+    pc.ellipse(22, 9, 1.6, 0.8, 0x9a5a2a); pc.ellipse(7, 25, 1.4, 0.7, 0x7a4a22);
+    for (let t = 0; t < 6; t++) pc.set((12 + (t >> 1)) % 32, 18 - t, t > 3 ? 0x7aa04a : 0x4a7a34);
   });
   A.add('jp_paddy', 32, 32, (pc) => {
     const R = makeRamp(0x5a5a42, 6, { spread: 0.4 });
@@ -364,6 +438,100 @@ addTextureModule(() => {
   A.add('jp_core_green', 32, 32, (pc) => leafBlob(pc, 0x3a6430, 37346, 0, [0x6a9a3a, 0x203a1a], 10, 0.55, true));
   A.add('jp_leaf_pine_b', 32, 32, (pc) => leafBlob(pc, 0x3a5a32, 37347, 0.1, [0x7a9a48, 0x1a2a18], 12));
   A.add('jp_leaf_green', 32, 32, (pc) => leafBlob(pc, 0x4a7a36, 37348, 0.07, [0x8ab048, 0x2a4a22], 9));
+  // ---------------------------------------------------------------- 37c: grown trees, hydrangea, the earthen wall, the pond
+  A.add('jp_spray_maple', 32, 32, (pc) => { pc.wrap = false; const P = sprayAt(pc, 7, 1, 0.34); twigs(pc, P, 0x5a2a18); P.forEach(([x, y, a], k) => mapleLeaf(pc, x, y, 5.2 + hashf(k, 5, 1) * 1.6, a, [0xd8341a, 0xe8502a, 0xc02416, 0xf07022][k % 4])); });
+  A.add('jp_spray_maple_b', 32, 32, (pc) => { pc.wrap = false; const P = sprayAt(pc, 6, 2, 0.34); twigs(pc, P, 0x5a2a18); P.forEach(([x, y, a], k) => mapleLeaf(pc, x, y, 5.5 + hashf(k, 5, 2) * 1.4, a, [0xf08a28, 0xe85a1e, 0xf8b030, 0xc8301a][k % 4])); });
+  A.add('jp_spray_cherry', 32, 32, (pc) => {
+    pc.wrap = false; const P = sprayAt(pc, 11, 3, 0.38); twigs(pc, P, 0x4a3028);
+    for (let k = 0; k < 3; k++) { const [x, y, a] = P[(k * 4 + 1) % P.length]; ovalLeaf(pc, x, y, 5, 1.6, a + 0.8, 0x8a8a3a); }
+    P.forEach(([x, y, a], k) => blossom(pc, x, y, 3.2 + hashf(k, 6, 3) * 1.1, a, k % 3 ? 0xfbe4ec : 0xffffff, 0xd8607e));
+    for (let k = 0; k < 4; k++) { const X = Math.floor(hashf(k, 7, 3) * 30), Y = Math.floor(hashf(k, 8, 3) * 30); if (pc.alpha(X, Y) === 0) { pc.set(X, Y, 0xe06a8a); pc.set(X + 1, Y, 0xc84a6a); } }
+  });
+  A.add('jp_spray_cherry_b', 32, 32, (pc) => {
+    pc.wrap = false; const P = sprayAt(pc, 9, 4, 0.36); twigs(pc, P, 0x4a3028);
+    P.forEach(([x, y, a], k) => blossom(pc, x, y, 3.4 + hashf(k, 6, 4) * 1.0, a, k % 2 ? 0xf8d4e0 : 0xfdeef2, 0xc84a6e));
+  });
+  A.add('jp_petal', 8, 8, (pc) => { pc.wrap = false; pc.each((x, y) => { const d = Math.hypot((x - 3.5) / 3.2, (y - 4) / 3.6); if (d > 1 || (y < 1 && Math.abs(x - 3.5) < 1)) return; pc.set(x, y, y > 5 ? 0xe8a8bc : x < 3 ? 0xfff2f6 : 0xf8d0dc); }); });
+  A.add('jp_spray_persim', 32, 32, (pc) => { pc.wrap = false; const P = sprayAt(pc, 5, 5, 0.3); twigs(pc, P, 0x3a2a1a); P.forEach(([x, y, a], k) => ovalLeaf(pc, x - Math.cos(a) * 4, y - Math.sin(a) * 4, 10 + hashf(k, 5, 5) * 3, 3.6, a, [0xd8781e, 0xc84a1a, 0xc8a028, 0x9a6a1a, 0xe89a2a][k % 5])); });
+  A.add('jp_one_maple', 16, 16, (pc) => { pc.wrap = false; mapleLeaf(pc, 8, 8.5, 6.6, -Math.PI / 2 + 0.3, 0xd83a1a); });
+  A.add('jp_one_persim', 16, 16, (pc) => { pc.wrap = false; ovalLeaf(pc, 2, 13, 14, 4, -0.8, 0xc8601a); });
+  A.add('jp_pine_tuft', 32, 32, (pc) => {
+    pc.wrap = false; const C = [0x1a3220, 0x2c5430, 0x5a8a44];
+    for (const [x, y, r] of [[16, 16, 11], [8, 9, 7], [24, 8, 7], [7, 23, 7], [24, 24, 7], [16, 5, 5], [16, 27, 5]] as const) needleBurst(pc, x, y, r, 26, x * 7 + y, C, 0.85);
+    for (let k = 0; k < 14; k++) { const X = Math.floor(hashf(k, 1, 6) * 32), Y = Math.floor(hashf(k, 2, 6) * 32); if (pc.alpha(X, Y) > 0) pc.set(X, Y, 0x7aa858); }
+  });
+  A.add('jp_pine_fan', 32, 32, (pc) => { pc.wrap = false; needleBurst(pc, 16, 31, 30, 40, 7, [0x1a3220, 0x2c5430, 0x5a8a44], 1, -Math.PI * 0.9, Math.PI * 0.8); needleBurst(pc, 9, 31, 18, 16, 8, [0x22402a, 0x386a3a, 0x6a9a4a], 1, -Math.PI * 0.85, Math.PI * 0.6); needleBurst(pc, 23, 31, 18, 16, 9, [0x22402a, 0x386a3a, 0x6a9a4a], 1, -Math.PI * 0.75, Math.PI * 0.6); });
+  A.add('jp_spray_camphor', 32, 32, (pc) => { pc.wrap = false; const P = sprayAt(pc, 9, 10, 0.36); twigs(pc, P, 0x4a3a22); P.forEach(([x, y, a], k) => ovalLeaf(pc, x - Math.cos(a) * 3, y - Math.sin(a) * 3, 8 + hashf(k, 5, 10) * 2, 2.6, a, [0x3e6a30, 0x4e7a34, 0x6a9a3a, 0x2e5228][k % 4])); });
+  A.add('jp_bark_cherry', 16, 32, (pc) => {
+    // cherry bark: dark grey-brown with the horizontal lenticel bands, a coppery sheen in the bands
+    const R = makeRamp(0x4e403c, 6, { spread: 0.5 });
+    pc.each((x, y) => { const f = tileFbm(x, y, 16, 32, 3, 2, 37951); let k = 2 + Math.floor(f * 2.4); if (y % 6 === 0 && ph(x >> 1, y, 37952) < 0.75) k = 4; if (y % 6 === 1 && ph(x >> 1, y, 37952) < 0.6) k = 1; pc.set(x, y, R[Math.max(0, Math.min(5, k))]); });
+  });
+  A.add('jp_hyd_leaf', 32, 32, (pc) => { pc.wrap = false; const P = sprayAt(pc, 6, 11, 0.26); P.forEach(([x, y, a], k) => ovalLeaf(pc, x - Math.cos(a) * 5, y - Math.sin(a) * 5, 13 + hashf(k, 5, 11) * 3, 4.4, a, [0x3e6e34, 0x4a7e38, 0x5a8a3a, 0x356030][k % 4], true)); });
+  A.add('jp_hyd_ball', 16, 16, (pc) => {
+    // a mophead's florets packed tight: four-petalled, each a little different, the gaps between them shadowed
+    pc.wrap = true;
+    pc.each((x, y) => pc.set(x, y, 0x8a8a9a));
+    for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+      const X = cx * 4 + 2 + (cy % 2), Y = cy * 4 + 2, lv = hashf(cx, cy, 37960), c = lv < 0.3 ? 0xffffff : lv < 0.6 ? 0xe8e8f4 : 0xd0d0e4;
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) pc.set((X + dx + 16) % 16, (Y + dy + 16) % 16, c);
+      pc.set(X % 16, Y % 16, 0xf8f0c8);
+    }
+  });
+  A.add('jp_tsuchi', 32, 32, (pc) => {
+    // rammed earth: ochre clay laid in courses, chopped straw all through it, grit and the odd pebble
+    pc.wrap = true;
+    const R = makeRamp(0xa27a4c, 6, { spread: 0.45, hueShift: 0.03 });
+    pc.each((x, y) => { const f = tileFbm(x, y, 32, 32, 4, 2, 37970); let k = 2 + Math.floor(f * 2.6); if (y % 8 === 0) k -= 1; if (y % 8 === 1) k += 1; if (ph(x, y, 37971) < 0.05) k -= 2; pc.set(x, y, R[Math.max(0, Math.min(5, k))]); });
+    for (let k = 0; k < 34; k++) { const x = Math.floor(hashf(k, 1, 37972) * 32), y = Math.floor(hashf(k, 2, 37972) * 32), a = hashf(k, 3, 37972) * Math.PI, L = 2 + Math.floor(hashf(k, 4, 37972) * 3); for (let t = 0; t < L; t++) pc.set((x + Math.round(Math.cos(a) * t) + 32) % 32, (y + Math.round(Math.sin(a) * t) + 32) % 32, k % 3 ? 0xe0c878 : 0xc8a858); }
+  });
+  for (const [nm, sd] of [['jp_dobei_skin', 37980], ['jp_dobei_skin_b', 37990]] as const) A.add(nm, 32, 32, (pc) => {
+    // the lime skin over the earth: grimy cream, water run down from the cap in streaks, a damp band at the foot,
+    // hairline cracks, and patches flaked away to the clay (cut out, with the broken edge drawn thick)
+    pc.wrap = false;
+    const R = makeRamp(0xe2d6bc, 6, { spread: 0.32 });
+    const hole = (x: number, y: number) => tileFbm(x, y, 32, 32, 3, 3, sd) > 0.64 && y > 4;
+    pc.each((x, y) => {
+      if (hole(x, y)) return;
+      const f = tileFbm(x, y, 32, 32, 5, 2, sd + 1);
+      let k = 3 + Math.floor((f - 0.5) * 2.4);
+      const streak = ph(x, 0, sd + 2) < 0.3 ? Math.max(0, 1 - y / (10 + ph(x, 1, sd + 3) * 22)) : 0;
+      if (streak > 0.2) k -= streak > 0.6 ? 2 : 1;
+      if (y > 26 && ph(x, y, sd + 4) < (y - 24) / 10) k -= 1;
+      let edge = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inPc(pc, x + dx, y + dy) && hole(x + dx, y + dy)) edge = true;
+      if (edge) k = 1;
+      pc.set(x, y, R[Math.max(0, Math.min(5, k))]);
+    });
+    for (let c = 0; c < 4; c++) { let x = 3 + Math.floor(hashf(c, 1, sd + 5) * 26), y = 1 + Math.floor(hashf(c, 2, sd + 5) * 20); for (let j = 0; j < 12; j++) { if (inPc(pc, x, y) && pc.alpha(x, y) > 0) pc.set(x, y, 0x6a5e4a); x += hashf(c, j, sd + 6) < 0.45 ? 1 : hashf(c, j, sd + 7) < 0.5 ? -1 : 0; y++; } }
+  });
+  A.add('jp_komai', 16, 16, (pc) => {
+    // the bamboo lath under the clay: split strips woven square, tied at the crossings
+    pc.wrap = true;
+    for (let y = 0; y < 16; y++) for (const x of [1, 2, 9, 10]) pc.set(x, y, x % 8 === 1 ? 0xc8a868 : 0xa88a50);
+    for (let x = 0; x < 16; x++) for (const y of [4, 5, 12, 13]) pc.set(x, y, y % 8 === 4 ? 0xd0b070 : 0xa08448);
+    for (const [x, y] of [[1, 4], [9, 12], [1, 12], [9, 4]]) { pc.set(x, y, 0x5a4428); pc.set(x + 1, y + 1, 0x5a4428); }
+  });
+  A.add('jp_fern', 16, 16, (pc) => {
+    pc.wrap = false;
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.42; for (let t = 1; t < 14; t++) { const X = Math.round(8 + Math.cos(a) * t + Math.sin(t * 0.3) * (k - 2) * 0.4), Y = Math.round(15 + Math.sin(a) * t); if (!inPc(pc, X, Y)) continue; pc.set(X, Y, 0x3a6a2a); if (t > 3 && t % 2 === 0) for (const s of [-1, 1]) { const X2 = X + s * Math.round(Math.max(1, (14 - t) * 0.25)); if (inPc(pc, X2, Y)) pc.set(X2, Y, t > 10 ? 0x8ab04a : 0x5a8a3a); } } }
+  });
+  A.add('jp_moss_patch', 16, 16, (pc) => { pc.wrap = false; const R = makeRamp(0x5a7a34, 5, { spread: 0.5 }); pc.each((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5) / 7.5 + (tileFbm(x, y, 16, 16, 3, 2, 37995) - 0.5) * 0.7; if (d > 0.85 || ph(x, y, 37996) < 0.12) return; pc.set(x, y, R[Math.max(0, Math.min(4, 2 + Math.floor((0.6 - d) * 3) + (ph(x, y, 37997) < 0.2 ? 1 : 0)))]); }); });
+  A.add('jp_pondbed_mid', 32, 32, (pc) => {
+    // deeper: olive-teal silt going blue, waterweed strands, a sunk leaf or two
+    pc.wrap = true;
+    const R = makeRamp(0x4a6a58, 6, { spread: 0.3 });
+    fillNoise(pc, R, 0.5, 0.16, 3, 37998, 0.06);
+    for (let k = 0; k < 7; k++) { let x = Math.floor(hashf(k, 1, 37999) * 32), y = Math.floor(hashf(k, 2, 37999) * 32); for (let t = 0; t < 7; t++) { pc.set((x + 32) % 32, (y + 32) % 32, t > 4 ? 0x6a9a4a : 0x3e6a34); y--; if (hashf(k, t, 38000) < 0.4) x++; } }
+    for (let k = 0; k < 4; k++) pc.ellipse(Math.floor(hashf(k, 3, 37999) * 30), Math.floor(hashf(k, 4, 37999) * 30), 1.4, 0.8, [0x7a4a2a, 0x9a5a2a][k % 2]);
+  });
+  A.add('jp_pondbed_deep', 32, 32, (pc) => { pc.wrap = true; const R = makeRamp(0x2c4e52, 6, { spread: 0.28 }); fillNoise(pc, R, 0.5, 0.14, 3, 38001, 0.05); for (let k = 0; k < 5; k++) pc.ellipse(Math.floor(hashf(k, 1, 38002) * 30), Math.floor(hashf(k, 2, 38002) * 30), 2.2, 1.2, 0x284448); });
+  A.add('jp_pondbank', 32, 32, (pc) => {
+    // the bank under the water line: rounded stones set in mud, green-slimed at the top
+    pc.wrap = true;
+    pc.each((x, y) => pc.set(x, y, mixHex(0x4a4a38, 0x3a3a2c, ph(x, y, 38003))));
+    for (let k = 0; k < 16; k++) { const cx = hashf(k, 1, 38004) * 32, cy = hashf(k, 2, 38004) * 32, r = 2.5 + hashf(k, 3, 38004) * 3.5, c = [0x8a8678, 0x7a7668, 0x9a9484, 0x6a6a5a][k % 4]; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot((x + 0.5 - cx) / r, (y + 0.5 - cy) / (r * 0.8)); if (d > 1) continue; pc.set((x + 32) % 32, (y + 32) % 32, d > 0.8 ? mixHex(c, 0x000000, 0.35) : (x - cx) + (y - cy) < -1 ? mixHex(c, 0xffffff, 0.2) : c); } }
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 32; x++) if (ph(x, y, 38005) < 0.7 - y * 0.12) pc.set(x, y, mixHex(0x4a6a2a, 0x6a8a3a, ph(x, y, 38006)));
+  });
   A.add('jp_bark_dark', 16, 32, (pc) => {
     const R = makeRamp(0x5a4a3c, 6, { spread: 0.6 });
     pc.each((x, y) => { const f = tileFbm(x, y * 0.25, 16, 8, 3, 2, 37349), crack = ph(x, Math.floor(y / 3), 37350) < 0.18; pc.set(x, y, R[Math.max(0, Math.min(5, 1 + Math.floor(f * 3.4) - (crack ? 1 : 0) + (x % 5 === 0 ? -1 : 0)))]); });
@@ -611,8 +779,9 @@ defFloor({ key: 'jp_gravel', name: 'Raked Gravel', tex: ['jp_gravel'], sound: 'g
 defFloor({ key: 'jp_earth', name: 'Packed Earth', tex: ['jp_earth'], sound: 'dirt', outdoor: true, rotate: true, diggable: true });
 defFloor({ key: 'jp_tatami', name: 'Tatami', tex: ['jp_tatami'], sound: 'carpet', flammable: 0.5 });
 defFloor({ key: 'jp_doma', name: 'Shop Floor', tex: ['jp_doma'], sound: 'concrete' });
-defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_pondbed' });
-defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_pondbed' });
+defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_pondbank' });
+defFloor({ key: 'jp_pond_mid', name: 'Pond', tex: ['jp_pondbed_mid'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.5, wet: 0.2, cold: -4, side: 'jp_pondbank' });
+defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed_deep'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_pondbank' });
 defFloor({ key: 'jp_paddy', name: 'Rice Paddy', tex: ['jp_paddy'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.6, wet: 0.015, side: 'jp_earth' });
 defFloor({ key: 'jp_plank', name: 'Weathered Planks', tex: ['jp_plank'], sound: 'wood', outdoor: true, side: 'jp_wood_old' });
 FLOOR_GLOSS.jp_road = 0.22; FLOOR_GLOSS.jp_stone = 0.18; FLOOR_GLOSS.jp_doma = 0.12; FLOOR_GLOSS.jp_plank = 0.08;
@@ -1172,11 +1341,14 @@ defObj({
       mb.cylinder(x, y0 + r * 1.25, z, r * 0.92, 0.02, 12, 'jp_earth');
       const top = y0 + r * 1.3;
       if (kind === 0) {
-        rod(mb, x, top, z, x + 0.03, top + 0.18, z, 0.012, 4, 'q_bark');
-        canopy(mb, x + 0.03, top + 0.26, z, 0.17, 0.1, 0.15, 37850 + v, 'jp_core_maple', ['jp_leaf_maple', 'jp_leaf_maple_b'], { n: 8, tuft: 0.16, sway: 0.5, puffs: 2 });
+        // a dwarf maple: a little trunk that forks and forks again, sprays of red leaves at the twig ends
+        const tp: Tip[] = [];
+        branch(mb, { tex: 'jp_bark_dark', col: 0x9a8a7a, ang: 0.9, kids: 2, lenK: 0.72, up: 0.1, droop: 0.3, wob: 0.3, seed: 37850 + v }, [x, top, z], [0.1, 1, 0], 0.13, 0.014, 2, 37850 + v, tp);
+        leafCards(mb, tp, ['jp_spray_maple', 'jp_spray_maple_b'], { n: 3, size: 0.15, spread: 0.06, tilt: 0.6, up: 1.2, sway: 0.5, seed: 37851 + v, dark: 0.3 });
       } else if (kind === 1) {
-        canopy(mb, x, top + 0.1, z, 0.14, 0.11, 0.13, 37851 + v, 'jp_core_green', ['jp_leaf_green', 'jp_hydrangea'], { n: 8, tuft: 0.14, sway: 0.4, puffs: 2 });
-        for (let k = 0; k < 3; k++) { const a = k * 2.1 + v; mb.sphere(x + Math.cos(a) * 0.08, top + 0.17, z + Math.sin(a) * 0.08, 0.05, 7, 5, 'jp_hydrangea', { color: [0x8aa8ff, 0xc88ae8, 0xa8c8ff][k] }); }
+        for (let k = 0; k < 4; k++) { const a = k * 1.6 + v; limb(mb, [x, top, z], [x + Math.cos(a) * 0.08, top + 0.12, z + Math.sin(a) * 0.08], 0.008, 0.005, 'q_bark', 0x7a8a4a); }
+        leafCloud(mb, x, top + 0.1, z, 0.13, 0.08, 0.12, 12, 0.15, ['jp_hyd_leaf'], 37851 + v, { up: 0.9 });
+        for (let k = 0; k < 3; k++) { const a = k * 2.1 + v; mophead(mb, x + Math.cos(a) * 0.07, top + 0.17, z + Math.sin(a) * 0.07, 0.055, [0x7a9ae8, 0xb07ae0, 0x8ab8f0][k]); }
       } else if (kind === 2) {
         for (let k = 0; k < 7; k++) { const a = k * 0.9 + v; mb.push(); mb.translate(x, top, z); mb.rotateY(a); mb.rotateX(0.55); mb.box(0, 0, 0.02, 0.07, 0.3, 0.004, 'jp_bamboo_leaf', { fit: true, sway: 0.6, bevel: false, color: 0x9ac878 }); mb.pop(); }
         for (let k = 0; k < 3; k++) rod(mb, x - 0.05 + k * 0.05, top, z + 0.03, x - 0.08 + k * 0.08, top + 0.7, z + 0.02, 0.006, 3, 'jp_straw', { color: 0xc8b888 });
@@ -1581,25 +1753,6 @@ function trunk(mb: MB, pts: V3[], r0: number, r1: number, seed: number, tex = 'j
     mb.sphere(p[0] + Math.cos(a) * r * 0.8, p[1] - 0.25 - k * 0.1, p[2] + Math.sin(a) * r * 0.8, r * 0.35, 6, 4, tex, { color: mixHex(color, 0x2a2018, 0.25) });
   }
 }
-function canopy(mb: MB, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, seed: number, core: string, tufts: string[], o: { n?: number; tuft?: number; sway?: number; puffs?: number; flat?: boolean; color?: number } = {}) {
-  const col = o.color ?? 0xffffff;
-  const n = o.n ?? 18, ts = o.tuft ?? 0.55, sway = o.sway ?? 0.5, P = o.puffs ?? 5, rm = Math.min(rx, rz);
-  for (let k = 0; k < P; k++) {
-    const a = k * 2.39996 + seed, r = k ? 0.48 : 0, py = k ? (hashf(k, 7, seed) - 0.4) * ry * 0.6 : 0;
-    const rr = rm * (k ? 0.5 + hashf(k, 9, seed) * 0.12 : 0.72);
-    mb.sphere(cx + Math.cos(a) * rx * r, cy + py, cz + Math.sin(a) * rz * r, rr, 8, 6, core, { sy: Math.min(1.1, ry / rm), sway: sway * 0.5, color: col });
-  }
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n, phi = Math.acos(1 - 2 * (o.flat ? 0.08 + t * 0.7 : t)), th = k * 2.39996 + seed;
-    const rr = 0.8 + hashf(k, 3, seed) * 0.3;
-    const x = cx + Math.sin(phi) * Math.cos(th) * rx * rr, y = cy + Math.cos(phi) * ry * rr, z = cz + Math.sin(phi) * Math.sin(th) * rz * rr;
-    const s = ts * (0.7 + hashf(k, 4, seed) * 0.6), fl = o.flat ? 0.45 : 0.75;
-    mb.push(); mb.translate(x, y, z); mb.rotateY(th + hashf(k, 5, seed));
-    mb.rotateX((hashf(k, 6, seed) - 0.5) * (o.flat ? 0.4 : 1.1)); mb.rotateZ((hashf(k, 8, seed) - 0.5) * (o.flat ? 0.4 : 0.9));
-    mb.box(0, -s * fl * 0.5, 0, s, s * fl, s, tufts[k % tufts.length], { fit: true, sway, bevel: false, color: col });
-    mb.pop();
-  }
-}
 /** a few fallen leaves or petals scattered flat round the foot of a tree */
 function litter(mb: MB, tex: string, n: number, R: number, seed: number) {
   for (let k = 0; k < n; k++) {
@@ -1607,13 +1760,122 @@ function litter(mb: MB, tex: string, n: number, R: number, seed: number) {
     mb.flat(Math.cos(a) * r, 0.012 + k * 0.0008, Math.sin(a) * r, s, s, tex, { rot: a });
   }
 }
-const TREES: [string, string, number, string, string, string][] = [
-  ['jp_tree_maple', 'Japanese Maple', 4.2, 'jp_leaf_maple', 'jp_leaf_maple_b', 'A maple gone red to the last leaf. The leaves come down a few at a time, and never seem to land.'],
-  ['jp_tree_persimmon', 'Persimmon Tree', 4.6, 'jp_leaf_persim', 'jp_leaf_persim', 'A persimmon heavy with orange fruit that nobody has picked. Leave the last one on the branch for the crows: the house that takes the last one is taken.'],
-  ['jp_tree_cherry', 'Cherry Tree', 4.4, 'jp_leaf_cherry', 'jp_leaf_cherry', 'A cherry in full blossom out of season, petals drifting off it in a wind that is not blowing. They say the blossom is pale because of what is under the roots.'],
-  ['jp_tree_pine', 'Black Pine', 4.4, 'jp_leaf_pine', 'jp_leaf_pine_b', 'A black pine trained for a century into clouds of needles on crooked arms, propped on a crutch of bamboo.'],
+// ---------------------------------------------------------------- round 37c: trees grown limb by limb
+// A trunk forks into scaffold limbs, those into branches, those into twigs (every piece a tapered cylinder);
+// the foliage is many small cut-out cards of leaf or blossom sprays clustered round the twig ends, each card
+// lit as if it lay on the crown's rounded surface. Between the clusters the branches and the sky show.
+type Tip = { p: V3; d: V3; r: number };
+const vn = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const vperp = (d: V3): [V3, V3] => {
+  const a: V3 = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const u = vn([a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]]);
+  return [u, [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]];
+};
+const QT = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0), DV = new THREE.Vector3(), MT = new THREE.Matrix4();
+/** a tapered limb from a (radius r0) to b (radius r1) */
+function limb(mb: MB, a: V3, b: V3, r0: number, r1: number, tex: string, color: number) {
+  DV.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = DV.length(); if (len < 1e-4) return;
+  QT.setFromUnitVectors(UPV, DV.normalize());
+  mb.push(); mb.translate(a[0], a[1], a[2]); mb.matrix(MT.makeRotationFromQuaternion(QT));
+  mb.cylinder(0, 0, 0, r0, len, r0 > 0.08 ? 8 : r0 > 0.035 ? 6 : r0 > 0.016 ? 4 : 3, tex, { rTop: r1, caps: false, color });
+  mb.pop();
+}
+interface TreeSpec { tex: string; col: number; ang: number; kids: number; lenK: number; up: number; droop: number; wob: number; seed: number }
+function branch(mb: MB, S: TreeSpec, p: V3, d: V3, len: number, r: number, lvl: number, sd: number, tips: Tip[], depth = 0) {
+  const h = (k: number) => hashf(sd, k, S.seed) - 0.5;
+  const sag = S.droop * depth * 0.25;
+  const d1 = vn([d[0] + h(1) * S.wob, d[1] + S.up * 0.4 - sag * 0.5, d[2] + h(2) * S.wob]);
+  const m: V3 = [p[0] + d1[0] * len * 0.5, p[1] + d1[1] * len * 0.5, p[2] + d1[2] * len * 0.5];
+  const d2 = vn([d1[0] + h(3) * S.wob, d1[1] + S.up * 0.4 - sag, d1[2] + h(4) * S.wob]);
+  const q: V3 = [m[0] + d2[0] * len * 0.5, m[1] + d2[1] * len * 0.5, m[2] + d2[2] * len * 0.5];
+  const rm = r * 0.86, r1 = r * 0.7;
+  limb(mb, p, m, r, rm, S.tex, S.col); limb(mb, m, q, rm, r1, S.tex, S.col);
+  if (r > 0.04) mb.sphere(m[0], m[1], m[2], rm * 1.03, 6, 4, S.tex, { color: S.col });
+  if (lvl <= 0) { tips.push({ p: q, d: d2, r: r1 }); return; }
+  const n = S.kids + (hashf(sd, 5, S.seed + 1) < 0.4 ? 1 : 0), [u, w] = vperp(d2);
+  for (let i = 0; i < n; i++) {
+    const az = (i / n) * Math.PI * 2 + hashf(sd, 6 + i, S.seed + 2) * 1.6;
+    const ang = i === 0 ? S.ang * 0.3 : S.ang * (0.8 + hashf(sd, 12 + i, S.seed + 3) * 0.5);
+    const ca = Math.cos(ang), sa = Math.sin(ang), cz = Math.cos(az), sz = Math.sin(az);
+    const cd = vn([d2[0] * ca + (u[0] * cz + w[0] * sz) * sa, d2[1] * ca + (u[1] * cz + w[1] * sz) * sa, d2[2] * ca + (u[2] * cz + w[2] * sz) * sa]);
+    const t = i === 0 ? 1 : 0.35 + hashf(sd, 18 + i, S.seed + 4) * 0.55;
+    const at: V3 = t >= 1 ? q : [m[0] + (q[0] - m[0]) * t, m[1] + (q[1] - m[1]) * t, m[2] + (q[2] - m[2]) * t];
+    branch(mb, S, at, cd, len * S.lenK * (0.85 + hashf(sd, 24 + i, S.seed + 5) * 0.3), i === 0 ? r1 : r1 * 0.78, lvl - 1, (sd * 31 + i * 7 + 3) % 99991, tips, depth + 1);
+  }
+}
+interface CardOpt { n: number; size: number; spread: number; tilt: number; up: number; sway: number; seed: number; color?: number; keep?: number; dark?: number }
+/** clusters of cut-out cards round each twig end, lit as part of the crown's rounded surface */
+function leafCards(mb: MB, tips: Tip[], texs: string[], o: CardOpt) {
+  const C: V3 = [0, 0, 0]; let R = 0.1;
+  for (const t of tips) { C[0] += t.p[0] / tips.length; C[1] += t.p[1] / tips.length; C[2] += t.p[2] / tips.length; }
+  for (const t of tips) R = Math.max(R, Math.hypot(t.p[0] - C[0], t.p[1] - C[1], t.p[2] - C[2]));
+  const UVQ = [[0, 1], [1, 1], [1, 0], [0, 0]], base = o.color ?? 0xffffff;
+  tips.forEach((t, ti) => {
+    if (o.keep !== undefined && hashf(ti, 1, o.seed) > o.keep) return;
+    for (let k = 0; k < o.n; k++) {
+      const hs = (j: number) => hashf(ti * 17 + k, j, o.seed);
+      const c: V3 = [t.p[0] + t.d[0] * o.spread * 0.5 + (hs(1) - 0.5) * o.spread * 2, t.p[1] + (hs(2) - 0.35) * o.spread * 1.1, t.p[2] + t.d[2] * o.spread * 0.5 + (hs(3) - 0.5) * o.spread * 2];
+      const out = vn([c[0] - C[0], (c[1] - C[1]) * 0.7, c[2] - C[2]]);
+      const nrm = vn([out[0] * 0.6 + (hs(4) - 0.5) * o.tilt, o.up, out[2] * 0.6 + (hs(5) - 0.5) * o.tilt]);
+      const [u0, w0] = vperp(nrm), rot = hs(6) * Math.PI * 2, cs = Math.cos(rot), sn = Math.sin(rot);
+      const u: V3 = [u0[0] * cs + w0[0] * sn, u0[1] * cs + w0[1] * sn, u0[2] * cs + w0[2] * sn], w: V3 = [w0[0] * cs - u0[0] * sn, w0[1] * cs - u0[1] * sn, w0[2] * cs - u0[2] * sn];
+      const sz = o.size * (0.75 + hs(7) * 0.5) * 0.5;
+      const P = (a: number, b: number) => [c[0] + (u[0] * a + w[0] * b) * sz, c[1] + (u[1] * a + w[1] * b) * sz, c[2] + (u[2] * a + w[2] * b) * sz];
+      const lit = vn([out[0] * 0.75, out[1] * 0.75 + 0.45, out[2] * 0.75]);
+      const f = Math.min(1, Math.hypot(c[0] - C[0], c[1] - C[1], c[2] - C[2]) / R);
+      const col = mixHex(base, 0x000000, (1 - f) * (o.dark ?? 0.35));
+      mb.quadRaw([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], UVQ, texs[(ti + k) % texs.length], col, 1, 0, o.sway, lit);
+    }
+  });
+}
+/** cut-out cards scattered through an ellipsoid shell (hedges, bamboo sprays, the camphor) */
+function leafCloud(mb: MB, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, n: number, size: number, texs: string[], seed: number, o: { sway?: number; color?: number; dark?: number; up?: number } = {}) {
+  const tips: Tip[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n, phi = Math.acos(1 - 2 * t), th = k * 2.39996 + seed, rr = 0.55 + hashf(k, 2, seed) * 0.45;
+    const d: V3 = [Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)];
+    tips.push({ p: [cx + d[0] * rx * rr, cy + d[1] * ry * rr, cz + d[2] * rz * rr], d, r: 0.01 });
+  }
+  leafCards(mb, tips, texs, { n: 1, size, spread: 0.05, tilt: 1.2, up: o.up ?? 0.5, sway: o.sway ?? 0.4, seed, color: o.color, dark: o.dark });
+}
+/** a hydrangea mophead: a dome of florets, lighter at the crown, a few florets standing proud round it */
+function mophead(mb: MB, x: number, y: number, z: number, r: number, col: number) {
+  mb.sphere(x, y, z, r, 9, 6, 'jp_hyd_ball', { color: col, sy: 0.82 });
+  mb.sphere(x, y + r * 0.25, z, r * 0.78, 8, 5, 'jp_hyd_ball', { color: mixHex(col, 0xffffff, 0.25), sy: 0.8 });
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + x * 7; mb.sphere(x + Math.cos(a) * r * 0.85, y + r * 0.1, z + Math.sin(a) * r * 0.85, r * 0.28, 5, 3, 'jp_hyd_ball', { color: mixHex(col, 0xffffff, 0.12) }); }
+}
+/** a root flare: tapering roots biting into the ground round a trunk foot */
+function roots(mb: MB, r0: number, n: number, seed: number, tex: string, col: number) {
+  mb.cylinder(0, 0, 0, r0 * 1.25, 0.3, 9, tex, { rTop: r0, caps: false, color: col });
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + seed, L = r0 * (1.7 + hashf(k, 1, seed) * 0.9); limb(mb, [Math.cos(a) * r0 * 0.4, 0.26, Math.sin(a) * r0 * 0.4], [Math.cos(a) * L, -0.02, Math.sin(a) * L], r0 * 0.42, r0 * 0.12, tex, col); }
+}
+/** a pine's cloud pad: three layers of needle tufts, a ring of needle fans round the rim for its thickness */
+function pinePad(mb: MB, c: V3, R: number, H: number, seed: number) {
+  const UVQ = [[0, 1], [1, 1], [1, 0], [0, 0]];
+  for (let L = 0; L < 3; L++) {
+    const y = c[1] + L * H * 0.42, rl = R * (1 - L * 0.3), n = 7 - L * 2;
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * Math.PI * 2 + seed + L, rr = k === n ? 0 : rl * 0.55, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr, s = rl * (0.62 + hashf(k, L, seed) * 0.2);
+      const tx = Math.cos(a) * 0.18, tz = Math.sin(a) * 0.18, rot = hashf(k, L + 5, seed) * 6.28, cs = Math.cos(rot) * s, sn = Math.sin(rot) * s;
+      const P = (p: number, q: number) => [x + cs * p - sn * q, y + (tx * p + tz * q) * s * 0.3 + (k === n ? 0.03 : -0.02), z + sn * p + cs * q];
+      const col = [0x4a5a46, 0x627258, 0x7e8e6c][L];
+      mb.quadRaw([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], UVQ, 'jp_pine_tuft', col, 1, 0, 0.25, vn([Math.cos(a) * 0.3 * (k === n ? 0 : 1), 1, Math.sin(a) * 0.3 * (k === n ? 0 : 1)]));
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2 + seed * 0.5, x = c[0] + Math.cos(a) * R * 0.8, z = c[2] + Math.sin(a) * R * 0.8, w = R * 0.45, hgt = H * 0.75;
+    const ox = Math.cos(a), oz = Math.sin(a), px = -oz * w, pz = ox * w;
+    const q = [[x - px, c[1] - 0.03, z - pz], [x + px, c[1] - 0.03, z + pz], [x + px + ox * hgt * 0.9, c[1] + hgt * 0.55, z + pz + oz * hgt * 0.9], [x - px + ox * hgt * 0.9, c[1] + hgt * 0.55, z - pz + oz * hgt * 0.9]];
+    mb.quadRaw(q, [[0, 0], [1, 0], [1, 1], [0, 1]], 'jp_pine_fan', 0x5a6a52, 1, 0, 0.25, vn([ox, 0.6, oz]));
+  }
+}
+const TREES: [string, string, number, string][] = [
+  ['jp_tree_maple', 'Japanese Maple', 4.2, 'A maple gone red to the last leaf. The leaves come down a few at a time, and never seem to land.'],
+  ['jp_tree_persimmon', 'Persimmon Tree', 4.6, 'A persimmon heavy with orange fruit that nobody has picked. Leave the last one on the branch for the crows: the house that takes the last one is taken.'],
+  ['jp_tree_cherry', 'Cherry Tree', 4.4, 'A cherry in full blossom out of season, petals drifting off it in a wind that is not blowing. They say the blossom is pale because of what is under the roots.'],
+  ['jp_tree_pine', 'Black Pine', 4.4, 'A black pine trained for a century into clouds of needles on crooked arms, propped on a crutch of bamboo.'],
 ];
-for (const [key, name, H, la, lb, desc] of TREES) {
+for (const [key, name, H, desc] of TREES) {
   defObj({
     key, name, w: 1, d: 1, height: H, block: 'solid', foliage: true, tall: true, sound: 'wood', flammable: 0.5, hp: 3000,
     tags: [...T, 'tree', 'nature'], variant: STATE_V, desc,
@@ -1621,48 +1883,74 @@ for (const [key, name, H, la, lb, desc] of TREES) {
       const v = s.v ?? 0, sd = 37600 + v * 17 + key.length * 5;
       mb.push(); mb.rotateY(v * 0.9);
       if (key === 'jp_tree_pine') {
-        // a crooked trunk leaning out, then arms trained flat, each ending in a cloud pad of needles
-        trunk(mb, [[0, 0, 0], [0.18, 0.9, 0.05], [0.55, 1.7, 0.1], [0.4, 2.5, 0.0], [0.65, 3.3, 0.05]], 0.15, 0.08, sd, 'jp_bark_dark', 0x8a7a70);
-        const pads: [V3, V3, number, number][] = [
-          [[0.5, 1.6, 0.1], [1.5, 1.95, 0.35], 0.72, 0.24], [[0.45, 2.2, 0.05], [-0.75, 2.45, -0.3], 0.66, 0.22],
-          [[0.42, 2.6, 0.0], [0.95, 2.95, -0.55], 0.55, 0.2], [[0.5, 2.9, 0.03], [-0.25, 3.3, 0.45], 0.52, 0.2], [[0.65, 3.3, 0.05], [0.7, 3.75, 0.0], 0.6, 0.26],
-        ];
-        pads.forEach(([a, b, r, h], i) => {
-          const mid: V3 = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) - 0.08, (a[2] + b[2]) / 2];
-          limbs(mb, [a, mid, b], 0.055, 0.035, 'jp_bark_dark', 0x8a7a70);
-          canopy(mb, b[0], b[1] + 0.06, b[2], r, h, r * 0.85, sd + i * 11, 'jp_core_pine', [la, lb], { n: 13, tuft: 0.42, sway: 0.3, puffs: 4, flat: true, color: 0x9aa48e });
+        // a trunk that twists as it climbs, arms trained out nearly level from it, kinked and dipping, each
+        // ending in a layered pad of needles over a fan of bare twigs; a bamboo crutch under the longest arm
+        const BK = 'jp_bark_dark', BC = 0x8a7a70;
+        roots(mb, 0.18, 5, sd, BK, BC);
+        const tr: V3[] = [[0, 0.25, 0], [0.28, 0.9, 0.12], [0.02, 1.6, 0.24], [0.36, 2.35, 0.05], [0.12, 3.05, -0.14], [0.38, 3.7, 0.0]];
+        for (let i = 0; i < tr.length - 1; i++) { const r0 = 0.17 - i * 0.022, r1 = 0.17 - (i + 1) * 0.022; limb(mb, tr[i], tr[i + 1], r0, r1, BK, BC); mb.sphere(tr[i + 1][0], tr[i + 1][1], tr[i + 1][2], r1 * 1.05, 7, 4, BK, { color: BC }); }
+        // plates of bark and a scar where an arm was taken off
+        for (let k = 0; k < 6; k++) { const i = 1 + (k % 4), p = tr[i], a = k * 2.1; mb.sphere(p[0] + Math.cos(a) * 0.12, p[1] - 0.2, p[2] + Math.sin(a) * 0.12, 0.05, 5, 3, BK, { color: 0x6a5a50, sy: 1.6 }); }
+        const arms: [number, V3, V3, number][] = [[1, [1.0, 1.25, 0.55], [1.65, 1.62, 0.6], 0.78], [2, [-0.7, 1.95, -0.2], [-1.15, 2.2, -0.6], 0.7], [3, [0.95, 2.55, -0.55], [1.25, 2.85, -0.95], 0.6], [3, [-0.4, 2.7, 0.55], [-0.75, 3.0, 0.95], 0.55], [4, [-0.2, 3.4, -0.5], [-0.55, 3.5, -0.85], 0.5]];
+        const pads: [V3, number][] = [];
+        arms.forEach(([i, m, e, R], j) => {
+          const st = tr[i];
+          limb(mb, st, m, 0.075, 0.055, BK, BC); mb.sphere(m[0], m[1], m[2], 0.057, 6, 4, BK, { color: BC }); limb(mb, m, e, 0.055, 0.035, BK, BC);
+          // a fan of twigs under the pad
+          for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + j; limb(mb, e, [e[0] + Math.cos(a) * R * 0.6, e[1] + 0.06, e[2] + Math.sin(a) * R * 0.6], 0.02, 0.008, BK, BC); }
+          pads.push([[e[0], e[1] + 0.05, e[2]], R]);
+          if (j < 3) { const mm: V3 = [(st[0] + m[0]) / 2, (st[1] + m[1]) / 2 + 0.05, (st[2] + m[2]) / 2]; pads.push([[mm[0], mm[1] + 0.12, mm[2]], R * 0.45]); }
         });
-        // the bamboo crutch under the long arm, bound with rope
-        rod(mb, 1.42, 0, 0.35, 1.45, 1.86, 0.35, 0.028, 6, 'jp_straw', { color: 0xc8b888 });
-        rod(mb, 1.25, 1.84, 0.35, 1.62, 1.84, 0.35, 0.022, 5, 'jp_straw', { color: 0xc8b888 });
-        torus(mb, 1.45, 1.8, 0.35, 0.04, 0.012, 8, 3, 'jp_straw');
-        litter(mb, 'jp_leaf_pine', 4, 1.0, sd);
+        pads.push([[0.4, 3.78, 0.0], 0.62]);
+        pads.forEach(([c, R], j) => pinePad(mb, c, R, 0.12 + R * 0.1, sd + j * 3));
+        rod(mb, 1.62, 0, 0.6, 1.64, 1.55, 0.6, 0.028, 6, 'jp_straw', { color: 0xc8b888 });
+        rod(mb, 1.45, 1.55, 0.6, 1.82, 1.55, 0.6, 0.022, 5, 'jp_straw', { color: 0xc8b888 });
+        torus(mb, 1.64, 1.5, 0.6, 0.04, 0.012, 8, 3, 'jp_straw');
+        for (let k = 0; k < 10; k++) { const a = hashf(k, 1, sd) * 6.28, r = 0.3 + hashf(k, 2, sd) * 1.3; mb.flat(Math.cos(a) * r, 0.012 + k * 0.001, Math.sin(a) * r, 0.22, 0.22, 'jp_pine_tuft', { rot: a, color: 0x9a8a5a }); }
       } else {
         const cherry = key === 'jp_tree_cherry', persim = key === 'jp_tree_persimmon';
-        const lean = cherry ? 0.35 : 0.15, core = cherry ? 'jp_core_cherry' : persim ? 'jp_core_persim' : 'jp_core_maple';
-        trunk(mb, [[0, 0, 0], [lean * 0.3, 0.8, 0.02], [lean * 0.7, 1.5, -0.03], [lean, 2.05, 0.02]], persim ? 0.17 : 0.15, 0.1, sd, cherry ? 'jp_bark_dark' : 'q_bark', cherry ? 0x9a7a7a : 0xffffff);
-        // scaffold limbs out to each crown
-        const crowns: [V3, number, number, string][] = cherry
-          ? [[[lean + 0.05, 2.75, 0.05], 1.25, 0.7, la], [[1.15, 2.35, 0.45], 0.85, 0.55, lb], [[-0.95, 2.5, -0.35], 0.9, 0.55, lb], [[-0.25, 2.3, 0.85], 0.75, 0.5, la], [[0.5, 3.35, -0.45], 0.8, 0.5, la]]
-          : persim
-            ? [[[lean, 2.95, 0.0], 1.0, 0.9, la], [[0.75, 2.45, 0.4], 0.75, 0.62, lb], [[-0.7, 2.6, -0.3], 0.78, 0.62, lb], [[0.05, 3.6, -0.2], 0.72, 0.55, la]]
-            : [[[lean, 2.7, 0.05], 1.05, 0.55, la], [[0.95, 2.3, 0.4], 0.8, 0.42, lb], [[-0.85, 2.5, -0.35], 0.82, 0.45, lb], [[-0.2, 2.25, 0.75], 0.7, 0.4, la], [[0.25, 3.3, -0.2], 0.85, 0.45, la]];
-        crowns.forEach(([c], i) => {
-          if (i === 0) return;
-          const mid: V3 = [(lean + c[0]) * 0.5, (1.9 + c[1]) * 0.5 + (cherry ? 0.15 : 0), c[2] * 0.5];
-          limbs(mb, [[lean, 1.85 + i * 0.07, 0], mid, [c[0] * 0.92, c[1] - 0.1, c[2] * 0.92]], 0.07, 0.04, cherry ? 'jp_bark_dark' : 'q_bark', cherry ? 0x9a7a7a : 0xffffff);
-        });
-        crowns.forEach(([c, r, h, tex], i) => canopy(mb, c[0], c[1], c[2], r, h, r * 0.9, sd + i * 13, core, [tex, i % 2 ? la : lb], { n: Math.round(10 + r * 9), tuft: cherry ? 0.5 : 0.48, sway: 0.5 + i * 0.06, puffs: 4 }));
-        // twigs poking out of the crown edge
-        for (let k = 0; k < 6; k++) { const a = k * 1.05 + v, c = crowns[k % crowns.length][0], r = crowns[k % crowns.length][1]; rod(mb, c[0], c[1] - 0.1, c[2], c[0] + Math.cos(a) * r * 1.05, c[1] - 0.25 + (k % 2) * 0.2, c[2] + Math.sin(a) * r * 1.05, 0.012, 3, 'q_bark'); }
-        if (persim) for (let k = 0; k < 14; k++) {
-          const c = crowns[k % crowns.length][0], r = crowns[k % crowns.length][1], a = k * 2.39996, e = (hashf(k, 3, sd) - 0.6) * 0.9;
-          const x = c[0] + Math.cos(a) * r * 1.06 * Math.cos(e), y = c[1] + Math.sin(e) * r * 0.75, z = c[2] + Math.sin(a) * r * 1.06 * Math.cos(e);
-          mb.sphere(x, y, z, 0.09, 8, 5, 'plastic_yellow', { color: k % 4 ? 0xf0781a : 0xe8501a, sy: 0.85 });
-          mb.box(x, y + 0.055, z, 0.07, 0.015, 0.07, 'jp_leaf_persim', { color: 0x4a5a1a, bevel: false });
-          rod(mb, x, y + 0.07, z, x, y + 0.14, z, 0.006, 3, 'q_bark');
+        const BK = cherry ? 'jp_bark_cherry' : 'jp_bark_dark', BC = cherry ? 0xffffff : persim ? 0x7a6e66 : 0xa8968a;
+        roots(mb, persim ? 0.17 : 0.15, 5, sd, BK, BC);
+        // the shape of each: the cherry wide and spreading, the persimmon tall and upright, the maple in layered tiers
+        const S: TreeSpec = cherry ? { tex: BK, col: BC, ang: 0.8, kids: 2, lenK: 0.68, up: 0.02, droop: 0.45, wob: 0.35, seed: sd }
+          : persim ? { tex: BK, col: BC, ang: 0.6, kids: 2, lenK: 0.72, up: 0.32, droop: 0.12, wob: 0.4, seed: sd }
+            : { tex: BK, col: BC, ang: 0.95, kids: 2, lenK: 0.7, up: 0.1, droop: 0.3, wob: 0.3, seed: sd };
+        const tips: Tip[] = [];
+        const lean: V3 = vn([(cherry ? 0.22 : 0.08) + (v % 3) * 0.04, 1, 0.03]);
+        // the trunk to the first fork, then the scaffold limbs
+        const fork: V3 = [lean[0] * 1.5, 1.5, lean[2] * 1.5];
+        limb(mb, [0, 0.25, 0], [lean[0] * 0.7, 0.85, 0], persim ? 0.17 : 0.15, 0.135, BK, BC);
+        limb(mb, [lean[0] * 0.7, 0.85, 0], fork, 0.135, 0.12, BK, BC);
+        mb.sphere(fork[0], fork[1], fork[2], 0.125, 7, 5, BK, { color: BC });
+        const NS = cherry ? 4 : 3;
+        for (let i = 0; i < NS; i++) {
+          const az = (i / NS) * Math.PI * 2 + v * 0.7, ang = cherry ? 0.85 : persim ? 0.45 : 0.75;
+          const d = vn([Math.cos(az) * Math.sin(ang), Math.cos(ang), Math.sin(az) * Math.sin(ang)]);
+          branch(mb, S, fork, d, cherry ? 1.0 : persim ? 1.0 : 0.95, 0.085, 3, sd + i * 101, tips);
         }
-        litter(mb, cherry ? 'jp_leaf_cherry' : persim ? 'jp_leaf_persim' : (v % 2 ? 'jp_leaf_maple' : 'jp_leaf_maple_b'), cherry ? 9 : 6, 1.1, sd);
+        if (cherry) {
+          leafCards(mb, tips, ['jp_spray_cherry', 'jp_spray_cherry_b'], { n: 8, size: 0.5, spread: 0.32, tilt: 1.0, up: 0.8, sway: 0.5, seed: sd, dark: 0.3, color: 0xf4ecf0 });
+          // petals on the air under the crown, and a pale drift of them on the ground
+          for (let k = 0; k < 18; k++) { const t = tips[(k * 5) % tips.length], y = 0.4 + hashf(k, 2, sd) * Math.max(0.5, t.p[1] - 0.8); mb.push(); mb.translate(t.p[0] * 0.8 + (hashf(k, 3, sd) - 0.5) * 0.8, y, t.p[2] * 0.8 + (hashf(k, 4, sd) - 0.5) * 0.8); mb.rotateX(hashf(k, 5, sd) * 3); mb.rotateZ(hashf(k, 6, sd) * 3); mb.flat(0, 0, 0, 0.06, 0.06, 'jp_petal', { sway: 1 } as never); mb.pop(); }
+          for (let k = 0; k < 46; k++) { const a = hashf(k, 7, sd) * 6.28, r = Math.sqrt(hashf(k, 8, sd)) * 1.9; mb.flat(Math.cos(a) * r, 0.01 + k * 0.0004, Math.sin(a) * r, 0.07, 0.07, 'jp_petal', { rot: a }); }
+          for (let k = 0; k < 7; k++) { const a = hashf(k, 9, sd) * 6.28, r = 0.4 + hashf(k, 10, sd) * 1.3; mb.flat(Math.cos(a) * r, 0.03 + k * 0.001, Math.sin(a) * r, 0.3, 0.3, 'jp_spray_cherry_b', { rot: a, color: 0xf0e8ec }); }
+        } else if (persim) {
+          // late in the year: few leaves left, the fruit hanging on bare twigs, two fallen and split on the ground
+          leafCards(mb, tips, ['jp_spray_persim'], { n: 2, size: 0.42, spread: 0.22, tilt: 1.3, up: 0.7, sway: 0.5, seed: sd, keep: 0.55, dark: 0.25 });
+          tips.forEach((t, k) => {
+            if (hashf(k, 3, sd) > 0.72) return;
+            const fx = t.p[0] + t.d[0] * 0.04, fz = t.p[2] + t.d[2] * 0.04, fy = t.p[1] - 0.13;
+            limb(mb, t.p, [fx, fy + 0.07, fz], 0.008, 0.006, BK, BC);
+            mb.sphere(fx, fy, fz, 0.075, 8, 5, 'plastic_yellow', { color: k % 4 ? 0xf0781a : 0xe0501a, sy: 0.85 });
+            mb.sphere(fx - 0.025, fy + 0.02, fz + 0.03, 0.02, 4, 3, 'plastic_white', { color: 0xffd8a0, emissive: 0.1 });
+            for (const r of [0, Math.PI / 2]) { mb.push(); mb.translate(fx, fy + 0.062, fz); mb.rotateY(r + k); mb.box(0, 0, 0, 0.09, 0.012, 0.03, 'jp_spray_persim', { color: 0x4a4a1a, bevel: false }); mb.pop(); }
+          });
+          for (let k = 0; k < 2; k++) { const a = hashf(k, 11, sd) * 6.28, r = 0.6 + k * 0.5; mb.sphere(Math.cos(a) * r, 0.03, Math.sin(a) * r, 0.07, 7, 4, 'plastic_yellow', { color: 0xd8501a, sy: 0.55 }); mb.flat(Math.cos(a) * r + 0.05, 0.012, Math.sin(a) * r, 0.18, 0.12, 'jp_one_persim', { rot: a, color: 0xc84a2a }); }
+          for (let k = 0; k < 12; k++) { const a = hashf(k, 12, sd) * 6.28, r = 0.3 + hashf(k, 13, sd) * 1.4; mb.flat(Math.cos(a) * r, 0.01 + k * 0.0006, Math.sin(a) * r, 0.16, 0.16, 'jp_one_persim', { rot: a }); }
+        } else {
+          leafCards(mb, tips, v % 2 ? ['jp_spray_maple_b', 'jp_spray_maple'] : ['jp_spray_maple', 'jp_spray_maple_b'], { n: 5, size: 0.46, spread: 0.26, tilt: 0.55, up: 1.3, sway: 0.5, seed: sd, dark: 0.32 });
+          for (let k = 0; k < 26; k++) { const a = hashf(k, 7, sd) * 6.28, r = 0.3 + Math.sqrt(hashf(k, 8, sd)) * 1.6; mb.flat(Math.cos(a) * r, 0.01 + k * 0.0005, Math.sin(a) * r, 0.13, 0.13, 'jp_one_maple', { rot: a, color: [0xffffff, 0xf0c090, 0xe8a080][k % 3] }); }
+        }
       }
       mb.pop();
     },
@@ -1687,7 +1975,12 @@ defObj({
     const arms: [V3, V3][] = [[[0.1, 3.3, 0], [1.6, 4.4, 2.2]], [[0.1, 3.5, 0], [-1.8, 4.6, 1.4]], [[0.2, 3.8, 0], [2.0, 5.0, -0.8]], [[0.1, 4.0, 0], [-1.2, 5.6, -1.2]], [[1.6, 4.4, 2.2], [1.9, 4.4, 3.4]]];
     for (const [a, b] of arms) limbs(mb, [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.25, (a[2] + b[2]) / 2], b], 0.2, 0.12, 'jp_bark_dark', 0x8a7a6a);
     const crowns: [number, number, number, number, number][] = [[0.2, 5.0, 0.2, 1.9, 1.15], [1.7, 4.8, 2.5, 1.45, 0.9], [-1.8, 5.0, 1.3, 1.35, 0.9], [2.0, 5.4, -0.8, 1.25, 0.85], [-1.2, 5.9, -1.2, 1.3, 0.9], [0.4, 6.5, 0.4, 1.4, 0.8], [1.1, 4.4, 3.4, 1.0, 0.65]];
-    crowns.forEach(([x, y, z, r, h], i) => canopy(mb, x, y, z, r, h, r * 0.9, 37670 + i * 7, 'jp_core_camphor', ['jp_leaf_camphor', 'jp_leaf_green'], { n: Math.round(12 + r * 8), tuft: 0.62, sway: 0.3, puffs: 5 }));
+    // each crown a deep cloud of glossy leaf sprays over darker sprays inside it, twigs reaching into it
+    crowns.forEach(([x, y, z, r, h], i) => {
+      for (let k = 0; k < 5; k++) { const a = k * 1.3 + i; limb(mb, [x, y - h * 0.4, z], [x + Math.cos(a) * r * 0.8, y + (hashf(k, i, 37671) - 0.3) * h, z + Math.sin(a) * r * 0.8], 0.05, 0.015, 'jp_bark_dark', 0x7a6a5a); }
+      leafCloud(mb, x, y, z, r * 0.55, h * 0.55, r * 0.5, Math.round(10 + r * 8), 0.7, ['jp_spray_camphor'], 37672 + i * 7, { color: 0x8a9a80, dark: 0.2, sway: 0.25 });
+      leafCloud(mb, x, y, z, r, h, r * 0.9, Math.round(34 + r * 26), 0.68, ['jp_spray_camphor', 'jp_leaf_camphor'], 37670 + i * 7, { dark: 0.3, sway: 0.3 });
+    });
     // the shimenawa: a twisted straw rope with tassels, and its zigzag paper shide
     torus(mb, 0, 1.62, 0, 0.66, 0.075, 18, 5, 'jp_straw');
     torus(mb, 0, 1.55, 0, 0.67, 0.05, 18, 4, 'jp_straw', { color: 0xd8c890 });
@@ -1714,13 +2007,13 @@ defObj({
       const segs = 7;
       for (let i = 0; i < segs; i++) {
         const t0 = i / segs, t1 = (i + 1) / segs;
-        rod(mb, x + (tx - x) * t0, h * t0, z + (tz - z) * t0, x + (tx - x) * t1, h * t1, z + (tz - z) * t1, rr * (1 - t0 * 0.35), 6, 'jp_bamboo', { color: k % 2 ? 0xd8e8a0 : 0xffffff, sway: t0 * 0.4 });
+        rod(mb, x + (tx - x) * t0, h * t0, z + (tz - z) * t0, x + (tx - x) * t1, h * t1, z + (tz - z) * t1, rr * (1 - t0 * 0.35), 6, 'jp_bamboo', { color: k % 2 ? 0xb8c48c : 0xc8d49a, sway: t0 * 0.4 });
         if (i) torus(mb, x + (tx - x) * t0, h * t0, z + (tz - z) * t0, rr * (1 - t0 * 0.35) + 0.004, 0.008, 8, 3, 'jp_bamboo', { color: 0xc8d890, sway: t0 * 0.4 });
       }
       // a papery sheath at the foot, branchlets up the top third, then leaf sprays
       mb.cylinder(x, 0, z, rr * 1.25, 0.32, 6, 'jp_straw', { rTop: rr * 1.05, caps: false, color: 0xb8a070 });
       for (let j = 0; j < 4; j++) { const t = 0.55 + j * 0.11, b = a + j * 1.9, px = x + (tx - x) * t, pz = z + (tz - z) * t; rod(mb, px, h * t, pz, px + Math.cos(b) * 0.45, h * t + 0.3, pz + Math.sin(b) * 0.45, 0.008, 3, 'jp_bamboo', { sway: 0.6 }); }
-      canopy(mb, tx * 0.95, h - 0.95, tz * 0.95, 0.5, 1.0, 0.5, 37700 + k * 9 + v, 'jp_core_green', ['jp_bamboo_leaf'], { n: 11, tuft: 0.48, sway: 0.9, puffs: 2 });
+      leafCloud(mb, tx * 0.95, h - 0.95, tz * 0.95, 0.55, 1.0, 0.55, 18, 0.5, ['jp_bamboo_leaf'], 37700 + k * 9 + v, { sway: 0.9, up: 0.3, dark: 0.25 });
     }
     litter(mb, 'jp_bamboo_leaf', 5, 0.7, 37720 + v);
   },
@@ -1731,15 +2024,15 @@ defObj({
   desc: 'A hydrangea bush in heavy blue and violet heads. Its colour depends on what is in the soil.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    for (let k = 0; k < 5; k++) { const a = k * 1.3 + v; rod(mb, Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, Math.cos(a) * 0.3, 0.55, Math.sin(a) * 0.3, 0.014, 4, 'q_bark', { color: 0x8a7a5a }); }
-    canopy(mb, 0, 0.42, 0, 0.46, 0.36, 0.42, 37730 + v, 'jp_core_green', ['jp_leaf_green', 'jp_hydrangea'], { n: 14, tuft: 0.34, sway: 0.35, puffs: 3 });
-    // the mophead flowers: domes of florets in blue, violet and rose, each a cluster of little four-petal balls
-    const cols = [[0x7a9ae8, 0xa8c0ff], [0xa87ae0, 0xd0a8f8], [0x8ab0f0, 0xc0d8ff], [0xd88ac8, 0xf0b8e0]];
-    for (let k = 0; k < 8; k++) {
-      const a = k * 2.39996 + v, e = 0.25 + hashf(k, 1, 37740 + v) * 0.9, [c0, c1] = cols[(k + v) % 4];
-      const x = Math.cos(a) * Math.cos(e) * 0.44, y = 0.46 + Math.sin(e) * 0.36, z = Math.sin(a) * Math.cos(e) * 0.4;
-      mb.sphere(x, y, z, 0.1, 8, 6, 'jp_hydrangea', { color: c0, sy: 0.85 });
-      for (let i = 0; i < 7; i++) { const b = i * 2.39996, q = i ? 0.075 : 0; mb.sphere(x + Math.cos(b) * q, y + 0.06 + (i ? -0.01 : 0.02), z + Math.sin(b) * q, 0.035, 5, 4, 'plastic_white', { color: i % 2 ? c1 : mixHex(c0, 0xffffff, 0.2) }); }
+    // woody stems fanning out of the ground, leaves in pairs up them and round the outside, and the mopheads:
+    // big domes of four-petalled florets in blue, violet and rose, heavier at the top so they lean
+    for (let k = 0; k < 9; k++) { const a = k * 0.73 + v, r = 0.3 + (k % 3) * 0.06, h = 0.5 + (k % 4) * 0.08; limb(mb, [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], [Math.cos(a) * r * 0.5, h * 0.55, Math.sin(a) * r * 0.5], 0.016, 0.012, 'q_bark', 0x8a7a5a); limb(mb, [Math.cos(a) * r * 0.5, h * 0.55, Math.sin(a) * r * 0.5], [Math.cos(a) * r, h, Math.sin(a) * r], 0.012, 0.008, 'q_bark', 0x7a8a4a); }
+    leafCloud(mb, 0, 0.42, 0, 0.44, 0.32, 0.4, 34, 0.32, ['jp_hyd_leaf'], 37730 + v, { up: 0.7, dark: 0.4, sway: 0.35 });
+    leafCloud(mb, 0, 0.3, 0, 0.3, 0.2, 0.28, 10, 0.3, ['jp_hyd_leaf'], 37735 + v, { up: 0.5, dark: 0.5, color: 0xb0c0a0 });
+    const cols = [0x7a9ae8, 0xa87ae0, 0x8ab0f0, 0xd88ac8];
+    for (let k = 0; k < 9; k++) {
+      const a = k * 2.39996 + v, e = 0.3 + hashf(k, 1, 37740 + v) * 0.9;
+      mophead(mb, Math.cos(a) * Math.cos(e) * 0.42, 0.46 + Math.sin(e) * 0.34, Math.sin(a) * Math.cos(e) * 0.38, 0.1 + hashf(k, 2, 37740 + v) * 0.03, cols[(k + v) % 4]);
     }
   },
 });
@@ -2188,14 +2481,62 @@ defObj({
   },
 });
 defObj({
-  key: 'jp_nurikabe_wall', name: 'Plaster Wall', w: 1, d: 1, height: 2.6, block: 'solid', blocksSight: true, tall: true, sound: 'ceramic', brokenPassable: true, hp: 99999,
-  tags: [...T, 'nurikabe'], variant: (s) => (s.broken ? 'b' : 'a'), interact: ['jp_tap_wall'],
+  key: 'jp_nurikabe_wall', name: 'Plaster Wall', w: 1, d: 1, height: 2.6, block: 'solid', blocksSight: true, tall: true, sound: 'ceramic', brokenPassable: true, hp: 99999, foliage: true,
+  tags: [...T, 'nurikabe'], variant: (s) => (s.broken ? 'b' : 'a' + ((s.v as number) ?? 0)), interact: ['jp_tap_wall'],
   desc: 'A wall. It was not here before. It is old plaster, warm, faintly damp, the height of a man and a half, and it goes on to either side further than you can walk. Going round does not work.',
   model: (mb, s) => {
-    if (s.broken) { for (let k = 0; k < 6; k++) rockBlob(mb, -0.4 + k * 0.16, 0, (k % 2) * 0.2 - 0.1, 0.12, 0.08, 0.1, 37900 + k, 'jp_mushiko', 5, 3, { color: 0xe8dcc0 }); return; }
-    mb.box(0, 0, 0, 1.04, 2.55, 0.5, { sides: 'jp_shikkui', top: 'jp_granite_moss', south: 'jp_shikkui', north: 'jp_shikkui' }, { uvScale: 1, bevel: false });
-    mb.box(0, 0, 0, 1.06, 0.3, 0.54, 'jp_ishigaki');
-    mb.box(0, 2.5, 0, 1.1, 0.12, 0.6, 'jp_kawara');
+    const v = (s.v as number) ?? 0, sd = 37900 + v * 13;
+    // the footing: a course of rounded field stones bedded in mud, green in the joints
+    mb.box(0, 0, 0, 1.0, 0.28, 0.56, 'jp_tsuchi', { color: 0x6a5a44, bevel: false });
+    for (const sz of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const x = -0.42 + k * 0.21 + (hashf(k, sz + 2, sd) - 0.5) * 0.05;
+      rockBlob(mb, x, 0, sz * 0.27, 0.11 + hashf(k, 3, sd) * 0.03, 0.25 + hashf(k, 4, sd) * 0.08, 0.075, sd + k * 3 + (sz + 1), k % 2 ? 'jp_granite_moss' : 'jp_granite', 6, 3, { flat: 0.3, color: [0xb8b0a0, 0xa8a090, 0x9a9484][(k + v) % 3] });
+    }
+    if (s.broken) {
+      // it went down like dust: heaps of clay, flakes of lime, chopped straw, snapped lath, the footing left standing
+      for (let k = 0; k < 9; k++) rockBlob(mb, -0.42 + k * 0.105, 0.2, (hashf(k, 1, sd) - 0.5) * 0.7, 0.1 + hashf(k, 2, sd) * 0.08, 0.08 + hashf(k, 3, sd) * 0.1, 0.1, sd + 40 + k, 'jp_tsuchi', 6, 3, { color: [0xd8c0a0, 0xc8b090, 0xe0d0b0][k % 3] });
+      for (let k = 0; k < 12; k++) { const a = hashf(k, 4, sd) * 6.28; mb.flat(-0.5 + hashf(k, 5, sd), 0.02 + k * 0.002, (hashf(k, 6, sd) - 0.5) * 1.2, 0.14 + hashf(k, 7, sd) * 0.1, 0.1, 'jp_dobei_skin', { rot: a }); }
+      for (let k = 0; k < 4; k++) { const x = -0.4 + k * 0.25, z = (hashf(k, 8, sd) - 0.5) * 0.6; rod(mb, x, 0.05, z, x + 0.3, 0.12, z + 0.1, 0.008, 4, 'jp_straw', { color: 0xc8a868 }); }
+      return;
+    }
+    const y0 = 0.27, y1 = 2.3, ym = (y0 + y1) / 2, zb = 0.26, zt = 0.215, uo = (v * 0.37) % 1;
+    const UV = (u0: number, v0: number, u1: number, v1: number) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    for (const sz of [-1, 1]) {
+      // the battered face (wider at the foot): rammed clay in courses, the lime skin over it with its flaked
+      // holes, water run down from the cap, cracks; the bamboo lath bared where a big piece has come away
+      const F = (x: number, y: number, inset = 0) => [x, y, sz * (zb + ((zt - zb) * (y - y0)) / (y1 - y0) - inset)];
+      const N = [0, 0.12, sz];
+      mb.quadRaw([F(-0.5, y0, 0.024), F(0.5, y0, 0.024), F(0.5, y1, 0.024), F(-0.5, y1, 0.024)], UV(uo, 0, uo + 1, 2.2), 'jp_tsuchi', 0xd8c8b0, 1, 0, 0, N);
+      if ((v + sz + 3) % 2 === 0) mb.quadRaw([F(-0.28, 0.62, 0.012), F(0.16, 0.62, 0.012), F(0.16, 1.18, 0.012), F(-0.28, 1.18, 0.012)], UV(0, 0, 1.6, 2), 'jp_komai', 0xffffff, 1, 0, 0, N);
+      const sa = (v + (sz > 0 ? 0 : 1)) % 2 ? 'jp_dobei_skin_b' : 'jp_dobei_skin', sb = sa === 'jp_dobei_skin' ? 'jp_dobei_skin_b' : 'jp_dobei_skin';
+      mb.quadRaw([F(-0.5, y0), F(0.5, y0), F(0.5, ym), F(-0.5, ym)], UV(uo, 0, uo + 1, 1), sa, 0xf8f4ec, 1, 0, 0, N);
+      mb.quadRaw([F(-0.5, ym), F(0.5, ym), F(0.5, y1), F(-0.5, y1)], UV(uo + 0.5, 0, uo + 1.5, 1), sb, 0xffffff, 1, 0, 0, N);
+      // a deep crack running down from under the cap, jagged
+      let cx = -0.3 + hashf(1, sz + 3, sd) * 0.6, cy = y1 - 0.05;
+      for (let j = 0; j < 7; j++) {
+        const nx = cx + (hashf(j, sz + 5, sd) - 0.45) * 0.14, ny = cy - 0.12 - hashf(j, sz + 6, sd) * 0.1, w = 0.012 - j * 0.0012;
+        const a = F(cx, cy, -0.003), b = F(nx, ny, -0.003);
+        mb.quadRaw([[a[0] - w, a[1], a[2]], [b[0] - w, b[1], b[2]], [b[0] + w, b[1], b[2]], [a[0] + w, a[1], a[2]]], UV(0, 0, 1, 1), 'q_void', 0x2a2018, 1, 0, 0, N);
+        cx = nx; cy = ny;
+      }
+      // moss creeping up from the footing, ferns in the joint at the foot
+      for (let k = 0; k < 4; k++) { const x = -0.4 + k * 0.27 + hashf(k, sz + 7, sd) * 0.06, y = y0 + hashf(k, sz + 8, sd) * 0.22, r = 0.08 + hashf(k, sz + 9, sd) * 0.07; mb.quadRaw([F(x - r, y - r * 0.6, -0.004), F(x + r, y - r * 0.6, -0.004), F(x + r, y + r * 0.6, -0.004), F(x - r, y + r * 0.6, -0.004)], UV(0, 0, 1, 1), 'jp_moss_patch', 0xffffff, 1, 0, 0, N); }
+      for (let k = 0; k < 2; k++) mb.cross(-0.3 + k * 0.55 + hashf(k, sz + 10, sd) * 0.1, 0.05, sz * 0.36, 0.3, 0.28, 'jp_fern', { rot: k + sz, sway: 0.6 });
+    }
+    for (const sx of [-0.5, 0.5]) mb.quadRaw([[sx, y0, -zb], [sx, y0, zb], [sx, y1, zt], [sx, y1, -zt]], UV(0, 0, 0.5, 2), 'jp_tsuchi', 0xc8b8a0, 1, 0, 0, [sx * 2, 0, 0]);
+    // the cap: a little roof of grey tiles, round tiles in rows down both slopes, discs at the eaves, the ridge
+    const ry = y1 + 0.26, ey = y1 + 0.06, ez = 0.42;
+    mb.box(0, y1 - 0.02, 0, 1.0, 0.07, 0.48, 'jp_wood_old', { color: 0x5a4a3c, bevel: false });
+    for (const sz of [-1, 1]) {
+      mb.quadRaw([[-0.5, ry, 0], [0.5, ry, 0], [0.5, ey, sz * ez], [-0.5, ey, sz * ez]], UV(0, 0, 1.5, 0.7), 'jp_kawara', 0x8a8e96, 1, 0, 0, [0, 1, sz * 0.5]);
+      for (let i = 0; i < 6; i++) {
+        const x = -0.5 + (i + 0.5) / 6;
+        rod(mb, x, ry + 0.015, sz * 0.02, x, ey + 0.02, sz * (ez + 0.01), 0.026, 6, 'jp_kawara', { color: 0x7a7e88 });
+        mb.cylinderZ(x, ey + 0.015, sz * (ez + 0.012), 0.03, 0.022, 8, 'jp_kawara', { color: 0x5e626c });
+      }
+    }
+    mb.box(0, ry - 0.05, 0, 1.0, 0.08, 0.13, 'jp_kawara', { color: 0x4a4e58, bevel: false });
+    mb.cylinderX(0, ry + 0.04, 0, 0.05, 1.0, 8, 'jp_kawara', { color: 0x565a64 });
   },
 });
 // ================================================================ station

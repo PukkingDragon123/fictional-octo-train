@@ -62,8 +62,8 @@ export function generateKisaragi(z: Zone, seed: number) {
   b.fillFloor(14, 33, 46, 33, 'jp_earth');
   for (let y = 41; y <= 65; y++) for (let x = 54; x <= 79; x++) {
     const d = Math.hypot((x + 0.5 - POND.cx) / POND.rx, (y + 0.5 - POND.cy) / POND.ry) + (hh(x, y, seed ^ 0x51) - 0.5) * 0.08;
-    if (d < 0.62) b.fillFloor(x, y, x, y, 'jp_pond_deep', -1.3);
-    else if (d < 1) b.fillFloor(x, y, x, y, 'jp_pond', -0.35);
+    // a bowl, not a box: the bed shelves down ring by ring from the bank to the deep middle
+    if (d < 1) { const k = Math.min(1, (1 - d) / 0.72), h = -0.3 - 0.8 * Math.pow(k, 1.15); b.fillFloor(x, y, x, y, d < 0.45 ? 'jp_pond_deep' : d < 0.74 ? 'jp_pond_mid' : 'jp_pond', h); }
     else if (d < 1.22) b.fillFloor(x, y, x, y, 'jp_earth');
   }
   b.fillFloor(1, 37, 13, H - 2, 'jp_earth');
@@ -172,13 +172,26 @@ export function generateKisaragi(z: Zone, seed: number) {
   for (let x = 14; x <= W - 2; x++) for (const y of [28, 31]) { const r = hh(x, y, seed ^ 0x13); if (r < 0.28 && isOpen(z, x, y)) Q('jp_reeds', x, y, 0, { v: x }); }
   for (const x of [26, 34, 42]) P('jp_lantern_post', x, 33, 0, { v: x });
   P('jp_rock', 46, 40, 0, { v: 2 }); P('jp_rock', 22, 57, 0, { v: 3 }); P('jp_hokora', 47, 34, 0, { v: 0 });
-  // the pond: lilies on the deep water, reeds and rocks round the edge, the kappa's stone on the north bank
+  // the pond: a stone edge set all round the water, pebbles and weed on the bed, lilies on the open water,
+  // reeds in the shallows and on the bank, rocks, a lantern down at the water; the kappa's stone on the north bank
+  const wetAt = (x: number, y: number) => !!z.floorAt(x, y)?.water;
   for (let y = 41; y <= 65; y++) for (let x = 54; x <= 79; x++) {
-    const fl = z.floorAt(x, y)?.key, r = hh(x, y, seed ^ 0x61);
-    // (floating: raised from the bottom to the still surface, just under the bank's height)
-    if ((fl === 'jp_pond_deep' && r < 0.2) || (fl === 'jp_pond' && r < 0.07)) Q('jp_lilypads', x, y, 0, { v: V(4, x, y), y: -0.015 - z.heightAt(x, y) });
+    const fl = z.floorAt(x, y)?.key, r = hh(x, y, seed ^ 0x61), r2 = hh(x, y, seed ^ 0x65);
+    const water = fl === 'jp_pond' || fl === 'jp_pond_mid' || fl === 'jp_pond_deep';
+    if (water) {
+      const e = (wetAt(x, y - 1) ? 0 : 1) | (wetAt(x + 1, y) ? 0 : 2) | (wetAt(x, y + 1) ? 0 : 4) | (wetAt(x - 1, y) ? 0 : 8);
+      if (e) { Q('jp_pond_edge', x, y, 0, { v: V(4, x, y), e }); if (r2 < 0.3) Q('jp_reeds', x, y, 0, { v: x + y }); continue; }
+      // (floating: raised from the bottom to the still surface, just under the bank's height)
+      if ((fl !== 'jp_pond' && r < 0.26) || (fl === 'jp_pond' && r < 0.1)) Q('jp_lilypads', x, y, 0, { v: V(4, x, y), y: -0.015 - z.heightAt(x, y) });
+      else if (r2 < 0.55) Q('jp_pond_floor', x, y, 0, { v: V(6, x, y) });
+    }
     else if (fl === 'jp_earth' && r < 0.2) Q('jp_reeds', x, y, 0, { v: x });
     else if (fl === 'jp_earth' && r < 0.27) Q('jp_rock', x, y, 0, { v: V(4, x, y) });
+  }
+  // a snow-viewing lantern down on the south-west bank, right at the water
+  for (let a = 3.6; a < 4.4; a += 0.05) {
+    const x = Math.floor(POND.cx + Math.cos(a) * POND.rx * 1.08), y = Math.floor(POND.cy + Math.sin(a) * POND.ry * 1.08);
+    if (z.floorAt(x, y)?.key === 'jp_earth' && isOpen(z, x, y) && (wetAt(x + 1, y) || wetAt(x, y + 1) || wetAt(x, y - 1))) { P('jp_stone_lantern', x, y, 0, { v: 2 }); break; }
   }
   P('jp_kappa_shrine', 66, 43, 2);
   P('jp_stone_lantern', 62, 43, 0, { v: 0 }); P('jp_stone_lantern', 70, 43, 0, { v: 1 });

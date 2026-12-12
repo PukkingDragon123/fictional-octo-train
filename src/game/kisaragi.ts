@@ -333,7 +333,7 @@ function placeWall(z: Zone, r: number[]) {
   const [x, y, w, h] = r, uids: number[] = [];
   for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) {
     const nu = uid();
-    op('objAdd', { z: z.key, obj: { uid: nu, key: 'jp_nurikabe_wall', x: tx, y: ty, rot: w >= h ? 0 : 1, state: {}, inv: null } });
+    op('objAdd', { z: z.key, obj: { uid: nu, key: 'jp_nurikabe_wall', x: tx, y: ty, rot: w >= h ? 0 : 1, state: { v: (tx * 7 + ty * 3) % 4 }, inv: null } });
     uids.push(nu);
   }
   st.wall = { uids, rect: r, far: 0, broken: 0 };
