@@ -9,6 +9,8 @@ import { defObj } from '../../world/objects';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { makeRamp, mixHex, ph, hashf, rod, torus, rockBlob } from './b_common';
+import { sculpt, tube, lathe } from './zm_kisaragi_kit';
+type V3 = number[];
 import type { PixelCanvas } from '../../gfx/pixel';
 import type { ModelBuilder } from '../../gfx/modelBuilder';
 
@@ -644,17 +646,30 @@ defObj({
   desc: 'A flat square cushion on the tatami, the dent of a body still in it.',
   model: (mb, s) => {
     const c = [0xc86a4a, 0x6a8ac8, 0x8ab06a][(s.v ?? 0) % 3], v = s.v ?? 0;
-    // a plump square cushion: a domed top in two layers, piped edges, the tufted centre stitch with its
-    // tassel, corner tassels, and the dent of a body in it
+    // a plump square cushion sewn of one cloth: puffed up in the middle, soft square corners, a piped seam all round
+    // its edge, the tufted centre stitch with its little tassel, a tassel at each corner, and pressed into it the
+    // dent of a body that got up not long ago
     mb.push(); mb.rotateY(v * 0.4 - 0.2);
-    mb.box(0, 0, 0, 0.56, 0.05, 0.56, 'jp_quilt', { color: mixHex(c, 0x000000, 0.12), bevel: 0.02 });
-    mb.box(0, 0.045, 0, 0.52, 0.035, 0.52, 'jp_quilt', { color: c, bevel: 0.025 });
-    mb.box(0, 0.075, 0, 0.42, 0.012, 0.42, 'jp_quilt', { color: mixHex(c, 0xffffff, 0.08), bevel: 0.01 });
-    for (const [x, z, w, d] of [[0, 0.28, 0.56, 0.014], [0, -0.28, 0.56, 0.014], [0.28, 0, 0.014, 0.56], [-0.28, 0, 0.014, 0.56]] as const) mb.box(x, 0.042, z, w, 0.014, d, 'fabric_grey', { color: mixHex(c, 0x000000, 0.35), bevel: false });
-    mb.flat(0.05, 0.0885, -0.03, 0.26, 0.2, 'jp_quilt', { color: mixHex(c, 0x000000, 0.2), rot: 0.4 });
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; mb.box(Math.cos(a) * 0.035, 0.088, Math.sin(a) * 0.035, 0.03, 0.006, 0.006, 'fabric_red', { bevel: false }); }
-    mb.sphere(0, 0.095, 0, 0.018, 6, 4, 'fabric_red');
-    for (const [x, z] of [[0.28, 0.28], [-0.28, 0.28], [0.28, -0.28], [-0.28, -0.28]] as const) { mb.sphere(x, 0.05, z, 0.014, 5, 3, 'fabric_red', { color: mixHex(c, 0x000000, 0.3) }); mb.cylinder(x * 1.08, 0.0, z * 1.08, 0.008, 0.045, 5, 'fabric_red', { color: mixHex(c, 0x000000, 0.3), rTop: 0.012 }); }
+    const W = 0.56, H = 0.1, f = (q: number) => Math.sign(q) * Math.pow(Math.abs(q), 0.3);
+    sculpt(mb, 18, 14, (p) => {
+      const ux = f(p.x), uz = f(p.z), uy = p.y, edge = Math.max(Math.abs(ux), Math.abs(uz));
+      const puff = (1 - edge ** 4) * (uy > 0 ? 1 : 0.35);
+      const dent = uy > 0 ? 0.035 * Math.exp(-(((ux - 0.12) / 0.55) ** 2 + ((uz + 0.06) / 0.45) ** 2) * 2.2) : 0;
+      p.set(ux * W / 2, H * 0.5 + uy * H * 0.5 * (0.35 + puff * 0.65) - dent, uz * W / 2);
+    }, 'jp_quilt', { color: c });
+    const pip: V3[] = [];
+    for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = Math.min(1 / Math.abs(ca || 1e-6), 1 / Math.abs(sa || 1e-6)), sq = Math.pow(k, 0.86); pip.push([ca * sq * W * 0.5, H * 0.5, sa * sq * W * 0.5]); }
+    tube(mb, pip, 0.008, 'fabric_grey', { color: mixHex(c, 0x000000, 0.35), closed: true, segs: 64, rs: 5 });
+    // the centre tuft: a cross of thread pulling the cloth in, a small tassel on it
+    const cy = H * 0.5 + H * 0.5 * 0.94 - 0.035 * Math.exp(-(((0 - 0.12) / 0.55) ** 2 + ((0.06) / 0.45) ** 2) * 2.2);
+    for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.785; tube(mb, [[-Math.cos(a) * 0.02, cy, -Math.sin(a) * 0.02], [Math.cos(a) * 0.02, cy, Math.sin(a) * 0.02]], 0.003, 'fabric_red', { rs: 3 }); }
+    mb.sphere(0, cy + 0.004, 0, 0.012, 6, 4, 'fabric_red');
+    lathe(mb, 0.02, cy - 0.01, 0.01, [[0.002, 0.012], [0.007, 0.006], [0.009, -0.01], [0.006, -0.014]], 6, 'fabric_red', { color: 0xc83a2a });
+    for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+      const px = x * W * 0.5, pz = z * W * 0.5;
+      mb.sphere(px, H * 0.5, pz, 0.012, 6, 4, 'fabric_red', { color: mixHex(c, 0x000000, 0.3) });
+      lathe(mb, px * 1.06, 0, pz * 1.06, [[0.003, 0.048], [0.006, 0.04], [0.011, 0.012], [0.009, 0.002]], 6, 'fabric_red', { color: mixHex(c, 0x000000, 0.3) });
+    }
     mb.pop();
   },
 });

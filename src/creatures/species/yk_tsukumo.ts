@@ -6,7 +6,7 @@ import { addTextureModule } from '../../gfx/textures/index';
 import { worldMaterial } from '../../gfx/materials';
 import { ph } from '../../gfx/pixel';
 import { rod, torus, hashf, mixHex } from '../../content/furniture/b_common';
-import { tube, coil, lathe, limb, sculpt, strip, ribbon, rbox, eyeball, eyelid, geta } from '../../content/furniture/zm_kisaragi_kit';
+import { tube, coil, lathe, limb, sculpt, strip, ribbon, rbox, eyeball, eyelid, geta, teethRow } from '../../content/furniture/zm_kisaragi_kit';
 import type { ModelBuilder } from '../../gfx/modelBuilder';
 type V3 = number[];
 import type { Creature } from '../creature';
@@ -91,11 +91,16 @@ function buildKasa(): Rig {
   const body = part(R, 'hop', R.body, [0, 0, 0], () => {});
   part(R, 'leg', body, [0, 0, 0], (mb) => {
     geta(mb, 0, 0, 0, 1.05, { worn: 1 });
-    // the bamboo handle: three nodes, the cut end lashed to the geta with straw cord, a rattan grip under the runner
-    limb(mb, [0, 0.07, 0.012], [0, 0.56, 0], [[0.019, 0], [0.017, 0.15], [0.016, 0.6], [0.015, 1]], 9, 'jp_bamboo', { color: 0xc8b070 });
-    for (const y of [0.17, 0.3, 0.43]) torus(mb, 0, y, 0.005, 0.0175, 0.0042, 10, 4, 'jp_bamboo', { color: 0xa89050 });
+    // the handle become a leg, and jointed wrong: from the geta it runs back and up to a knee that bends the wrong
+    // way, lashed with straw at the joint, then forward again up to the runner; bamboo nodes along both lengths
+    const kn: V3 = [0, 0.27, -0.085];
+    limb(mb, [0, 0.07, 0.012], kn, [[0.018, 0], [0.016, 0.5], [0.019, 1]], 9, 'jp_bamboo', { color: 0xc8b070 });
+    limb(mb, kn, [0, 0.56, 0], [[0.019, 0], [0.016, 0.4], [0.015, 1]], 9, 'jp_bamboo', { color: 0xbca866 });
+    mb.sphere(kn[0], kn[1], kn[2], 0.026, 9, 6, 'jp_bamboo', { color: 0x9a8040 });
+    for (const [a, b] of [[[0, 0.07, 0.012], kn], [kn, [0, 0.56, 0]]] as V3[][]) for (const f of [0.35, 0.7]) torus(mb, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, 0.0175, 0.004, 10, 4, 'jp_bamboo', { color: 0xa89050 });
+    coil(mb, 0, kn[1] - 0.03, kn[2], 0.06, 0.027, 0.0028, 7, 'jp_straw', 0x7a5a30);
     coil(mb, 0, 0.08, 0.012, 0.045, 0.021, 0.0028, 5, 'jp_straw', 0x9a7a48);
-    coil(mb, 0, 0.47, 0.002, 0.08, 0.019, 0.003, 9, 'jp_straw', 0x5a3a20);
+    coil(mb, 0, 0.47, -0.012, 0.08, 0.019, 0.003, 9, 'jp_straw', 0x5a3a20);
     for (const sx of [-1, 1]) tube(mb, [[0, 0.1, 0.012], [sx * 0.03, 0.09, 0.02], [sx * 0.046, 0.075, 0.0]], 0.0025, 'jp_straw', { color: 0x9a7a48, rs: 4 });
   });
   part(R, 'canopy', body, [0, 0.52, 0], (mb) => {
@@ -141,6 +146,10 @@ function buildKasa(): Rig {
       lathe(mb, x * 1.12, 0, z * 1.06, [[0.004, 0.14], [0.012, 0.12], [0.016, 0.07], [0.011, 0.05]], 8, 'jp_straw', { color: 0xa88a50 }); }
     // the ragged lips of the torn mouth and the dark of the inside
     mb.sphere(0, 0.215, 0.15, 0.075, 10, 7, 'c_yk_flesh', { sy: 0.55, color: 0x5a1a1a });
+    // and in it, a person's teeth: two crowded rows set in gum behind the torn paper
+    { const ru = kasaR(0.25, 1) - 0.02, rl = kasaR(0.18, 1) - 0.02;
+      teethRow(mb, (t) => { const a = Math.PI / 2 - 0.42 + t * 0.84; return [Math.cos(a) * ru, 0.252, Math.sin(a) * ru]; }, 9, true, 0.024, 1, { gap: [6] });
+      teethRow(mb, (t) => { const a = Math.PI / 2 - 0.36 + t * 0.72; return [Math.cos(a) * rl, 0.178, Math.sin(a) * rl]; }, 8, false, 0.018, 2); }
     for (let k = 4; k < 8; k++) for (let s = 0; s < 2; s++) {
       const kk = k + s * 0.5, t0 = V(3, kk), t1 = V(3, kk + 0.5), b0 = V(2, kk), b1 = V(2, kk + 0.5);
       const top = [t0, t1, [(t0[0] + t1[0]) * 0.48, t0[1] - 0.02 - hashf(k, s, 9611) * 0.03, (t0[2] + t1[2]) * 0.48]];
@@ -158,7 +167,7 @@ function buildKasa(): Rig {
     mb.pop();
   });
   const eye = part(R, 'eye', R.parts.canopy, [0, 0.42, kasaR(0.42, 1) - 0.035], (mb) => {
-    mb.rotateX(-0.3); eyeball(mb, 0.074, 0xd8a020, { pupil: 'slit', ir: 0.62 });
+    mb.rotateX(-0.3); eyeball(mb, 0.074, 0x4a2a16, { pupil: 'round', ir: 0.42, white: 0xfff0e8 });
     mb.push(); mb.rotateX(2.05); eyelid(mb, 0.074, 'c_yk_wpaper', 0x8e2a1e); mb.pop();
   });
   part(R, 'lid', eye, [0, 0, 0], (mb) => { mb.rotateX(-0.3); eyelid(mb, 0.074, 'c_yk_wpaper', 0x9a2e20, { lash: 9, lashLen: 0.5 }); });
@@ -179,7 +188,7 @@ function animateKasa(rig: Rig, c: Creature, t: number, dt: number) {
   if (hopO) { const sq = 1 - Math.max(0, -Math.sin(m.ph)) * 0.06 * Math.min(1, sp + 0.3); hopO.scale.set(2 - sq, sq, 2 - sq); }
   rot(R, 'canopy', Math.sin(m.ph) * 0.08, Math.sin(t * 0.7) * 0.2, Math.cos(m.ph * 0.5) * 0.08);
   rot(R, 'tongue', 0.2 + Math.sin(t * 3.1) * 0.25, 0, Math.sin(t * 2.3) * 0.3);
-  rot(R, 'eye', Math.sin(t * 0.5) * 0.12, Math.sin(t * 0.8 + 1) * 0.35, 0);
+  rot(R, 'eye', -0.35 + Math.sin(t * 0.5) * 0.12, Math.sin(t * 0.8 + 1) * 0.35, 0);
   const blink = (t * 0.37 + c.id.length) % 3 < 0.12 ? 1 : 0;
   rot(R, 'lid', blink ? 0.05 : -1.75 + Math.sin(t * 0.6) * 0.1, 0, 0);
 }
@@ -263,6 +272,9 @@ function buildChochin(): Rig {
       const tri1 = [t0, t1, [tm[0] * 0.97, tm[1] - L, tm[2] * 0.97]], tri2 = [b1, b0, [bm[0] * 0.98, bm[1] + L * 0.7, bm[2] * 0.98]];
       for (const tri of [tri1, tri2]) { mb.triRaw(tri, [[0, 0], [1, 0], [0.5, 1]], 'jp_chochin', 0xe8d0c0, 1); mb.triRaw([...tri].reverse(), [[0, 0], [1, 0], [0.5, 1]], 'jp_chochin_w', 0xffb070, 1); }
     }
+    // a person's teeth along both lips of the split, crowded and yellow, wet gum behind them, lit from inside
+    teethRow(mb, (t) => { const a = Math.PI / 2 - CH_MW * 0.7 + t * CH_MW * 1.4, p = chP(a, CH_YM, true); return [p[0] * 0.96, p[1] - 0.004, p[2] * 0.96]; }, 15, true, 0.03, 3, { gap: [3, 11], gum: 0xd87a80 });
+    teethRow(mb, (t) => { const a = Math.PI / 2 - CH_MW * 0.62 + t * CH_MW * 1.24, p = chP(a, CH_YM, false); return [p[0] * 0.96, p[1] + 0.004, p[2] * 0.96]; }, 13, false, 0.024, 4, { gum: 0xd87a80 });
     // the candle's flame inside, seen through the mouth
     mb.sphere(0, 0.17, 0, 0.022, 7, 6, 'jp_chochin_w', { sy: 2.2, color: 0xfff0b0 });
     mb.sphere(0, 0.16, 0, 0.012, 5, 4, 'jp_chochin_w', { sy: 1.8, color: 0xffffff });
@@ -306,7 +318,7 @@ function buildChochin(): Rig {
   });
   const er = chRad(CH_EYE.y) - 0.012;
   const eye = part(R, 'eye', fl, [Math.cos(CH_EYE.a) * er, CH_EYE.y, Math.sin(CH_EYE.a) * er], (mb) => {
-    mb.rotateY(Math.PI / 2 - CH_EYE.a); eyeball(mb, CH_EYE.r, 0xe8b018, { pupil: 'slit' });
+    mb.rotateY(Math.PI / 2 - CH_EYE.a); eyeball(mb, CH_EYE.r, 0x3a2416, { pupil: 'round', ir: 0.44, white: 0xffeae0 });
     mb.push(); mb.rotateX(2.0); eyelid(mb, CH_EYE.r, 'jp_chochin', 0xc83a28); mb.pop();
   });
   part(R, 'lid', eye, [0, 0, 0], (mb) => { mb.rotateY(Math.PI / 2 - CH_EYE.a); eyelid(mb, CH_EYE.r, 'jp_chochin', 0xd04030, { lash: 7, lashCol: 0x2a1410 }); });
@@ -325,7 +337,7 @@ function animateChochin(rig: Rig, c: Creature, t: number, dt: number) {
   R.m.l = (R.m.l ?? 0) + (lick - (R.m.l ?? 0)) * Math.min(1, dt * 6);
   if (fl) { fl.position.y = 1.35 + Math.sin(t * 1.3 + c.id.length) * 0.1 - R.m.l * 0.3; fl.rotation.set(Math.sin(t * 0.9) * 0.08, Math.sin(t * 0.4) * 0.3, Math.sin(t * 1.1) * 0.06); }
   rot(R, 'tongue', 0.3 + Math.sin(t * 2.6) * 0.3 + R.m.l * Math.sin(t * 14) * 0.4, 0, Math.sin(t * 1.9) * 0.3);
-  rot(R, 'eye', Math.sin(t * 0.7) * 0.15, Math.sin(t * 0.45 + 2) * 0.3, 0);
+  rot(R, 'eye', -0.35 + Math.sin(t * 0.7) * 0.15, Math.sin(t * 0.45 + 2) * 0.3, 0);
   const blink = (t * 0.29 + c.id.length * 0.7) % 3.4 < 0.13 ? 1 : 0;
   rot(R, 'lid', blink ? 0.05 : -1.7 - R.m.l * 0.25, 0, 0);
   if (G.view?.zone?.key === c.zoneKey && fl) G.pointLight(c.x, fl.position.y + 0.3, c.z, 0xffa050, 0.9, 5.5);
@@ -501,12 +513,13 @@ function buildZori(): Rig {
     // the mouth: a split in the weave, dark inside, the tongue hanging out of it
     mb.sphere(0, 0.07, 0.004, 0.034, 9, 6, 'c_yk_flesh', { sy: 0.4, color: 0x4a1012 });
     for (let k = 0; k < 6; k++) { const x = -0.03 + k * 0.012; tube(mb, [[x, 0.083, 0.008], [x + 0.002, 0.077 - hashf(k, 3, 9647) * 0.008, 0.012]], 0.002, 'jp_straw', { color: 0xc8a868, rs: 3 }); }
+    teethRow(mb, (t) => [-0.026 + t * 0.052, 0.082, 0.012 + Math.sin(t * Math.PI) * 0.006], 7, true, 0.012, 5);
     ribbon(mb, (t) => [Math.sin(t * 3) * 0.008, 0.066 - t * 0.09, 0.014 + t * 0.03 - t * t * 0.02], (t) => 0.018 * (1 - 0.5 * t), (t) => 0.006, 'c_yk_tng', { color: 0xe06878, segs: 12 });
     // the eye socket: a roll of plaited straw round it
     mb.push(); mb.translate(0, 0.165, 0.008); mb.scale(1, 1, 0.55); torus(mb, 0, 0, 0, 0.05, 0.011, 16, 5, 'jp_straw', { color: 0xb89858 }); mb.pop();
   });
   const eye = part(R, 'eye', bod, [0, 0.165, 0.004], (mb) => {
-    eyeball(mb, 0.042, 0xd8b030, { pupil: 'round', ir: 0.5 });
+    eyeball(mb, 0.042, 0x3a2414, { pupil: 'round', ir: 0.44, white: 0xfff0e6 });
     mb.push(); mb.rotateX(2.05); eyelid(mb, 0.042, 'jp_straw', 0xc8a868); mb.pop();
   });
   part(R, 'lid', eye, [0, 0, 0], (mb) => { eyelid(mb, 0.042, 'jp_straw', 0xd0b070, { lash: 7, lashCol: 0xb89050, lashLen: 0.7 }); });
@@ -534,7 +547,7 @@ function animateZori(rig: Rig, c: Creature, t: number, dt: number) {
   rot(R, 'armL', -s * 0.8, 0, 0.3); rot(R, 'armR', s * 0.8, 0, -0.3);
   rot(R, 'sole', 0.1, Math.sin(t * 2) * 0.2, s * 0.12);
   const so = R.parts.sole; if (so) so.position.y = 0.18 + Math.abs(Math.cos(m.ph)) * 0.04;
-  rot(R, 'eye', Math.sin(t * 1.3) * 0.15, Math.sin(t * 0.9) * 0.4, 0);
+  rot(R, 'eye', -0.3 + Math.sin(t * 1.3) * 0.15, Math.sin(t * 0.9) * 0.4, 0);
   const blink = (t * 0.41 + c.id.length * 0.3) % 2.6 < 0.12 ? 1 : 0;
   rot(R, 'lid', blink ? 0.05 : -1.75, 0, 0);
 }
@@ -584,11 +597,9 @@ function buildAkaname(): Rig {
     // the lower jaw hanging open, the gums and small sharp teeth, a thick lip all round the gape
     sculpt(mb, 16, 8, (p) => { p.set(p.x * 0.15, 0.0 + p.y * 0.035 - Math.max(0, p.z) * 0.012, p.z * 0.12 + 0.012); }, AK, { color: 0xe8e0d8 });
     mb.sphere(0, 0.03, 0.04, 0.12, 12, 6, 'c_yk_flesh', { sy: 0.28, color: 0x6a1418 });
-    for (let k = 0; k < 13; k++) {
-      const a = Math.PI * 0.12 + (k / 12) * Math.PI * 0.76, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.12 + 0.01;
-      lathe(mb, x, 0, z, [[0.006, 0.026], [0.004, 0.018], [0.0005, 0.008]], 5, 'c_yk_bone', { color: 0xe8dcc0 });
-      if (k % 2) lathe(mb, x * 0.97, 0, z * 0.97, [[0.005, 0.036], [0.003, 0.044], [0.0005, 0.052]], 5, 'c_yk_bone', { color: 0xe0d4b8 });
-    }
+    // a person's teeth in a toad's mouth: flat, square, crowded, two of them gone
+    teethRow(mb, (t) => { const a = Math.PI * 0.14 + t * Math.PI * 0.72; return [Math.cos(a) * 0.142, 0.046, Math.sin(a) * 0.122 + 0.01]; }, 14, true, 0.02, 6, { gap: [4, 10] });
+    teethRow(mb, (t) => { const a = Math.PI * 0.18 + t * Math.PI * 0.64; return [Math.cos(a) * 0.132, 0.008, Math.sin(a) * 0.112 + 0.01]; }, 12, false, 0.016, 7);
     { const pts: V3[] = []; for (let i = 0; i <= 16; i++) { const a = Math.PI * 0.06 + (i / 16) * Math.PI * 0.88; pts.push([Math.cos(a) * 0.158, 0.045 + Math.abs(i - 8) * 0.001, Math.sin(a) * 0.14 + 0.012]); } tube(mb, pts, 0.009, AK, { color: 0xb02a20, rs: 5 }); }
     // nostril pits on the snout
     for (const s of [-1, 1]) mb.sphere(s * 0.025, 0.1, 0.152, 0.007, 5, 4, 'c_yk_flesh', { color: 0x1a0606 });
@@ -599,17 +610,20 @@ function buildAkaname(): Rig {
       ribbon(mb, (t) => [s * (0.15 + t * 0.12), 0.1 + t * 0.05 + t * t * 0.03, -0.01 - t * 0.06], (t) => 0.035 * (1 - t * 0.9), (t) => 0.008 * (1 - t * 0.6), AK, { color: 0xe05040, side: [0, 1, 0.3], segs: 12 });
       ribbon(mb, (t) => [s * (0.152 + t * 0.1), 0.104 + t * 0.045 + t * t * 0.025, -0.004 - t * 0.05], (t) => 0.02 * (1 - t * 0.9), (t) => 0.004, 'c_yk_flesh', { color: 0x7a2420, side: [0, 1, 0.3], segs: 10 });
     }
-    // wild black hair: coarse locks standing up and out from the crown and down the nape
+    // thin greasy black hair, an old woman's, parted in the middle and hanging long and lank over the skull, down
+    // the back and over the shoulders; a few strands stuck across the face
     for (let k = 0; k < 30; k++) {
-      const a = hashf(k, 1, 9651) * Math.PI * 2, rr = 0.03 + hashf(k, 2, 9651) * 0.07, x = Math.cos(a) * rr, z = Math.sin(a) * rr * 0.8 - 0.03;
-      const L = 0.08 + hashf(k, 3, 9651) * 0.1, out: V3 = [x * 2.2, 1, z * 2.2 - 0.25];
-      const pts: V3[] = [[x, 0.125, z], [x + out[0] * L * 0.4, 0.13 + L * 0.45, z + out[2] * L * 0.4], [x + out[0] * L * 0.9 + (hashf(k, 4, 9651) - 0.5) * 0.04, 0.13 + L * 0.75, z + out[2] * L * 0.9]];
-      strip(mb, pts, [0.009, 0.006, 0.0015], [x, 0.2, z], 'c_yk_hairb', [0x141010, 0x1e1816]);
+      const a = (k / 30) * Math.PI * 2 + hashf(k, 1, 9651) * 0.1, cs = Math.cos(a), sn = Math.sin(a), front = sn > 0.45;
+      if (front && k % 4) continue;
+      const L = front ? 0.12 : 0.16 + hashf(k, 3, 9651) * 0.16, rx = 0.168, rz = 0.14;
+      const jt = (hashf(k, 6, 9651) - 0.5) * 0.05, jx = -sn * jt, jz = cs * jt;
+      const pts: V3[] = [[cs * 0.012, 0.137, sn * 0.012 - 0.02], [cs * rx * 0.55 + jx * 0.6, 0.128 + hashf(k, 7, 9651) * 0.008, sn * rz * 0.55 - 0.02 + jz * 0.6], [cs * (rx * 0.9 + 0.004) + jx, 0.09, sn * (rz * 0.9 + 0.004) - 0.02 + jz], [cs * (rx + 0.008), 0.09 - L * 0.5, sn * (rz + 0.01) - 0.02], [cs * (rx + 0.012) + (hashf(k, 4, 9651) - 0.5) * 0.03, 0.09 - L, sn * (rz + 0.016) - 0.02]];
+      strip(mb, pts, [0.002, 0.005, 0.007, 0.006, 0.0012], [cs, 0.3, sn], 'c_yk_hairb', [0x141010, 0x0c0a0a, 0x1e1816], { shadeBack: 0.5, sway: [0, 0, 0.1, 0.4, 0.8] });
     }
   });
   const eyes: [string, number][] = [['eyeL', -1], ['eyeR', 1]];
   for (const [nm, s] of eyes) {
-    const e = part(R, nm, head, [s * 0.075, 0.14, 0.08], (mb) => { eyeball(mb, 0.027, 0xe8c020, { pupil: 'bar', ir: 0.7 }); mb.push(); mb.rotateX(2.1); eyelid(mb, 0.027, AK, 0xd04a36); mb.pop(); });
+    const e = part(R, nm, head, [s * 0.075, 0.14, 0.08], (mb) => { eyeball(mb, 0.027, 0x9a7a34, { pupil: 'round', ir: 0.5, white: 0xece0b8 }); mb.push(); mb.rotateX(2.1); eyelid(mb, 0.027, AK, 0xd04a36); mb.pop(); });
     part(R, 'lid' + nm.slice(3), e, [0, 0, 0], (mb) => { eyelid(mb, 0.027, AK, 0xd85040); });
   }
   part(R, 'tongue', head, [0, 0.03, 0.13], (mb) => {
@@ -652,7 +666,7 @@ function animateAkaname(rig: Rig, c: Creature, t: number, dt: number) {
   rot(R, 'head', lick * (0.3 + Math.sin(t * 9) * 0.15), Math.sin(t * 0.8) * 0.3 * (1 - lick), 0);
   const tg = R.parts.tongue; if (tg) { tg.scale.z = lick ? 0.6 + Math.abs(Math.sin(t * 8)) * 0.8 : 0.3; tg.rotation.x = lick ? 0.6 : 0.2; }
   const blink = (t * 0.35 + c.id.length * 0.5) % 2.8 < 0.12 ? 1 : 0;
-  for (const sd of ['L', 'R']) { rot(R, 'lid' + sd, blink ? 0.05 : -1.7, 0, 0); rot(R, 'eye' + sd, 0, Math.sin(t * 0.7) * 0.3, 0); }
+  for (const sd of ['L', 'R']) { rot(R, 'lid' + sd, blink ? 0.05 : -1.7, 0, 0); rot(R, 'eye' + sd, -0.55, Math.sin(t * 0.7) * 0.3, 0); }
 }
 function thinkAkaname(c: Creature, dt: number): boolean {
   const m = c.mem, n = net(c) as { md?: string };
@@ -708,14 +722,20 @@ function buildMomen(): Rig {
       const cx = sx * 0.075, cz = -0.11;
       const sl: V3[] = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = cx + (t - 0.5) * 0.08, w = Math.sin(t * Math.PI) * 0.011; sl.push([x, 0.0032, cz - w], [x, 0.0032, cz + w * 0.6]); }
       for (let i = 0; i < 10; i++) mb.quadRaw(face([sl[i * 2], sl[i * 2 + 2], sl[i * 2 + 3], sl[i * 2 + 1]], true), UV, 'c_yk_flesh', 0x1a0e0e, 1);
-      mb.push(); mb.translate(cx + sx * 0.004, 0.002, cz); mb.scale(1, 0.35, 0.6); mb.sphere(0, 0, 0, 0.012, 7, 5, 'c_yk_scl', { color: 0xe8c040 }); mb.pop();
-      mb.sphere(cx + sx * 0.004, 0.0068, cz, 0.004, 4, 3, 'c_yk_flesh', { color: 0x080404 });
+      mb.push(); mb.translate(cx + sx * 0.004, 0.002, cz); mb.scale(1, 0.35, 0.6); mb.sphere(0, 0, 0, 0.012, 7, 5, 'c_yk_scl', { color: 0xfff4ec }); mb.pop();
+      mb.sphere(cx + sx * 0.002, 0.0062, cz, 0.0055, 5, 4, 'c_yk_flesh', { color: 0x3a2214 });
+      mb.sphere(cx + sx * 0.002, 0.0072, cz, 0.0028, 4, 3, 'c_yk_flesh', { color: 0x050303 });
       // the hand: a short tab of the same cloth reaching out of the edge, three blunt fingers
       const hz = -0.42;
       mb.quadRaw(face([[sx * hw, 0.0015, hz + 0.05], [sx * (hw + 0.09), 0.0015, hz + 0.03], [sx * (hw + 0.09), 0.0015, hz - 0.03], [sx * hw, 0.0015, hz - 0.05]], true), UV, 'c_yk_cotton', 0xf6f2ea, -1);
       mb.quadRaw(face([[sx * hw, -0.0015, hz - 0.05], [sx * (hw + 0.09), -0.0015, hz - 0.03], [sx * (hw + 0.09), -0.0015, hz + 0.03], [sx * hw, -0.0015, hz + 0.05]], false), UV, 'c_yk_cotton', 0xdcd6ca, -1);
       for (let f = -1; f <= 1; f++) tube(mb, [[sx * (hw + 0.085), 0, hz + f * 0.02], [sx * (hw + 0.115), 0, hz + f * 0.026]], 0.008, 'c_yk_cotton', { color: 0xf0ece2, rs: 5 });
     }
+    // a mouth slit across the cloth under the eyes, a person's teeth along both edges of it
+    { const z0 = -0.2, z1 = -0.222;
+      mb.quadRaw(face([[-0.07, 0.0031, z0], [0.07, 0.0031, z0], [0.07, 0.0031, z1], [-0.07, 0.0031, z1]], true), UV, 'c_yk_flesh', 0x1a0808, 1);
+      mb.push(); mb.translate(0, 0.0035, z0 + 0.002); mb.rotateX(Math.PI / 2); teethRow(mb, (t) => [-0.064 + t * 0.128, 0, 0], 11, true, 0.011, 8, { gum: 0xd8a0a0 }); mb.pop();
+      mb.push(); mb.translate(0, 0.0035, z1 - 0.002); mb.rotateX(Math.PI / 2); teethRow(mb, (t) => [-0.058 + t * 0.116, 0, 0], 10, false, 0.009, 9, { gum: 0xd8a0a0 }); mb.pop(); }
     // the frayed tail: loose threads of the weft hanging out of the last of the cloth
     for (let f = 0; f < 26; f++) {
       const x = -hw + 0.01 + (f / 25) * (MOMEN_W - 0.02), L = 0.06 + hashf(f, 1, 9663) * 0.16, z0 = -MOMEN_L + 0.01;
@@ -827,23 +847,29 @@ function buildMoku(): Rig {
       for (let col = 0; col < MK_COLS; col++) for (let row = 0; row < MK_ROWS; row++) {
         const c = mkCell(j, col, row), zz = z - 0.006, hx = c.w / 2, hy = c.h / 2;
         const stain = hashf(j * 31 + col, row, 9671), tint = mixHex(0xf4ecd8, 0xc8b088, stain < 0.2 ? 0.5 : stain * 0.25);
-        const isEye = eyeAt.has(`${c.x.toFixed(3)},${c.y.toFixed(3)}`), torn = !isEye && hashf(j, col * 9 + row, 9673) < 0.12;
+        const isEye = eyeAt.has(`${c.x.toFixed(3)},${c.y.toFixed(3)}`), isMouth = j === 1 && col === 1 && row === 2, torn = !isEye && !isMouth && hashf(j, col * 9 + row, 9673) < 0.12;
         const UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
-        if (!isEye && !torn) {
+        if (!isEye && !torn && !isMouth) {
           const q = [[c.x - hx, c.y - hy, zz], [c.x + hx, c.y - hy, zz], [c.x + hx, c.y + hy, zz], [c.x - hx, c.y + hy, zz]];
           mb.quadRaw(q, UV, 'c_yk_wpaper', tint, 1); mb.quadRaw([...q].reverse(), UV, 'c_yk_wpaper', mixHex(tint, 0x6a5a40, 0.3), 1);
           if (hashf(j, col * 7 + row, 9675) < 0.15) { const pw = hx * 0.9, py = hy * 0.7; const p = [[c.x - pw, c.y - py, zz + 0.0015], [c.x + pw, c.y - py, zz + 0.0015], [c.x + pw, c.y + py, zz + 0.0015], [c.x - pw, c.y + py, zz + 0.0015]]; mb.quadRaw(p, UV, 'c_yk_wpaper', 0xfaf6ec, 1); }
           continue;
         }
         // a torn pane: the paper ring round a jagged hole, the hole round an eye or open on the dark inside
-        const M = 14, hr = isEye ? MK_ER * 1.45 : Math.min(hx, hy) * (0.45 + hashf(j, row, 9677) * 0.3);
+        const M = 14, hr = isEye ? MK_ER * 1.45 : isMouth ? hx * 0.78 : Math.min(hx, hy) * (0.45 + hashf(j, row, 9677) * 0.3);
         const edge = (k: number): V3 => { const a = (k / M) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), s = Math.min(hx / Math.abs(ca || 1e-6), hy / Math.abs(sa || 1e-6)); return [c.x + ca * s, c.y + sa * s, zz]; };
-        const hole = (k: number): V3 => { const a = (k / M) * Math.PI * 2, rr = hr * (0.8 + hashf(k, j * 13 + row, 9679) * 0.45); return [c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * (isEye ? 0.8 : 1.1), zz]; };
+        const hole = (k: number): V3 => { const a = (k / M) * Math.PI * 2, rr = hr * (0.8 + hashf(k, j * 13 + row, 9679) * 0.45); return [c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * (isEye ? 0.8 : isMouth ? 0.4 : 1.1), zz]; };
         for (let k = 0; k < M; k++) {
           const q = [edge(k), edge(k + 1), hole(k + 1), hole(k)];
           mb.quadRaw(q, UV, 'c_yk_wpaper', tint, 1); mb.quadRaw([...q].reverse(), UV, 'c_yk_wpaper', mixHex(tint, 0x6a5a40, 0.3), 1);
         }
-        if (torn) {
+        if (isMouth) {
+          // one pane holds a mouth: pale lips pressed to the tear from behind, a person's teeth, the dark of a throat
+          mb.quadRaw([[c.x - hx, c.y - hy, zz - 0.03], [c.x + hx, c.y - hy, zz - 0.03], [c.x + hx, c.y + hy, zz - 0.03], [c.x - hx, c.y + hy, zz - 0.03]], UV, 'c_yk_flesh', 0x1a0a0a, 1);
+          mb.push(); mb.translate(c.x, c.y, zz - 0.004); mb.scale(1, 0.42, 0.5); torus(mb, 0, 0, 0, hx * 0.62, 0.014, 18, 6, 'c_yk_skin', { color: 0xd8a8a0 }); mb.pop();
+          teethRow(mb, (t) => [c.x - hx * 0.5 + t * hx, c.y + 0.016, zz - 0.006 - Math.sin(t * Math.PI) * 0.006], 10, true, 0.016, 10);
+          teethRow(mb, (t) => [c.x - hx * 0.46 + t * hx * 0.92, c.y - 0.016, zz - 0.006 - Math.sin(t * Math.PI) * 0.006], 9, false, 0.013, 11, { gap: [5] });
+        } else if (torn) {
           // a flap of the torn paper curling forward off the hole's edge, the dark of the house behind
           const h0 = hole(3), h1 = hole(5);
           strip(mb, [[(h0[0] + h1[0]) / 2, (h0[1] + h1[1]) / 2, zz], [(h0[0] + h1[0]) / 2 - 0.01, (h0[1] + h1[1]) / 2 - 0.025, zz + 0.02], [(h0[0] + h1[0]) / 2 - 0.015, (h0[1] + h1[1]) / 2 - 0.035, zz + 0.045]], [0.022, 0.02, 0.012], [0, 0, 1], 'c_yk_wpaper', [tint, mixHex(tint, 0xa89068, 0.3)]);

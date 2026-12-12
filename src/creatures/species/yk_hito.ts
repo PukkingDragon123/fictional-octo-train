@@ -7,8 +7,10 @@ import { worldMaterial } from '../../gfx/materials';
 import { ModelBuilder } from '../../gfx/modelBuilder';
 import { ph } from '../../gfx/pixel';
 import { HumanRig, type Appearance, type Outfit, type Pose as HPose } from '../../entities/humanRig';
-import { rod, torus } from '../../content/furniture/b_common';
+import { rod, torus, mixHex, hashf } from '../../content/furniture/b_common';
+import { sculpt, tube, ribbon, lathe, limb, coil, strip, leaf } from '../../content/furniture/zm_kisaragi_kit';
 import type { Creature } from '../creature';
+type V3 = number[];
 import type { Player } from '../../entities/player';
 import { CS, zoneOf, stop, faceTo, creatureMenu } from '../behaviors_a';
 import { net, netOf, playAt, walkable } from '../behaviors_b';
@@ -77,85 +79,108 @@ function walkPose(P: HPose, phs: number, go: number, arms = 0.5) {
 }
 
 // ------------------------------------------------------------------ the fox mask, the hood, the umbrella, the lantern
-/** a fox mask in the head joint's frame: the plate over the face, a snout, two tall ears */
+/** a fox half-mask in the head joint's frame (round 37c): a lacquered shell over the brow and eyes, the snout running
+ *  out over the nose, so the person's own mouth and chin show under it; tall sculpted ears, vermilion flames and
+ *  whisker sweeps, gold round the dark eye holes, a jewel on the brow, cords to the nape */
 function foxMask(): THREE.Object3D {
   const g = new THREE.Group();
   g.add(mesh((mb) => {
-    const UV = [[0, 0], [1, 0], [1, 1]], UQ = [[0, 0], [1, 0], [1, 1], [0, 1]];
-    const tri = (p: number[][], tex: string, c = 0xffffff) => { mb.triRaw(p, UV, tex, c, 1); mb.triRaw([p[2], p[1], p[0]], UV, tex, c, 0.85); };
-    const quad = (p: number[][], tex: string, c = 0xffffff) => { mb.quadRaw(p, UQ, tex, c, 0.9); mb.quadRaw([...p].reverse(), UQ, tex, c, 0.8); };
-    // the lacquered plate with its painted brows, whisker sweeps and gold-rimmed slits, cheeks swelling behind it,
-    // a domed brow, the long snout tapering forward to a black lacquer nose, vermilion lips along each side
-    mb.box(0, -0.085, 0, 0.17, 0.19, 0.03, { south: 'c_yk_fox', all: 'c_yk_silk' }, { fit: { south: true } });
-    for (const s of [-1, 1]) mb.sphere(s * 0.062, -0.115, -0.002, 0.048, 8, 5, 'c_yk_silk', { sy: 0.85 });
-    mb.sphere(0, 0.0, -0.002, 0.075, 9, 5, 'c_yk_silk', { sy: 0.45 });
-    mb.push(); mb.translate(0, -0.095, 0.012); mb.rotateX(Math.PI / 2 - 0.14);
-    mb.cylinder(0, 0, 0, 0.048, 0.11, 8, 'c_yk_silk', { rTop: 0.018 });
-    mb.pop();
-    mb.sphere(0, -0.107, 0.125, 0.017, 6, 4, 'jp_lacquer', { sy: 0.8 });
+    // the shell: wrapped round the face, a domed brow
+    sculpt(mb, 16, 12, (p) => { const x = p.x * 0.09, w = x * x * 9; p.set(x, 0.03 + p.y * 0.072 + Math.max(0, p.y) * Math.max(0, p.z) * 0.012, (p.z > 0 ? p.z * 0.03 : p.z * 0.008) - w * 0.4 + 0.01); }, 'c_yk_silk', { color: 0xfaf6ee });
+    // the snout: out and down over the nose, a black lacquer nose, vermilion lips down both sides of it
+    sculpt(mb, 12, 9, (p) => { const t = (p.z + 1) / 2, r = 1 - t * 0.62; p.set(p.x * 0.042 * r, -0.006 + p.y * 0.03 * r - t * 0.022 + Math.max(0, p.y) * 0.008 * r, 0.02 + t * 0.11); }, 'c_yk_silk', { color: 0xf6f2ea });
+    mb.sphere(0, -0.02, 0.128, 0.014, 7, 5, 'jp_lacquer', { sy: 0.8 });
+    for (const s of [-1, 1]) tube(mb, [[s * 0.004, -0.04, 0.124], [s * 0.022, -0.046, 0.08], [s * 0.04, -0.04, 0.03], [s * 0.05, -0.024, 0.014]], 0.0035, 'c_yk_verm', { rs: 4 });
     for (const s of [-1, 1]) {
-      rod(mb, s * 0.006, -0.124, 0.115, s * 0.046, -0.134, 0.035, 0.0045, 3, 'c_yk_verm');
-      rod(mb, s * 0.046, -0.134, 0.035, s * 0.056, -0.12, 0.02, 0.0045, 3, 'c_yk_verm');
-      // a tall pointed ear: front and back faces, two sides, a vermilion inside, a black tip
-      const zf = 0.017, zb = -0.012, b0 = [s * 0.022, -0.005], b1 = [s * 0.09, -0.005], ap = [s * 0.082, 0.15];
-      const P = (q: number[], z: number) => [q[0], q[1], z];
-      tri([P(b0, zf), P(b1, zf), P(ap, zf * 0.3)], 'c_yk_silk');
-      tri([P(ap, zb * 0.3), P(b1, zb), P(b0, zb)], 'c_yk_silk');
-      quad([P(b0, zf), P(ap, zf * 0.3), P(ap, zb * 0.3), P(b0, zb)], 'c_yk_silk');
-      quad([P(ap, zf * 0.3), P(b1, zf), P(b1, zb), P(ap, zb * 0.3)], 'c_yk_silk');
-      const cx = (b0[0] + b1[0] + ap[0]) / 3, cyy = (b0[1] + b1[1] + ap[1]) / 3, inn = (q: number[], k: number) => [cx + (q[0] - cx) * k, cyy + (q[1] - cyy) * k, zf + 0.002];
-      tri([inn(b0, 0.62), inn(b1, 0.62), inn(ap, 0.7)], 'c_yk_verm');
-      const t0 = [b0[0] + (ap[0] - b0[0]) * 0.82, b0[1] + (ap[1] - b0[1]) * 0.82], t1 = [b1[0] + (ap[0] - b1[0]) * 0.82, b1[1] + (ap[1] - b1[1]) * 0.82];
-      tri([P(t0, zf * 0.45 + 0.001), P(t1, zf * 0.45 + 0.001), P(ap, zf * 0.3 + 0.001)], 'jp_lacquer');
+      // the eye holes: dark slits slanting up and out, rimmed in gold, something wet catching the light inside
+      mb.push(); mb.translate(s * 0.042, 0.04, 0.034 - 0.042 * 0.042 * 3.6); mb.rotateZ(s * 0.35); mb.scale(1, 0.38, 0.4);
+      mb.sphere(0, 0, 0, 0.022, 10, 6, 'jp_lacquer', { color: 0x0a0808 }); torus(mb, 0, 0, 0.004, 0.022, 0.0035, 12, 3, 'brass', { color: 0xe0b040 });
+      mb.pop();
+      mb.sphere(s * 0.04, 0.042, 0.03, 0.003, 4, 3, 'c_yk_fire', { color: 0xfff0d0, emissive: 0.8 });
+      // the painted vermilion flames over the brow, the whisker sweeps over the cheek
+      tube(mb, [[s * 0.012, 0.075, 0.035], [s * 0.03, 0.09, 0.03], [s * 0.05, 0.088, 0.022], [s * 0.066, 0.1, 0.008]], 0.004, 'c_yk_verm', { rs: 4 });
+      for (let k = 0; k < 3; k++) tube(mb, [[s * 0.03, 0.006 - k * 0.008, 0.035], [s * 0.06, 0.01 - k * 0.01, 0.022], [s * 0.084, 0.018 - k * 0.012, -0.002]], 0.0025, 'c_yk_verm', { rs: 3 });
+      // a tall ear: a curved blade of lacquered paper, vermilion inside, a black tip
+      ribbon(mb, (t) => [s * (0.05 + t * 0.03), 0.09 + t * 0.12, -0.01 - t * t * 0.03], (t) => 0.034 * (1 - t * 0.92), () => 0.008, 'c_yk_silk', { color: 0xf8f4ec, side: [1, 0, 0], segs: 12 });
+      ribbon(mb, (t) => [s * (0.05 + t * 0.028), 0.095 + t * 0.1, -0.002 - t * t * 0.03], (t) => 0.02 * (1 - t * 0.9), () => 0.004, 'c_yk_verm', { side: [1, 0, 0], segs: 10 });
+      ribbon(mb, (t) => [s * (0.074 + t * 0.008), 0.18 + t * 0.035, -0.022 - t * 0.01], (t) => 0.012 * (1 - t), () => 0.0085, 'jp_lacquer', { side: [1, 0, 0], segs: 6 });
     }
-    // the hoju jewel on the brow, and the vermilion cords running back to tie behind the head
-    mb.sphere(0, 0.03, 0.03, 0.013, 6, 4, 'brass', { sy: 1.3, emissive: 0.15 });
-    rod(mb, -0.09, 0, -0.01, -0.1, 0, -0.12, 0.004, 3, 'c_yk_verm'); rod(mb, 0.09, 0, -0.01, 0.1, 0, -0.12, 0.004, 3, 'c_yk_verm');
+    // the hoju jewel on the brow, the cords running back to tie behind the head
+    lathe(mb, 0, 0.068, 0.04, [[0.0001, 0], [0.01, 0.006], [0.012, 0.016], [0.006, 0.026], [0.0001, 0.032]], 8, 'brass', { color: 0xe0b848, emissive: 0.15 });
+    for (const s of [-1, 1]) tube(mb, [[s * 0.088, 0.03, -0.02], [s * 0.1, 0.02, -0.08], [s * 0.06, 0.01, -0.15], [0, 0.0, -0.17]], 0.003, 'c_yk_verm', { rs: 3 });
   }));
-  g.position.set(0, 0.12, 0.105);
+  g.position.set(0, 0.13, 0.1);
   return g;
+}
+/** a fox's tail from under the hem: a long brush trailing on the ground behind, tufted, a pale tip (hips frame) */
+function foxTail(col: number, tip: number, k: number): THREE.Object3D {
+  return mesh((mb) => {
+    const sw = (k - 1) * 0.35;
+    const c = (t: number): number[] => [Math.sin(sw) * t * 0.4 + Math.sin(t * 3 + k) * 0.05, -0.1 - t * 0.75 + t * t * 0.45, -0.08 - t * 0.6];
+    ribbon(mb, c, (t) => 0.03 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.075, (t) => 0.03 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.07, 'c_yk_silk', { color: col, side: [1, 0, 0], segs: 20, round: 2.5 });
+    for (let i = 0; i < 26; i++) {
+      const t = 0.12 + (i / 26) * 0.86, p = c(t), a = i * 2.4, r = 0.03 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.07, L = 0.05 + r * 0.4;
+      const o = [Math.cos(a), Math.sin(a) * 0.8, 0];
+      strip(mb, [[p[0] + o[0] * r * 0.8, p[1] + o[1] * r * 0.8, p[2]], [p[0] + o[0] * (r + L * 0.5), p[1] + o[1] * (r + L * 0.5), p[2] - L * 0.5], [p[0] + o[0] * (r + L * 0.6), p[1] + o[1] * (r + L * 0.6), p[2] - L]], [0.02, 0.014, 0.002], [o[0], o[1], 0.3], 'c_yk_silk', [t > 0.82 ? tip : col, t > 0.75 ? tip : col]);
+    }
+  });
 }
 /** the bride's wataboshi: a white silk hood that hides all of the head but the mask */
 function wataboshi(): THREE.Object3D {
   const o = mesh((mb) => {
-    // a puffed silk crown, a padded roll framing the brow, soft lappets down beside the face, the long fall behind
-    // to the shoulders, a vermilion lining showing at the rim and a tie of red cord at the nape
-    mb.sphere(0, 0.15, -0.035, 0.162, 12, 7, 'c_yk_silk', { sy: 0.92 });
-    mb.push(); mb.translate(0, 0.17, 0.0); mb.rotateX(-0.42); torus(mb, 0, 0, 0, 0.148, 0.034, 14, 5, 'c_yk_silk'); torus(mb, 0, -0.012, 0, 0.13, 0.012, 14, 3, 'c_yk_verm'); mb.pop();
-    for (const sx of [-1, 1]) { mb.push(); mb.translate(sx * 0.125, 0.0, 0.0); mb.rotateZ(sx * 0.12); mb.scale(0.32, 1, 0.8); mb.sphere(0, 0, 0, 0.13, 8, 6, 'c_yk_silk', { sy: 1.25 }); mb.pop(); }
-    mb.push(); mb.translate(0, -0.04, -0.1); mb.rotateX(0.15); mb.scale(1, 1, 0.55); mb.sphere(0, 0, 0, 0.165, 10, 7, 'c_yk_silk', { sy: 1.45 }); mb.pop();
-    torus(mb, 0, -0.03, -0.12, 0.05, 0.008, 8, 3, 'c_yk_verm');
+    // a puffed silk crown with soft pleats, a padded roll framing the brow, lappets down beside the face, the long
+    // fall behind to the shoulders, a vermilion lining at the rim and a tie of red cord at the nape
+    sculpt(mb, 18, 12, (p) => { const a = Math.atan2(p.z, p.x), pl = 1 + Math.sin(a * 9) * 0.025 * Math.max(0, p.y); p.set(p.x * 0.165 * pl, 0.15 + p.y * 0.15, -0.035 + p.z * 0.165 * pl); }, 'c_yk_silk', { color: 0xfcfaf6 });
+    mb.push(); mb.translate(0, 0.17, 0.0); mb.rotateX(-0.42); torus(mb, 0, 0, 0, 0.148, 0.034, 18, 6, 'c_yk_silk'); torus(mb, 0, -0.014, 0, 0.13, 0.01, 18, 4, 'c_yk_verm'); mb.pop();
+    for (const sx of [-1, 1]) sculpt(mb, 10, 8, (p) => { p.set(sx * 0.13 + p.x * 0.04, p.y * 0.16 - Math.max(0, -p.y) * 0.04, p.z * 0.1 + Math.max(0, -p.y) * 0.02); }, 'c_yk_silk', { color: 0xf8f6f0 });
+    sculpt(mb, 14, 10, (p) => { const yn = (p.y + 1) / 2; p.set(p.x * (0.15 + (1 - yn) * 0.06), -0.08 + p.y * 0.24, -0.1 + p.z * 0.09 - (1 - yn) * 0.04); }, 'c_yk_silk', { color: 0xf6f4ee });
+    torus(mb, 0, -0.03, -0.13, 0.05, 0.008, 10, 3, 'c_yk_verm');
   });
   return o;
 }
-/** a red paper umbrella on a bamboo shaft, held from the bottom of the shaft (hand frame) */
+/** an open red janome-gasa on a bamboo shaft, held from the bottom of the shaft (hand frame): oiled paper pleated
+ *  between 24 ribs, the white ring round it, the stays and runner under it, a lacquer cap */
 function wagasa(): THREE.Object3D {
   return mesh((mb) => {
-    rod(mb, 0, -0.1, 0, 0, 1.15, 0, 0.012, 5, 'jp_bamboo');
-    const R = 0.62, N = 16;
-    for (let k = 0; k < N; k++) {
-      const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
-      const p = (a: number, r: number, y: number) => [Math.cos(a) * r, y, Math.sin(a) * r];
-      const top = [0, 1.32, 0], e0 = p(a0, R, 1.06), e1 = p(a1, R, 1.06);
-      mb.triRaw([top, e1, e0], [[0.5, 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5]], 'c_yk_wagasa', 0xffffff, 1, 0.12);
-      mb.triRaw([top, e0, e1], [[0.5, 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5]], 'c_yk_wagasa', 0xc8b0a0, 0.8, 0);
-      rod(mb, 0, 0.82, 0, e0[0] * 0.8, 1.06 - 0.03, e0[2] * 0.8, 0.004, 3, 'jp_bamboo');
+    limb(mb, [0, -0.12, 0], [0, 1.3, 0], [[0.013, 0], [0.012, 0.5], [0.011, 1]], 7, 'jp_bamboo', { color: 0xc8b070 });
+    coil(mb, 0, -0.1, 0, 0.16, 0.0145, 0.0028, 14, 'jp_straw', 0x4a2a1a);
+    for (const y of [0.25, 0.6]) torus(mb, 0, y, 0, 0.0135, 0.003, 8, 3, 'jp_bamboo', { color: 0xa89050 });
+    const R = 0.64, N = 24, J = 5, top = 1.32, rim = 1.04;
+    const P = (k: number, j: number) => { const a = (k / N) * Math.PI * 2, f = j / J, sag = k % 1 ? 0.016 * Math.sin(f * Math.PI) : 0, r = R * f, y = top - (top - rim) * Math.pow(f, 1.3) - sag; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+    const col = (j: number) => (j === 3 ? 0xf0e8d8 : j === 0 ? 0x5a1810 : 0xb8261c);
+    for (let k = 0; k < N; k++) for (let j = 0; j < J; j++) {
+      const q = [P(k, j), P(k + 0.5, j), P(k + 0.5, j + 1), P(k, j + 1)], q2 = [P(k + 0.5, j), P(k + 1, j), P(k + 1, j + 1), P(k + 0.5, j + 1)];
+      for (const qq of [q, q2]) { mb.quadRaw(qq, [[0, 0], [1, 0], [1, 1], [0, 1]], 'c_yk_wpaper', col(j), -1, 0.08); mb.quadRaw([...qq].reverse(), [[0, 0], [1, 0], [1, 1], [0, 1]], 'c_yk_wpaper', mixHex(col(j), 0x2a0806, 0.35), -1); }
     }
-    mb.cylinder(0, 1.3, 0, 0.03, 0.06, 6, 'jp_lacquer');
+    for (let k = 0; k < N; k++) {
+      const e = P(k, J);
+      tube(mb, [[0, top - 0.02, 0], [e[0] * 0.5, top - (top - rim) * 0.4 - 0.008, e[2] * 0.5], [e[0] * 0.995, e[1] - 0.006, e[2] * 0.995]], 0.0035, 'jp_bamboo', { color: 0x6a4a24, rs: 3, segs: 6 });
+      if (k % 2 === 0) tube(mb, [[0, 0.9, 0], [e[0] * 0.42, top - (top - rim) * 0.3 - 0.02, e[2] * 0.42]], 0.003, 'jp_bamboo', { color: 0x7a5a30, rs: 3 });
+    }
+    lathe(mb, 0, 0, 0, [[0.012, 0.86], [0.03, 0.88], [0.034, 0.92], [0.024, 0.96], [0.013, 0.98]], 10, 'jp_wood_old', { color: 0x6a4a2a });
+    lathe(mb, 0, 0, 0, [[0.0001, top - 0.02], [0.04, top - 0.01], [0.034, top + 0.03], [0.012, top + 0.06], [0.0001, top + 0.07]], 12, 'jp_lacquer');
   });
 }
-/** a red chōchin on a short pole, lit */
+/** a red chōchin on a short pole, lit: ribbed paper between lacquer caps */
 function poleLantern(): THREE.Object3D {
   return mesh((mb) => {
-    rod(mb, 0, -0.1, 0, 0, 0.5, 0.35, 0.012, 5, 'jp_bamboo');
-    rod(mb, 0, 0.5, 0.35, 0, 0.38, 0.35, 0.004, 3, 'jp_straw');
-    mb.cylinder(0, 0.1, 0.35, 0.08, 0.28, 10, 'jp_chochin', { emissive: 0.9, rTop: 0.08 });
-    mb.cylinder(0, 0.08, 0.35, 0.05, 0.03, 8, 'jp_lacquer'); mb.cylinder(0, 0.37, 0.35, 0.05, 0.03, 8, 'jp_lacquer');
+    limb(mb, [0, -0.1, 0], [0, 0.5, 0.35], [[0.012, 0], [0.011, 1]], 6, 'jp_bamboo', { color: 0xc0a868 });
+    tube(mb, [[0, 0.5, 0.35], [0.004, 0.44, 0.35], [0, 0.38, 0.35]], 0.0035, 'jp_straw', { color: 0x6a5030, rs: 3 });
+    const prof: [number, number][] = [];
+    for (let i = 0; i <= 18; i++) { const f = i / 18, y = 0.1 + f * 0.27, b = Math.abs(Math.sin(f * Math.PI * 9)); prof.push([(0.055 + Math.sin(f * Math.PI) * 0.035) * (0.95 + 0.05 * Math.sqrt(b)), y]); }
+    lathe(mb, 0, 0, 0.35, prof, 14, 'jp_chochin', { emissive: 0.9 });
+    lathe(mb, 0, 0, 0.35, [[0.0001, 0.07], [0.05, 0.07], [0.056, 0.085], [0.05, 0.105]], 10, 'jp_lacquer');
+    lathe(mb, 0, 0, 0.35, [[0.05, 0.365], [0.056, 0.385], [0.05, 0.4], [0.0001, 0.4]], 10, 'jp_lacquer');
   });
 }
+/** foxfire: a cold blue-white flame, a teardrop licking upward round a white core, two small wisps beside it */
 function foxfire(): THREE.Object3D {
   const g = new THREE.Group();
-  g.add(mesh((mb) => { mb.sphere(0, 0, 0, 0.07, 7, 5, 'c_yk_fire', { emissive: 1, sy: 1.5 }); mb.sphere(0, 0.06, 0, 0.04, 6, 4, 'c_yk_fire', { emissive: 1, sy: 1.6 }); }, glowMat()));
+  g.add(mesh((mb) => {
+    const tear = (x: number, y: number, z: number, r: number, h: number, c: number) => lathe(mb, x, y, z, [[0.0001, -r * 0.9], [r * 0.8, -r * 0.5], [r, 0], [r * 0.75, h * 0.35], [r * 0.35, h * 0.7], [0.0001, h]], 10, 'c_yk_fire', { color: c, emissive: 1 });
+    tear(0, 0, 0, 0.07, 0.2, 0x9adcff); tear(0, 0.005, 0.01, 0.04, 0.12, 0xffffff);
+    tear(0.07, 0.04, -0.02, 0.022, 0.07, 0xb8e8ff); tear(-0.05, 0.1, 0.02, 0.016, 0.05, 0xb8e8ff);
+  }, glowMat()));
   return g;
 }
 
@@ -210,6 +235,10 @@ function buildFox(v: number): HRig {
   const hr = humanRig(F.app, F.o, { hairStyle: F.hair, blush: 0.1 });
   const R = wrap(hr, 'fox', v);
   const mask = foxMask(); hr.j.head.add(mask); R.bits.mask = mask;
+  // under the hem, a fox's tail trailing on the road behind (three behind the bride); and every neck in the
+  // procession is a little too long
+  for (let k = 0; k < (v === 0 ? 3 : 1); k++) { const tl = foxTail(v === 0 ? 0xf4f0e8 : 0xd89a48, 0xfcfaf4, v === 0 ? k : 1); tl.position.set(0, -0.02, -0.07); hr.j.hips.add(tl); R.bits['tail' + k] = tl; }
+  hr.j.neck.scale.set(1, 1.32, 1); hr.j.head.scale.set(1, 1 / 1.32, 1);
   if (v === 0) { const h = wataboshi(); hr.j.head.add(h); R.bits.hood = h; }
   if (v === 2 || v === 3) { const l = poleLantern(); l.position.set(0, -0.05, 0.02); l.rotation.set(-1.2, 0, 0); hr.j.handR.add(l); R.bits.lantern = l; }
   if (v === 4) { const u = wagasa(); u.position.set(0, -0.04, 0.02); u.rotation.set(-1.25, 0, 0.1); hr.j.handR.add(u); R.bits.umbrella = u; }
@@ -273,9 +302,29 @@ function buildTsurube(): Rig {
   hr.j.hips.scale.setScalar(0.001); hr.j.head.scale.setScalar(1000);
   R.body.scale.setScalar(2.6);
   // the well rope it hangs from, up into the leaves (body units: x2.6)
+  // round 37c: a real well rope, two strands of hemp twisted together, black with damp; it doesn't tie to anything.
+  // At the bottom an iron bucket hook is driven into the crown of the head, the scalp crusted dark round it, the
+  // rope knotted three times above. Long tangled strands of hair hang below the chin with dead leaves and twigs
+  // caught in them from the tree it lives in
   const rope = mesh((mb) => {
-    rod(mb, 0, 1.22, -0.02, 0.02, 4.2, 0, 0.007, 5, 'jp_straw');
-    for (let k = 0; k < 9; k++) mb.cylinder(0.002 * k, 1.3 + k * 0.32, -0.02, 0.011, 0.05, 6, 'jp_straw');
+    const y0 = 1.27, L = 4.15, N = 300;
+    for (let st = 0; st < 2; st++) {
+      const pts: V3[] = [];
+      for (let i = 0; i <= N; i++) { const y = y0 + (i / N) * L, a = (y - y0) * 90 + st * Math.PI; pts.push([Math.cos(a) * 0.0055, y, -0.02 + Math.sin(a) * 0.0055]); }
+      tube(mb, pts, 0.0062, 'jp_straw', { color: st ? 0x6a5a3a : 0x7a6844, segs: N, rs: 4 });
+    }
+    for (let k = 0; k < 3; k++) torus(mb, 0, y0 + 0.012 + k * 0.014, -0.02, 0.012, 0.006, 10, 4, 'jp_straw', { color: 0x6a5a3a });
+    tube(mb, [[0, y0 + 0.004, -0.02], [0.004, y0 - 0.02, -0.02], [0.016, y0 - 0.045, -0.024], [0.02, y0 - 0.07, -0.03]], 0.0045, 'metal_dark', { color: 0x4a3a30, rs: 5 });
+    torus(mb, 0, y0 + 0.004, -0.02, 0.008, 0.003, 8, 4, 'metal_dark', { color: 0x5a4a3a });
+    mb.push(); mb.translate(0.012, y0 - 0.052, -0.024); mb.scale(1, 0.35, 1); mb.sphere(0, 0, 0, 0.02, 9, 5, 'c_yk_flesh', { color: 0x4a1a14 }); mb.pop();
+    for (let k = 0; k < 16; k++) {
+      const a = Math.PI * (0.15 + (k / 15) * 0.7) + Math.PI, cs = Math.cos(a), sn = Math.sin(a), Lh = 0.2 + hashf(k, 1, 9771) * 0.25;
+      const x0 = cs * 0.085, z0 = -0.02 + sn * 0.07 - 0.02, yb = 1.02;
+      const pts: V3[] = [[x0, yb, z0], [x0 * 1.05 + (hashf(k, 2, 9771) - 0.5) * 0.03, yb - Lh * 0.4, z0 - 0.01], [x0 * 0.95 + (hashf(k, 3, 9771) - 0.5) * 0.05, yb - Lh * 0.75, z0], [x0 * 0.9 + (hashf(k, 4, 9771) - 0.5) * 0.06, yb - Lh, z0 + 0.01]];
+      strip(mb, pts, [0.012, 0.01, 0.007, 0.002], [cs, 0, sn], 'c_yk_hair', [0x0e0c0a, 0x080706, 0x141210], { shadeBack: 0.5, sway: [0, 0.3, 0.6, 1] });
+      if (k % 3 === 0) { const q = pts[2]; mb.push(); mb.translate(q[0], q[1], q[2]); mb.rotateZ(Math.PI + (hashf(k, 5, 9771) - 0.5)); mb.rotateY(a); leaf(mb, k % 2 ? 'dry' : 'maple', 0.045, 9780 + k, { sway: 0.6 }); mb.pop(); }
+      if (k % 5 === 2) { const q = pts[1]; tube(mb, [[q[0] - 0.03, q[1] + 0.01, q[2]], [q[0], q[1] - 0.005, q[2] + 0.005], [q[0] + 0.035, q[1] - 0.02, q[2] - 0.004]], 0.0025, 'jp_wood_old', { color: 0x4a3a28, rs: 3 }); }
+    }
   });
   R.body.add(rope); R.bits.rope = rope;
   hr.setExpression('fear');
@@ -299,7 +348,7 @@ function animateTsurube(rig: Rig, c: Creature, t: number, dt: number) {
   set(P, 'neck', 0, 0, 0); set(P, 'head', -0.25 * d, Math.sin(t * 0.4) * 0.25 * (1 - d), md === 'warn' ? 0.3 : 0);
   P.blink = 0;
   R.hr.applyPose(P);
-  if (md === 'bite' || md === 'warn') R.hr.setExpression(md === 'bite' ? 'pain' : 'fear');
+  if (md === 'bite' || md === 'warn') R.hr.setExpression(md === 'bite' ? 'pain' : 'grin');
   R.hr.faceTick(dt);
 }
 function thinkTsurube(c: Creature, dt: number): boolean {
@@ -323,14 +372,23 @@ export function tsurubeDrop(c: Creature, kind: 'warn' | 'bite', p: Player | null
 function buildKuchi(): Rig {
   const hr = humanRig(KUCHI.app, KUCHI.o, { slit: 1, hairVolume: 1.25, lipstick: 0x8a1a1e, blush: 0.05 });
   const R = wrap(hr, 'kuchi', 0, 1.85);
-  // the shears: long steel blades, black lacquer handles
+  // the shears: tailor's shears far too long, two tapering steel blades with a bevelled edge crossing at a brass
+  // pivot screw, a little open; bow handles of black lacquered iron, one round and one long for the fingers;
+  // rust and old blood along the edges
   const sh = mesh((mb) => {
+    mb.push(); mb.rotateZ(Math.PI);
     for (const s of [-1, 1]) {
-      mb.push(); mb.rotateZ(s * 0.06);
-      mb.box(0, -0.02, 0.0, 0.016, 0.3, 0.006, 'c_yk_steel');
-      torus(mb, s * 0.03, 0.04, 0, 0.03, 0.008, 8, 3, 'jp_lacquer');
+      mb.push(); mb.rotateZ(s * 0.07);
+      sculpt(mb, 10, 8, (p) => { const t = (p.y + 1) / 2, w = 0.011 * (1 - t * 0.85) + 0.002; p.set(p.x * w + (p.x * s > 0 ? 0 : -s * w * 0.3), -0.29 * t + 0.02, p.z * 0.0035 * (1 - t * 0.5) * (p.x * s > 0 ? 1 : 0.4)); }, 'c_yk_steel', { color: 0xd8dce0 });
+      tube(mb, [[s * 0.0105, 0.0, 0.0], [s * 0.006, -0.14, 0.0], [s * 0.0025, -0.25, 0.0]], 0.0018, 'c_yk_steel', { color: 0x7a2a22, rs: 3 });
+      tube(mb, [[0, 0.02, 0], [s * 0.012, 0.05, 0], [s * 0.02, 0.07, 0]], 0.005, 'jp_lacquer', { rs: 5 });
+      const R0 = s > 0 ? 0.026 : 0.022, ry = s > 0 ? 1.0 : 1.5, pts: number[][] = [];
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; pts.push([s * 0.03 + Math.cos(a) * R0, 0.09 + Math.sin(a) * R0 * ry, 0]); }
+      tube(mb, pts, 0.006, 'jp_lacquer', { closed: true, segs: 32, rs: 5 });
       mb.pop();
     }
+    lathe(mb, 0, 0, 0, [[0.0001, 0.006], [0.008, 0.006], [0.009, 0.0], [0.008, -0.006], [0.0001, -0.006]], 8, 'brass', { color: 0xc8a050 });
+    mb.pop();
   });
   sh.position.set(0, -0.06, 0.03); sh.rotation.set(Math.PI, 0, 0);
   hr.j.handR.add(sh); R.bits.shears = sh;

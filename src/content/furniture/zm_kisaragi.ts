@@ -22,7 +22,7 @@ import { addTextureModule } from '../../gfx/textures/index';
 import { FLOOR_GLOSS } from '../../gfx/wetmap';
 import { makeRamp, mixHex, ph, tileFbm, hashf, fillNoise, woodFill, rod, torus, rockBlob, disc, discY, pushSeg } from './b_common';
 import type { PixelCanvas } from '../../gfx/pixel';
-import { leafAt, scatterLeaves, fern, weed, mossPad, spiderLily, reeds, pineNeedles, chips, leaf, tube, coil, lathe, sculpt, type LeafKind } from './zm_kisaragi_kit';
+import { leafAt, scatterLeaves, fern, weed, mossPad, spiderLily, reeds, pineNeedles, chips, leaf, tube, coil, lathe, sculpt, limb as klimb, ribbon, rbox, strip, eyeball, eyelid, type LeafKind } from './zm_kisaragi_kit';
 import type { ModelBuilder, TexSpec } from '../../gfx/modelBuilder';
 
 const T = ['kisaragi', 'jp'];
@@ -1428,23 +1428,45 @@ defObj({
   desc: 'Flattened and not-flattened boxes tied with string for the paper collection. One of them is taped shut and breathing.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    // a stack of corrugated boxes with open flaps and tape, a flattened bundle tied with string for collection
-    const box = (x: number, y: number, z: number, w: number, h: number, d: number, r: number, open: boolean, col: number) => {
+    // a stack of corrugated boxes gone soft in the damp: tops sagging, sides bowed, a dent kicked into one, brown tape
+    // over the seams and down the ends, an open box with its four flaps splayed; a flattened bundle tied with string
+    const box = (x: number, y: number, z: number, w: number, h: number, d: number, r: number, open: boolean, col: number, sd: number) => {
       mb.push(); mb.translate(x, y, z); mb.rotateY(r);
-      mb.box(0, 0, 0, w, h, d, 'jp_cardboard', { color: col, bevel: 0.01 });
-      mb.box(0, h, 0, w + 0.004, 0.004, 0.06, 'plastic_white', { color: 0xc8a868, bevel: false });
-      for (const sx of [-1, 1]) mb.box(sx * (w / 2 + 0.002), h - 0.12, 0, 0.004, 0.12, 0.06, 'plastic_white', { color: 0xc8a868, bevel: false });
-      if (open) for (const sz of [-1, 1]) { mb.push(); mb.translate(0, h, sz * d / 2); mb.rotateX(sz * -2.1); mb.box(0, 0, sz * -0.0, w * 0.98, 0.006, d * 0.48, 'jp_cardboard', { color: mixHex(col, 0x000000, 0.12), bevel: false }); mb.pop(); }
+      const f = (q: number) => Math.sign(q) * Math.pow(Math.abs(q), 0.14);
+      sculpt(mb, 16, 12, (p) => {
+        const ux = f(p.x), uy = f(p.y), uz = f(p.z);
+        let X = ux * w / 2, Y = h / 2 + uy * h / 2, Z = uz * d / 2;
+        const bow = (1 - uy * uy) * 0.012;
+        X *= 1 + bow * Math.abs(ux) * 2; Z *= 1 + bow * Math.abs(uz) * 2;
+        if (uy > 0.9 && !open) Y -= (1 - ux * ux) * (1 - uz * uz) * 0.016;
+        if (uz > 0.9) Z -= 0.028 * Math.exp(-(((ux - 0.25 + hashf(sd, 1, 37431) * 0.3) ** 2) + ((uy - 0.1) ** 2)) * 9);
+        p.set(X, Y, Z);
+      }, 'jp_cardboard', { color: col });
+      if (!open) {
+        rbox(mb, 0, h - 0.004, 0, w + 0.006, 0.004, 0.055, 'plastic_white', { color: 0xc8a060, e: 0.15, seg: 8 });
+        for (const sx of [-1, 1]) rbox(mb, sx * (w / 2 + 0.003), h - 0.07, 0, 0.004, 0.13, 0.055, 'plastic_white', { color: 0xc09858, e: 0.15, seg: 8 });
+      } else {
+        // the open box: four flaps splayed out off the rim, the dark inside, crumpled paper in it
+        for (const [ax, sz, L, W] of [[0, 1, d * 0.5, w], [0, -1, d * 0.5, w], [1, 1, w * 0.5, d], [1, -1, w * 0.5, d]] as const) {
+          mb.push(); if (ax) { mb.translate(sz * w / 2, h, 0); mb.rotateZ(sz * -2.0); mb.translate(0, L / 2, 0); rbox(mb, 0, 0, 0, 0.006, L, W * 0.96, 'jp_cardboard', { color: mixHex(col, 0x000000, 0.1), e: 0.12, seg: 8 }); }
+          else { mb.translate(0, h, sz * d / 2); mb.rotateX(sz * 2.1); mb.translate(0, L / 2, 0); rbox(mb, 0, 0, 0, W * 0.96, L, 0.006, 'jp_cardboard', { color: mixHex(col, 0x000000, 0.12), e: 0.12, seg: 8 }); }
+          mb.pop();
+        }
+        rbox(mb, 0, h - 0.004, 0, w - 0.02, 0.006, d - 0.02, 'jp_cardboard', { color: 0x5a4a38, e: 0.2, seg: 8 });
+        rockBlob(mb, 0.04, h - 0.03, -0.02, 0.09, 0.08, 0.07, 37433 + sd, 'paper', 6, 3, { color: 0xe8e4d8, jit: 0.4 });
+      }
       mb.pop();
     };
-    box(-0.12, 0, 0.02, 0.52, 0.38, 0.42, 0.05, false, 0xffffff);
-    box(-0.08, 0.38, 0.04, 0.38, 0.3, 0.32, -0.12 + v * 0.1, v % 2 === 0, 0xe8d8c0);
-    if (v % 3 !== 1) box(0.08, 0.68, 0.06, 0.24, 0.18, 0.2, 0.3, false, 0xf4e8d0);
-    // the flattened bundle leaning on them, criss-crossed with string
+    box(-0.12, 0, 0.02, 0.52, 0.38, 0.42, 0.05, false, 0xffffff, 1);
+    box(-0.08, 0.37, 0.04, 0.38, 0.3, 0.32, -0.12 + v * 0.1, v % 2 === 0, 0xe8d8c0, 2);
+    if (v % 3 !== 1) box(0.08, 0.66, 0.06, 0.24, 0.18, 0.2, 0.3, false, 0xf4e8d0, 3);
+    // the flattened bundle leaning on them, criss-crossed with string and knotted
     mb.push(); mb.translate(0.32, 0, 0.1); mb.rotateZ(-0.25 - (v % 2) * 0.1);
-    for (let k = 0; k < 4; k++) mb.box(0.012 * k, 0, 0, 0.012, 0.74 - k * 0.04, 0.6 - k * 0.03, 'jp_cardboard', { color: [0xd8c0a0, 0xc8b090, 0xe0c8a8, 0xb89c78][k], bevel: false, uvOffset: [k * 0.3, k * 0.2] });
-    for (const y of [0.2, 0.5]) mb.box(0.02, y, 0, 0.07, 0.006, 0.62, 'plastic_white', { color: 0xe8dcc0, bevel: false });
-    mb.box(0.02, 0, 0, 0.07, 0.76, 0.006, 'plastic_white', { color: 0xe8dcc0, bevel: false });
+    for (let k = 0; k < 4; k++) rbox(mb, 0.012 * k, (0.74 - k * 0.04) / 2, (k - 1.5) * 0.008, 0.011, 0.74 - k * 0.04, 0.6 - k * 0.03, 'jp_cardboard', { color: [0xd8c0a0, 0xc8b090, 0xe0c8a8, 0xb89c78][k], e: 0.1, seg: 8 });
+    for (const y of [0.2, 0.5]) { const pts: V3[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; pts.push([0.018 + Math.cos(a) * 0.038, y + Math.sin(a * 2) * 0.003, Math.sin(a) * 0.305]); } tube(mb, pts, 0.0028, 'plastic_white', { color: 0xe8dcc0, closed: true, segs: 24, rs: 3 }); }
+    { const pts: V3[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; pts.push([0.018 + Math.cos(a) * 0.038, 0.37 + Math.sin(a) * 0.38, 0]); } tube(mb, pts, 0.0028, 'plastic_white', { color: 0xe8dcc0, closed: true, segs: 24, rs: 3 }); }
+    mb.sphere(0.058, 0.5, 0, 0.008, 5, 4, 'plastic_white', { color: 0xe0d4b8 });
+    tube(mb, [[0.058, 0.5, 0], [0.066, 0.46, 0.01], [0.064, 0.42, 0.02]], 0.0024, 'plastic_white', { color: 0xe0d4b8, rs: 3 });
     mb.pop();
   },
 });
@@ -2127,14 +2149,27 @@ for (const [key, name, H, desc] of TREES) {
           for (let k = 0; k < 6; k++) { const a = hashf(k, 9, sd) * 6.28, r = 0.4 + hashf(k, 10, sd) * 1.3; scatterLeaves(mb, ['petal'], 14, Math.cos(a) * r, 0.006, Math.sin(a) * r, 0, 0.12, [0.03, 0.038], sd + 90 + k * 17, { lod: 0, tilt: 0.5, heap: 0.004 }); }
         } else if (persim) {
           // late in the year: few leaves left, the fruit hanging on bare twigs, two fallen and split on the ground
-          leafCards(mb, tips, ['jp_spray_persim'], { n: 2, size: 0.42, spread: 0.22, tilt: 1.3, up: 0.7, sway: 0.5, seed: sd, keep: 0.55, dark: 0.25 });
+          // round 37c: the last leaves are real ones, a few to a twig, hanging, curled and going brown
+          tips.forEach((t, k) => {
+            if (hashf(k, 7, sd) > 0.62) return;
+            const nL = 2 + Math.floor(hashf(k, 8, sd) * 3);
+            for (let j = 0; j < nL; j++) {
+              const q = k * 7 + j;
+              mb.push(); mb.translate(t.p[0] + (hashf(q, 1, sd) - 0.5) * 0.16, t.p[1] - 0.03 + (hashf(q, 2, sd) - 0.5) * 0.12, t.p[2] + (hashf(q, 3, sd) - 0.5) * 0.16);
+              mb.rotateY(hashf(q, 4, sd) * 6.28); mb.rotateX(0.5 + hashf(q, 5, sd) * 1.0);
+              leaf(mb, j % 3 === 2 ? 'dry' : 'persim', 0.12 + hashf(q, 6, sd) * 0.05, sd + q, { sway: 0.6, lod: 0 });
+              mb.pop();
+            }
+          });
           tips.forEach((t, k) => {
             if (hashf(k, 3, sd) > 0.72) return;
             const fx = t.p[0] + t.d[0] * 0.04, fz = t.p[2] + t.d[2] * 0.04, fy = t.p[1] - 0.13;
             limb(mb, t.p, [fx, fy + 0.07, fz], 0.008, 0.006, BK, BC);
             mb.sphere(fx, fy, fz, 0.075, 8, 5, 'plastic_yellow', { color: k % 4 ? 0xf0781a : 0xe0501a, sy: 0.85 });
             mb.sphere(fx - 0.025, fy + 0.02, fz + 0.03, 0.02, 4, 3, 'plastic_white', { color: 0xffd8a0, emissive: 0.1 });
-            for (const r of [0, Math.PI / 2]) { mb.push(); mb.translate(fx, fy + 0.062, fz); mb.rotateY(r + k); mb.box(0, 0, 0, 0.09, 0.012, 0.03, 'jp_spray_persim', { color: 0x4a4a1a, bevel: false }); mb.pop(); }
+            // the calyx: four stiff green-brown sepals curling up off the shoulder of the fruit
+            for (let r = 0; r < 4; r++) { mb.push(); mb.translate(fx, fy + 0.058, fz); mb.rotateY(r * Math.PI / 2 + k); mb.rotateX(-0.35); mb.translate(0, 0, 0.024); leaf(mb, 'green', 0.05, sd + k * 4 + r, { lod: 0, tint: 0x5a5a1a }); mb.pop(); }
+            mb.cylinder(fx, fy + 0.058, fz, 0.008, 0.016, 6, BK, { color: 0x4a3a28 });
           });
           for (let k = 0; k < 2; k++) { const a = hashf(k, 11, sd) * 6.28, r = 0.6 + k * 0.5; mb.sphere(Math.cos(a) * r, 0.03, Math.sin(a) * r, 0.07, 7, 4, 'plastic_yellow', { color: 0xd8501a, sy: 0.55 }); leafAt(mb, 'persim', Math.cos(a) * r + 0.07, 0.006, Math.sin(a) * r, 0.14, a, sd + 30 + k); }
           scatterLeaves(mb, ['persim', 'persim', 'dry'], 18, 0, 0.006, 0, 0.3, 1.7, [0.12, 0.16], sd + 40);
@@ -2654,37 +2689,99 @@ defObj({
   key: 'jp_kappa_shrine', name: 'Kappa Shrine', w: 1, d: 1, height: 1.2, block: 'solid', sound: 'ceramic', variant: STATE_V,
   tags: [...T, 'shrine', 'ritual', 'kappa'], interact: ['jp_offer'],
   container: { capacity: 4, kind: 'box', loot: 'jp_kappa_offer' },
-  desc: 'A mossy stone at the pond\'s edge carved with a beaked face and a dish on its head, cucumbers left on a plate before it. Bow to the pond. It is polite. Be polite back.',
+  desc: 'A stone kappa squatting at the pond\'s edge, too thin, arms wound twice round its knees. Its head was broken off once and mortared back on the wrong way round, so it looks behind it. The beak is broken off; under it someone carved teeth. Cucumbers on a plate before it, and a child\'s sandal. Bow to the pond. Be polite.',
   model: (mb) => {
-    // a mossy stone kappa on two flat stones: the dish on its crown holding water, a beak, a shell on its back,
-    // a straw rope with paper streamers round its middle, and the plate of cucumbers in front
-    rockBlob(mb, 0, 0, 0, 0.42, 0.1, 0.38, 37800, 'jp_granite', 8, 3, { flat: 0.6, color: 0xa8a49a });
-    rockBlob(mb, 0.02, 0.08, 0, 0.34, 0.08, 0.3, 37801, 'jp_granite_moss', 7, 3, { flat: 0.6 });
-    rockBlob(mb, 0, 0.15, -0.02, 0.27, 0.52, 0.24, 37802, 'jp_granite', 9, 5, { flat: 0.2, jit: 0.12, color: 0xb4b0a4 });
-    rockBlob(mb, -0.05, 0.4, -0.06, 0.2, 0.2, 0.18, 37804, 'jp_granite_moss', 7, 3, { flat: 0.5, color: 0xa8c090 });
-    rockBlob(mb, 0, 0.22, -0.18, 0.24, 0.42, 0.13, 37803, 'jp_granite', 8, 4, { color: 0x6a7a5a });
-    for (let k = 0; k < 5; k++) mb.box(-0.16 + k * 0.08, 0.28 + (k % 2) * 0.12, -0.3, 0.06, 0.05, 0.02, 'jp_granite', { color: 0x6a7a5a, bevel: false });
-    mb.sphere(0, 0.82, 0.02, 0.17, 10, 7, 'jp_granite', { color: 0xb0b0a4, sy: 0.92 });
-    mb.push(); mb.translate(0, 0.78, 0.15); mb.rotateX(Math.PI / 2 - 0.25); mb.cylinder(0, 0, 0, 0.055, 0.12, 8, 'jp_granite', { rTop: 0.012, color: 0xa09c8e }); mb.pop();
-    mb.box(0, 0.74, 0.16, 0.08, 0.008, 0.06, 'q_void', { color: 0x2a2a24, bevel: false });
-    for (const x of [-0.065, 0.065]) { mb.sphere(x, 0.86, 0.15, 0.03, 6, 4, 'jp_granite', { color: 0xc8c8bc }); mb.sphere(x, 0.86, 0.172, 0.014, 5, 3, 'q_void', { color: 0x141410 }); }
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; mb.push(); mb.translate(Math.cos(a) * 0.15, 0.93, 0.02 + Math.sin(a) * 0.14); mb.rotateY(-a); mb.rotateZ(0.5); mb.box(0, -0.06, 0, 0.03, 0.08, 0.02, 'jp_granite_moss', { color: 0x8a9a7a, bevel: false }); mb.pop(); }
-    mb.cylinder(0, 0.95, 0.02, 0.11, 0.025, 12, 'jp_granite', { rTop: 0.12, color: 0x9a9a90 });
-    mb.cylinder(0, 0.972, 0.02, 0.095, 0.004, 12, 'glass', { color: 0x7ab8c8, emissive: 0.18, bevel: false });
-    for (const x of [-0.2, 0.2]) { mb.sphere(x, 0.48, 0.12, 0.06, 6, 4, 'jp_granite', { sy: 1.3, color: 0xa8a498 }); for (let j = 0; j < 3; j++) mb.box(x + (j - 1) * 0.02, 0.4, 0.17, 0.012, 0.03, 0.02, 'jp_granite', { color: 0x9a968a, bevel: false }); }
-    torus(mb, 0, 0.5, -0.02, 0.29, 0.03, 14, 4, 'jp_straw');
-    for (const a of [0.9, 2.2]) { mb.push(); mb.translate(Math.cos(a) * 0.3, 0.46, -0.02 + Math.sin(a) * 0.3); mb.rotateY(-a + Math.PI / 2); for (let j = 0; j < 4; j++) mb.box((j % 2) * 0.025, -j * 0.05, 0, 0.035, 0.05, 0.004, 'paper', { color: 0xfaf8f0, sway: 0.5, bevel: false }); mb.pop(); }
-    // the offering: a white plate of cucumbers, a cup of sake, a little cucumber nibbled at the end
-    mb.cylinder(0, 0.0, 0.46, 0.15, 0.022, 14, 'porcelain', { color: 0xf4f0e4, rTop: 0.17 });
+    // round 37c (rebuilt): a stone kappa squatting on two flat stones, carved too thin and too long. Its arms wrap
+    // twice round its drawn-up knees and the long fingers knit together in front of its shins; its back is a worn
+    // shell with the scutes cut into it. The head hangs forward and looks up from under the brow out of two empty
+    // sockets; the beak has broken off at the root, and under the stump is a lipless mouth with a row of small
+    // human teeth carved into it. Water stands in the dish on its crown in a ring of moss; carved lank hair hangs
+    // round it. Someone has tied a faded red bib round its neck as you would on a jizō, and a straw rope with
+    // paper streamers round its middle. Before it: the cucumbers on a plate, a cup of sake, and one small wet
+    // child's sandal
+    const ST = 'jp_granite', SM = 'jp_granite_moss', SC = 0xb0aca0;
+    rockBlob(mb, 0, 0, 0, 0.42, 0.1, 0.38, 37800, ST, 9, 3, { flat: 0.6, color: 0xa8a49a });
+    rockBlob(mb, 0.02, 0.08, -0.02, 0.33, 0.08, 0.29, 37801, SM, 8, 3, { flat: 0.6 });
+    const B = 0.15;
+    // the haunches and the hunched body, leaning forward over its knees
+    sculpt(mb, 16, 12, (p) => { const yn = (p.y + 1) / 2, r = 0.13 + 0.06 * Math.sin(Math.PI * Math.min(1, (1 - yn) * 1.05)); p.set(p.x * r, B + yn * 0.42, p.z * r * 0.85 - yn * 0.05 + yn * yn * 0.09); }, ST, { color: SC });
+    // the shell on its back with the scutes cut in
+    mb.push(); mb.translate(0, B + 0.24, -0.1); mb.rotateX(-0.35);
+    sculpt(mb, 16, 12, (p) => { p.set(p.x * 0.19, p.y * 0.22, p.z > 0 ? p.z * 0.03 : p.z * 0.11); }, ST, { color: 0x9a988c });
+    for (let k = 0; k < 4; k++) { const v = 0.55 - k * 0.36; tube(mb, [[-0.17 * Math.sqrt(1 - v * v), v * 0.22, -0.11 * Math.sqrt(Math.max(0, 1 - v * v - 0.8)) - 0.07], [0, v * 0.22, -0.11 * Math.sqrt(1 - v * v) - 0.004], [0.17 * Math.sqrt(1 - v * v), v * 0.22, -0.07]], 0.006, ST, { color: 0x5a5a50, rs: 4 }); }
+    tube(mb, [[0, 0.21, -0.03], [0, 0.1, -0.1], [0, -0.1, -0.108], [0, -0.21, -0.03]], 0.006, ST, { color: 0x5a5a50, rs: 4 });
+    for (let k = 0; k < 4; k++) { const a = hashf(k, 1, 37811) * Math.PI * 2, r = 0.1 + hashf(k, 2, 37811) * 0.08; rockBlob(mb, Math.cos(a) * r * 0.9, Math.sin(a) * r, -0.06 - hashf(k, 3, 37811) * 0.03, 0.035, 0.012, 0.03, 37812 + k, SM, 6, 2, { color: 0x7a9a5a }); }
+    mb.pop();
+    // the knees drawn up to its chest, the shins, the long feet gripping the edge of the stone
+    for (const s of [-1, 1]) {
+      klimb(mb, [s * 0.1, B + 0.06, 0.02], [s * 0.12, B + 0.3, 0.2], [[0.06, 0], [0.055, 0.6], [0.045, 1]], 9, ST, { color: SC });
+      mb.sphere(s * 0.12, B + 0.3, 0.2, 0.05, 9, 6, ST, { color: 0xb8b4a8 });
+      klimb(mb, [s * 0.12, B + 0.3, 0.2], [s * 0.13, B + 0.02, 0.25], [[0.042, 0], [0.034, 0.7], [0.036, 1]], 9, ST, { color: SC });
+      for (let k = 0; k < 4; k++) { const a = (k - 1.5) * 0.25; klimb(mb, [s * 0.13 + Math.sin(a) * 0.02, B + 0.012, 0.27], [s * 0.13 + Math.sin(a) * 0.08, B - 0.03 - k % 2 * 0.005, 0.27 + Math.cos(a) * 0.1], [[0.012, 0], [0.009, 0.8], [0.006, 1]], 6, ST, { color: 0xa8a498 }); }
+    }
+    // the arms: from the shoulders round the outsides of the knees, wound back round the shins, the fingers knit
+    for (const s of [-1, 1]) {
+      const sh: V3 = [s * 0.17, B + 0.4, 0.04], el: V3 = [s * 0.21, B + 0.18, 0.13], w1: V3 = [s * 0.17, B + 0.1, 0.3], w2: V3 = [s * 0.03, B + 0.13, 0.33];
+      mb.sphere(sh[0], sh[1], sh[2], 0.045, 8, 6, ST, { color: SC });
+      tube(mb, [sh, [s * 0.2, B + 0.3, 0.07], el, [s * 0.22, B + 0.11, 0.24], w1, [s * 0.1, B + 0.1, 0.34], w2], 0.026, ST, { color: SC, segs: 30, rs: 8 });
+      mb.sphere(el[0], el[1], el[2], 0.032, 7, 5, ST, { color: 0xb8b4a8 });
+      for (let k = 0; k < 4; k++) {
+        const y = B + 0.11 + k * 0.022, a: V3 = [s * 0.03, y + 0.01, 0.335], m: V3 = [-s * 0.03, y + 0.002, 0.35], e: V3 = [-s * 0.07, y - 0.01, 0.33];
+        tube(mb, [a, m, e], 0.008, ST, { color: 0xb4b0a4, rs: 5 });
+        mb.sphere(e[0], e[1], e[2], 0.007, 5, 4, ST, { color: 0xc8c4b8 });
+      }
+    }
+    // the neck stooped forward, the red bib tied round it
+    klimb(mb, [0, B + 0.38, 0.06], [0, B + 0.54, 0.15], [[0.06, 0], [0.045, 0.6], [0.05, 1]], 10, ST, { color: SC });
+    { const pts: V3[] = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; pts.push([Math.cos(a) * 0.058, B + 0.43 + Math.sin(a) * 0.01, 0.1 + Math.sin(a) * 0.058]); } tube(mb, pts, 0.006, 'c_yk_cotton', { color: 0x8a2a20, closed: true, segs: 36, rs: 4 }); }
+    strip(mb, [[0, B + 0.43, 0.16], [0, B + 0.36, 0.2], [0.004, B + 0.28, 0.22], [0.01, B + 0.24, 0.225]], [0.075, 0.07, 0.05, 0.012], [0, 0.35, 1], 'c_yk_cotton', [0xa8382a, 0x983024, 0x7a2a20], { sway: [0, 0.15, 0.3] });
+    // the head was broken off once and mortared back on facing the wrong way: a crooked seam round the neck with
+    // grey mortar squeezed out of it, and above it the flat wide skull turned right round over its shoulder,
+    // tilted, looking back at whoever comes up behind it
+    { const pts: V3[] = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; pts.push([Math.cos(a) * 0.05, B + 0.47 + Math.sin(a * 1 + 0.5) * 0.012, 0.115 + Math.sin(a) * 0.05]); } tube(mb, pts, 0.008, ST, { color: 0x6a6a60, closed: true, segs: 40, rs: 4 }); for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.3; tube(mb, [[Math.cos(a) * 0.052, B + 0.47, 0.115 + Math.sin(a) * 0.052], [Math.cos(a) * 0.056, B + 0.45 - k * 0.006, 0.115 + Math.sin(a) * 0.056]], 0.006, ST, { color: 0x8a8a80, rs: 4 }); } }
+    mb.push(); mb.translate(0, B + 0.5, 0.15); mb.rotateY(Math.PI * 0.82); mb.rotateZ(0.42); mb.rotateX(0.15);
+    sculpt(mb, 18, 12, (p) => { const brow = Math.max(0, p.z) * Math.max(0, 1 - Math.abs(p.y - 0.35) * 3) * 0.25, lo = Math.max(0, -p.y); p.set(p.x * (0.12 + lo * 0.02) * (1 + brow * 0.2), 0.1 + p.y * 0.08 * (p.y > 0.5 ? 0.85 : 1) + brow * 0.02, p.z * 0.125 * (p.z > 0 ? 1.05 + brow : 0.95) - lo * 0.015); }, ST, { color: 0xb8b4a8 });
+    // the empty sockets under the brow
+    for (const s of [-1, 1]) { mb.push(); mb.translate(s * 0.052, 0.13, 0.1); mb.scale(1, 0.75, 0.6); mb.sphere(0, 0, 0, 0.032, 9, 6, 'c_yk_flesh', { color: 0x141412 }); mb.pop(); torus(mb, s * 0.052, 0.13, 0.104, 0.032, 0.008, 12, 4, ST, { color: 0xa8a498 }); }
+    // the snapped stump of the beak, its broken face paler
+    sculpt(mb, 10, 7, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.04 * (1 - t * 0.3) + (t > 0.8 ? (hashf(Math.round(p.x * 9), Math.round(p.y * 9), 37821) - 0.5) * 0.01 : 0), 0.085 + p.y * 0.026 * (1 - t * 0.2), 0.1 + t * 0.045); }, ST, { color: 0xa09c90 });
+    mb.push(); mb.translate(0, 0.085, 0.146); mb.scale(1, 0.65, 0.3); mb.sphere(0, 0, 0, 0.03, 8, 5, ST, { color: 0xd0ccc0 }); mb.pop();
+    // the mouth under it: a lipless slot, too wide, a row of small square human teeth top and bottom
+    mb.push(); mb.translate(0, 0.045, 0.105); mb.scale(1, 0.32, 0.55); mb.sphere(0, 0, 0, 0.06, 12, 5, 'c_yk_flesh', { color: 0x1a1a16 }); mb.pop();
+    for (let k = 0; k < 11; k++) {
+      const a = Math.PI * 0.2 + (k / 10) * Math.PI * 0.6, x = Math.cos(a) * 0.062, z = Math.sin(a) * 0.055 + 0.07;
+      rbox(mb, x, 0.054, z, 0.0095, 0.014, 0.008, ST, { color: 0xd8d4c8, e: 0.4, seg: 6 });
+      rbox(mb, x * 0.97, 0.036, z - 0.002, 0.009, 0.012, 0.008, ST, { color: 0xccc8bc, e: 0.4, seg: 6 });
+    }
+    // the dish in the crown, standing water, a ring of moss, the carved lank hair round it
+    lathe(mb, 0, 0.162, -0.01, [[0.001, 0.0], [0.07, 0.0], [0.085, 0.012], [0.09, 0.03], [0.08, 0.034], [0.062, 0.016], [0.001, 0.012]], 16, ST, { color: 0x9c988c });
+    mb.cylinder(0, 0.179, -0.01, 0.064, 0.006, 14, 'glass', { color: 0x6a9a8a, emissive: 0.15, bevel: false });
+    torus(mb, 0, 0.192, -0.01, 0.088, 0.011, 16, 4, SM, { color: 0x7a9a5a });
+    for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), L = sn > 0.5 ? 0.04 : 0.07 + hashf(k, 1, 37823) * 0.05; ribbon(mb, (t) => [cs * (0.1 + Math.sin(t * 1.6) * 0.03), 0.17 - t * L, sn * (0.1 + Math.sin(t * 1.6) * 0.03) - 0.01], (t) => 0.014 * (1 - t * 0.5), () => 0.006, ST, { color: k % 2 ? 0x8a887e : 0x9a988c, side: [-sn, 0, cs], segs: 8 }); }
+    for (let k = 0; k < 5; k++) rockBlob(mb, Math.cos(k * 1.3) * 0.11, 0.16 + (k % 2) * 0.03, Math.sin(k * 1.3) * 0.1 - 0.02, 0.03, 0.012, 0.025, 37830 + k, SM, 6, 2, { color: 0x6a8a4a });
+    mb.pop();
+    // the straw rope round its middle, the folded paper streamers hanging off it
+    { const pts: V3[] = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; pts.push([Math.cos(a) * 0.23, B + 0.28 + Math.sin(a * 2) * 0.008, -0.02 + Math.sin(a) * 0.23]); } for (let st = 0; st < 2; st++) tube(mb, pts.map((q, i) => [q[0] * (1 + Math.sin(i * 2.2 + st * 3) * 0.04), q[1] + Math.cos(i * 2.2 + st * 3) * 0.008, q[2] * (1 + Math.sin(i * 2.2 + st * 3) * 0.04)]), 0.013, 'jp_straw', { color: 0xc8b078, closed: true, segs: 48, rs: 5 }); }
+    for (const a of [0.7, 1.6, 2.5]) {
+      const x = Math.cos(a) * 0.235, z = -0.02 + Math.sin(a) * 0.235, tx = -Math.sin(a), tz = Math.cos(a);
+      const pts: V3[] = []; for (let j = 0; j < 5; j++) { const o = (j % 2 ? 1 : -1) * 0.015; pts.push([x + tx * o + Math.cos(a) * 0.006 * j, B + 0.26 - j * 0.045, z + tz * o + Math.sin(a) * 0.006 * j]); }
+      strip(mb, pts, [0.014, 0.014, 0.014, 0.014, 0.014], [Math.cos(a), 0, Math.sin(a)], 'c_yk_wpaper', [0xfaf8f0, 0xe8e4d4], { sway: [0.2, 0.4, 0.6, 0.8] });
+    }
+    // the offering: a white plate of cucumbers, a cup of sake, and a small red child's sandal lying wet on its side
+    lathe(mb, 0, 0, 0.46, [[0.001, 0.004], [0.1, 0.004], [0.14, 0.014], [0.165, 0.026], [0.16, 0.03], [0.13, 0.02], [0.001, 0.016]], 18, 'porcelain', { color: 0xf4f0e4 });
     for (let k = 0; k < 3; k++) {
-      mb.push(); mb.translate(-0.07 + k * 0.07, 0.05, 0.46); mb.rotateY(0.25 * k - 0.2);
-      mb.cylinderX(0, 0, 0, 0.024, 0.2, 8, 'plastic_yellow', { color: 0x3a7a2a });
-      for (let j = 0; j < 4; j++) mb.sphere(-0.07 + j * 0.045, 0.02, 0, 0.006, 3, 2, 'plastic_yellow', { color: 0x9ac85a });
-      mb.cylinderX(0.105, 0, 0, 0.012, 0.012, 6, 'plastic_yellow', { color: 0xb8a84a });
+      mb.push(); mb.translate(-0.07 + k * 0.07, 0.044, 0.46); mb.rotateY(0.25 * k - 0.2);
+      ribbon(mb, (t) => [-0.1 + t * 0.2, Math.sin(t * Math.PI) * 0.006, 0], (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), 'plastic_yellow', { color: 0x2e6a22, side: [0, 0, 1], segs: 12, round: 6 });
+      for (let j = 0; j < 7; j++) mb.sphere(-0.08 + j * 0.026, 0.018 + (j % 2) * 0.002, (j % 3 - 1) * 0.012, 0.004, 3, 2, 'plastic_yellow', { color: 0x8ab84a });
+      if (k === 1) lathe(mb, 0.1, -0.012, 0, [[0.018, 0], [0.019, 0.012], [0.0005, 0.013]], 8, 'plastic_yellow', { color: 0xd8e0a0 });
       mb.pop();
     }
-    mb.cylinder(0.24, 0.0, 0.4, 0.03, 0.035, 10, 'porcelain', { color: 0xf8f4e8, rTop: 0.04 });
-    mb.cylinder(0.24, 0.03, 0.4, 0.034, 0.003, 10, 'glass', { color: 0xf0e8c8, emissive: 0.1 });
+    lathe(mb, 0.25, 0, 0.38, [[0.001, 0], [0.026, 0], [0.03, 0.006], [0.04, 0.04], [0.037, 0.042], [0.001, 0.034]], 12, 'porcelain', { color: 0xf8f4e8 });
+    mb.cylinder(0.25, 0.033, 0.38, 0.034, 0.003, 12, 'glass', { color: 0xf0e8c8, emissive: 0.1, bevel: false });
+    mb.push(); mb.translate(-0.3, 0.012, 0.3); mb.rotateY(0.7); mb.rotateZ(1.25);
+    rbox(mb, 0, 0, 0, 0.05, 0.012, 0.12, 'c_yk_cotton', { color: 0xb02a20, e: 0.45 });
+    for (const sx of [-1, 1]) tube(mb, [[0, 0.006, 0.04], [sx * 0.012, 0.018, 0.015], [sx * 0.022, 0.008, -0.015]], 0.0035, 'c_yk_cotton', { color: 0xe8e0d0, rs: 4 });
+    mb.pop();
     for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; if (k % 2) weed(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.28, 37990 + k, { sway: 0.6 }); else reeds(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.42, 37990 + k, { n: 6, heads: 0, sway: 0.6 }); }
   },
 });
@@ -2794,6 +2891,21 @@ defObj({
     }
     mb.box(0, ry - 0.05, 0, 1.0, 0.08, 0.13, 'jp_kawara', { color: 0x4a4e58, bevel: false });
     mb.cylinderX(0, ry + 0.04, 0, 0.05, 1.0, 8, 'jp_kawara', { color: 0x565a64 });
+    // one stretch in three has a face under the lime: two plaster lids, swollen and almost shut, set too far apart
+    // and too low, and in the slit of each a wet eye, looking along the wall at whoever is walking it
+    if (v % 3 === 1) {
+      const sz = 1, ey = 1.22, zf = sz * (zb + ((zt - zb) * (ey - y0)) / (y1 - y0));
+      for (const ex of [-0.27, 0.27]) {
+        mb.push(); mb.translate(ex, ey, zf - 0.006); mb.rotateX(-0.03);
+        mb.push(); mb.scale(1.6, 1, 0.5); mb.sphere(0, 0, 0, 0.075, 12, 8, 'jp_dobei_skin', { color: 0xf0ebe0 }); mb.pop();
+        mb.translate(0, 0, 0.022); mb.rotateY(-ex * 0.8);
+        eyeball(mb, 0.045, 0x2a1e14, { pupil: 'round', ir: 0.5, white: 0xf0e0d0 });
+        mb.push(); mb.rotateX(-0.25); mb.scale(1.25, 1, 1); eyelid(mb, 0.045, 'jp_dobei_skin', 0xf4f0e6); mb.pop();
+        mb.push(); mb.rotateX(2.25); mb.scale(1.25, 1, 1); eyelid(mb, 0.045, 'jp_dobei_skin', 0xe8e2d4); mb.pop();
+        mb.pop();
+        for (let k = 0; k < 4; k++) { const a = k * 1.6 + (ex > 0 ? 0.4 : 0); tube(mb, [[ex + Math.cos(a) * 0.1, ey + Math.sin(a) * 0.06, zf + 0.002], [ex + Math.cos(a) * 0.17, ey + Math.sin(a) * 0.11 - 0.01, zf + 0.001], [ex + Math.cos(a + 0.3) * 0.24, ey + Math.sin(a + 0.3) * 0.16, zf]], 0.003, 'jp_tsuchi', { color: 0x6a5a48, rs: 3 }); }
+      }
+    }
   },
 });
 // ================================================================ station

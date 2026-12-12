@@ -25,8 +25,8 @@ addTextureModule(() => {
   A.add('c_ks_petal3', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, x % 3 === 0 ? 0xf6f0f2 : ph(x, y, 38003) < 0.2 ? 0xf0eaec : 0xffffff)); }, 0.25, 0.25);
   // the inhabitants' shared materials. A wet eye-white with red threads of vein running in from the corners
   A.add('c_yk_scl', 16, 16, (pc) => {
-    pc.each((x, y) => { const r = Math.hypot(x - 7.5, y - 7.5) / 8; pc.set(x, y, mixHex(0xfaf6ee, 0xe8c8b8, Math.min(1, r * r * 0.9 + (ph(x, y, 38011) < 0.1 ? 0.25 : 0)))); });
-    for (let v = 0; v < 6; v++) { let x = v % 2 ? 0 : 15, y = 2 + v * 2.2; for (let k = 0; k < 9; k++) { pc.set(Math.round(x) & 15, Math.round(y) & 15, k < 4 ? 0xb83a3a : 0xd87070); x += v % 2 ? 0.9 : -0.9; y += (hashf(v, k, 38012) - 0.5) * 1.6; } }
+    pc.each((x, y) => { const r = Math.hypot(x - 7.5, y - 7.5) / 8; pc.set(x, y, mixHex(0xfcfaf4, 0xeedcd0, Math.min(1, r * r * 0.7 + (ph(x, y, 38011) < 0.1 ? 0.15 : 0)))); });
+    for (let v = 0; v < 4; v++) { let x = v % 2 ? 0 : 15, y = 3 + v * 3.1; for (let k = 0; k < 4; k++) { pc.set(Math.round(x) & 15, Math.round(y) & 15, k < 2 ? 0xe0a098 : 0xecc4bc); x += v % 2 ? 0.9 : -0.9; y += (hashf(v, k, 38012) - 0.5) * 1.6; } }
   }, 0.08, 0.08);
   // washi and oiled umbrella paper: near white (tinted), long fibres and the odd fleck of bark
   A.add('c_yk_wpaper', 16, 16, (pc) => { pc.each((x, y) => { const n = ph(x, y, 38021), f = Math.abs(((x * 0.7 + y * 1.9) % 6) - 3) < 0.4; pc.set(x, y, n < 0.03 ? 0xb8a890 : f ? 0xfffcf4 : n < 0.25 ? 0xeee8dc : 0xf8f4ea); }); }, 0.22, 0.22);
@@ -36,8 +36,7 @@ addTextureModule(() => {
   A.add('c_yk_tng', 16, 16, (pc) => { pc.each((x, y) => { const n = ph(x, y, 38041); pc.set(x, y, n < 0.2 ? 0xc84858 : n > 0.85 ? 0xf8a0a8 : (x + y * 3) % 5 === 0 ? 0xe07884 : 0xe8687a); }); }, 0.08, 0.08);
   // the akaname's hide: raw red, warty, darker in the creases
   A.add('c_yk_aka', 32, 32, (pc) => {
-    pc.each((x, y) => { const f = tf(x, y, 32, 38051), n = ph(x, y, 38052); pc.set(x, y, n > 0.93 ? 0xf07060 : f < 0.32 ? 0x7a1410 : mixHex(0xa82418, 0xd8402a, f)); });
-    for (let k = 0; k < 26; k++) { const x = Math.floor(hashf(k, 1, 38053) * 32), y = Math.floor(hashf(k, 2, 38053) * 32); pc.set(x, y, 0xf88a70); pc.set((x + 1) & 31, y, 0xc83a28); pc.set(x, (y + 1) & 31, 0x8a1a12); }
+    pc.each((x, y) => { const f = tf(x, y, 32, 38051), n = ph(x, y, 38052); let c = mixHex(0x7a2218, 0x9e3a2a, f); if (f < 0.36) c = mixHex(c, 0x4a140e, (0.36 - f) * 2.2); if (f > 0.68) c = mixHex(c, 0x8a5a3a, (f - 0.68) * 1.6); if (n > 0.97) c = mixHex(c, 0xc8806a, 0.35); pc.set(x, y, c); });
   }, 0.3, 0.3);
   // hand-loomed cotton: an open plain weave, slubs in the thread, near white
   A.add('c_yk_cotton', 16, 16, (pc) => { pc.each((x, y) => { const n = ph(x, y, 38061), w = (x % 2) ^ (y % 2); pc.set(x, y, n < 0.06 ? 0xd8d0c0 : w ? 0xfcfaf4 : n > 0.8 ? 0xf0ece2 : 0xf4f0e8); }); }, 0.12, 0.12);
@@ -515,4 +514,19 @@ export function geta(mb: MB, x: number, y: number, z: number, s = 1, o: { wood?:
   mb.sphere(0, 0.087, 0.066, 0.011, 7, 5, 'c_yk_cotton', { color: mixHex(hn, 0x000000, 0.15) });
   for (const xx of [-0.047, 0.047]) mb.sphere(xx, 0.073, -0.03, 0.007, 5, 4, 'c_yk_cotton', { color: mixHex(hn, 0x000000, 0.3) });
   mb.pop();
+}
+/** a row of human teeth along the curve P(t), t 0..1: crowded, uneven, yellowed, the middle ones longest, set in a
+ *  strip of gum. Upper teeth hang down from the curve, lower ones stand up from it */
+export function teethRow(mb: MB, P: (t: number) => V3, n: number, upper: boolean, size: number, seed: number, o: { gum?: number; gap?: number[] } = {}) {
+  const sg = upper ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    if (o.gap?.includes(i)) continue;
+    const t = (i + 0.5) / n, p = P(t), a = P(Math.max(0, t - 0.5 / n)), b = P(Math.min(1, t + 0.5 / n));
+    const w = Math.max(0.002, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 0.86), mid = 1 - Math.abs(t - 0.5) * 2;
+    const h = size * (0.7 + mid * 0.45) * (0.85 + hashf(i, seed, 38091) * 0.3);
+    rbox(mb, p[0], p[1] + sg * h * 0.5, p[2], w, h, w * 0.78, 'c_yk_bone', { color: mixHex(0xf2e8d0, 0xb09868, hashf(i, seed + 1, 38091) * 0.55), e: 0.45, taper: upper ? -0.22 : 0.22, seg: 7 });
+  }
+  const g: V3[] = [];
+  for (let i = 0; i <= 8; i++) { const q = P(i / 8); g.push([q[0], q[1] - sg * size * 0.1, q[2]]); }
+  tube(mb, g, size * 0.3, 'c_yk_flesh', { color: o.gum ?? 0xc86070, rs: 5 });
 }
