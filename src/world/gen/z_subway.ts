@@ -282,6 +282,14 @@ export function generateSubway(z: Zone, seed: number) {
     lamp(b, LE1 + 3, 29, 'bulb', C_STAFF);
   }
 
+  // round 37: the last car's far door. Through it the car is standing at a country platform on no map (z_kisaragi.ts)
+  {
+    const [, x1] = CARS[CARS.length - 1];
+    b.door(x1 + 1, CAR_Y0 + 1, 1, 'door_metal', { portal: 'p_subway_kisaragi', open: false });
+    b.portal({ id: 'p_subway_kisaragi', x: x1, y: CAR_Y0 + 1, kind: 'door', to: 'kisaragi', tx: 7, ty: 15, label: 'Open the door at the end of the last car' });
+    arrive(b, 'r_subway_kisaragi', x1 - 2, CAR_Y0 + 1, 'w', 1);
+  }
+
   // ============================================================ the ring, for the Worm Train
   const L = ringLine();
   // egg pits: track-bed tiles in the tunnels and on the siding, away from the doors

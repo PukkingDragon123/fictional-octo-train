@@ -74,6 +74,8 @@ export interface FaceSpec {
   expr: string;
   /** a mannequin's moulded face: the relief only, no eyes, brows or lips painted */
   blank?: boolean;
+  /** 0..1 the mouth cut open at both corners, a red seam up the cheeks toward the ears */
+  slit?: number;
 }
 
 export interface HairSpec { style: string; col: number[]; hi: number[]; grey: boolean; part: number; volume: number }

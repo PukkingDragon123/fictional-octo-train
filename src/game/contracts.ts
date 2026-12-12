@@ -29,7 +29,7 @@ import type { IconKind } from '../ui/machine/decor';
 
 export type Lane = 'start' | 'easy' | 'hard' | 'prof';
 /** what a contract asks the field for (each counted off one bus event, below) */
-export type Kind = 'haul' | 'scan' | 'sample' | 'nights' | 'retrieve' | 'photo' | 'map' | 'device' | 'freight' | 'trade' | 'errand' | 'stay';
+export type Kind = 'haul' | 'scan' | 'sample' | 'nights' | 'retrieve' | 'photo' | 'map' | 'device' | 'freight' | 'trade' | 'errand' | 'stay' | 'rite' | 'obey';
 export interface Contract {
   key: string; tier: number; lane: Lane; kind: Kind;
   title: string; goal: number;
@@ -82,6 +82,10 @@ const TIERS: [Row, Row][] = [
   // nights kept under the Manager's rules (src/game/hotelHouse.ts)
   [['errand', 'Room Service', 3, 2, 130, 9, ['porcelain_doll'], 'ht_bell', 'key', 'run {n} errands for the Guest'],
     ['stay', 'House Rules', 2, 5, 320, 24, ['gold_award', 'crystal_decanter'], 'ht_house_key', 'lamp', 'keep {n} nights at the Halcyon', 'chip_steady']],
+  // round 37, Kisaragi: the street's rites kept (offerings, the bow to the kappa, lanterns relit, salt poured), or
+  // its inhabitants' rules obeyed to their faces (src/game/kisaragi.ts: bus 'kisaragiRite')
+  [['rite', 'Offerings', 4, 2, 150, 10, ['antique_figurine'], 'jp_ema', 'coin', 'keep {n} of the street\'s rites'],
+    ['obey', 'Street Manners', 4, 5, 340, 26, ['gold_award', 'silver_dollars'], 'jp_fox_mask', 'skull', 'obey {n} of the street\'s inhabitants to their faces', 'chip_gut']],
 ];
 /** the rooms each tier's contract opens when it is paid (src/game/labUnlocks.ts FAC quest ids) */
 export const TIER_ID = (t: number) => 'c' + t;
@@ -341,5 +345,12 @@ bus.on('corpseButchered', (p: unknown) => { if (mine(p)) count('trade', 1, undef
 // the Halcyon: the Guest's errands (each once), and the nights kept under the house rules
 bus.on('hotelErrand', (e: { id?: string }) => { if (G?.local) count('errand', 1, 'err:' + (e?.id ?? '')); });
 bus.on('hotelNight', () => { if (G?.local) count('stay'); });
+// Kisaragi: a rite kept (each kind of rite at each place once), an inhabitant obeyed to its face (each kind once a visit)
+bus.on('kisaragiRite', (e: { kind?: string; ok?: boolean; at?: string; n?: number }) => {
+  if (!G?.local || !e?.ok) return;
+  const rite = e.kind === 'offering' || e.kind === 'lantern' || e.kind === 'salt' || e.kind === 'ema' || e.kind === 'shrine';
+  if (rite) count('rite', 1, 'ks:' + e.kind + ':' + (e.at ?? ''));
+  else count('obey', 1, 'ks:' + e.kind + ':' + (e.n ?? 0));
+});
 // the unit lost in the field
 bus.on('death', (p: unknown) => { if (p && p === G?.local) lose(); });

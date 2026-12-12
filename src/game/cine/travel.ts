@@ -140,7 +140,7 @@ function atUnit(g: THREE.Object3D, p: Player, yaw = p.facing) { g.position.set(p
 /** the colour the walls go when they melt (the level's mood) */
 function gelColour(zoneKey: string): number {
   const k = zoneKey.split('~')[0];
-  return ({ lobby: 0xb59642, pools: 0x6fb2c4, office: 0x9a968a, server: 0x5a8a9a, hospital: 0xb8c8b0, ledge: 0xc87a3a, playground: 0xc89ac8, ballhouse: 0xd88a4a, fields: 0x9aa860 } as Record<string, number>)[k] ?? 0x8c7a4a;
+  return ({ lobby: 0xb59642, pools: 0x6fb2c4, office: 0x9a968a, server: 0x5a8a9a, hospital: 0xb8c8b0, ledge: 0xc87a3a, playground: 0xc89ac8, ballhouse: 0xd88a4a, fields: 0x9aa860, kisaragi: 0xd0806a } as Record<string, number>)[k] ?? 0x8c7a4a;
 }
 
 // ---------------------------------------------------------------- the shots

@@ -197,6 +197,13 @@ export class FacePainter {
       if (F.scars >= 2 && Math.abs((x - (L.cx - L.hw * 0.55)) - (y - (L.noseY - 1 * s)) * 0.3) < 0.55 && Math.abs(y - L.noseY) < 4.5 * s) tint([210, 150, 140], 0.7);
       if (F.scars >= 3 && Math.abs(y - (L.chinY - 2.5 * s)) < 0.55 && Math.abs(dx - 1.5 * s) < 2.6 * s) tint([226, 186, 176], 0.7);
       if (F.mouth === 6 && Math.abs(dx - L.mouthW * 0.3) < 0.6 && Math.abs(y - L.mouthY) < 3 * s) tint([150, 60, 60], 0.6);
+      if (F.slit && ax > L.mouthW * 0.42 && ax < L.hw * 0.9) {
+        // the cut: a curve from each mouth corner rising to the ear, dark wet red at the core, swollen pink at the lips of it
+        const u = (ax - L.mouthW * 0.42) / (L.hw * 0.9 - L.mouthW * 0.42), cy = L.mouthY - u * u * 7 * s - u * 1.5 * s, d = Math.abs(y - cy), wd = (1.1 - u * 0.6) * s;
+        if (d < wd * 2.4) tint([200, 110, 110], F.slit * 0.35 * (1 - d / (wd * 2.4)));
+        if (d < wd) tint([92, 14, 20], F.slit * (0.95 - u * 0.25));
+        if (d < wd * 0.4 && h2(i, j, 57) > 0.5) tint([150, 20, 26], F.slit * 0.6);
+      }
       if (tat) {
         const gx = Math.floor((x - tatX) / (1.1 * s) + tat[0].length / 2), gy = Math.floor((y - tatY) / (1.1 * s));
         if (gy >= 0 && gy < tat.length && gx >= 0 && gx < tat[0].length && tat[gy][gx] === '#') tint([40, 46, 66], 0.8);

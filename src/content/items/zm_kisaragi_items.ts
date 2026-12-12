@@ -6,7 +6,8 @@
 //   the street        a paper lantern you can carry (a candle in it), capsule toys, a daruma, a beckoning cat,
 //                     a fox mask, geta, menko, a kendama, a letter with no address
 // The loot tables for the street's containers live here too.
-import { defItem } from '../../items/item';
+import { defItem, itemDef } from '../../items/item';
+import { rod, torus } from '../furniture/b_common';
 import { defLoot } from '../../items/loot';
 import { tex, rp, ph, rotY, type MB } from './_kit';
 import { lump, capsule } from '../foodArt';
@@ -235,3 +236,319 @@ defLoot('jp_shrine', [1, 2], [['jp_ofuda', 2], ['jp_omamori', 1], ['jp_gohei', 1
 // the corpse tables (src/creatures/lore_kisaragi.ts harvest lists)
 defLoot('creature_yk_kappa', [1, 2], [['jp_cucumber', 2], ['jp_five_yen', 2]], 0.3);
 export const KISARAGI_ITEMS = ['jp_umaibo', 'jp_bekkoame', 'jp_konpeito', 'jp_sour_plum', 'jp_fruit_gum', 'jp_squid', 'jp_ramune', 'jp_melon_soda', 'jp_can_coffee', 'jp_ice_lolly', 'jp_oden', 'jp_onigiri', 'jp_taiyaki', 'jp_dango', 'jp_sakura_mochi', 'jp_inari', 'jp_aburaage', 'jp_cucumber', 'jp_mikan', 'jp_azuki', 'jp_five_yen', 'jp_ofuda', 'jp_omamori', 'jp_gohei', 'jp_bamboo_stick', 'jp_salt', 'jp_incense', 'jp_ema', 'jp_omikuji', 'jp_lantern', 'jp_capsule', 'jp_fox_toy', 'jp_daruma', 'jp_maneki', 'jp_fox_mask', 'jp_geta', 'jp_menko', 'jp_kendama', 'jp_letter'];
+
+// ================================================================ round 37b: the detailed models
+// Every street item rebuilt with the small things a real one has (crimped seals, printed bands, can rims and
+// tabs, marbles and plungers, bead strings, grain, stitching), sized as before so holding and icons still fit.
+const W = (c: number) => ({ color: c });
+function crimp(mb: MB, z: number, w: number, th: number, c: number) {
+  mb.box(0, th * 0.5, z, w * 1.02, th * 0.35, 0.014, 'i_jp_white', { color: c, bevel: false });
+  for (let k = 0; k < 6; k++) mb.box(-w / 2 + (k + 0.5) * (w / 6), th * 0.5, z + Math.sign(z) * 0.009, w / 12, th * 0.3, 0.005, 'i_jp_white', { color: c, bevel: false });
+}
+function pillow(mb: MB, w: number, len: number, th: number, c: number, band: number, face?: string) {
+  mb.box(0, 0, 0, w, th, len, 'i_jp_white', { color: c, bevel: th * 0.35 });
+  mb.box(0, th * 0.98, 0, w * 0.98, 0.002, len * 0.32, 'i_jp_white', { color: band, bevel: false });
+  if (face) mb.box(0, th * 0.99 + 0.001, -len * 0.02, w * 0.6, 0.002, w * 0.6, face, { fit: true, bevel: false });
+  crimp(mb, -len / 2 - 0.006, w, th, c); crimp(mb, len / 2 + 0.006, w, th, c);
+}
+function can(mb: MB, r: number, h: number, body: string, top = 0xd8dce0) {
+  mb.cylinder(0, 0, 0, r * 0.88, 0.006, 12, 'i_jp_brass', W(0xc8ccd0));
+  mb.cylinder(0, 0.006, 0, r, h - 0.016, 14, body);
+  mb.cylinder(0, h - 0.01, 0, r, 0.006, 14, 'i_jp_brass', { color: top, rTop: r * 0.84 });
+  mb.cylinder(0, h - 0.004, 0, r * 0.84, 0.002, 14, 'i_jp_brass', W(top));
+  mb.box(r * 0.25, h - 0.001, 0, r * 0.5, 0.002, r * 0.28, 'i_jp_brass', { color: 0xb8bcc0, bevel: false });
+  mb.box(-r * 0.35, h - 0.0015, 0, r * 0.4, 0.001, r * 0.3, 'q_void', { color: 0x2a2a2a, bevel: false });
+}
+const REMODEL: Record<string, (mb: MB) => void> = {
+  jp_umaibo: (mb) => { pillow(mb, 0.042, 0.15, 0.032, 0xf4c838, 0xd83a2a, S_CORN); mb.box(0.012, 0.031, 0.045, 0.012, 0.002, 0.03, 'i_jp_white', { color: 0x3a6ac8, bevel: false }); },
+  jp_bekkoame: (mb) => {
+    mb.cylinder(0, 0, 0, 0.032, 0.006, 16, S_AMBER, { emissive: 0.2 });
+    for (let k = 0; k < 5; k++) { const a = k * 1.256; mb.box(Math.cos(a) * 0.016, 0.0062, Math.sin(a) * 0.016, 0.012, 0.0008, 0.003, S_AMBER, { color: 0xffe0a0, bevel: false }); }
+    mb.sphere(-0.012, 0.006, -0.01, 0.006, 5, 3, S_AMBER, { color: 0xfff0c0, sy: 0.3, emissive: 0.4 });
+    mb.cylinderX(0.06, 0.003, 0, 0.0028, 0.07, 5, S_WHITE);
+    mb.box(0, 0.0035, 0, 0.074, 0.009, 0.074, 'glass', { color: 0xf8fcff, bevel: false });
+  },
+  jp_konpeito: (mb) => {
+    mb.cylinder(0, 0, 0, 0.026, 0.048, 10, 'i_jp_paper', { rTop: 0.014 });
+    mb.cylinder(0, 0.048, 0, 0.014, 0.012, 8, 'i_jp_paper', { rTop: 0.004 });
+    rod(mb, -0.014, 0.05, 0, 0.014, 0.05, 0, 0.002, 3, 'i_jp_red');
+    for (let k = 0; k < 7; k++) { const a = k * 2.4; mb.sphere(Math.cos(a) * 0.036, 0.005, Math.sin(a) * 0.03 + 0.01, 0.005, 5, 3, S_STAR, { color: [0xffb8c8, 0xb8e8ff, 0xfff0a0, 0xffffff][k % 4] }); for (let j = 0; j < 3; j++) mb.box(Math.cos(a) * 0.036 + (j - 1) * 0.004, 0.009, Math.sin(a) * 0.03 + 0.01, 0.002, 0.002, 0.002, S_STAR, { bevel: false }); }
+  },
+  jp_sour_plum: (mb) => {
+    mb.box(0, 0, 0, 0.056, 0.012, 0.056, 'glass', { color: 0xe8f4f4, bevel: 0.003 });
+    mb.box(0, 0.002, 0, 0.046, 0.008, 0.046, 'i_jp_white', { color: 0xd84a5a, bevel: 0.002 });
+    lump(mb, 0, 0.013, 0, 0.017, 0.012, 0.016, S_PLUM, { color: 0xb82a3a });
+    for (let k = 0; k < 4; k++) mb.box(-0.008 + (k % 2) * 0.016, 0.022, -0.006 + Math.floor(k / 2) * 0.012, 0.006, 0.0015, 0.002, S_PLUM, { color: 0x8a1a2a, bevel: false });
+    mb.box(0, 0.0125, -0.022, 0.05, 0.001, 0.01, 'i_jp_white', { color: 0x3a8a3a, bevel: false });
+  },
+  jp_fruit_gum: (mb) => {
+    mb.box(0, 0, 0, 0.044, 0.014, 0.044, S_GUM, { bevel: 0.002 });
+    for (let k = 0; k < 4; k++) { const x = -0.011 + (k % 2) * 0.022, z = -0.011 + Math.floor(k / 2) * 0.022; mb.box(x, 0.014, z, 0.018, 0.002, 0.018, 'i_jp_white', { color: 0xf8f8f8, bevel: false }); mb.box(x, 0.015, z, 0.013, 0.011, 0.013, 'i_jp_white', { color: [0xff8a8a, 0xffd040, 0x8ae08a, 0x8ab0ff][k], bevel: 0.002 }); }
+    mb.box(0.012, 0.0145, 0.012, 0.004, 0.0008, 0.004, 'i_jp_white', { color: 0xffffff, bevel: false });
+  },
+  jp_squid: (mb) => {
+    mb.box(0, 0, 0, 0.038, 0.01, 0.13, 'glass', { color: 0xf0f8ff, bevel: 0.003 });
+    mb.box(0, 0.002, 0.004, 0.028, 0.006, 0.112, S_SQUID, { bevel: 0.002 });
+    for (let k = 0; k < 6; k++) mb.box(-0.011 + k * 0.0045, 0.002, -0.058, 0.003, 0.005, 0.014, S_SQUID, { color: 0xc89060, bevel: false });
+    mb.box(0, 0.0102, 0.04, 0.034, 0.001, 0.03, 'i_jp_white', { color: 0xd83a2a, bevel: false });
+    crimp(mb, 0.068, 0.038, 0.01, 0xe8f0f8);
+  },
+  jp_ramune: (mb) => {
+    mb.cylinder(0, 0, 0, 0.028, 0.004, 14, S_RAMUNE, { color: 0x9ad8e8, rTop: 0.03 });
+    mb.cylinder(0, 0.004, 0, 0.03, 0.09, 14, S_RAMUNE, { rTop: 0.028 });
+    mb.cylinder(0, 0.094, 0, 0.028, 0.02, 14, S_RAMUNE, { rTop: 0.014 });
+    mb.cylinder(0, 0.114, 0, 0.014, 0.012, 12, S_RAMUNE, { rTop: 0.01 });
+    mb.sphere(0, 0.127, 0, 0.012, 8, 5, 'glass', { color: 0xe8fcff, emissive: 0.25 });
+    mb.cylinder(0, 0.134, 0, 0.012, 0.022, 12, S_RAMUNE, { rTop: 0.016 });
+    mb.cylinder(0, 0.156, 0, 0.018, 0.016, 12, 'i_jp_red', { color: 0x3a8ae8 });
+    mb.cylinder(0, 0.172, 0, 0.01, 0.006, 10, 'i_jp_red', { color: 0x2a6ac8 });
+    mb.box(0, 0.04, 0.029, 0.03, 0.03, 0.003, 'i_jp_white', { color: 0xf0f8ff, bevel: false });
+    mb.box(0, 0.05, 0.0305, 0.018, 0.006, 0.002, 'i_jp_white', { color: 0x2a6ac8, bevel: false });
+  },
+  jp_ramune_empty: (mb) => {
+    mb.cylinder(0, 0, 0, 0.03, 0.094, 14, S_RAMUNE, { rTop: 0.028, color: 0xd8f4ff });
+    mb.cylinder(0, 0.094, 0, 0.028, 0.02, 14, S_RAMUNE, { rTop: 0.014, color: 0xd8f4ff });
+    mb.cylinder(0, 0.114, 0, 0.014, 0.012, 12, S_RAMUNE, { rTop: 0.01, color: 0xd8f4ff });
+    mb.sphere(0, 0.127, 0, 0.012, 8, 5, 'glass', { color: 0xe8fcff, emissive: 0.25 });
+    mb.cylinder(0, 0.134, 0, 0.012, 0.024, 12, S_RAMUNE, { rTop: 0.016, color: 0xd8f4ff });
+    mb.box(0, 0.04, 0.0295, 0.03, 0.03, 0.002, 'i_jp_white', { color: 0xc8c0b0, bevel: false });
+  },
+  jp_melon_soda: (mb) => { can(mb, 0.032, 0.13, S_MELON); mb.box(0, 0.06, 0.0325, 0.024, 0.024, 0.001, 'i_jp_white', { color: 0xffffff, bevel: false }); mb.box(0, 0.064, 0.033, 0.014, 0.012, 0.001, 'i_jp_white', { color: 0x3ab84a, bevel: false }); },
+  jp_can_coffee: (mb) => { can(mb, 0.026, 0.1, S_COFFEE); mb.box(0, 0.045, 0.0265, 0.02, 0.016, 0.001, 'i_jp_white', { color: 0xe8d8b0, bevel: false }); mb.cylinder(0, 0.008, 0, 0.0262, 0.004, 14, 'i_jp_red', W(0xc83a2a)); },
+  jp_ice_lolly: (mb) => {
+    mb.box(0, 0, 0, 0.042, 0.022, 0.085, 'i_jp_paper', { color: 0xf8f4ee, bevel: 0.004 });
+    mb.box(0, 0.0215, -0.005, 0.034, 0.001, 0.05, S_ICE, { bevel: false });
+    lump(mb, 0, 0.011, -0.02, 0.017, 0.009, 0.03, S_ICE, { color: 0xf8b8d0 });
+    mb.box(0, 0.006, 0.055, 0.009, 0.004, 0.05, 'i_jp_cedar', { bevel: false });
+    mb.box(0, 0.0082, 0.07, 0.006, 0.0006, 0.012, 'i_jp_red', { bevel: false });
+    crimp(mb, -0.049, 0.042, 0.022, 0xf8f4ee);
+  },
+  jp_oden: (mb) => {
+    mb.cylinder(0, 0, 0, 0.042, 0.05, 14, 'i_jp_white', { rTop: 0.055, color: 0xf4f0e4 });
+    torus(mb, 0, 0.05, 0, 0.055, 0.003, 14, 3, 'i_jp_white', W(0xe8e0d0));
+    mb.box(0, 0.025, 0.048, 0.03, 0.02, 0.001, 'i_jp_white', { color: 0xc83a2a, bevel: false });
+    mb.cylinder(0, 0.042, 0, 0.051, 0.004, 14, 'i_jp_brass', { color: 0xc89040, emissive: 0.1 });
+    mb.cylinder(-0.016, 0.044, -0.008, 0.017, 0.016, 10, 'i_jp_white', { color: 0xc8a060 });
+    mb.sphere(0.018, 0.052, 0.008, 0.012, 8, 5, 'i_jp_white', { color: 0xc8a878, sy: 1.2 });
+    mb.box(0.005, 0.048, -0.025, 0.04, 0.008, 0.012, 'i_jp_white', { color: 0xd8c8a8, bevel: 0.002 });
+    lump(mb, -0.02, 0.05, 0.022, 0.012, 0.006, 0.008, S_NORI, { color: 0x3a5a3a });
+    rod(mb, 0.03, 0.05, 0.02, 0.055, 0.1, 0.04, 0.0025, 3, 'i_jp_cedar'); rod(mb, 0.025, 0.05, 0.025, 0.05, 0.1, 0.048, 0.0025, 3, 'i_jp_cedar');
+    mb.box(0.03, 0.054, 0.0, 0.006, 0.002, 0.03, 'i_jp_brass', { color: 0xe8b830, bevel: false });
+  },
+  jp_paper_bowl: (mb) => { mb.cylinder(0, 0, 0, 0.042, 0.05, 14, 'i_jp_white', { rTop: 0.055, color: 0xf0e8d8 }); torus(mb, 0, 0.05, 0, 0.055, 0.003, 14, 3, 'i_jp_white', W(0xe0d8c8)); mb.cylinder(0, 0.004, 0, 0.04, 0.001, 12, 'i_jp_brass', { color: 0xb8904a }); mb.box(0, 0.025, 0.048, 0.03, 0.02, 0.001, 'i_jp_white', { color: 0xc83a2a, bevel: false }); },
+  jp_onigiri: (mb) => {
+    mb.push(); mb.rotateX(-Math.PI / 2); mb.cylinder(0, -0.016, 0, 0.046, 0.032, 3, S_RICE, { bevel: 0.008 }); mb.pop();
+    mb.box(0, -0.001, 0.024, 0.044, 0.034, 0.034, S_NORI, { bevel: 0.002 });
+    for (let k = 0; k < 6; k++) mb.sphere(-0.02 + k * 0.008, 0.0165, -0.01 + (k % 2) * 0.008, 0.0025, 4, 3, S_RICE, { color: 0xffffff });
+    mb.sphere(0, 0.017, -0.004, 0.006, 6, 4, S_PLUM, { color: 0xc82a3a, sy: 0.5 });
+  },
+  jp_taiyaki: (mb) => {
+    lump(mb, -0.005, 0.012, 0, 0.05, 0.012, 0.03, S_TAIYAKI);
+    mb.push(); mb.translate(0.055, 0.012, 0); mb.rotateY(Math.PI / 4); mb.box(0, -0.008, 0, 0.026, 0.016, 0.026, S_TAIYAKI, { bevel: 0.004 }); mb.pop();
+    for (let k = 0; k < 4; k++) mb.box(-0.01 + k * 0.012, 0.022, 0, 0.004, 0.002, 0.03 - Math.abs(k - 1.5) * 0.006, S_TAIYAKI, { color: 0x8a4a1a, bevel: false });
+    mb.sphere(-0.04, 0.02, 0.016, 0.004, 5, 3, 'i_jp_lacq');
+    mb.box(-0.032, 0.022, 0.0, 0.004, 0.002, 0.03, S_TAIYAKI, { color: 0x7a3a12, bevel: false });
+    mb.box(-0.015, 0.024, -0.01, 0.01, 0.002, 0.008, S_AZUKI, { bevel: false });
+  },
+  jp_dango: (mb) => {
+    mb.cylinderX(-0.075, 0.012, 0, 0.0022, 0.15, 5, 'i_jp_cedar');
+    for (let k = 0; k < 3; k++) { mb.sphere(-0.03 + k * 0.03, 0.012, 0, 0.0145, 9, 6, S_DANGO, { color: [0xf8b8c8, 0xffffff, 0xa8d890][k] }); mb.sphere(-0.034 + k * 0.03, 0.02, 0.006, 0.004, 4, 3, S_DANGO, { color: 0xffffff, emissive: 0.2 }); }
+    mb.box(0, 0.0, 0, 0.12, 0.003, 0.04, 'i_jp_white', { color: 0xf4f0e4, bevel: false });
+  },
+  jp_sakura_mochi: (mb) => {
+    lump(mb, 0, 0.003, 0.004, 0.032, 0.004, 0.026, S_LEAF, { color: 0x7a9a4a });
+    for (let k = -2; k <= 2; k++) mb.box(k * 0.008, 0.008, 0.004, 0.0015, 0.001, 0.03 - Math.abs(k) * 0.006, S_LEAF, { color: 0xa8c070, bevel: false });
+    lump(mb, 0, 0.017, 0, 0.025, 0.014, 0.02, S_SAKURA);
+    mb.sphere(-0.006, 0.03, -0.006, 0.006, 5, 3, S_SAKURA, { color: 0xffe0e8, sy: 0.4 });
+    mb.box(0.012, 0.02, 0.012, 0.012, 0.006, 0.008, S_AZUKI, { bevel: 0.002 });
+  },
+  jp_inari: (mb) => {
+    for (let k = 0; k < 2; k++) {
+      const x = -0.021 + k * 0.042;
+      lump(mb, x, 0.013, 0, 0.019, 0.013, 0.031, S_TOFU);
+      mb.box(x, 0.023, -0.024, 0.03, 0.006, 0.012, S_RICE, { bevel: 0.002 });
+      for (let j = 0; j < 3; j++) mb.box(x - 0.01 + j * 0.01, 0.0255, 0.004, 0.003, 0.001, 0.03, S_TOFU, { color: 0xb8782a, bevel: false });
+      mb.sphere(x + 0.006, 0.028, -0.026, 0.0025, 4, 3, S_SALT, { color: 0x1a1a1a });
+    }
+  },
+  jp_aburaage: (mb) => {
+    mb.box(0, 0, 0, 0.07, 0.009, 0.05, S_TOFU, { bevel: 0.003 });
+    for (let k = 0; k < 9; k++) mb.sphere(-0.028 + (k % 3) * 0.028, 0.009, -0.016 + Math.floor(k / 3) * 0.016, 0.006, 5, 3, S_TOFU, { color: 0xe8b050, sy: 0.25 });
+    mb.box(0.03, 0.0092, 0.018, 0.012, 0.0008, 0.012, S_TOFU, { color: 0xa86a20, bevel: false });
+  },
+  jp_cucumber: (mb) => {
+    capsule(mb, -0.07, 0.016, 0, 0.07, 0.016, 0, 0.016, S_CUKE);
+    for (let k = 0; k < 14; k++) { const a = k * 2.4; mb.sphere(-0.06 + k * 0.0093, 0.016 + Math.sin(a) * 0.016, Math.cos(a) * 0.016, 0.0028, 4, 3, S_CUKE, { color: 0x9ac85a }); }
+    mb.cylinderX(0.087, 0.016, 0, 0.004, 0.01, 6, S_LEAF, { color: 0x8a7a3a });
+    mb.sphere(-0.087, 0.016, 0, 0.005, 5, 3, S_CUKE, { color: 0xe8d870 });
+  },
+  jp_mikan: (mb) => {
+    lump(mb, 0, 0.022, 0, 0.025, 0.02, 0.025, S_RED, { color: 0xf8a020 });
+    for (let k = 0; k < 10; k++) { const a = k * 2.4, e = (k % 3 - 1) * 0.5; mb.sphere(Math.cos(a) * 0.024 * Math.cos(e), 0.022 + Math.sin(e) * 0.018, Math.sin(a) * 0.024 * Math.cos(e), 0.002, 3, 2, S_RED, { color: 0xe88a10 }); }
+    mb.cylinder(0, 0.04, 0, 0.004, 0.004, 6, S_LEAF, { color: 0x5a6a2a });
+    mb.push(); mb.translate(0.006, 0.044, 0); mb.rotateZ(-0.6); mb.box(0.008, 0, 0, 0.018, 0.002, 0.009, S_LEAF, { bevel: false }); mb.pop();
+  },
+  jp_five_yen: (mb) => {
+    mb.cylinder(0, 0, 0, 0.011, 0.0016, 16, S_BRASS);
+    mb.cylinder(0, 0.0016, 0, 0.0095, 0.0004, 16, S_BRASS, { color: 0xe8c858 });
+    mb.cylinder(0, 0, 0, 0.0026, 0.0022, 8, 'q_void', { color: 0x1a1408 });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI; mb.box(Math.cos(a) * 0.0055, 0.002, Math.sin(a) * 0.0055, 0.0035, 0.0003, 0.0008, S_BRASS, { color: 0xa88028, bevel: false }); }
+    mb.box(0, 0.0021, -0.0068, 0.008, 0.0003, 0.0012, S_BRASS, { color: 0xa88028, bevel: false });
+  },
+  jp_ofuda: (mb) => {
+    mb.box(0, 0, 0, 0.032, 0.002, 0.1, S_OFUDA, { fit: true, bevel: false });
+    mb.box(0, 0.0021, -0.04, 0.032, 0.0006, 0.016, 'i_jp_white', { color: 0xf8f4ec, bevel: false });
+    mb.box(0, 0.0024, -0.044, 0.01, 0.0005, 0.01, 'i_jp_red', { color: 0xc8281a, bevel: false });
+    mb.box(0, 0.0021, 0.03, 0.006, 0.0006, 0.02, 'i_jp_red', { color: 0xc8281a, bevel: false });
+  },
+  jp_omamori: (mb) => {
+    mb.box(0, 0, 0, 0.032, 0.009, 0.046, S_BROCADE, { bevel: 0.003 });
+    mb.push(); mb.translate(0, 0, 0.023); mb.rotateY(Math.PI / 4); mb.box(0, 0, 0, 0.0226, 0.009, 0.0226, S_BROCADE, { bevel: 0.002 }); mb.pop();
+    mb.box(0, 0.0092, 0.004, 0.016, 0.0008, 0.024, 'i_jp_white', { color: 0xf0e0b0, bevel: false });
+    mb.box(0, 0.0094, 0.004, 0.006, 0.0006, 0.014, 'i_jp_lacq', { bevel: false });
+    torus(mb, 0, 0.005, -0.026, 0.006, 0.0018, 8, 3, 'i_jp_red', W(0xe8b830));
+    rod(mb, -0.003, 0.005, -0.03, -0.006, 0.004, -0.052, 0.0015, 3, 'i_jp_red', W(0xe8b830)); rod(mb, 0.003, 0.005, -0.03, 0.007, 0.004, -0.05, 0.0015, 3, 'i_jp_red', W(0xe8b830));
+  },
+  jp_salt: (mb) => {
+    mb.box(0, 0, 0, 0.07, 0.07, 0.045, 'i_jp_paper', { color: 0xf8f4ec, bevel: 0.003 });
+    mb.box(0, 0.025, 0.0228, 0.06, 0.03, 0.001, 'i_jp_white', { color: 0x2a5aa8, bevel: false });
+    mb.box(0, 0.035, 0.0232, 0.012, 0.012, 0.001, 'i_jp_white', { color: 0xffffff, bevel: false });
+    mb.push(); mb.translate(0, 0.07, 0); mb.rotateX(0.2); mb.box(0, 0, 0.0, 0.07, 0.003, 0.045, 'i_jp_paper', { color: 0xe8e4dc, bevel: false }); mb.pop();
+    mb.cylinder(0.02, 0.07, 0.01, 0.012, 0.012, 8, S_SALT, { rTop: 0.002 });
+    for (let k = 0; k < 5; k++) mb.box(-0.025 + k * 0.012, 0.0, 0.03 + (k % 2) * 0.006, 0.003, 0.002, 0.003, S_SALT, { bevel: false });
+  },
+  jp_incense: (mb) => {
+    mb.box(0.03, 0.0, 0, 0.05, 0.016, 0.034, 'i_jp_paper', { color: 0x6a3a8a, bevel: 0.002 });
+    mb.box(0.03, 0.0162, 0, 0.03, 0.0008, 0.02, 'i_jp_white', { color: 0xe8c858, bevel: false });
+    for (let k = 0; k < 9; k++) mb.cylinderX(-0.06, 0.004 + (k % 3) * 0.003, -0.008 + Math.floor(k / 3) * 0.006, 0.0016, 0.13, 4, S_LEAF, { color: 0x6a8a4a });
+    mb.box(-0.02, 0.006, 0, 0.012, 0.014, 0.026, 'i_jp_paper', { color: 0xc83a2a, bevel: false });
+  },
+  jp_ema: (mb) => {
+    mb.box(0, 0, 0, 0.1, 0.008, 0.07, S_CEDAR, { bevel: 0.002 });
+    for (const sx of [-1, 1]) { mb.push(); mb.translate(sx * 0.038, 0, -0.035); mb.rotateY(sx * Math.PI / 4); mb.box(0, -0.0005, 0, 0.034, 0.009, 0.034, S_CEDAR, { bevel: 0.002 }); mb.pop(); }
+    mb.box(0, 0.0082, 0.006, 0.05, 0.0006, 0.04, S_FOX, { fit: true, bevel: false });
+    mb.box(0, 0.0082, -0.03, 0.006, 0.0006, 0.006, 'q_void', { color: 0x2a1a10, bevel: false });
+    rod(mb, 0, 0.006, -0.03, -0.01, 0.006, -0.06, 0.0015, 3, 'i_jp_red'); rod(mb, 0, 0.006, -0.03, 0.012, 0.006, -0.058, 0.0015, 3, 'i_jp_red');
+    for (let k = 0; k < 3; k++) mb.box(0.03, 0.0082, -0.005 + k * 0.012, 0.012, 0.0006, 0.002, 'i_jp_lacq', { bevel: false });
+  },
+  jp_omikuji: (mb) => {
+    mb.box(0, 0, 0, 0.014, 0.008, 0.05, S_PAPER, { bevel: 0.001 });
+    mb.box(0, 0.008, 0.0, 0.016, 0.004, 0.012, 'i_jp_white', { color: 0xf8f4ec, bevel: 0.001 });
+    mb.box(0, 0.0081, 0.018, 0.006, 0.0006, 0.008, 'i_jp_red', { color: 0xc8281a, bevel: false });
+    for (let k = 0; k < 3; k++) mb.box(0.002, 0.0081, -0.012 - k * 0.006, 0.006, 0.0006, 0.002, 'i_jp_lacq', { bevel: false });
+  },
+  jp_capsule: (mb) => {
+    mb.sphere(0, 0.025, 0, 0.025, 12, 4, S_CAPS, { color: 0xe83a3a, sy: 0.98 });
+    mb.cylinder(0, 0.024, 0, 0.0255, 0.003, 14, 'i_jp_white', { color: 0xc82a2a });
+    mb.push(); mb.translate(0, 0.027, 0); mb.sphere(0, 0, 0, 0.0245, 12, 4, 'glass', { color: 0xf0f8ff, sy: 0.95 }); mb.pop();
+    lump(mb, 0.002, 0.03, 0, 0.012, 0.01, 0.009, S_WHITE);
+    mb.sphere(0.008, 0.036, 0.004, 0.005, 5, 3, S_FOX);
+    mb.box(0, 0.047, 0.01, 0.01, 0.002, 0.006, 'i_jp_white', { color: 0xffffff, emissive: 0.4, bevel: false });
+  },
+  jp_fox_toy: (mb) => {
+    lump(mb, 0, 0.012, 0, 0.012, 0.012, 0.017, S_WHITE);
+    mb.sphere(0, 0.03, 0.012, 0.0095, 8, 5, S_WHITE);
+    mb.push(); mb.translate(0, 0.028, 0.02); mb.rotateX(Math.PI / 2); mb.cylinder(0, 0, 0, 0.005, 0.01, 6, S_WHITE, { rTop: 0.0015 }); mb.pop();
+    for (const x of [-0.005, 0.005]) { mb.cylinder(x, 0.036, 0.01, 0.0032, 0.009, 4, S_WHITE, { rTop: 0.0008 }); mb.box(x * 1.2, 0.032, 0.0205, 0.004, 0.001, 0.0005, 'i_jp_red', { bevel: false }); }
+    mb.box(0, 0.02, 0.016, 0.014, 0.008, 0.003, 'i_jp_red', { bevel: false });
+    rod(mb, -0.006, 0.026, 0.024, 0.008, 0.026, 0.024, 0.0012, 3, 'i_jp_brass');
+    capsule(mb, 0, 0.012, -0.014, 0.006, 0.026, -0.026, 0.005, S_WHITE);
+    mb.sphere(0.006, 0.027, -0.027, 0.004, 5, 3, 'i_jp_red', { color: 0xd83a2a });
+    mb.box(0, 0, 0, 0.026, 0.003, 0.03, 'i_jp_white', { color: 0x3a8a3a, bevel: 0.001 });
+  },
+  jp_daruma: (mb) => {
+    lump(mb, 0, 0.04, 0, 0.038, 0.04, 0.035, S_RED);
+    mb.push(); mb.translate(0, 0.048, 0.022); mb.rotateX(-0.25); mb.sphere(0, 0, 0, 0.022, 10, 6, 'i_jp_white', { color: 0xf8f0e0, sy: 0.85 }); mb.pop();
+    mb.box(0, 0.05, 0.039, 0.04, 0.03, 0.004, S_DARUMA, { fit: true, bevel: false });
+    for (const x of [-0.009, 0.009]) { mb.sphere(x, 0.054, 0.04, 0.005, 6, 4, 'i_jp_white', { color: 0xffffff }); mb.sphere(x, 0.054, 0.0445, 0.0022, 4, 3, 'i_jp_lacq'); }
+    for (const x of [-0.01, 0.01]) mb.box(x, 0.062, 0.041, 0.012, 0.004, 0.002, 'i_jp_lacq', { bevel: false });
+    mb.box(0, 0.024, 0.034, 0.03, 0.012, 0.002, 'i_jp_brass', { color: 0xe8b830, bevel: false });
+    for (const x of [-0.026, 0.026]) mb.box(x, 0.034, 0.024, 0.006, 0.03, 0.002, 'i_jp_brass', { color: 0xe8b830, bevel: false });
+  },
+  jp_maneki: (mb) => {
+    mb.box(0, 0, 0, 0.07, 0.008, 0.06, 'i_jp_red', { color: 0xc83a2a, bevel: 0.002 });
+    lump(mb, 0, 0.045, 0, 0.033, 0.038, 0.028, S_WHITE);
+    mb.sphere(0, 0.095, 0.004, 0.028, 10, 7, S_WHITE);
+    for (const x of [-0.016, 0.016]) { mb.cylinder(x, 0.115, 0.002, 0.009, 0.016, 4, S_WHITE, { rTop: 0.001 }); mb.cylinder(x, 0.117, 0.005, 0.005, 0.01, 4, 'i_jp_red', { color: 0xf08a9a, rTop: 0.001 }); }
+    mb.box(0, 0.095, 0.031, 0.04, 0.04, 0.003, S_CAT, { fit: true, bevel: false });
+    for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) mb.box(sx * 0.024, 0.088 + k * 0.006, 0.028, 0.014, 0.001, 0.001, 'i_jp_lacq', { bevel: false });
+    mb.box(0, 0.072, 0.024, 0.04, 0.008, 0.012, 'i_jp_red', { color: 0xd83a2a, bevel: 0.002 });
+    mb.sphere(0, 0.066, 0.03, 0.006, 6, 4, 'i_jp_brass', { color: 0xe8c040 });
+    capsule(mb, 0.028, 0.08, 0.008, 0.034, 0.122, 0.014, 0.009, S_WHITE);
+    mb.sphere(0.034, 0.127, 0.016, 0.01, 6, 4, S_WHITE);
+    mb.box(-0.004, 0.032, 0.03, 0.032, 0.022, 0.004, 'i_jp_brass', { color: 0xe8c040, bevel: 0.003 });
+    mb.box(-0.004, 0.034, 0.0325, 0.012, 0.012, 0.001, 'i_jp_lacq', { bevel: false });
+    capsule(mb, -0.028, 0.03, 0.02, -0.02, 0.05, 0.026, 0.008, S_WHITE);
+    for (const x of [-0.015, 0.015]) lump(mb, x, 0.012, 0.022, 0.01, 0.006, 0.01, S_WHITE);
+    capsule(mb, -0.03, 0.012, -0.02, -0.034, 0.03, 0.006, 0.006, S_WHITE);
+  },
+  jp_geta: (mb) => {
+    for (const x of [-0.03, 0.03]) {
+      mb.box(x, 0.03, 0, 0.046, 0.013, 0.112, S_GETA, { bevel: 0.003 });
+      for (const z of [-0.03, 0.03]) mb.box(x, 0.0, z, 0.044, 0.031, 0.012, S_GETA, { color: 0xb8905a, bevel: 0.002 });
+      mb.sphere(x, 0.046, -0.038, 0.0035, 5, 3, 'i_jp_red', { color: 0xa81e1a });
+      rod(mb, x, 0.045, -0.038, x - 0.019, 0.044, 0.012, 0.003, 4, 'i_jp_red', W(0xc82a22)); rod(mb, x, 0.045, -0.038, x + 0.019, 0.044, 0.012, 0.003, 4, 'i_jp_red', W(0xc82a22));
+      for (const sx of [-1, 1]) mb.sphere(x + sx * 0.019, 0.043, 0.012, 0.003, 4, 3, 'i_jp_red', { color: 0xa81e1a });
+      mb.box(x, 0.0432, 0.03, 0.03, 0.0006, 0.03, S_GETA, { color: 0x8a6a40, bevel: false });
+    }
+  },
+  jp_menko: (mb) => {
+    for (let k = 0; k < 4; k++) { mb.push(); mb.translate((k % 2) * 0.004, 0.001 + k * 0.0022, (k % 3) * 0.003); mb.rotateY(k * 0.25); mb.box(0, 0, 0, 0.05, 0.002, 0.05, S_MENKO, { fit: true, bevel: false, color: [0xffffff, 0xffd0d0, 0xd0e8ff, 0xffffff][k] }); mb.pop(); }
+    mb.push(); mb.translate(0.03, 0.01, 0.02); mb.rotateY(0.8); mb.rotateZ(0.15); mb.cylinder(0, 0, 0, 0.022, 0.002, 14, S_MENKO, { color: 0xf8e8c0 }); mb.pop();
+    torus(mb, 0.003, 0.006, 0.002, 0.026, 0.0018, 12, 3, 'i_jp_red', W(0xe8a030));
+  },
+  jp_kendama: (mb) => {
+    mb.cylinderX(-0.05, 0.015, 0, 0.008, 0.1, 8, S_CEDAR);
+    mb.cylinderX(-0.024, 0.015, 0, 0.019, 0.05, 10, S_CEDAR, { color: 0xd8b080 });
+    for (const x of [-0.048, 0.0]) mb.cylinderX(x, 0.015, 0, 0.016, 0.006, 10, S_CEDAR, { color: 0xb88a5a });
+    mb.cylinderX(-0.1, 0.015, 0, 0.012, 0.006, 10, S_CEDAR, { color: 0xb88a5a });
+    mb.sphere(0.07, 0.022, 0.02, 0.022, 12, 8, S_RED, { color: 0xd8301e });
+    mb.sphere(0.064, 0.03, 0.03, 0.005, 5, 3, 'i_jp_white', { color: 0xffffff, emissive: 0.3 });
+    mb.cylinder(0.07, 0.0, 0.02, 0.004, 0.002, 6, 'q_void', { color: 0x1a0a08 });
+    rod(mb, -0.03, 0.015, 0.0, 0.0, 0.004, 0.03, 0.0012, 3, 'i_jp_white'); rod(mb, 0.0, 0.004, 0.03, 0.05, 0.006, 0.03, 0.0012, 3, 'i_jp_white'); rod(mb, 0.05, 0.006, 0.03, 0.068, 0.012, 0.022, 0.0012, 3, 'i_jp_white');
+  },
+  jp_letter: (mb) => {
+    mb.box(0, 0, 0, 0.08, 0.004, 0.05, S_LETTER, { fit: true, bevel: false });
+    mb.box(0.026, 0.0041, -0.012, 0.016, 0.0008, 0.02, 'i_jp_white', { color: 0xe8f0e8, bevel: false });
+    mb.box(0.026, 0.0045, -0.012, 0.012, 0.0006, 0.016, 'i_jp_red', { color: 0x3a8a5a, bevel: false });
+    mb.cylinder(0.022, 0.005, -0.008, 0.009, 0.0004, 12, 'i_jp_lacq', { color: 0x6a6a6a });
+    mb.cylinder(0, 0.0045, 0.012, 0.007, 0.0016, 10, 'i_jp_red', { color: 0xa81e1a });
+  },
+  jp_gohei: (mb) => {
+    // the purification wand: a cedar rod with a split top, the zigzag paper streamers folded down both sides
+    mb.cylinderX(-0.22, 0.008, 0, 0.0075, 0.44, 8, S_CEDAR);
+    mb.cylinderX(-0.225, 0.008, 0, 0.0085, 0.01, 8, S_CEDAR, W(0xa87a4a));
+    mb.box(0.225, 0.008, 0, 0.02, 0.01, 0.004, S_CEDAR, { bevel: false });
+    for (const sz of [-1, 1]) for (let k = 0; k < 4; k++) mb.box(0.23 + (k % 2) * 0.012 + k * 0.014, 0.004, sz * (0.012 + k * 0.004), 0.016, 0.002, 0.012, S_WHITE, { bevel: false, color: k % 2 ? 0xf4f0e4 : 0xffffff });
+    rod(mb, 0.205, 0.008, -0.008, 0.205, 0.008, 0.008, 0.002, 3, 'i_jp_red', W(0xd8c890));
+  },
+  jp_bamboo_stick: (mb) => {
+    // a length of dry bamboo: the culm in segments with raised node rings, a cut end showing the hollow, a twig stub
+    for (let k = 0; k < 4; k++) { mb.cylinderX(-0.4 + k * 0.2 + 0.1, 0.012, 0, 0.012 - k * 0.0006, 0.196, 8, S_LEAF, { color: 0xc8c070 }); mb.cylinderX(-0.4 + k * 0.2, 0.012, 0, 0.0135, 0.008, 8, S_LEAF, { color: 0xa8a050 }); }
+    mb.cylinderX(0.4, 0.012, 0, 0.0135, 0.006, 8, S_LEAF, { color: 0xa8a050 });
+    mb.cylinderX(-0.401, 0.012, 0, 0.008, 0.002, 8, 'q_void', { color: 0x3a3418 });
+    rod(mb, -0.2, 0.014, 0.004, -0.17, 0.016, 0.03, 0.002, 3, S_LEAF, W(0xa8a050));
+  },
+  jp_azuki: (mb) => {
+    // a tied cloth sack of azuki beans, the neck gathered with string, a few red beans spilled out
+    lump(mb, 0, 0.03, 0, 0.04, 0.03, 0.035, 'i_jp_white', { color: 0xd8c8a8 });
+    mb.cylinder(0, 0.056, 0, 0.014, 0.012, 8, 'i_jp_white', { color: 0xc8b898, rTop: 0.01 });
+    torus(mb, 0, 0.058, 0, 0.013, 0.002, 8, 3, 'i_jp_red', W(0xc83a2a));
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; mb.push(); mb.translate(Math.cos(a) * 0.013, 0.07, Math.sin(a) * 0.013); mb.rotateZ(Math.cos(a) * 0.6); mb.rotateX(-Math.sin(a) * 0.6); mb.box(0, -0.004, 0, 0.008, 0.012, 0.004, 'i_jp_white', { color: 0xd8c8a8, bevel: false }); mb.pop(); }
+    for (let k = 0; k < 7; k++) mb.sphere(0.03 + (k % 3) * 0.008, 0.003, 0.02 + Math.floor(k / 3) * 0.007, 0.004, 5, 3, S_AZUKI, { sy: 0.7 });
+    mb.box(0, 0.03, 0.034, 0.03, 0.02, 0.001, 'i_jp_white', { color: 0xc83a2a, bevel: false });
+  },
+  jp_fox_mask: (mb) => {
+    // a festival fox mask lying face up: white lacquer, the pointed snout with a black nose, tall ears lined in red,
+    // red and gold brush markings, the cord ties
+    lump(mb, 0, 0.018, 0, 0.048, 0.018, 0.055, S_WHITE);
+    mb.push(); mb.translate(0, 0.022, 0.05); mb.rotateX(Math.PI / 2 - 0.25); mb.cylinder(0, 0, 0, 0.018, 0.04, 8, S_WHITE, { rTop: 0.006 }); mb.pop();
+    mb.sphere(0, 0.03, 0.09, 0.006, 5, 3, 'i_jp_lacq');
+    for (const x of [-0.033, 0.033]) { mb.push(); mb.translate(x, 0.02, -0.048); mb.rotateX(-1.2); mb.cylinder(0, 0, 0, 0.013, 0.035, 4, S_WHITE, { rTop: 0.002 }); mb.cylinder(0, 0.003, 0.003, 0.008, 0.026, 4, 'i_jp_red', { color: 0xd83a2a, rTop: 0.001 }); mb.pop(); }
+    for (const x of [-0.02, 0.02]) { mb.box(x, 0.0365, 0.01, 0.018, 0.001, 0.005, 'i_jp_red', { color: 0xd83a2a, bevel: false }); mb.box(x, 0.0368, 0.01, 0.01, 0.001, 0.0025, 'i_jp_lacq', { bevel: false }); }
+    mb.box(0, 0.0368, -0.022, 0.008, 0.001, 0.012, 'i_jp_brass', { color: 0xe8b830, bevel: false });
+    for (const x of [-0.012, 0.012]) mb.box(x, 0.034, 0.045, 0.004, 0.001, 0.016, 'i_jp_red', { color: 0xd83a2a, bevel: false });
+    for (const sx of [-1, 1]) rod(mb, sx * 0.048, 0.014, 0, sx * 0.075, 0.003, -0.02, 0.0018, 3, 'i_jp_red', W(0xd83a2a));
+  },
+};
+for (const [k, fn] of Object.entries(REMODEL)) { const d = itemDef(k); if (d.model) d.model = fn; }

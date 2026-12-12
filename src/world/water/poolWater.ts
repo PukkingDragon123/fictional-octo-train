@@ -28,7 +28,9 @@ const STEP = 1 / 30;           // fixed sim step
 const WIN = 30;                // simulated window round the local unit (metres)
 const HS = 400, SS = 110;      // texture encodings: height (byte per metre), slope
 const FLOATERS = new Set(['pl_noodle', 'float_ring']);
-const POOL_ZONES = new Set(['plunge', 'pools', 'hotel', 'deepend']);
+const POOL_ZONES = new Set(['plunge', 'pools', 'hotel', 'deepend', 'kisaragi']);
+/** the colour the water lays over what is under it: clear pool water, unless the zone's water is something else */
+const TINTS: Record<string, [number, number, number]> = { kisaragi: [0.64, 0.82, 0.74] };
 
 interface Sim {
   zone: Zone;
@@ -260,7 +262,9 @@ class PoolWater {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, surfaceMat('mul'));
+    const mul = surfaceMat('mul'), tint = TINTS[z.key] ?? [0.8, 0.92, 0.96];
+    (mul.uniforms.uTint.value as THREE.Color).setRGB(tint[0], tint[1], tint[2]);
+    const mesh = new THREE.Mesh(geo, mul);
     mesh.name = 'poolSurface'; mesh.renderOrder = 2; mesh.frustumCulled = false;
     const glint = new THREE.Mesh(geo, surfaceMat('add'));
     glint.name = 'poolGlint'; glint.renderOrder = 3; glint.frustumCulled = false;

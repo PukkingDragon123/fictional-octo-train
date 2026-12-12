@@ -58,6 +58,8 @@ export const GRADES: Record<string, Partial<Grade>> = {
   exit: { lift: [0.1, 0.1, 0.1], gain: [1.1, 1.1, 1.1], sat: 0.5, vignette: 0.2 },
   void: { lift: [0, 0, 0], gain: [0.8, 0.8, 0.9], sat: 0.4, vignette: 0.7 },
   house: { lift: [0.03, 0.02, 0.01], gain: [1.05, 1.0, 0.9], sat: 0.95, tint: [1.02, 1.0, 0.94], vignette: 0.45 },
+  // round 37, Kisaragi: ōmagatoki. Warm amber in the lit, lilac in the shade, the reds kept rich; never murky
+  kisaragi: { lift: [0.02, 0.012, 0.04], gain: [1.08, 1.0, 0.94], sat: 1.14, tint: [1.03, 0.99, 0.98], vignette: 0.3 },
 };
 
 export class Game {

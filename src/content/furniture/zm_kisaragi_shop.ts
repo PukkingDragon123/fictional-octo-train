@@ -218,13 +218,31 @@ defObj({
   light: { color: 0xd8f0ff, intensity: 0.45, radius: 2.2, y: 0.95, kind: 'screen', power: true },
   desc: 'A white chest freezer with sliding glass lids, frost round the inside, ice lollies and cups and a cone in paper. It hums. When the hum stops you can hear something knocking from underneath the lollies.',
   model: (mb) => {
-    mb.box(0, 0.05, 0, 1.9, 0.78, 0.74, 'plastic_white', { color: 0xf4f4f0 });
-    mb.box(0, 0.83, 0, 1.94, 0.05, 0.78, 'metal_brushed', { color: 0xc8ccd0 });
-    mb.box(0, 0.8, 0, 1.78, 0.02, 0.64, 'jp_icecream', { fit: true, emissive: 0.5 });
-    mb.box(-0.42, 0.88, 0, 0.92, 0.012, 0.66, 'glass', { color: 0xe8f8ff });
-    mb.box(0.42, 0.885, 0, 0.92, 0.012, 0.66, 'glass', { color: 0xe8f8ff });
-    mb.box(0, 0.3, 0.375, 1.2, 0.3, 0.01, 'jp_poster', { fit: true });
+    // a white chest freezer with rounded corners, a maker's stripe, the vent grille at the foot, two sliding
+    // glass lids with grip handles, frost round the inside and lollies, cups and cones packed in the baskets
+    mb.box(0, 0.06, 0, 1.9, 0.76, 0.74, 'plastic_white', { color: 0xf4f4f0, bevel: 0.05 });
+    mb.box(0, 0.5, 0.372, 1.86, 0.06, 0.006, 'plastic_white', { color: 0x2a6ad8, bevel: false });
+    mb.box(0, 0.44, 0.372, 1.86, 0.015, 0.006, 'plastic_white', { color: 0xd83a2a, bevel: false });
+    mb.box(0.6, 0.1, 0.372, 0.5, 0.12, 0.006, 'metal_grey', { color: 0x9aa0a4, bevel: false });
+    for (let k = 0; k < 8; k++) mb.box(0.38 + k * 0.064, 0.12, 0.376, 0.04, 0.08, 0.003, 'q_void', { color: 0x2a2a2a, bevel: false });
+    mb.box(-0.4, 0.18, 0.372, 0.9, 0.22, 0.006, 'jp_poster', { fit: true, bevel: false });
+    mb.box(0, 0.8, 0, 1.94, 0.05, 0.78, 'metal_brushed', { color: 0xc8ccd0, bevel: 0.015 });
+    mb.box(0, 0.78, 0, 1.78, 0.03, 0.64, 'jp_icecream', { fit: true, emissive: 0.5, bevel: false });
+    // frost rim and the stock: lollies on sticks, cups, a cone in paper
+    for (const z of [-0.31, 0.31]) mb.box(0, 0.81, z, 1.78, 0.02, 0.03, 'jp_salt', { color: 0xe8f4ff, bevel: false });
+    for (let k = 0; k < 14; k++) {
+      const x = -0.8 + (k % 7) * 0.26, z = k < 7 ? -0.14 : 0.14, c = [0xf06a8a, 0x8ad8f0, 0xf0d040, 0x8ae070, 0xffffff, 0xc87a4a][k % 6];
+      if (k % 3 === 0) { mb.cylinder(x, 0.8, z, 0.05, 0.035, 10, 'plastic_white', { color: c, rTop: 0.055 }); mb.cylinder(x, 0.835, z, 0.055, 0.004, 10, 'paper', { color: 0xf4f0e8 }); }
+      else { mb.push(); mb.translate(x, 0.82, z); mb.rotateZ(Math.PI / 2 - 0.1); mb.box(0, 0, 0, 0.04, 0.12, 0.06, 'plastic_white', { color: c, bevel: 0.01 }); mb.pop(); }
+    }
+    // the lids on their runners, each with a grip
+    mb.box(-0.42, 0.85, 0.0, 0.94, 0.012, 0.68, 'glass', { color: 0xe8f8ff, bevel: false });
+    mb.box(0.42, 0.862, 0.0, 0.94, 0.012, 0.68, 'glass', { color: 0xe8f8ff, bevel: false });
+    for (const [x, y] of [[-0.82, 0.862], [0.82, 0.874]] as const) mb.box(x, y, 0, 0.05, 0.02, 0.4, 'plastic_white', { color: 0xd8dce0 });
+    for (const z of [-0.36, 0.36]) mb.box(0, 0.84, z, 1.9, 0.03, 0.02, 'metal_brushed', { color: 0xb8bcc0, bevel: false });
     mb.box(0, 0, 0, 1.94, 0.06, 0.76, 'metal_dark');
+    for (const x of [-0.88, 0.88]) for (const z of [-0.3, 0.3]) mb.cylinder(x, -0.01, z, 0.03, 0.03, 6, 'rubber_black');
+    rod(mb, -0.96, 0.15, -0.3, -1.1, 0.0, -0.45, 0.006, 3, 'plastic_black', { color: 0x3a3a3a });
   },
 });
 defObj({
@@ -233,17 +251,42 @@ defObj({
   desc: 'Two capsule machines stacked on a stand, clear domes of coloured capsules, a coin dial on each. A hundred yen a turn. The pictures of the prizes are faded. What comes out is not always on the picture.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    mb.box(0, 0, 0, 0.62, 0.2, 0.5, 'metal_dark');
+    // two capsule machines stacked on a steel stand: each a coloured cabinet with the prize card behind a
+    // window, a chrome coin dial with its turn handle and coin return, the capsule chute flap, a clear dome
+    // full of capsules (two-tone halves), a lid with a key lock
+    mb.box(0, 0, 0, 0.62, 0.06, 0.5, 'metal_dark', { bevel: 0.01 });
+    for (const x of [-0.27, 0.27]) for (const z of [-0.21, 0.21]) mb.box(x, 0.06, z, 0.04, 0.14, 0.04, 'metal_brushed', { color: 0x8a8a8a });
+    mb.box(0, 0.16, 0, 0.6, 0.04, 0.48, 'metal_dark', { bevel: 0.01 });
     for (let k = 0; k < 2; k++) {
       const y = 0.2 + k * 0.7, c = [0xd82a2a, 0x2a6ad8, 0xf0b020][(k + v) % 3];
-      mb.box(0, y, 0, 0.56, 0.36, 0.46, 'plastic_red', { color: c });
-      mb.box(0, y + 0.02, 0.235, 0.36, 0.32, 0.01, 'jp_gacha', { fit: true });
-      mb.cylinderZ(0.12, y + 0.14, 0.23, 0.06, 0.04, 10, 'metal_brushed');
-      mb.box(0.12, y + 0.14, 0.27, 0.1, 0.02, 0.02, 'metal_brushed');
-      mb.box(-0.12, y + 0.04, 0.24, 0.12, 0.08, 0.03, 'q_void', { color: 0x1a1a1a });
-      mb.sphere(0, y + 0.36, 0, 0.26, 12, 7, 'glass', { color: 0xe8f8ff, sy: 0.85 });
-      for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.08 + (i % 3) * 0.05; mb.sphere(Math.cos(a) * r, y + 0.4 + (i % 4) * 0.035, Math.sin(a) * r, 0.04, 6, 4, 'plastic_white', { color: PACK[(i + k * 3) % PACK.length] }); }
-      mb.cylinder(0, y + 0.58, 0, 0.1, 0.06, 10, 'plastic_red', { color: c });
+      mb.box(0, y, 0, 0.56, 0.36, 0.46, 'plastic_red', { color: c, bevel: 0.02 });
+      mb.box(0, y + 0.34, 0, 0.58, 0.03, 0.48, 'plastic_white', { color: mixHex(c, 0xffffff, 0.4), bevel: 0.01 });
+      mb.box(0, y + 0.04, 0.232, 0.38, 0.3, 0.008, 'metal_brushed', { color: 0xd8d8d8, bevel: false });
+      mb.box(0, y + 0.055, 0.237, 0.34, 0.27, 0.004, 'jp_gacha', { fit: true, bevel: false });
+      mb.box(0, y + 0.055, 0.241, 0.34, 0.27, 0.002, 'glass', { color: 0xf0f8ff, bevel: false });
+      // the coin dial and handle
+      mb.cylinderZ(0.12, y + 0.16, 0.245, 0.07, 0.03, 14, 'metal_brushed', { color: 0xe8e8ec });
+      mb.cylinderZ(0.12, y + 0.16, 0.262, 0.05, 0.008, 12, 'metal_brushed', { color: 0xb8b8bc });
+      mb.box(0.12, y + 0.16, 0.275, 0.11, 0.025, 0.025, 'metal_brushed', { color: 0xf0f0f4, bevel: 0.006 });
+      for (const dx of [-0.055, 0.055]) mb.sphere(0.12 + dx, y + 0.16, 0.285, 0.016, 6, 4, 'plastic_red', { color: 0x1a1a1a });
+      mb.box(0.12, y + 0.24, 0.262, 0.03, 0.006, 0.004, 'q_void', { color: 0x0a0a0a, bevel: false });
+      // the chute flap and coin return
+      mb.box(-0.12, y + 0.03, 0.235, 0.14, 0.1, 0.02, 'q_void', { color: 0x141414 });
+      mb.push(); mb.translate(-0.12, y + 0.13, 0.25); mb.rotateX(0.3); mb.box(0, -0.1, 0, 0.13, 0.1, 0.008, 'plastic_white', { color: 0xe8ecf0, bevel: false }); mb.pop();
+      mb.box(0.12, y + 0.04, 0.24, 0.05, 0.03, 0.02, 'q_void', { color: 0x1a1a1a });
+      // the dome of capsules
+      mb.cylinder(0, y + 0.37, 0, 0.25, 0.04, 16, 'plastic_white', { color: mixHex(c, 0x000000, 0.2) });
+      for (let i = 0; i < 20; i++) {
+        const a = i * 2.39996, r = 0.06 + (i % 4) * 0.045, yy = y + 0.43 + Math.floor(i / 6) * 0.05;
+        const cc = PACK[(i + k * 3 + v) % PACK.length], cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+        mb.sphere(cx, yy, cz, 0.038, 7, 4, 'plastic_white', { color: cc, sy: 0.6 });
+        mb.sphere(cx, yy + 0.012, cz, 0.036, 7, 3, 'plastic_white', { color: 0xf4f8ff, sy: 0.45 });
+      }
+      for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + 0.785; rod(mb, Math.cos(a) * 0.245, y + 0.41, Math.sin(a) * 0.245, Math.cos(a) * 0.1, y + 0.6, Math.sin(a) * 0.1, 0.006, 3, 'metal_brushed', { color: 0xd8dce0 }); }
+      torus(mb, 0, y + 0.41, 0, 0.25, 0.008, 16, 3, 'metal_brushed', { color: 0xd8dce0 });
+      mb.sphere(-0.12, y + 0.5, 0.17, 0.035, 6, 4, 'glass', { color: 0xffffff, emissive: 0.4 });
+      mb.cylinder(0, y + 0.6, 0, 0.1, 0.06, 12, 'plastic_red', { color: c, bevel: 0.01 });
+      mb.cylinder(0, y + 0.66, 0, 0.03, 0.012, 8, 'metal_brushed', { color: 0xd8b040 });
     }
   },
 });
@@ -282,15 +325,36 @@ defObj({
   desc: 'Festival masks hung on nails: white foxes, a cat, a red oni, a hero from a television show nobody else remembers. The fox masks hang a little crooked. When you straighten one, the one beside it tilts.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    for (let k = 0; k < 4; k++) {
-      const x = -0.36 + (k % 2) * 0.72 * 0.5 + Math.floor(k / 2) * 0.36, y = 1.45 + (k % 2) * 0.38;
-      mb.push(); mb.translate(x - 0.18, y, -0.44); mb.rotateZ(((k + v) % 3 - 1) * 0.12);
-      const fox = (k + v) % 4 !== 2;
-      mb.sphere(0, 0, 0, 0.12, 10, 6, 'plastic_white', { color: fox ? 0xf8f4ec : 0xc83a2a, sy: 1.15 });
-      mb.box(0, -0.02, 0.1, 0.18, 0.22, 0.01, fox ? 'jp_fox_mask' : 'jp_fox_mask', { fit: true, color: fox ? 0xffffff : 0xffb0a0 });
-      mb.cylinder(0, -0.06, 0.1, 0.035, 0.08, 6, 'plastic_white', { color: fox ? 0xf8f4ec : 0xc83a2a, rTop: 0.01 });
-      for (const ex of [-0.07, 0.07]) mb.cylinder(ex, 0.11, 0.0, 0.035, 0.1, 4, 'plastic_white', { color: fox ? 0xf8f4ec : 0xc83a2a, rTop: 0.005 });
-      rod(mb, -0.1, 0.05, 0, -0.05, 0.25, -0.02, 0.003, 3, 'plastic_red', { color: 0xd83a2a });
+    // festival masks on nails on a slatted board: white foxes with red and gold markings and pointed muzzles,
+    // a red oni with horns, a cat; each on a string with a tassel, hung a little crooked
+    mb.box(0, 1.2, -0.47, 0.86, 0.95, 0.03, 'jp_wood_old', { color: 0xb89a78 });
+    for (let k = 0; k < 4; k++) mb.box(0, 1.24 + k * 0.24, -0.453, 0.86, 0.012, 0.006, 'q_void', { color: 0x3a2a1a, bevel: false });
+    const kinds = ['fox', 'fox', 'oni', 'cat', 'fox'];
+    for (let k = 0; k < 5; k++) {
+      const x = -0.3 + (k % 3) * 0.3, y = 1.88 - Math.floor(k / 3) * 0.44 - (k % 2) * 0.05, kind = kinds[(k + v) % 5];
+      const base = kind === 'oni' ? 0xc83a2a : kind === 'cat' ? 0xf4ece0 : 0xf8f4ec;
+      mb.cylinder(x, y + 0.04, -0.43, 0.006, 0.04, 4, 'metal_dark');
+      rod(mb, x, y + 0.05, -0.43, x - 0.07, y - 0.08, -0.43, 0.002, 3, 'fabric_red', { color: 0xd83a2a });
+      rod(mb, x, y + 0.05, -0.43, x + 0.07, y - 0.08, -0.43, 0.002, 3, 'fabric_red', { color: 0xd83a2a });
+      mb.push(); mb.translate(x, y - 0.14, -0.4); mb.rotateZ(((k + v) % 3 - 1) * 0.12);
+      mb.sphere(0, 0, 0, 0.11, 12, 7, 'plastic_white', { color: base, sy: 1.15 });
+      mb.box(0, -0.0, 0.09, 0.17, 0.2, 0.004, 'jp_fox_mask', { fit: true, color: kind === 'oni' ? 0xffb0a0 : 0xffffff, bevel: false });
+      if (kind === 'fox') {
+        mb.push(); mb.translate(0, -0.05, 0.08); mb.rotateX(Math.PI / 2 - 0.2); mb.cylinder(0, 0, 0, 0.045, 0.1, 8, 'plastic_white', { color: base, rTop: 0.012 }); mb.pop();
+        mb.sphere(0, -0.055, 0.18, 0.012, 5, 3, 'plastic_black', { color: 0x1a1a1a });
+        for (const ex of [-0.065, 0.065]) { mb.cylinder(ex, 0.1, 0.0, 0.04, 0.11, 4, 'plastic_white', { color: base, rTop: 0.004 }); mb.cylinder(ex, 0.11, 0.012, 0.022, 0.08, 4, 'plastic_red', { color: 0xd83a2a, rTop: 0.003 }); }
+        for (const ex of [-0.045, 0.045]) mb.box(ex, 0.02, 0.105, 0.04, 0.008, 0.004, 'plastic_red', { color: 0xd83a2a, bevel: false });
+        mb.box(0, 0.06, 0.104, 0.02, 0.03, 0.004, 'metal_brass', { color: 0xe8b830, bevel: false });
+      } else if (kind === 'oni') {
+        for (const ex of [-0.06, 0.06]) { mb.push(); mb.translate(ex, 0.1, 0.02); mb.rotateZ(-ex * 4); mb.cylinder(0, 0, 0, 0.022, 0.08, 6, 'porcelain', { color: 0xf0e8c8, rTop: 0.003 }); mb.pop(); }
+        mb.box(0, -0.06, 0.1, 0.09, 0.025, 0.006, 'plastic_white', { color: 0xf4f4ec, bevel: false });
+        for (const ex of [-0.04, 0.04]) mb.box(ex, -0.075, 0.104, 0.012, 0.02, 0.004, 'plastic_white', { color: 0xf4f4ec, bevel: false });
+        for (const ex of [-0.04, 0.04]) mb.box(ex, 0.03, 0.105, 0.035, 0.012, 0.004, 'plastic_black', { color: 0xf0d040, bevel: false });
+      } else {
+        for (const ex of [-0.07, 0.07]) mb.cylinder(ex, 0.08, 0.0, 0.035, 0.07, 3, 'plastic_white', { color: base, rTop: 0.004 });
+        for (const ex of [-0.08, 0.08]) for (let j = 0; j < 3; j++) mb.box(ex, -0.03 + j * 0.015, 0.1, 0.06, 0.003, 0.003, 'plastic_black', { color: 0x2a2a2a, bevel: false });
+        mb.sphere(0, -0.02, 0.11, 0.012, 5, 3, 'plastic_red', { color: 0xe86a8a });
+      }
       mb.pop();
     }
   },
@@ -312,13 +376,40 @@ defObj({
   key: 'jp_kanban', name: 'Shop Board', w: 1, d: 1, height: 3.3, block: 'none', onWall: true, sound: 'wood',
   tags: [...T, 'sign'],
   desc: 'The shop\'s signboard over the door, painted in pictures: a bottle, a sweet, a pinwheel, a capsule. The paint is fresh. The wood under it is very old.',
-  model: (mb) => { mb.box(0, 2.72, -0.42, 2.6, 0.6, 0.06, 'jp_kanban', { fit: { south: true } }); mb.box(0, 3.3, -0.42, 2.7, 0.05, 0.1, 'jp_lacquer'); },
+  model: (mb) => {
+    // the carved signboard over the door: a thick keyaki plank with the painted face, a lacquered frame,
+    // a little tiled hood over it, iron brackets, and two hooks with a paper lantern
+    mb.box(0, 2.66, -0.43, 2.6, 0.62, 0.06, 'jp_kanban', { fit: { south: true } });
+    for (const [y, h] of [[2.62, 0.05], [3.27, 0.05]] as const) mb.box(0, y, -0.4, 2.68, h, 0.09, 'jp_lacquer', { bevel: 0.01 });
+    for (const x of [-1.32, 1.32]) mb.box(x, 2.62, -0.4, 0.05, 0.7, 0.09, 'jp_lacquer', { bevel: 0.01 });
+    for (const x of [-1.32, 1.32]) for (const y of [2.645, 3.295]) mb.box(x, y - 0.02, -0.35, 0.07, 0.07, 0.01, 'metal_brass', { color: 0xc8a050, bevel: false });
+    // the hood: a narrow tiled roof on rafters
+    mb.push(); mb.translate(0, 3.32, -0.38); mb.rotateX(0.35);
+    mb.box(0, 0, 0, 2.86, 0.04, 0.36, 'jp_kawara', { bevel: false });
+    mb.box(0, 0.035, -0.02, 2.9, 0.07, 0.07, 'jp_kawara', { color: 0x9aa0a8 });
+    mb.pop();
+    for (let k = 0; k < 7; k++) mb.box(-1.26 + k * 0.42, 3.27, -0.3, 0.035, 0.035, 0.24, 'jp_cedar', { bevel: false });
+    for (const x of [-1.1, 1.1]) { rod(mb, x, 2.6, -0.46, x, 2.6, -0.24, 0.012, 4, 'metal_dark'); rod(mb, x, 2.6, -0.24, x, 3.0, -0.46, 0.01, 4, 'metal_dark'); }
+  },
 });
 defObj({
   key: 'jp_calendar', name: 'Wall Calendar', w: 1, d: 1, height: 1.9, block: 'none', onWall: true, sound: 'paper',
   tags: [...T, 'paper'],
   desc: 'A bank\'s calendar on a nail, a photograph of a mountain over the month. Every day is crossed off but one. The one is today.',
-  model: (mb) => { mb.box(0, 1.25, -0.47, 0.34, 0.52, 0.01, 'jp_calendar', { fit: true }); mb.cylinder(0, 1.79, -0.46, 0.006, 0.02, 4, 'metal_dark'); },
+  model: (mb) => {
+    // a bank's wall calendar on a nail: a stack of month leaves on a twin-wire spine, the top sheet's photo,
+    // the corner of last month torn and curling, a pencil on a string
+    mb.cylinder(0, 1.78, -0.47, 0.007, 0.03, 5, 'metal_dark');
+    rod(mb, 0, 1.79, -0.455, -0.06, 1.74, -0.46, 0.002, 3, 'plastic_white', { color: 0xc8b890 }); rod(mb, 0, 1.79, -0.455, 0.06, 1.74, -0.46, 0.002, 3, 'plastic_white', { color: 0xc8b890 });
+    mb.box(0, 0.98, -0.478, 0.36, 0.76, 0.008, 'paper', { color: 0xe8e0cc, bevel: false });
+    for (let k = 0; k < 4; k++) mb.box(0, 0.99 + k * 0.002, -0.472 + k * 0.002, 0.34, 0.74 - k * 0.004, 0.002, 'paper', { color: k % 2 ? 0xf4f0e4 : 0xe8e4d4, bevel: false });
+    mb.box(0, 1.0, -0.462, 0.34, 0.72, 0.002, 'jp_calendar', { fit: true, bevel: false });
+    for (let k = 0; k < 9; k++) mb.cylinderX(-0.16 + k * 0.04, 1.72, -0.462, 0.008, 0.02, 6, 'metal_brushed');
+    mb.box(0, 1.73, -0.468, 0.36, 0.035, 0.012, 'paper', { color: 0x2a4a7a, bevel: false });
+    mb.push(); mb.translate(0.12, 1.71, -0.46); mb.rotateZ(-0.2); mb.rotateX(-0.5); mb.box(0, -0.12, 0, 0.1, 0.12, 0.002, 'paper', { color: 0xf0e8d8, bevel: false }); mb.pop();
+    rod(mb, -0.17, 1.7, -0.46, -0.21, 1.25, -0.455, 0.0015, 3, 'plastic_white', { color: 0xe8e0c8 });
+    mb.push(); mb.translate(-0.21, 1.2, -0.452); mb.rotateZ(0.15); mb.cylinder(0, 0, 0, 0.006, 0.12, 6, 'plastic_yellow', { color: 0xe8b830 }); mb.cylinder(0, -0.02, 0, 0.006, 0.02, 6, 'wood_light', { rTop: 0.001 }); mb.pop();
+  },
 });
 defObj({
   key: 'jp_veg_crates', name: 'Vegetable Crates', w: 1, d: 1, height: 0.8, block: 'table', sound: 'wood', variant: STATE_V,
@@ -373,14 +464,45 @@ defObj({
   tags: [...T, 'electronics'],
   desc: 'A pale-green electric fan on a stand, its cage turned to the kotatsu. It is oscillating. It is not plugged in.',
   model: (mb) => {
-    mb.cylinder(0, 0, 0, 0.18, 0.05, 12, 'plastic_white', { color: 0xb8d8c0 });
-    mb.cylinder(0, 0.05, 0, 0.025, 0.8, 6, 'metal_brushed');
-    mb.box(0, 0.82, -0.05, 0.12, 0.12, 0.18, 'plastic_white', { color: 0xb8d8c0 });
-    mb.push(); mb.translate(0, 0.9, 0.08); mb.rotateX(Math.PI / 2);
-    torus(mb, 0, 0, 0, 0.2, 0.008, 16, 3, 'metal_brushed');
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI; rod(mb, -Math.cos(a) * 0.2, 0, -Math.sin(a) * 0.2, Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2, 0.003, 3, 'metal_brushed'); }
-    for (let k = 0; k < 3; k++) { mb.push(); mb.rotateY(k * Math.PI * 2 / 3); mb.box(0.09, -0.02, 0, 0.14, 0.008, 0.08, 'plastic_white', { color: 0x9ad0e8 }); mb.pop(); }
+    // a pale-green Showa fan: round weighted base with piano-key speed buttons and a timer dial, a telescoping
+    // stem with a clamp collar, the motor housing with cooling louvres and the oscillation knob, the wire
+    // guard with its spiral front and badge, three translucent blades, and the cord trailing off unplugged
+    const G = 0xb8d8c0, G2 = 0x98b8a0;
+    mb.cylinder(0, 0, 0, 0.2, 0.04, 16, 'plastic_white', { color: G2, rTop: 0.19 });
+    mb.cylinder(0, 0.04, 0, 0.17, 0.035, 16, 'plastic_white', { color: G, rTop: 0.12 });
+    for (let k = 0; k < 4; k++) { mb.push(); mb.translate(-0.08 + k * 0.045, 0.06, 0.12); mb.rotateX(-0.5); mb.box(0, 0, 0, 0.036, 0.016, 0.05, 'plastic_white', { color: k === 1 ? 0xe86a4a : 0xf4f4ec, bevel: 0.004 }); mb.pop(); }
+    mb.cylinderZ(0.11, 0.07, 0.07, 0.025, 0.02, 10, 'plastic_white', { color: 0xf4f4ec });
+    mb.cylinder(0, 0.07, 0, 0.032, 0.42, 8, 'plastic_white', { color: G });
+    mb.cylinder(0, 0.49, 0, 0.04, 0.04, 10, 'metal_brushed', { color: 0xd8dcd8 });
+    mb.cylinder(0, 0.53, 0, 0.02, 0.3, 8, 'metal_brushed');
+    mb.cylinder(0, 0.82, 0, 0.035, 0.04, 8, 'plastic_white', { color: G });
+    // the motor housing
+    mb.push(); mb.translate(0, 0.92, -0.02); mb.rotateX(-0.12);
+    mb.cylinderZ(0, 0, -0.04, 0.075, 0.18, 12, 'plastic_white', { color: G });
+    mb.sphere(0, 0, -0.13, 0.075, 10, 6, 'plastic_white', { color: G, sy: 1 });
+    for (let k = 0; k < 4; k++) mb.box(0, 0.055 + k * 0.0, -0.08 + k * 0.03, 0.09, 0.022, 0.012, 'plastic_black', { color: 0x4a5a4e, bevel: false });
+    mb.cylinder(0, 0.07, -0.12, 0.012, 0.05, 6, 'plastic_white', { color: 0xf4f4ec });
+    mb.sphere(0, 0.125, -0.12, 0.018, 6, 4, 'plastic_white', { color: 0xf4f4ec });
+    mb.cylinderZ(0, 0, 0.07, 0.03, 0.06, 8, 'metal_brushed');
+    // the guard: rear cage, front spiral, rim, badge
+    mb.translate(0, 0, 0.12);
+    mb.push(); mb.rotateX(Math.PI / 2);
+    torus(mb, 0, 0, 0, 0.21, 0.009, 20, 3, 'metal_brushed', { color: 0xe8ece8 });
+    torus(mb, 0, -0.04, 0, 0.2, 0.004, 20, 3, 'metal_brushed');
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; rod(mb, Math.cos(a) * 0.21, 0, Math.sin(a) * 0.21, Math.cos(a) * 0.05, 0.07, Math.sin(a) * 0.05, 0.0025, 3, 'metal_brushed'); rod(mb, Math.cos(a) * 0.21, 0, Math.sin(a) * 0.21, Math.cos(a) * 0.06, -0.08, Math.sin(a) * 0.06, 0.0025, 3, 'metal_brushed'); }
+    for (let r = 0.07; r < 0.2; r += 0.045) torus(mb, 0, 0.07 - r * 0.25, 0, r, 0.003, 16, 3, 'metal_brushed');
+    mb.cylinder(0, 0.07, 0, 0.045, 0.012, 12, 'plastic_white', { color: 0xe86a4a });
+    mb.cylinder(0, 0.081, 0, 0.03, 0.002, 10, 'plastic_white', { color: 0xf8f4e8, emissive: 0.1 });
+    // three blades on the hub
+    mb.cylinder(0, -0.04, 0, 0.035, 0.04, 10, 'plastic_white', { color: G });
+    for (let k = 0; k < 3; k++) { mb.push(); mb.rotateY(k * Math.PI * 2 / 3); mb.rotateX(0.35); mb.box(0.1, -0.025, 0, 0.15, 0.004, 0.09, 'glass', { color: 0x9ad0e8, bevel: false }); mb.pop(); }
     mb.pop();
+    mb.pop();
+    // the cord across the floor, its plug lying loose
+    rod(mb, 0, 0.03, -0.18, 0.12, 0.008, -0.38, 0.006, 3, 'plastic_black', { color: 0x3a3a3a });
+    rod(mb, 0.12, 0.008, -0.38, 0.36, 0.008, -0.42, 0.006, 3, 'plastic_black', { color: 0x3a3a3a });
+    mb.box(0.39, 0, -0.42, 0.04, 0.025, 0.03, 'plastic_white', { color: 0xf0ece0 });
+    for (const dz of [-0.007, 0.007]) mb.box(0.42, 0.01, -0.42 + dz, 0.025, 0.004, 0.004, 'metal_brushed', { bevel: false });
   },
 });
 defObj({
@@ -388,13 +510,31 @@ defObj({
   tags: [...T, 'electronics', 'phone'],
   desc: 'A pink coin telephone on a doily on a little cabinet, the kind a shop kept for customers. Ten yen a call. It rings, sometimes. If you answer it, the voice knows where you are standing.',
   model: (mb) => {
-    mb.box(0, 0, 0, 0.6, 0.78, 0.42, 'wood_dark', { color: 0x7a4a2a });
-    mb.box(0, 0.78, 0, 0.5, 0.01, 0.34, 'fabric_floral', { color: 0xffffff });
-    mb.box(0, 0.79, 0, 0.26, 0.16, 0.24, 'plastic_red', { color: 0xf0a0b8 });
-    mb.wedge(0, 0.95, 0.02, 0.24, 0.2, 0.06, 0.02, 'plastic_red', { color: 0xf8b0c4 });
-    mb.cylinderZ(0, 0.9, 0.12, 0.06, 0.01, 10, 'plastic_white');
-    mb.push(); mb.translate(0, 1.02, -0.04); mb.cylinderX(-0.1, 0, 0, 0.018, 0.2, 6, 'plastic_red', { color: 0xf0a0b8 }); for (const x of [-0.1, 0.1]) mb.sphere(x, -0.01, 0, 0.03, 6, 4, 'plastic_red', { color: 0xf0a0b8 }); mb.pop();
-    mb.box(0.08, 0.95, -0.06, 0.04, 0.005, 0.01, 'q_void');
+    // the pink coin telephone on a crocheted doily on a little cabinet: a tall rounded body with the coin slot
+    // and return cup, the rotary dial with finger holes, the handset in its cradle on a coiled cord
+    const P = 0xf0a0b8, P2 = 0xf8b8c8;
+    mb.box(0, 0, 0, 0.6, 0.78, 0.42, 'wood_dark', { color: 0x7a4a2a, bevel: 0.015 });
+    mb.box(0, 0.36, 0.212, 0.52, 0.004, 0.004, 'q_void', { color: 0x2a1a10, bevel: false });
+    for (const x of [-0.14, 0.14]) { mb.box(x, 0.12, 0.212, 0.24, 0.2, 0.005, 'wood_dark', { color: 0x8a5a34, bevel: false }); mb.cylinderZ(x + (x > 0 ? -0.08 : 0.08), 0.22, 0.22, 0.012, 0.015, 6, 'metal_brass', { color: 0xc8a050 }); }
+    mb.cylinder(0, 0.78, 0, 0.27, 0.006, 20, 'fabric_floral', { color: 0xfff8f0 });
+    for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; mb.cylinder(Math.cos(a) * 0.27, 0.778, Math.sin(a) * 0.27 * 0.8, 0.02, 0.006, 6, 'fabric_floral', { color: 0xfff8f0 }); }
+    mb.box(0, 0.786, 0, 0.26, 0.2, 0.22, 'plastic_red', { color: P, bevel: 0.03 });
+    mb.box(0, 0.986, -0.02, 0.24, 0.08, 0.16, 'plastic_red', { color: P2, bevel: 0.03 });
+    mb.box(0, 0.94, -0.115, 0.06, 0.004, 0.02, 'q_void', { color: 0x1a1a1a, bevel: false });
+    mb.box(0.08, 0.83, 0.112, 0.06, 0.04, 0.02, 'q_void', { color: 0x2a1a1e });
+    // the rotary dial: a clear finger wheel over the number ring, a finger stop
+    mb.push(); mb.translate(-0.02, 0.88, 0.112); mb.rotateX(Math.PI / 2 - 0.35);
+    mb.cylinder(0, 0, 0, 0.068, 0.012, 16, 'plastic_white', { color: 0xf8f4e8 });
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 1.6 + 0.5; mb.cylinder(Math.cos(a) * 0.048, 0.012, Math.sin(a) * 0.048, 0.011, 0.003, 6, 'q_void', { color: 0x9a6a78 }); }
+    mb.cylinder(0, 0.012, 0, 0.022, 0.004, 10, 'plastic_red', { color: 0xe8607a });
+    mb.pop();
+    // the handset in its cradle, and its coiled cord
+    for (const x of [-0.1, 0.1]) mb.box(x, 1.06, -0.02, 0.04, 0.03, 0.06, 'plastic_red', { color: P });
+    mb.push(); mb.translate(0, 1.1, -0.02);
+    mb.cylinderX(0, 0, 0, 0.02, 0.18, 8, 'plastic_red', { color: P });
+    for (const x of [-0.11, 0.11]) { mb.sphere(x, -0.012, 0, 0.034, 8, 5, 'plastic_red', { color: P, sy: 0.75 }); mb.cylinder(x, -0.045, 0, 0.026, 0.004, 8, 'plastic_red', { color: 0xd88098 }); }
+    mb.pop();
+    for (let k = 0; k < 9; k++) { const t = k / 9; torus(mb, 0.14 + t * 0.06, 0.95 - t * 0.12 + Math.sin(t * 6) * 0.01, 0.06 + t * 0.06, 0.014, 0.004, 6, 3, 'plastic_red', { color: P }); }
   },
 });
 defObj({
@@ -402,15 +542,32 @@ defObj({
   tags: [...T, 'storage'], container: { capacity: 14, kind: 'drawer', loot: 'jp_house' },
   desc: 'A staircase chest of dark wood and black iron fittings, drawers in every step, a rice cooker and a thermos on the lower landing, photographs on the upper. The photographs are of this shop. In all of them, the door is open and somebody is walking in.',
   model: (mb) => {
-    mb.box(-0.25, 0, -0.05, 0.5, 1.55, 0.5, 'wood_dark', { color: 0x5a3420 });
-    mb.box(0.25, 0, -0.05, 0.5, 0.95, 0.5, 'wood_dark', { color: 0x5a3420 });
-    for (let k = 0; k < 6; k++) { const x = k < 2 ? 0.25 : -0.25, y = 0.08 + (k < 2 ? k * 0.43 : (k - 2) * 0.36); mb.box(x, y, 0.205, 0.44, k < 2 ? 0.38 : 0.32, 0.01, 'wood_light', { color: 0x7a4a2a }); mb.box(x, y + 0.14, 0.215, 0.12, 0.05, 0.015, 'metal_dark'); }
-    // the rice cooker and thermos, the photographs
-    mb.cylinder(0.22, 0.95, -0.05, 0.13, 0.17, 12, 'plastic_white', { color: 0xf0ece0 });
-    mb.sphere(0.22, 1.12, -0.05, 0.13, 12, 4, 'plastic_white', { color: 0xf0ece0, sy: 0.35 });
+    // a kaidan-dansu of dark keyaki: the two stepped carcasses, drawers and a sliding cupboard, black iron
+    // corner plates, lock plates and drop-ring pulls, then the rice cooker, the thermos and the photographs
+    const D = 0x5a3420, F = 0x7a4a2a;
+    mb.box(-0.25, 0, -0.05, 0.5, 1.55, 0.5, 'wood_dark', { color: D, bevel: 0.012 });
+    mb.box(0.25, 0, -0.05, 0.5, 0.95, 0.5, 'wood_dark', { color: D, bevel: 0.012 });
+    const drawer = (x: number, y: number, w: number, h: number) => {
+      mb.box(x, y, 0.205, w, h, 0.012, 'wood_light', { color: F, bevel: 0.004 });
+      mb.box(x, y + h / 2 - 0.04, 0.214, 0.09, 0.08, 0.004, 'metal_dark', { color: 0x1a1a1a, bevel: false });
+      mb.box(x, y + h / 2 - 0.01, 0.217, 0.012, 0.022, 0.003, 'q_void', { color: 0x0a0a0a, bevel: false });
+      torus(mb, x, y + h / 2 - 0.06, 0.222, 0.026, 0.004, 10, 3, 'metal_dark', { color: 0x1a1a1a });
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) mb.box(x + sx * (w / 2 - 0.025), y + h / 2 + sy * (h / 2 - 0.025), 0.213, 0.04, 0.04, 0.003, 'metal_dark', { color: 0x1e1e1e, bevel: false });
+    };
+    drawer(0.25, 0.06, 0.44, 0.38); drawer(0.25, 0.5, 0.44, 0.38);
+    drawer(-0.25, 0.06, 0.44, 0.3); drawer(-0.25, 0.42, 0.44, 0.3); drawer(-0.25, 0.78, 0.44, 0.3);
+    // the sliding doors of the top cupboard
+    for (const x of [-0.36, -0.14]) { mb.box(x, 1.14, 0.205, 0.22, 0.36, 0.012, 'wood_light', { color: 0x6a3e22, bevel: 0.004 }); mb.box(x + (x < -0.2 ? 0.07 : -0.07), 1.3, 0.213, 0.02, 0.05, 0.004, 'q_void', { color: 0x1a1a1a, bevel: false }); }
+    for (const [x, y, w] of [[-0.25, 1.55, 0.5], [0.25, 0.95, 0.5]] as const) for (const sx of [-1, 1]) mb.box(x + sx * (w / 2 - 0.03), y - 0.06, 0.2, 0.06, 0.06, 0.012, 'metal_dark', { color: 0x1a1a1a, bevel: false });
+    // the rice cooker and thermos, the photographs leaning on the top
+    mb.cylinder(0.22, 0.95, -0.05, 0.13, 0.17, 14, 'plastic_white', { color: 0xf0ece0 });
+    mb.sphere(0.22, 1.12, -0.05, 0.13, 14, 4, 'plastic_white', { color: 0xf0ece0, sy: 0.35 });
+    mb.box(0.22, 1.13, -0.05, 0.12, 0.03, 0.03, 'plastic_white', { color: 0xc8c4b8 });
     mb.box(0.22, 1.02, 0.08, 0.1, 0.05, 0.01, 'plastic_red', { color: 0xe8701a, emissive: 0.4 });
-    mb.cylinder(0.42, 0.95, 0.05, 0.05, 0.25, 8, 'metal_brushed', { color: 0xd8a0a0 });
-    for (let k = 0; k < 3; k++) { mb.push(); mb.translate(-0.4 + k * 0.15, 1.55, 0.0); mb.rotateX(-0.2); mb.box(0, 0, 0, 0.12, 0.15, 0.01, 'jp_poster', { fit: true, color: 0xd8c8b0 }); mb.pop(); }
+    for (const x of [0.12, 0.32]) mb.box(x, 1.02, 0.07, 0.03, 0.02, 0.02, 'plastic_white', { color: 0xe8e4d8 });
+    mb.cylinder(0.42, 0.95, 0.05, 0.05, 0.25, 10, 'metal_brushed', { color: 0xd8a0a0 });
+    mb.cylinder(0.42, 1.2, 0.05, 0.04, 0.04, 10, 'plastic_white', { color: 0xf0ece0 });
+    for (let k = 0; k < 3; k++) { mb.push(); mb.translate(-0.4 + k * 0.15, 1.55, 0.0); mb.rotateX(-0.2); mb.box(0, 0, 0, 0.13, 0.16, 0.012, 'wood_dark', { color: 0x3a2a1a }); mb.box(0, 0.015, 0.007, 0.1, 0.13, 0.002, 'jp_poster', { fit: true, color: 0xd8c8b0, bevel: false }); mb.pop(); }
   },
 });
 defObj({
@@ -420,16 +577,50 @@ defObj({
   light: { color: 0xffb060, intensity: 0.6, radius: 2.6, y: 0.9, kind: 'fire', flicker: 0.2, power: false },
   desc: 'A black-lacquered family altar with gilt doors open, candles lit, a bowl of rice, an orange, incense smoking. The photographs of the dead are turned face down. Ring the bowl-bell before you take anything.',
   model: (mb) => {
-    mb.box(0, 0, 0, 0.8, 1.55, 0.5, 'jp_lacquer');
-    mb.box(0, 0.7, 0.05, 0.66, 0.75, 0.42, 'metal_brass', { color: 0xd8b048, emissive: 0.15 });
-    for (const x of [-0.38, 0.38]) { mb.push(); mb.translate(x, 0.7, 0.25); mb.rotateY(x > 0 ? -1.1 : 1.1); mb.box(x > 0 ? 0.16 : -0.16, 0, 0, 0.32, 0.75, 0.02, 'metal_brass', { color: 0xc89a3a }); mb.pop(); }
-    mb.box(0, 0.68, 0.22, 0.7, 0.03, 0.12, 'jp_lacquer');
-    for (const x of [-0.22, 0.22]) { mb.cylinder(x, 0.71, 0.24, 0.015, 0.12, 6, 'plastic_white', { color: 0xf4f0e4 }); mb.sphere(x, 0.86, 0.24, 0.012, 4, 3, 'plastic_yellow', { color: 0xffd080, emissive: 1.0 }); }
-    mb.cylinder(0, 0.71, 0.24, 0.05, 0.05, 8, 'porcelain', { color: 0xe8e0d0 }); mb.sphere(0, 0.77, 0.24, 0.04, 6, 4, 'porcelain', { color: 0xffffff, sy: 0.7 });
-    mb.sphere(0.12, 0.74, 0.18, 0.035, 7, 5, 'plastic_yellow', { color: 0xf09a1a });
-    mb.cylinder(-0.12, 0.71, 0.18, 0.04, 0.035, 10, 'metal_brass', { color: 0xc8a040 });
-    rod(mb, 0.05, 0.75, 0.26, 0.05, 0.92, 0.26, 0.003, 3, 'plastic_white', { color: 0x6a4a2a });
-    for (const x of [-0.15, 0.15]) mb.box(x, 1.1, 0.0, 0.1, 0.03, 0.12, 'wood_dark', { color: 0x2a1a10 });
+    // a black-lacquered family altar: a carved gilt canopy, gilt doors open on hinges, three stepped shelves
+    // inside, the Buddha's niche at the top, candles, the rice and the fruit, the bowl-bell on its cushion,
+    // the incense burner with ash and a smoking stick, the memorial tablets, the face-down photographs
+    mb.box(0, 0, 0, 0.8, 1.55, 0.5, 'jp_lacquer', { bevel: 0.015 });
+    mb.box(0, 1.5, 0.02, 0.86, 0.06, 0.52, 'jp_lacquer', { bevel: 0.01 });
+    mb.box(0, 0.7, 0.05, 0.66, 0.78, 0.42, 'metal_brass', { color: 0xd8b048, emissive: 0.15 });
+    // the gilt canopy fretwork
+    for (let k = 0; k < 7; k++) mb.box(-0.27 + k * 0.09, 1.4, 0.24, 0.07, 0.07, 0.02, 'metal_brass', { color: k % 2 ? 0xe8c058 : 0xc89a3a, emissive: 0.2 });
+    mb.box(0, 1.36, 0.25, 0.66, 0.02, 0.02, 'metal_brass', { color: 0xc89a3a, emissive: 0.15 });
+    for (const x of [-0.31, 0.31]) mb.box(x, 0.7, 0.25, 0.04, 0.72, 0.03, 'metal_brass', { color: 0xc89a3a, emissive: 0.15 });
+    // the doors: lacquer outside, gilt lattice inside, hinge pins
+    for (const x of [-0.38, 0.38]) {
+      mb.push(); mb.translate(x, 0.7, 0.25); mb.rotateY(x > 0 ? -1.1 : 1.1);
+      const sx = x > 0 ? 0.16 : -0.16;
+      mb.box(sx, 0, 0, 0.32, 0.78, 0.02, 'jp_lacquer');
+      mb.box(sx, 0.03, 0.012, 0.28, 0.72, 0.004, 'metal_brass', { color: 0xc89a3a, emissive: 0.15, bevel: false });
+      for (let k = 0; k < 4; k++) mb.box(sx, 0.1 + k * 0.17, 0.016, 0.26, 0.012, 0.004, 'jp_lacquer', { bevel: false });
+      for (const y of [0.1, 0.65]) mb.cylinder(0, y, 0, 0.012, 0.04, 6, 'metal_brass', { color: 0xe8c058 });
+      mb.pop();
+    }
+    // the niche and the stepped shelves inside
+    mb.box(0, 1.08, 0.0, 0.3, 0.32, 0.2, 'metal_brass', { color: 0xa87a2a, emissive: 0.1 });
+    mb.sphere(0, 1.2, 0.08, 0.05, 8, 6, 'metal_brass', { color: 0xf0d070, emissive: 0.3, sy: 1.3 });
+    mb.cylinder(0, 1.08, 0.08, 0.06, 0.04, 10, 'metal_brass', { color: 0xd8a040 });
+    for (const [y, z] of [[0.68, 0.22], [0.88, 0.14], [1.0, 0.08]] as const) mb.box(0, y, z, 0.62, 0.03, 0.12, 'jp_lacquer');
+    for (const x of [-0.1, 0.0, 0.1]) { mb.box(x, 0.91, 0.12, 0.05, 0.16, 0.015, 'jp_lacquer'); mb.box(x, 1.07, 0.12, 0.06, 0.02, 0.02, 'metal_brass', { color: 0xd8a848 }); }
+    for (const x of [-0.24, 0.24]) { mb.cylinder(x, 0.71, 0.24, 0.025, 0.03, 8, 'metal_brass', { color: 0xc8a040 }); mb.cylinder(x, 0.74, 0.24, 0.013, 0.12, 6, 'plastic_white', { color: 0xf4f0e4 }); mb.sphere(x, 0.885, 0.24, 0.013, 5, 4, 'plastic_yellow', { color: 0xffd080, emissive: 1.0, sy: 1.6 }); }
+    mb.cylinder(-0.08, 0.71, 0.24, 0.045, 0.045, 10, 'porcelain', { color: 0xe8e0d0, rTop: 0.035 });
+    mb.sphere(-0.08, 0.765, 0.24, 0.04, 8, 5, 'porcelain', { color: 0xffffff, sy: 0.8 });
+    mb.sphere(0.09, 0.74, 0.2, 0.035, 8, 5, 'plastic_yellow', { color: 0xf09a1a });
+    mb.box(0.09, 0.776, 0.2, 0.012, 0.006, 0.012, 'jp_leaf_persim', { color: 0x4a6a2a, bevel: false });
+    mb.cylinder(0.0, 0.71, 0.28, 0.04, 0.04, 10, 'metal_brass', { color: 0xa8803a });
+    mb.cylinder(0.0, 0.75, 0.28, 0.035, 0.004, 10, 'jp_salt', { color: 0xb8b0a0 });
+    rod(mb, 0.01, 0.75, 0.28, 0.02, 0.92, 0.27, 0.0025, 3, 'plastic_white', { color: 0x6a4a2a });
+    mb.sphere(0.02, 0.92, 0.27, 0.004, 3, 2, 'plastic_red', { color: 0xff6020, emissive: 1.0 });
+    // the bowl-bell on its cushion on the ledge, the striker beside it
+    mb.box(0.22, 0.68, 0.36, 0.14, 0.03, 0.14, 'fabric_red', { color: 0xa81e1a, bevel: 0.01 });
+    mb.cylinder(0.22, 0.71, 0.36, 0.045, 0.05, 12, 'metal_brass', { color: 0xc8a040, rTop: 0.055 });
+    mb.cylinder(0.22, 0.755, 0.36, 0.045, 0.005, 12, 'q_void', { color: 0x3a2a10 });
+    rod(mb, 0.1, 0.7, 0.4, 0.16, 0.7, 0.44, 0.006, 4, 'wood_light');
+    mb.box(0, 0.62, 0.3, 0.7, 0.06, 0.12, 'jp_lacquer');
+    for (const x of [-0.15, 0.15]) { mb.box(x, 1.1, 0.12, 0.1, 0.012, 0.13, 'wood_dark', { color: 0x2a1a10, bevel: false }); }
+    // the drawers below
+    for (const y of [0.1, 0.35]) { mb.box(0, y, 0.252, 0.7, 0.2, 0.006, 'jp_lacquer', { color: 0x2a1a14, bevel: false }); mb.box(0, y + 0.08, 0.258, 0.08, 0.025, 0.01, 'metal_brass', { color: 0xc8a040 }); }
   },
 });
 defObj({
@@ -451,12 +642,26 @@ defObj({
   key: 'jp_zabuton', name: 'Floor Cushion', w: 1, d: 1, height: 0.12, block: 'none', sit: true, sound: 'fabric', movable: 1, variant: STATE_V,
   tags: [...T, 'seat'],
   desc: 'A flat square cushion on the tatami, the dent of a body still in it.',
-  model: (mb, s) => { mb.box(0, 0, 0, 0.55, 0.09, 0.55, 'jp_quilt', { color: [0xc86a4a, 0x6a8ac8, 0x8ab06a][(s.v ?? 0) % 3] }); mb.box(0, 0.09, 0, 0.06, 0.02, 0.06, 'fabric_red'); },
+  model: (mb, s) => {
+    const c = [0xc86a4a, 0x6a8ac8, 0x8ab06a][(s.v ?? 0) % 3], v = s.v ?? 0;
+    // a plump square cushion: a domed top in two layers, piped edges, the tufted centre stitch with its
+    // tassel, corner tassels, and the dent of a body in it
+    mb.push(); mb.rotateY(v * 0.4 - 0.2);
+    mb.box(0, 0, 0, 0.56, 0.05, 0.56, 'jp_quilt', { color: mixHex(c, 0x000000, 0.12), bevel: 0.02 });
+    mb.box(0, 0.045, 0, 0.52, 0.035, 0.52, 'jp_quilt', { color: c, bevel: 0.025 });
+    mb.box(0, 0.075, 0, 0.42, 0.012, 0.42, 'jp_quilt', { color: mixHex(c, 0xffffff, 0.08), bevel: 0.01 });
+    for (const [x, z, w, d] of [[0, 0.28, 0.56, 0.014], [0, -0.28, 0.56, 0.014], [0.28, 0, 0.014, 0.56], [-0.28, 0, 0.014, 0.56]] as const) mb.box(x, 0.042, z, w, 0.014, d, 'fabric_grey', { color: mixHex(c, 0x000000, 0.35), bevel: false });
+    mb.flat(0.05, 0.0885, -0.03, 0.26, 0.2, 'jp_quilt', { color: mixHex(c, 0x000000, 0.2), rot: 0.4 });
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; mb.box(Math.cos(a) * 0.035, 0.088, Math.sin(a) * 0.035, 0.03, 0.006, 0.006, 'fabric_red', { bevel: false }); }
+    mb.sphere(0, 0.095, 0, 0.018, 6, 4, 'fabric_red');
+    for (const [x, z] of [[0.28, 0.28], [-0.28, 0.28], [0.28, -0.28], [-0.28, -0.28]] as const) { mb.sphere(x, 0.05, z, 0.014, 5, 3, 'fabric_red', { color: mixHex(c, 0x000000, 0.3) }); mb.cylinder(x * 1.08, 0.0, z * 1.08, 0.008, 0.045, 5, 'fabric_red', { color: mixHex(c, 0x000000, 0.3), rTop: 0.012 }); }
+    mb.pop();
+  },
 });
 defObj({
   key: 'jp_shop_lamp', name: 'Pendant Lamp', w: 1, d: 1, height: 2.7, block: 'none', ceiling: true, sound: 'metal',
   tags: [...T, 'light'],
-  light: { color: 0xffd8a0, intensity: 1.05, radius: 5.5, y: 2.1, kind: 'bulb', flicker: 0.03, power: false },
+  light: { color: 0xffd8a0, intensity: 0.8, radius: 5.5, y: 2.1, kind: 'bulb', flicker: 0.03, power: false },
   desc: 'A bare bulb under an enamel shade on a cord, a pull string with a little bead on it.',
   model: (mb) => {
     rod(mb, 0, 2.7, 0, 0, 2.25, 0, 0.006, 3, 'plastic_black');

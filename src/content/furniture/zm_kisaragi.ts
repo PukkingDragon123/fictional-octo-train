@@ -28,21 +28,21 @@ type MB = ModelBuilder;
 const WALL_PX = Math.round(WALL_H * 32);
 
 // ================================================================ painters
-function leafBlob(pc: PixelCanvas, base: number, seed: number, holes = 0.06, dots: number[] = [], dotN = 6, spread = 0.55) {
-  pc.wrap = false;
+function leafBlob(pc: PixelCanvas, base: number, seed: number, holes = 0.06, dots: number[] = [], dotN = 6, spread = 0.55, solid = false) {
+  pc.wrap = solid;
   const R = makeRamp(base, 6, { hueShift: 0.06, spread });
   const W = pc.w, H = pc.h;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const dx = (x + 0.5 - W / 2) / (W / 2), dy = (y + 0.5 - H / 2) / (H / 2);
     const d = Math.pow(Math.pow(Math.abs(dx), 2.6) + Math.pow(Math.abs(dy), 2.6), 1 / 2.6);
     const n = tileFbm(x, y, W, H, 4, 2, seed);
-    if (d > 0.97 - n * 0.42) continue;
-    if (d < 0.8 && tileFbm(x, y, W, H, 6, 1, seed + 3) > 1 - holes) continue;
+    if (!solid && d > 0.97 - n * 0.42) continue;
+    if (!solid && d < 0.8 && tileFbm(x, y, W, H, 6, 1, seed + 3) > 1 - holes) continue;
     const cx = Math.floor((x + (Math.floor(y / 3) % 2) * 1.5) / 3), cy = Math.floor(y / 3);
     const lv = hashf(cx, cy, seed);
     const lx = (x + (Math.floor(y / 3) % 2) * 1.5) % 3, ly = y % 3;
     let k = 1 + Math.floor(lv * 2.6) + (lx < 1 && ly < 1 ? 1 : 0) - (lx >= 2 && ly >= 2 ? 1 : 0);
-    k += Math.round((0.5 - y / H) * 1.6) + (n > 0.55 ? 1 : 0);
+    k += solid ? (n > 0.6 ? 1 : n < 0.4 ? -1 : 0) - (hashf(cx, cy, seed + 9) < 0.18 ? 1 : 0) : Math.round((0.5 - y / H) * 1.6) + (n > 0.55 ? 1 : 0);
     pc.set(x, y, R[Math.max(0, Math.min(5, k))]);
   }
   for (let k = 0; k < dots.length * dotN; k++) {
@@ -156,9 +156,15 @@ addTextureModule(() => {
     pc.each((x, y) => { if (ph(x, y, 37072) < 0.04) pc.set(x, y, 0x5a5448); });
   });
   A.add('jp_pondbed', 32, 32, (pc) => {
-    const R = makeRamp(0x4e5a3a, 6, { spread: 0.5 });
-    fillNoise(pc, R, 0.5, 0.2, 3, 37081, 0.14);
-    for (let k = 0; k < 14; k++) { const x = Math.floor(hashf(k, 1, 37082) * 30), y = Math.floor(hashf(k, 2, 37082) * 30); pc.ellipse(x, y, 1.4, 1, 0x8a8a7a); pc.set(x, y, 0xb0aea0); }
+    // the pond seen from the bank: deep green-teal water over soft silt, long pale ripple lines catching the
+    // twilight, a few sunk leaves showing through (the surface pass tints and moves it)
+    const R = makeRamp(0x3e6a5c, 6, { spread: 0.3 });
+    fillNoise(pc, R, 0.5, 0.14, 3, 37081, 0.06);
+    for (let k = 0; k < 6; k++) { const x = Math.floor(hashf(k, 1, 37082) * 30), y = Math.floor(hashf(k, 2, 37082) * 30); pc.ellipse(x, y, 1.5, 0.7, k % 2 ? 0x4a5a3a : 0x355a4c); }
+    for (let k = 0; k < 9; k++) {
+      const y = Math.floor(hashf(k, 3, 37082) * 32), x0 = Math.floor(hashf(k, 4, 37082) * 32), L = 3 + Math.floor(hashf(k, 5, 37082) * 6);
+      for (let j = 0; j < L; j++) pc.set((x0 + j) % 32, y, j === 0 || j === L - 1 ? 0x6a9a88 : k % 3 ? 0x8abcaa : 0xd8b8a0);
+    }
   });
   A.add('jp_paddy', 32, 32, (pc) => {
     const R = makeRamp(0x5a5a42, 6, { spread: 0.4 });
@@ -250,6 +256,15 @@ addTextureModule(() => {
     for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) pc.set(x, y, (x % 3 === 1) ? 0xb89868 : 0x1a1410);
     for (let x = 1; x < 15; x++) { pc.set(x, 1, 0x8a7050); pc.set(x, 14, 0xd8c098); }
   });
+  A.add('jp_shikkui', 32, 32, (pc) => {
+    // white lime plaster: hairline cracks, a damp tide-mark creeping up from the foot
+    plaster(pc, 0xe6dac2, 37301);
+    for (let k = 0; k < 3; k++) {
+      let x = 2 + Math.floor(hashf(k, 1, 37302) * 26), y = 2 + Math.floor(hashf(k, 2, 37302) * 18);
+      for (let j = 0; j < 9 && x < 32 && y < 32; j++) { pc.set(x, y, 0x9a8e78); if (hashf(k, j, 37303) < 0.5) x++; y++; }
+    }
+    for (let y = 25; y < 32; y++) for (let x = 0; x < 32; x++) if (ph(x, y, 37304) < (y - 24) / 9) pc.set(x, y, 0xb4a88c);
+  });
   A.add('jp_noren', 32, 32, (pc) => {
     // indigo cotton, three panels, a white mon (a wave in a ring), sun-faded at the hem
     const R = makeRamp(0x1e2e5a, 5, { spread: 0.35 });
@@ -340,6 +355,19 @@ addTextureModule(() => {
   A.add('jp_leaf_persim', 32, 32, (pc) => leafBlob(pc, 0x8a8a2a, 37324, 0.08, [0xf07a1a, 0xe8601a, 0xc8a030], 9));
   A.add('jp_leaf_pine', 32, 32, (pc) => leafBlob(pc, 0x2e4a2e, 37325, 0.05, [0x5a7a3a], 6));
   A.add('jp_leaf_camphor', 32, 32, (pc) => leafBlob(pc, 0x3a5e30, 37326, 0.04, [0x7a9a3a, 0x2a3a22], 8));
+  // opaque leaf masses for the canopy cores (round 37b): the same leaf-scale pattern, tiling, no outline
+  A.add('jp_core_maple', 32, 32, (pc) => leafBlob(pc, 0xa8301a, 37341, 0, [0xe88a20, 0x6a120c], 10, 0.6, true));
+  A.add('jp_core_cherry', 32, 32, (pc) => leafBlob(pc, 0xe098b0, 37342, 0, [0xfff0f4, 0xb86080, 0x5a7a34], 12, 0.45, true));
+  A.add('jp_core_persim', 32, 32, (pc) => leafBlob(pc, 0x6a7424, 37343, 0, [0xa8a838, 0x3a4418], 10, 0.55, true));
+  A.add('jp_core_pine', 32, 32, (pc) => leafBlob(pc, 0x24402a, 37344, 0, [0x4a6a34, 0x142418], 10, 0.55, true));
+  A.add('jp_core_camphor', 32, 32, (pc) => leafBlob(pc, 0x30542a, 37345, 0, [0x6a8a34, 0x1a2a16], 10, 0.55, true));
+  A.add('jp_core_green', 32, 32, (pc) => leafBlob(pc, 0x3a6430, 37346, 0, [0x6a9a3a, 0x203a1a], 10, 0.55, true));
+  A.add('jp_leaf_pine_b', 32, 32, (pc) => leafBlob(pc, 0x3a5a32, 37347, 0.1, [0x7a9a48, 0x1a2a18], 12));
+  A.add('jp_leaf_green', 32, 32, (pc) => leafBlob(pc, 0x4a7a36, 37348, 0.07, [0x8ab048, 0x2a4a22], 9));
+  A.add('jp_bark_dark', 16, 32, (pc) => {
+    const R = makeRamp(0x5a4a3c, 6, { spread: 0.6 });
+    pc.each((x, y) => { const f = tileFbm(x, y * 0.25, 16, 8, 3, 2, 37349), crack = ph(x, Math.floor(y / 3), 37350) < 0.18; pc.set(x, y, R[Math.max(0, Math.min(5, 1 + Math.floor(f * 3.4) - (crack ? 1 : 0) + (x % 5 === 0 ? -1 : 0)))]); });
+  });
   A.add('jp_hydrangea', 32, 32, (pc) => {
     leafBlob(pc, 0x3e6a34, 37327, 0.03);
     for (let k = 0; k < 9; k++) {
@@ -380,7 +408,6 @@ addTextureModule(() => {
     // a half-clear city trash bag: white film, the shadows of what is inside, a blue tint at the folds
     pc.each((x, y) => { const n = tileFbm(x, y, 16, 16, 3, 2, 37341); pc.set(x, y, n > 0.62 ? 0xb8c8d8 : n > 0.45 ? 0xdde6ee : 0xf2f6f8); if (ph(x, y, 37342) < 0.05) pc.set(x, y, [0xe07a2a, 0x3a8a3a, 0xc83a3a][(x + y) % 3]); });
   });
-  A.add('jp_net', 16, 16, (pc) => { pc.wrap = true; pc.each((x, y) => { if ((x + y) % 4 === 0 || (x - y + 16) % 4 === 0) pc.set(x, y, 0x1e5ab8); }); });
   A.add('jp_vinyl', 16, 16, (pc) => { pc.each((x, y) => pc.set(x, y, x % 8 === 0 ? 0xc8ccd0 : ph(x, y, 37351) < 0.06 ? 0xffffff : 0xdce6ec, 210)); });
   A.add('jp_janome', 16, 16, (pc) => {
     const R = makeRamp(0xb82a22, 4, { spread: 0.4 });
@@ -432,6 +459,148 @@ addTextureModule(() => {
   });
   A.add('jp_bib', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, (x + y) % 5 === 0 ? 0xa81e1a : 0xd8301e)); });
   A.add('jp_salt', 8, 8, (pc) => { pc.each((x, y) => pc.set(x, y, ph(x, y, 37391) < 0.3 ? 0xe8ecf0 : 0xfafcff)); });
+  // ---------------------------------------------------------------- round 37b: the rebuilt street pieces
+  // fine crackle over a glaze: random-walk hairlines a shade darker, a few glints a shade lighter
+  const crackle = (pc: PixelCanvas, dark: number, seed: number, n = 9) => {
+    for (let k = 0; k < n; k++) {
+      let x = Math.floor(hashf(k, 1, seed) * pc.w), y = Math.floor(hashf(k, 2, seed) * pc.h), d = Math.floor(hashf(k, 3, seed) * 4);
+      for (let j = 0; j < 14; j++) {
+        pc.blend((x + pc.w) % pc.w, (y + pc.h) % pc.h, dark, 0.55);
+        if (hashf(k, j, seed + 1) < 0.3) d = (d + (hashf(k, j, seed + 2) < 0.5 ? 1 : 3)) % 4;
+        x += [1, 0, -1, 0][d]; y += [0, 1, 0, -1][d];
+      }
+    }
+  };
+  A.add('jp_tnk_glaze', 32, 32, (pc) => {
+    // shigaraki: a rich brown ash glaze running in streaks, toasted orange where it thinned, glossy pinpoints
+    const R = makeRamp(0x6e4a2c, 6, { spread: 0.5, hueShift: 0.03 });
+    pc.each((x, y) => { const run = Math.sin(x * 0.9 + hashf(x, 0, 37501) * 3) * 0.5 + 0.5; const v = 0.35 + run * 0.3 + (ph(x, y >> 2, 37502) - 0.5) * 0.3; pc.set(x, y, R[Math.max(0, Math.min(5, Math.floor(v * 6)))]); });
+    for (let k = 0; k < 7; k++) { const x = Math.floor(hashf(k, 4, 37503) * 32); for (let y = Math.floor(hashf(k, 5, 37503) * 10); y < 32; y++) if (ph(x, y, 37504) < 0.8) pc.blend(x, y, 0x3a2414, 0.5); }
+    for (let k = 0; k < 5; k++) pc.ditherBlob(hashf(k, 6, 37505) * 32, hashf(k, 7, 37505) * 32, 3, 2, 0xb8783a, 0.6);
+    crackle(pc, 0x2a180c, 37506, 10);
+    for (let k = 0; k < 12; k++) pc.set(Math.floor(hashf(k, 8, 37507) * 32), Math.floor(hashf(k, 9, 37507) * 32), 0xe8c898);
+  });
+  A.add('jp_tnk_belly', 32, 32, (pc) => {
+    const R = makeRamp(0xe2cfa4, 5, { spread: 0.3 });
+    fillNoise(pc, R, 0.55, 0.14, 3, 37511, 0.05);
+    crackle(pc, 0x9a7a52, 37512, 14);
+    for (let k = 0; k < 10; k++) pc.set(Math.floor(hashf(k, 1, 37513) * 32), Math.floor(hashf(k, 2, 37513) * 32), 0xfff8e8);
+  });
+  A.add('jp_tnk_dark', 16, 16, (pc) => {
+    const R = makeRamp(0x2a1c14, 4, { spread: 0.4 });
+    fillNoise(pc, R, 0.45, 0.16, 2, 37521, 0.06);
+    crackle(pc, 0x120a06, 37522, 4);
+    for (let k = 0; k < 5; k++) pc.set(Math.floor(hashf(k, 1, 37523) * 16), Math.floor(hashf(k, 2, 37523) * 16), 0x9a8270);
+  });
+  A.add('jp_tnk_hat', 32, 32, (pc) => {
+    // a woven sedge hat: concentric rings of plait with a darker band, sun-bleached
+    const R = makeRamp(0xc8a868, 5, { spread: 0.45 });
+    pc.each((x, y) => { const d = Math.hypot(x - 15.5, y - 15.5), a = Math.atan2(y - 15.5, x - 15.5); const ring = Math.floor(d * 0.75); const w = ((Math.floor(a * 9 + ring * 1.7) % 2) + 2) % 2; pc.set(x, y, R[(ring % 2 ? 3 : 2) - w + (d > 13 ? -1 : 0) + (ph(x, y, 37531) < 0.12 ? 1 : 0)]); });
+    pc.each((x, y) => { const d = Math.hypot(x - 15.5, y - 15.5); if (d > 5.2 && d < 6.6) pc.blend(x, y, 0x5a3a1e, 0.55); });
+  });
+  A.add('jp_tnk_ledger', 16, 16, (pc) => {
+    // the bar tab: a cream booklet, a black ruled spine and a few columns of brush marks (unreadable)
+    pc.fill(0xe8dcc0); pc.rect(0, 0, 2, 16, 0x1a1410);
+    for (let r = 0; r < 4; r++) for (let y = 3; y < 14; y++) if (ph(r, y, 37541) < 0.7) pc.set(5 + r * 3, y, y % 3 === 0 ? 0x5a4a3a : 0x2a2018);
+    pc.rect(11, 2, 3, 3, 0xb83a2a);
+  });
+  A.add('jp_post_red', 32, 32, (pc) => {
+    // enamel post-box red over cast iron: deep gloss, chipped edges, rust bleeding down from the seams
+    const R = makeRamp(0xc82a1c, 6, { spread: 0.34, hueShift: 0.01 });
+    fillNoise(pc, R, 0.55, 0.1, 3, 37551, 0.04);
+    for (let x = 0; x < 32; x++) { pc.blend(x, 6, 0x8a1a12, 0.5); pc.blend(x, 7, 0xf06a50, 0.25); }
+    for (let k = 0; k < 6; k++) { const x = Math.floor(hashf(k, 1, 37552) * 32), y0 = 7 + Math.floor(hashf(k, 2, 37552) * 6), L = 6 + Math.floor(hashf(k, 3, 37552) * 16); for (let y = y0; y < Math.min(32, y0 + L); y++) pc.blend(x, y, 0x6a2a14, 0.6 * (1 - (y - y0) / L)); }
+    for (let k = 0; k < 9; k++) { const x = Math.floor(hashf(k, 4, 37553) * 31), y = Math.floor(hashf(k, 5, 37553) * 31); pc.set(x, y, 0x3a2a24); pc.set(x + 1, y, 0x7a3a24); }
+    for (let k = 0; k < 14; k++) pc.set(Math.floor(hashf(k, 6, 37554) * 32), Math.floor(hashf(k, 7, 37554) * 32), 0xff9a80);
+    for (let y = 26; y < 32; y++) for (let x = 0; x < 32; x++) if (ph(x, y, 37555) < (y - 25) / 7) pc.blend(x, y, 0x4a2418, 0.55);
+  });
+  A.add('jp_post_plate', 16, 20, (pc) => {
+    // the collection plate: white enamel, the post mark, a ruled table of times as pixel marks
+    pc.fill(0xf4f2ea); pc.strokeRect(0, 0, 16, 20, 0x2a3a6a);
+    pc.rect(6, 2, 4, 1, 0xc82a1c); pc.rect(6, 4, 4, 1, 0xc82a1c); pc.rect(7, 4, 2, 3, 0xc82a1c);
+    for (let r = 0; r < 5; r++) { const y = 9 + r * 2; pc.hline(2, 13, y + 1, 0xc8ccd4); for (let x = 3; x < 13; x++) if (x !== 7 && ph(x, r, 37561) < 0.8) pc.set(x, y, x < 7 ? 0x2a3a6a : 0x1a1a1a); }
+    pc.blend(1, 18, 0x8a5a3a, 0.5); pc.blend(14, 1, 0x8a5a3a, 0.4);
+  });
+  A.add('jp_bench_slat', 32, 16, (pc) => {
+    // a park-bench slat out in the weather for decades: silver-grey grain, open checks, a knot, lichen at the ends
+    const R = makeRamp(0x8e8676, 6, { spread: 0.42, hueShift: 0.02 });
+    pc.each((x, y) => { const g = Math.sin(y * 1.7 + Math.sin(x * 0.21 + y * 0.4) * 1.6) * 0.5 + 0.5; pc.set(x, y, R[Math.max(0, Math.min(5, Math.floor(1 + g * 3 + (ph(x >> 1, y, 37571) - 0.5) * 1.6)))]); });
+    for (let k = 0; k < 4; k++) { const y = 2 + Math.floor(hashf(k, 1, 37572) * 12), x0 = Math.floor(hashf(k, 2, 37572) * 24), L = 4 + Math.floor(hashf(k, 3, 37572) * 8); for (let x = x0; x < Math.min(32, x0 + L); x++) pc.set(x, y, 0x3a342c); }
+    pc.ellipse(20, 8, 2, 1.4, 0x5a4a38); pc.set(20, 8, 0x2a221a);
+    for (const x0 of [0, 30]) for (let x = x0; x < x0 + 2; x++) for (let y = 0; y < 16; y++) if (ph(x, y, 37573) < 0.5) pc.set(x, y, ph(x, y, 37574) < 0.5 ? 0x7a8a4a : 0x5a6a3a);
+  });
+  A.add('jp_bench_concrete', 16, 16, (pc) => {
+    // precast concrete legs: aggregate showing, a rust stain under each bolt, moss creeping up from the ground
+    const R = makeRamp(0x9a968a, 5, { spread: 0.32 });
+    fillNoise(pc, R, 0.5, 0.14, 3, 37581, 0.12);
+    for (let k = 0; k < 14; k++) pc.set(Math.floor(hashf(k, 1, 37582) * 16), Math.floor(hashf(k, 2, 37582) * 16), k % 2 ? 0x6a665e : 0xc8c4b8);
+    for (let y = 11; y < 16; y++) for (let x = 0; x < 16; x++) if (ph(x, y, 37583) < (y - 10) / 6) pc.set(x, y, ph(x, y, 37584) < 0.5 ? 0x5a7a3a : 0x3e5a2a);
+    for (let y = 2; y < 8; y++) pc.blend(4, y, 0x7a4a2a, 0.5 - y * 0.05);
+  });
+  A.add('jp_lilypad', 32, 32, (pc) => {
+    // a water-lily pad from above: radial veins from the stem, darker heart, lighter wet rim, a sheen, a few spots
+    const R = makeRamp(0x3e7a34, 6, { spread: 0.45, hueShift: 0.04 });
+    pc.each((x, y) => {
+      const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy) / 16, a = Math.atan2(dy, dx);
+      const vein = Math.abs(Math.sin(a * 9)) < 0.12 && d > 0.08;
+      let i = 1 + Math.floor(d * 3.2 + (ph(x, y, 37591) - 0.5) * 0.9);
+      if (vein) i += 1;
+      if (d > 0.9) i -= 1;
+      pc.set(x, y, R[Math.max(0, Math.min(5, i))]);
+    });
+    pc.ditherBlob(10, 9, 5, 3, 0xbce0a0, 0.55);
+    for (let k = 0; k < 5; k++) { const a = hashf(k, 1, 37592) * 6.28, r = 9 + hashf(k, 2, 37592) * 5; pc.set(Math.round(15.5 + Math.cos(a) * r), Math.round(15.5 + Math.sin(a) * r), 0x8a5a2a); }
+  });
+  A.add('jp_lily_petal', 8, 16, (pc) => {
+    pc.each((x, y) => pc.set(x, y, mixHex(0xfff4f8, 0xf08ab0, Math.min(1, (16 - y) / 16 * 0.9 + Math.abs(x - 3.5) * 0.04))));
+    for (let y = 2; y < 14; y++) pc.blend(4, y, 0xd86a98, 0.25);
+  });
+  // the tram's enamel: deep green below the waist, cream above, rivet rows, a grime wash rising from the bogies
+  A.add('jp_tram_green', 32, 32, (pc) => {
+    const R = makeRamp(0x2e6a48, 5, { spread: 0.4 });
+    pc.each((x, y) => pc.set(x, y, R[2 + (tileFbm(x, y, 32, 32, 3, 2, 37801) > 0.62 ? 1 : 0) - (ph(x, y, 37802) < 0.04 ? 1 : 0)]));
+    for (let x = 1; x < 32; x += 4) { pc.set(x, 2, R[4]); pc.set(x, 3, R[0]); pc.set(x + 2, 29, R[4]); pc.set(x + 2, 30, R[0]); }
+    pc.each((x, y) => { if (y > 18) pc.blend(x, y, 0x3a2a1a, Math.min(0.45, (y - 18) / 30 + (tileFbm(x, y, 32, 32, 4, 2, 37803) - 0.5) * 0.3)); });
+    for (let k = 0; k < 4; k++) { const x = Math.floor(hashf(k, 1, 37804) * 30); for (let y = 6; y < 20; y++) if (ph(x, y, 37805) < 0.7) pc.blend(x, y, 0x6a4a2a, 0.35); }
+  });
+  A.add('jp_tram_cream', 32, 32, (pc) => {
+    const R = makeRamp(0xe8dcb8, 5, { spread: 0.3 });
+    pc.each((x, y) => pc.set(x, y, R[2 + (tileFbm(x, y, 32, 32, 3, 2, 37806) > 0.6 ? 1 : 0) - (ph(x, y, 37807) < 0.05 ? 1 : 0)]));
+    for (let x = 1; x < 32; x += 4) { pc.set(x, 1, R[4]); pc.set(x, 2, R[0]); }
+    for (let k = 0; k < 3; k++) { const x = Math.floor(hashf(k, 2, 37808) * 30); for (let y = 0; y < 32; y++) if (ph(x, y, 37809) < 0.6) pc.blend(x, y, 0x8a7a5a, 0.25); }
+  });
+  // a lit tram window: the frame, the sash bar, seat backs and two hanging straps against warm light
+  A.add('jp_tram_win', 16, 20, (pc) => {
+    pc.fill(0x2a2620);
+    for (let y = 1; y < 19; y++) for (let x = 1; x < 15; x++) pc.set(x, y, mixHex(0xfff0c8, 0xe8a858, y / 19));
+    pc.rect(1, 1, 14, 1, 0xfff8e0); pc.rect(1, 9, 14, 1, 0x3a3428);
+    for (const x of [4, 11]) { pc.rect(x, 2, 1, 3, 0x6a5a40); pc.rect(x - 1, 5, 3, 2, 0xd8d0b8); pc.set(x, 6, 0x6a5a40); }
+    pc.rect(1, 14, 14, 5, 0x5a6a4a); pc.rect(1, 14, 14, 1, 0x7a8a6a); for (let x = 2; x < 15; x += 4) pc.rect(x, 15, 1, 4, 0x4a5a3a);
+    pc.blend(2, 3, 0xffffff, 0.5); pc.blend(3, 2, 0xffffff, 0.5); pc.blend(2, 11, 0xffffff, 0.35);
+  });
+  A.add('jp_tram_roof', 32, 16, (pc) => {
+    const R = makeRamp(0x8a8c84, 5, { spread: 0.35 });
+    pc.each((x, y) => pc.set(x, y, R[2 + (tileFbm(x, y, 32, 16, 4, 2, 37810) > 0.6 ? 1 : 0) - (y % 8 === 0 ? 1 : 0) - (ph(x, y, 37811) < 0.05 ? 1 : 0)]));
+    pc.each((x, y) => { if (tileFbm(x, y, 32, 16, 3, 2, 37812) > 0.66) pc.blend(x, y, 0x4a3a2a, 0.4); });
+  });
+  // namako-kabe: square dark tiles set on the diagonal with raised white plaster joints between them
+  A.add('jp_namako', 32, 32, (pc) => {
+    const R = makeRamp(0x3a3e44, 5, { spread: 0.35 });
+    pc.each((x, y) => {
+      const u = (x + y) % 16, w = (x - y + 32) % 16;
+      if (u < 2 || w < 2) pc.set(x, y, u === 0 || w === 0 ? 0xfaf8f0 : 0xd8d4c8);
+      else pc.set(x, y, R[2 + (tileFbm(x, y, 32, 32, 4, 2, 37815) > 0.6 ? 1 : 0) - (ph(x, y, 37816) < 0.05 ? 1 : 0) + (u < 4 || w < 4 ? -1 : 0)]);
+    });
+  });
+  // corrugated cardboard with its printed side: a tomato crate's red mark, a fragile glass, packing tape
+  A.add('jp_cardboard', 32, 32, (pc) => {
+    const R = makeRamp(0xc8a070, 5, { spread: 0.35 });
+    pc.each((x, y) => pc.set(x, y, R[2 + (x % 3 === 0 ? -1 : 0) + (tileFbm(x, y, 32, 32, 4, 2, 37813) > 0.64 ? 1 : 0)]));
+    pc.rect(13, 0, 6, 32, 0xb89a6a); for (let y = 0; y < 32; y += 3) pc.set(14 + (y % 4), y, 0xd8c8a0);
+    pc.rect(3, 6, 7, 7, 0xc83a2a); pc.rect(4, 7, 5, 5, 0xe85a3a); pc.set(6, 5, 0x3a7a2a); pc.set(7, 5, 0x3a7a2a);
+    pc.rect(22, 20, 6, 1, 0x3a2a1a); pc.rect(22, 22, 4, 1, 0x3a2a1a); pc.rect(24, 8, 3, 5, 0x3a2a1a); pc.rect(23, 13, 5, 1, 0x3a2a1a);
+    pc.each((x, y) => { if (y > 24 && tileFbm(x, y, 32, 32, 3, 2, 37814) > 0.6) pc.blend(x, y, 0x5a3a1a, 0.4); });
+  });
 });
 
 // ================================================================ floors and walls
@@ -442,8 +611,8 @@ defFloor({ key: 'jp_gravel', name: 'Raked Gravel', tex: ['jp_gravel'], sound: 'g
 defFloor({ key: 'jp_earth', name: 'Packed Earth', tex: ['jp_earth'], sound: 'dirt', outdoor: true, rotate: true, diggable: true });
 defFloor({ key: 'jp_tatami', name: 'Tatami', tex: ['jp_tatami'], sound: 'carpet', flammable: 0.5 });
 defFloor({ key: 'jp_doma', name: 'Shop Floor', tex: ['jp_doma'], sound: 'concrete' });
-defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_ishigaki' });
-defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_ishigaki' });
+defFloor({ key: 'jp_pond', name: 'Pond Shallows', tex: ['jp_pondbed'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.65, wet: 0.02, cold: -3, side: 'jp_pondbed' });
+defFloor({ key: 'jp_pond_deep', name: 'Deep Pond', tex: ['jp_pondbed'], sound: 'deep', outdoor: true, water: 'deep', tainted: true, slow: 0.45, wet: 0.2, cold: -5, side: 'jp_pondbed' });
 defFloor({ key: 'jp_paddy', name: 'Rice Paddy', tex: ['jp_paddy'], sound: 'water', outdoor: true, water: 'shallow', tainted: true, slow: 0.6, wet: 0.015, side: 'jp_earth' });
 defFloor({ key: 'jp_plank', name: 'Weathered Planks', tex: ['jp_plank'], sound: 'wood', outdoor: true, side: 'jp_wood_old' });
 FLOOR_GLOSS.jp_road = 0.22; FLOOR_GLOSS.jp_stone = 0.18; FLOOR_GLOSS.jp_doma = 0.12; FLOOR_GLOSS.jp_plank = 0.08;
@@ -471,6 +640,39 @@ function gable(mb: MB, cx: number, w: number, d: number, yEave: number, yRidge: 
   mb.push(); mb.rotateY(Math.PI); roof(mb, -cx, w + over * 2, 0, yRidge, d / 2 + over, yEave, false); mb.pop();
 }
 /** a paper lantern: ribbed cylinder, black lacquer caps, glowing */
+/** A knotted net as real strands (two diagonal sets of thin ribbons) over a sheet P(s, t), s and t in 0..1, so the
+ *  bags and the ground show through the holes instead of a printed checker. `straight` draws each strand as one piece
+ *  (flat panels); otherwise one piece per cell so the net drapes. A hem cord runs round the edge. */
+function netSheet(mb: MB, P: (s: number, t: number) => number[], ns: number, nt: number, w: number, color: number, o: { straight?: boolean; hem?: number; tex?: string } = {}) {
+  const tex = o.tex ?? 'plastic_white', UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const at = (a: number, b: number) => P(a / ns, b / nt);
+  const nrm = (a: number, b: number) => {
+    const p = at(a, b), pa = at(a + 0.02, b), pb = at(a, b + 0.02);
+    const u = [pa[0] - p[0], pa[1] - p[1], pa[2] - p[2]], v = [pb[0] - p[0], pb[1] - p[1], pb[2] - p[2]];
+    return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  };
+  const seg = (a0: number, b0: number, a1: number, b1: number, hw = w, col = color) => {
+    const p0 = at(a0, b0), p1 = at(a1, b1), n = nrm((a0 + a1) / 2, (b0 + b1) / 2);
+    const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+    let sx = d[1] * n[2] - d[2] * n[1], sy = d[2] * n[0] - d[0] * n[2], sz = d[0] * n[1] - d[1] * n[0];
+    const L = Math.hypot(sx, sy, sz) || 1; sx *= hw / L; sy *= hw / L; sz *= hw / L;
+    const q = [[p0[0] - sx, p0[1] - sy, p0[2] - sz], [p1[0] - sx, p1[1] - sy, p1[2] - sz], [p1[0] + sx, p1[1] + sy, p1[2] + sz], [p0[0] + sx, p0[1] + sy, p0[2] + sz]];
+    mb.quadRaw(q, UV, tex, col, 1); mb.quadRaw([...q].reverse(), UV, tex, col, 0.8);
+  };
+  for (let c = 1; c < ns + nt; c++) { // strands along a + b = c
+    const a0 = Math.max(0, c - nt), a1 = Math.min(ns, c);
+    if (o.straight) seg(a0, c - a0, a1, c - a1); else for (let a = a0; a < a1; a++) seg(a, c - a, a + 1, c - a - 1);
+  }
+  for (let c = 1 - nt; c < ns; c++) { // strands along a - b = c
+    const a0 = Math.max(0, c), a1 = Math.min(ns, c + nt);
+    if (o.straight) seg(a0, a0 - c, a1, a1 - c); else for (let a = a0; a < a1; a++) seg(a, a - c, a + 1, a + 1 - c);
+  }
+  if (o.hem) {
+    const hc = mixHex(color, 0x000000, 0.25), st = o.straight ? 1 : 2;
+    for (let a = 0; a < ns; a += st) { seg(a, 0, Math.min(ns, a + st), 0, o.hem, hc); seg(a, nt, Math.min(ns, a + st), nt, o.hem, hc); }
+    for (let b = 0; b < nt; b += st) { seg(0, b, 0, Math.min(nt, b + st), o.hem, hc); seg(ns, b, ns, Math.min(nt, b + st), o.hem, hc); }
+  }
+}
 function chochin(mb: MB, x: number, y: number, z: number, r: number, h: number, tex = 'jp_chochin', glow = 0.85) {
   const n = 5;
   for (let i = 0; i < n; i++) {
@@ -532,15 +734,37 @@ defObj({
   tags: [...T, 'building'],
   desc: 'A storehouse with walls of white plaster a hand thick and an iron-bound door. The door is warm.',
   model: (mb) => {
-    mb.box(0, 0, 0, 2, 0.4, 2, 'jp_granite_moss', { bevel: false });
-    mb.box(0, 0.4, 0, 1.8, 3.3, 1.8, { sides: 'jp_mushiko', top: 'jp_cedar' }, { color: 0xffffff, bevel: false });
-    mb.box(0, 0.4, 0, 1.84, 1.2, 1.84, 'jp_lacquer', { bevel: false });
-    // the namako tiles: diagonal grid on the lower walls
-    for (let k = -3; k <= 3; k++) { rod(mb, -0.92 + 0.26 * (k + 3), 0.42, 0.93, -0.92 + 0.26 * (k + 3) + 0.26, 1.58, 0.93, 0.012, 4, 'plastic_white'); }
-    mb.box(0, 0.4, 0.93, 0.7, 1.8, 0.08, 'metal_rusty', { color: 0x6a5a4a });
-    mb.box(0.2, 1.2, 0.98, 0.1, 0.2, 0.03, 'metal_brass');
-    mb.box(0, 2.6, 0.92, 0.5, 0.45, 0.05, 'jp_lacquer');
-    gable(mb, 0, 1.8, 1.8, 3.7, 4.6, 0.25);
+    // a kura: a mossy granite plinth, white shikkui walls a hand thick, the namako tile skirt in a black frame,
+    // a deep iron-bound fire door in stepped plaster jambs with its lock, a barred window with a plaster shutter
+    // up in the gable, the family crest in relief, a hip roof of kawara with oni tiles, downpipe and rain chain
+    mb.box(0, 0, 0, 2, 0.4, 2, 'jp_granite_moss', { bevel: 0.03 });
+    mb.box(0, 0.4, 0, 1.8, 3.3, 1.8, { sides: 'jp_shikkui', top: 'jp_cedar', north: 'jp_shikkui', south: 'jp_shikkui' }, { bevel: false });
+    mb.box(0, 0.4, 0, 1.86, 1.3, 1.86, 'jp_namako', { bevel: false, uvScale: 1.6 });
+    mb.box(0, 1.68, 0, 1.9, 0.08, 1.9, 'jp_shikkui', { color: 0xe8e4d8, bevel: 0.02 });
+    for (const [x, z] of [[-0.93, -0.93], [0.93, -0.93], [-0.93, 0.93], [0.93, 0.93]] as const) mb.box(x, 0.4, z, 0.08, 1.3, 0.08, 'jp_lacquer', { bevel: false });
+    mb.box(0, 3.62, 0, 1.94, 0.12, 1.94, 'jp_shikkui', { color: 0xe0dcd0, bevel: 0.02 });
+    // the fire door: stepped plaster jambs, the thick door ajar, iron straps and studs, a big padlock
+    for (let k = 0; k < 3; k++) mb.box(0, 0.4, 0.92 + k * 0.03, 0.9 - k * 0.1, 2.0 - k * 0.08, 0.04, 'jp_shikkui', { color: [0xf0ece0, 0xe4e0d4, 0xd8d4c8][k], bevel: 0.01 });
+    mb.box(0, 0.4, 1.02, 0.62, 1.78, 0.06, 'metal_rusty', { color: 0x5a4a3c });
+    for (const y of [0.7, 1.3, 1.9]) { mb.box(0, y, 1.055, 0.64, 0.05, 0.012, 'metal_dark', { color: 0x2a2420, bevel: false }); for (let k = 0; k < 5; k++) mb.sphere(-0.24 + k * 0.12, y + 0.025, 1.062, 0.012, 4, 3, 'metal_dark'); }
+    mb.box(0.18, 1.18, 1.06, 0.1, 0.16, 0.04, 'metal_brass', { color: 0x9a7a3a });
+    torus(mb, 0.18, 1.3, 1.08, 0.035, 0.008, 8, 3, 'metal_dark');
+    mb.box(0, 2.42, 1.0, 0.04, 0.04, 0.12, 'metal_dark');
+    // the high window: plaster shutter swung open, iron bars, dark inside
+    mb.box(0, 2.62, 0.92, 0.56, 0.5, 0.06, 'jp_shikkui', { color: 0xe8e4d8, bevel: 0.01 });
+    mb.box(0, 2.68, 0.95, 0.4, 0.36, 0.02, 'q_void', { color: 0x141210, bevel: false });
+    for (let k = 0; k < 4; k++) mb.cylinder(-0.15 + k * 0.1, 2.68, 0.965, 0.012, 0.36, 5, 'metal_dark');
+    mb.push(); mb.translate(0.3, 2.62, 0.96); mb.rotateY(-1.2); mb.box(0.22, 0, 0, 0.44, 0.48, 0.08, 'jp_shikkui', { color: 0xf0ece0, bevel: 0.01 }); mb.pop();
+    // the crest on the gable: a ring and three tomoe swirls in relief
+    mb.push(); mb.translate(0, 3.95, 0.93); mb.rotateX(Math.PI / 2);
+    torus(mb, 0, 0, 0, 0.17, 0.02, 14, 3, 'jp_shikkui', { color: 0x2a2a2a });
+    for (let k = 0; k < 3; k++) { const a = k * 2.094; mb.sphere(Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07, 0.045, 7, 4, 'jp_lacquer', { sy: 0.4 }); }
+    mb.pop();
+    // stains running down from the eaves, a downpipe
+    for (const x of [-0.6, 0.45]) mb.box(x, 2.2, 0.902, 0.08, 1.4, 0.004, 'jp_wood_old', { color: 0xb8b0a0, bevel: false });
+    mb.cylinder(0.85, 0.4, 0.9, 0.04, 3.3, 8, 'metal_brushed', { color: 0x6a6a5a });
+    gable(mb, 0, 1.8, 1.8, 3.72, 4.6, 0.3);
+    for (const sx of [-1, 1]) { mb.box(sx * 1.08, 4.62, 0, 0.18, 0.28, 0.24, 'jp_kawara', { color: 0x6a7686 }); mb.sphere(sx * 1.08, 4.92, 0, 0.09, 6, 4, 'jp_kawara', { color: 0x5a6676 }); }
   },
 });
 defObj({
@@ -579,10 +803,21 @@ defObj({
   light: { color: 0xffb070, intensity: 1.0, radius: 5.0, y: 1.6, kind: 'fire', flicker: 0.12, power: false },
   desc: 'A paper lantern hung from a wooden post at the roadside, a candle in it.',
   model: (mb, s) => {
-    mb.box(0, 0, 0, 0.12, 2.1, 0.12, 'jp_cedar', { color: 0x7a5a40 });
-    mb.box(0.2, 1.98, 0, 0.5, 0.07, 0.07, 'jp_cedar', { color: 0x6a4a30 });
+    // a cedar lantern post on a granite footing: iron straps at the foot, a bracket arm with a carved end and
+    // a diagonal brace, an iron hook and chain, and the paper chōchin glowing
+    mb.box(0, 0, 0, 0.32, 0.12, 0.32, 'jp_granite', { bevel: 0.02 });
+    mb.box(0, 0.12, 0, 0.26, 0.04, 0.26, 'jp_granite', { color: 0x9a968c });
+    mb.box(0, 0.12, 0, 0.12, 2.0, 0.12, 'jp_cedar', { color: 0x7a5a40, bevel: 0.012 });
+    for (const y of [0.22, 0.34]) mb.box(0, y, 0, 0.135, 0.03, 0.135, 'metal_dark', { color: 0x2a2a2a, bevel: false });
+    mb.box(0, 2.12, 0, 0.16, 0.06, 0.16, 'jp_cedar', { color: 0x5a3a24 });
+    mb.box(0.2, 1.96, 0, 0.56, 0.08, 0.08, 'jp_cedar', { color: 0x6a4a30, bevel: 0.01 });
+    mb.box(0.47, 1.94, 0, 0.04, 0.12, 0.09, 'jp_cedar', { color: 0x5a3a24 });
+    rod(mb, 0.05, 1.6, 0, 0.3, 1.96, 0, 0.02, 4, 'jp_cedar', { color: 0x6a4a30 });
+    rod(mb, 0.38, 1.96, 0, 0.38, 1.87, 0, 0.006, 3, 'metal_dark');
+    for (let k = 0; k < 3; k++) torus(mb, 0.38, 1.85 - k * 0.025, 0, 0.01, 0.003, 6, 3, 'metal_dark');
     chochin(mb, 0.38, 1.25, 0, 0.15, 0.55, (s.v ?? 0) % 2 ? 'jp_chochin' : 'jp_chochin_w', 0.9);
-    mb.box(0, 0, 0, 0.3, 0.1, 0.3, 'jp_granite');
+    mb.box(0, 1.1, 0.062, 0.08, 0.35, 0.004, 'paper', { color: 0xf0e8d4, bevel: false });
+    for (let k = 0; k < 4; k++) mb.box(0, 1.24 - k * 0.07, 0.065, 0.03, 0.03, 0.002, 'q_void', { color: 0x1a1a1a, bevel: false });
   },
 });
 defObj({
@@ -593,8 +828,26 @@ defObj({
   model: (mb, s) => {
     const v = s.v ?? 0;
     mb.cylinder(0, 0, 0, 0.15, 6.9, 10, 'metal_grey', { rTop: 0.1, color: 0xb8b4a8 });
-    for (const y of [5.4, 6.15]) { mb.box(0, y, 0, 1.7, 0.09, 0.09, 'metal_dark'); for (const x of [-0.7, -0.25, 0.25, 0.7]) { mb.cylinder(x, y + 0.09, 0, 0.035, 0.12, 6, 'porcelain', { color: 0xe8e4d8 }); } }
-    for (const s2 of [-1, 1]) rod(mb, 0, 4.9, 0.06, s2 * 0.55, 5.4, 0.06, 0.02, 4, 'metal_dark');
+    // cross-arms across the line, the wires running along it (state.span: metres to the next pole, along local x)
+    const span = s.span ?? 0;
+    for (const y of [5.4, 6.15]) {
+      mb.box(0, y, 0, 0.09, 0.09, 1.7, 'metal_dark');
+      for (const zz of [-0.7, -0.25, 0.25, 0.7]) {
+        mb.cylinder(0, y + 0.09, zz, 0.035, 0.12, 6, 'porcelain', { color: 0xe8e4d8 });
+        // three lines on the top arm, one on the lower (the rest of the insulators stand empty): enough to read as a
+        // Japanese street without hatching the road
+        const strung = y > 6 ? zz !== 0.25 : zz === -0.7;
+        if (span && strung) {
+          const N = 10, sag = 0.55 + Math.abs(zz) * 0.12;
+          for (let k = 0; k < N; k++) {
+            const t0 = k / N, t1 = (k + 1) / N, s0 = 4 * t0 * (1 - t0) * sag, s1 = 4 * t1 * (1 - t1) * sag;
+            rod(mb, span * t0, y + 0.2 - s0, zz, span * t1, y + 0.2 - s1, zz, 0.012, 4, 'plastic_black');
+          }
+        }
+      }
+    }
+    if (span) for (let k = 0; k < 8; k++) { const t0 = k / 8, t1 = (k + 1) / 8; rod(mb, span * t0, 4.95 - 4 * t0 * (1 - t0) * 0.8, 0.32, span * t1, 4.95 - 4 * t1 * (1 - t1) * 0.8, 0.32, 0.02, 4, 'plastic_black'); }
+    for (const s2 of [-1, 1]) rod(mb, 0, 4.9, 0.06, 0.06, 5.4, s2 * 0.55, 0.02, 4, 'metal_dark');
     // transformer can and the cables down to it
     mb.cylinder(0.05, 4.5, 0.32, 0.22, 0.65, 10, 'metal_grey', { color: 0x9aa4a0 });
     mb.cylinder(0.05, 5.15, 0.32, 0.23, 0.05, 10, 'metal_dark');
@@ -620,28 +873,83 @@ defObj({
   hum: 'fridge',
   desc: 'A drinks machine glowing white at the roadside, the only bright thing for a long way. Every drink in it is a brand you almost remember. It takes your coins. It does not always give them back.',
   model: (mb, s) => {
-    const v = s.v ?? 0, tint = [0xffffff, 0xffe8e0, 0xe0f0ff][v % 3];
-    mb.box(0, 0.05, 0, 0.92, 1.8, 0.8, { sides: 'jp_vend_side', top: 'metal_grey', south: 'jp_vend_side', north: 'metal_grey' }, { color: tint });
-    mb.box(0, 0.12, 0.41, 0.84, 1.66, 0.02, 'jp_vend', { fit: true, emissive: 0.85 });
-    mb.box(0, 1.7, 0.42, 0.9, 0.12, 0.04, 'plastic_white', { emissive: 0.6, color: 0xffd0c8 });
-    mb.box(0, 0.05, 0, 0.96, 0.06, 0.84, 'metal_dark');
+    const v = s.v ?? 0, tint = [0xffffff, 0xffe8e0, 0xe0f0ff][v % 3], trim = [0xd83a2a, 0x2a5aa8, 0x3a8a4a][v % 3];
+    // the cabinet on levelling feet, a coloured header, the lit display behind a recessed glass door,
+    // the button rail, coin and bill slots, the change cup, the take-out flap, side stickers and rust at the foot
+    for (const x of [-0.4, 0.4]) for (const z of [-0.32, 0.32]) mb.cylinder(x, 0, z, 0.03, 0.05, 6, 'metal_dark');
+    mb.box(0, 0.05, 0, 0.92, 1.8, 0.8, { sides: 'jp_vend_side', top: 'metal_grey', south: 'jp_vend_side', north: 'metal_grey' }, { color: tint, bevel: 0.025 });
+    mb.box(0, 1.68, 0.02, 0.94, 0.17, 0.8, 'plastic_white', { color: trim, bevel: 0.02 });
+    mb.box(0, 1.71, 0.42, 0.8, 0.1, 0.01, 'plastic_white', { color: 0xfff4e8, emissive: 0.8, bevel: false });
+    for (let k = 0; k < 5; k++) mb.box(-0.3 + k * 0.15, 1.73, 0.427, 0.08, 0.05, 0.003, 'q_void', { color: mixHex(trim, 0x000000, 0.3), bevel: false });
+    // the display door: a steel frame, the glass, the lit shelves of dummy cans
+    mb.box(0, 0.78, 0.4, 0.86, 0.9, 0.03, 'metal_brushed', { color: 0xd8dce0 });
+    mb.box(0, 0.82, 0.413, 0.78, 0.82, 0.01, 'jp_vend', { fit: true, emissive: 0.9, bevel: false });
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) {
+      const x = -0.31 + k * 0.124, y = 0.88 + r * 0.26, c = [0xd83a2a, 0x2a5aa8, 0xe8b830, 0x3a9a5a, 0x8a4a2a, 0xe8e8e0, 0x1a1a1a, 0xe87a2a][(r * 6 + k * 5 + v) % 8];
+      mb.cylinder(x, y, 0.4, 0.03, 0.12, 8, 'metal_brushed', { color: c, emissive: 0.35 });
+      mb.box(x, y - 0.04, 0.428, 0.05, 0.02, 0.012, 'plastic_white', { color: (k + r) % 3 ? 0x40ff70 : 0xff4030, emissive: 0.9, bevel: false });
+    }
+    // the coin panel at the side of the door
+    mb.box(0.3, 0.52, 0.41, 0.24, 0.24, 0.03, 'metal_grey', { color: 0xb8bcc0 });
+    mb.box(0.3, 0.68, 0.428, 0.07, 0.012, 0.01, 'q_void', { color: 0x0a0a0a, bevel: false });
+    mb.box(0.3, 0.58, 0.428, 0.16, 0.012, 0.01, 'q_void', { color: 0x0a0a0a, bevel: false });
+    mb.box(0.3, 0.6, 0.426, 0.12, 0.03, 0.006, 'plastic_white', { color: 0x40ff70, emissive: 0.8, bevel: false });
+    mb.cylinderZ(0.38, 0.47, 0.43, 0.02, 0.02, 8, 'metal_brushed', { color: 0xd84a3a });
+    mb.box(0.24, 0.44, 0.42, 0.08, 0.06, 0.03, 'q_void', { color: 0x141414 });
+    // the take-out flap at the bottom, scuffed
+    mb.box(-0.06, 0.12, 0.4, 0.62, 0.26, 0.04, 'metal_grey', { color: 0x9aa0a4 });
+    mb.box(-0.06, 0.15, 0.422, 0.54, 0.18, 0.01, 'plastic_black', { color: 0x1e2022, bevel: false });
+    mb.box(-0.06, 0.32, 0.43, 0.6, 0.02, 0.02, 'metal_brushed');
+    // stickers on the side and a rust bloom at the kick plate
+    mb.box(-0.465, 0.9, 0.1, 0.005, 0.2, 0.26, 'jp_poster', { fit: true, bevel: false });
+    mb.box(0.465, 1.2, -0.12, 0.005, 0.14, 0.14, 'jp_sign_b', { fit: true, bevel: false });
+    mb.box(0, 0.05, 0.4, 0.92, 0.06, 0.02, 'metal_rusty', { color: 0x8a5a3a, bevel: false });
     // a recycle bin beside it, cans in it
-    mb.cylinder(0.62, 0.0, 0.18, 0.15, 0.55, 10, 'plastic_blue', { color: 0x3a6ac8 });
-    mb.cylinder(0.62, 0.55, 0.18, 0.16, 0.04, 10, 'plastic_white');
-    for (let k = 0; k < 3; k++) mb.cylinder(0.58 + k * 0.04, 0.59, 0.14 + (k % 2) * 0.06, 0.03, 0.08, 6, 'metal_brushed', { color: [0xd83a2a, 0x2a5aa8, 0xe8b830][k] });
+    mb.cylinder(0.64, 0.0, 0.18, 0.15, 0.55, 12, 'plastic_blue', { color: 0x3a6ac8 });
+    mb.cylinder(0.64, 0.55, 0.18, 0.16, 0.04, 12, 'plastic_white');
+    for (let k = 0; k < 2; k++) mb.cylinderZ(0.64 - 0.05 + k * 0.1, 0.59, 0.27, 0.03, 0.01, 8, 'q_void', { color: 0x0a0a0a });
+    for (let k = 0; k < 3; k++) mb.cylinder(0.6 + k * 0.04, 0.59, 0.14 + (k % 2) * 0.06, 0.03, 0.08, 6, 'metal_brushed', { color: [0xd83a2a, 0x2a5aa8, 0xe8b830][k] });
+    mb.push(); mb.translate(0.82, 0.03, 0.42); mb.rotateZ(Math.PI / 2); mb.cylinder(0, 0, 0, 0.03, 0.11, 8, 'metal_brushed', { color: 0x3a9a5a }); mb.pop();
   },
 });
 defObj({
-  key: 'jp_postbox', name: 'Post Box', w: 1, d: 1, height: 1.35, block: 'solid', sound: 'metal', hp: 1500,
+  key: 'jp_postbox', name: 'Post Box', w: 1, d: 1, height: 1.4, block: 'solid', sound: 'metal', hp: 1500,
   tags: [...T, 'street'],
   container: { capacity: 6, kind: 'mailbox', loot: 'jp_letters' },
   desc: 'A round red post box on a short neck. The last collection was at 18:48. It is still 18:48.',
   model: (mb) => {
-    mb.cylinder(0, 0, 0, 0.12, 0.45, 8, 'metal_dark');
-    mb.cylinder(0, 0.45, 0, 0.25, 0.8, 14, 'plastic_red', { color: 0xd8301e });
-    mb.sphere(0, 1.25, 0, 0.25, 14, 5, 'plastic_red', { color: 0xd8301e, sy: 0.4 });
-    mb.box(0, 1.0, 0.24, 0.26, 0.04, 0.03, 'metal_dark');
-    mb.box(0, 0.72, 0.245, 0.18, 0.14, 0.01, 'plastic_white', { color: 0xf4f0e4 });
+    // the old cast-iron pillar box: a concrete footing, a flared iron foot, the enamel drum, a cornice band, the
+    // dome and its knob; on the front the hooded slot, the post mark, the collection plate and the collection door
+    mb.box(0, 0, 0, 0.62, 0.06, 0.62, 'jp_bench_concrete', { color: 0xc8c4b8 });
+    mb.cylinder(0, 0.06, 0, 0.27, 0.07, 18, 'metal_dark', { rTop: 0.245, color: 0x5a2a20 });
+    mb.cylinder(0, 0.13, 0, 0.235, 0.03, 18, 'jp_post_red', { color: 0xb8281c });
+    mb.cylinder(0, 0.16, 0, 0.225, 0.94, 18, 'jp_post_red', { bevel: false });
+    for (const y of [0.42, 0.82]) mb.cylinder(0, y, 0, 0.229, 0.018, 18, 'jp_post_red', { color: 0xa82218, bevel: false });
+    mb.cylinder(0, 1.1, 0, 0.245, 0.05, 18, 'jp_post_red', { color: 0xb02418 });
+    mb.cylinder(0, 1.15, 0, 0.235, 0.025, 18, 'jp_post_red', { color: 0x9a2016 });
+    mb.sphere(0, 1.175, 0, 0.232, 18, 7, 'jp_post_red', { sy: 0.5, bevel: false });
+    mb.cylinder(0, 1.27, 0, 0.035, 0.05, 8, 'jp_post_red', { rTop: 0.02, color: 0xa82218 });
+    mb.sphere(0, 1.33, 0, 0.03, 8, 4, 'jp_post_red', { color: 0xb02418 });
+    // the slot under a cast hood with a lip; the dark throat behind it
+    mb.box(0, 0.93, 0.205, 0.22, 0.04, 0.04, 'metal_dark', { color: 0x140c0a, bevel: false });
+    mb.box(0, 0.925, 0.228, 0.25, 0.012, 0.02, 'jp_post_red', { color: 0xa82218, bevel: false });
+    mb.push(); mb.translate(0, 0.985, 0.235); mb.rotateX(0.5); mb.box(0, 0, 0, 0.27, 0.012, 0.07, 'jp_post_red', { color: 0xc02a1c, bevel: false }); mb.pop();
+    for (const x of [-0.13, 0.13]) mb.box(x, 0.93, 0.225, 0.015, 0.07, 0.03, 'jp_post_red', { color: 0x9a2016, bevel: false });
+    // the post mark cast proud on the drum
+    mb.box(0, 1.03, 0.226, 0.08, 0.012, 0.01, 'plastic_white', { color: 0xf4f0e6, bevel: false });
+    mb.box(0, 1.005, 0.226, 0.08, 0.012, 0.01, 'plastic_white', { color: 0xf4f0e6, bevel: false });
+    mb.box(0, 0.965, 0.226, 0.014, 0.04, 0.01, 'plastic_white', { color: 0xf4f0e6, bevel: false });
+    // the collection-time plate in its frame, four screws
+    mb.box(0, 0.62, 0.222, 0.17, 0.21, 0.012, 'metal_dark', { color: 0x8a1a12, bevel: false });
+    mb.box(0, 0.63, 0.229, 0.15, 0.19, 0.006, 'jp_post_plate', { fit: true, bevel: false });
+    for (const [x, y] of [[-0.065, 0.545], [0.065, 0.545], [-0.065, 0.805], [0.065, 0.805]]) mb.cylinder(x, y, 0.232, 0.006, 0.006, 5, 'metal_brushed');
+    // the collection door low on the front: a seam frame, hinges, the keyhole escutcheon
+    mb.box(0, 0.2, 0.222, 0.2, 0.012, 0.012, 'jp_post_red', { color: 0x7a160e, bevel: false });
+    mb.box(0, 0.47, 0.222, 0.2, 0.012, 0.012, 'jp_post_red', { color: 0x7a160e, bevel: false });
+    for (const x of [-0.1, 0.1]) mb.box(x, 0.2, 0.222, 0.012, 0.28, 0.012, 'jp_post_red', { color: 0x7a160e, bevel: false });
+    for (const y of [0.25, 0.41]) mb.box(-0.105, y, 0.226, 0.02, 0.035, 0.014, 'metal_dark', { color: 0x4a2a20 });
+    mb.cylinder(0.06, 0.33, 0.224, 0.022, 0.008, 10, 'metal_brass', { color: 0xc8a050 });
+    mb.box(0.06, 0.322, 0.231, 0.006, 0.016, 0.004, 'metal_dark', { color: 0x0a0806, bevel: false });
   },
 });
 defObj({
@@ -660,7 +968,14 @@ defObj({
     rod(mb, 0.42, 0.95, -0.25, 0.42, 0.95, 0.25, 0.015, 5, 'metal_brushed');
     mb.box(-0.14, 0.86, 0, 0.22, 0.06, 0.12, 'leather_black');
     // the basket and the rear carrier
-    mb.box(0.58, 0.72, 0, 0.3, 0.22, 0.34, 'jp_net', { color: 0xc8ccd0 });
+    // a wire basket: diamond wire on four sides and the floor, a rolled rim, two stays down to the fork
+    { const bx = 0.58, by = 0.72, hw = 0.15, hd = 0.17, bh = 0.22, wc = 0xb8bcc0, wo = { straight: true, hem: 0.006, tex: 'metal_brushed' };
+      for (const sz of [-1, 1]) netSheet(mb, (s, t) => [bx - hw + s * hw * 2, by + t * bh, sz * hd], 7, 5, 0.0035, wc, wo);
+      for (const sx of [-1, 1]) netSheet(mb, (s, t) => [bx + sx * hw, by + t * bh, -hd + s * hd * 2], 8, 5, 0.0035, wc, wo);
+      netSheet(mb, (s, t) => [bx - hw + s * hw * 2, by + 0.004, -hd + t * hd * 2], 7, 8, 0.0035, wc, wo);
+      for (const sz of [-1, 1]) rod(mb, bx - hw, by + bh, sz * hd, bx + hw, by + bh, sz * hd, 0.009, 4, 'metal_brushed', { bevel: false });
+      for (const sx of [-1, 1]) rod(mb, bx + sx * hw, by + bh, -hd, bx + sx * hw, by + bh, hd, 0.009, 4, 'metal_brushed', { bevel: false });
+      for (const sz of [-1, 1]) rod(mb, bx - hw + 0.02, by, sz * 0.06, 0.5, 0.36, sz * 0.03, 0.006, 4, 'metal_brushed', { bevel: false }); }
     mb.box(-0.48, 0.66, 0, 0.32, 0.03, 0.18, 'metal_brushed');
     mb.cylinder(0.38, 0.96, 0.2, 0.025, 0.02, 8, 'metal_brushed');
     mb.pop();
@@ -672,13 +987,22 @@ defObj({
   desc: 'Bags put out for collection under a blue crow net, weighted with a brick. Something has been at one of them from the inside.',
   model: (mb, s) => {
     const n = 3 + ((s.v ?? 0) % 3);
+    // bags put out under a blue crow net: each bag tied off in a twisted neck with its ears, a printed band,
+    // things pressing through the film; the net weighed down with a brick and a stone, one bag torn and spilling
     for (let k = 0; k < n; k++) {
-      const a = k * 2.1, r = 0.12 + (k % 2) * 0.12;
-      rockBlob(mb, Math.cos(a) * r, 0, Math.sin(a) * r, 0.2 + (k % 3) * 0.04, 0.38 + (k % 2) * 0.1, 0.18, 37400 + k, 'jp_bag', 7, 4, { flat: 0.2 });
-      mb.cylinder(Math.cos(a) * r, 0.36 + (k % 2) * 0.1, Math.sin(a) * r, 0.03, 0.08, 5, 'jp_bag', { rTop: 0.05 });
+      const a = k * 2.1, r = 0.12 + (k % 2) * 0.12, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.36 + (k % 2) * 0.1;
+      rockBlob(mb, x, 0, z, 0.2 + (k % 3) * 0.04, h, 0.18, 37400 + k, 'jp_bag', 8, 5, { flat: 0.2, color: k % 3 === 2 ? 0xe8f0e0 : 0xffffff });
+      mb.cylinder(x, h - 0.02, z, 0.03, 0.07, 6, 'jp_bag', { rTop: 0.018 });
+      for (const sx of [-1, 1]) { mb.push(); mb.translate(x, h + 0.05, z); mb.rotateZ(sx * 0.9); mb.box(0, 0, 0, 0.025, 0.07, 0.012, 'jp_bag', { bevel: false }); mb.pop(); }
+      mb.cylinder(x, h * 0.42, z, 0.2 + (k % 3) * 0.04 - 0.01, 0.03, 9, 'plastic_white', { color: [0xe85a3a, 0x3a8ae8, 0x3ac85a][k % 3], caps: false });
+      if (k === 1) { for (let j = 0; j < 4; j++) mb.box(x + 0.15 + j * 0.05, 0, z + 0.1 + (j % 2) * 0.06, 0.06, 0.02, 0.05, ['cardboard', 'plastic_white', 'metal_brushed', 'paper'][j], { color: [0xd8b888, 0xf0f0e8, 0xc83a2a, 0xe8e0d0][j], bevel: false }); mb.cylinderX(x + 0.2, 0.03, z + 0.2, 0.025, 0.08, 6, 'metal_brushed', { color: 0x3a6ac8 }); }
     }
-    mb.box(0, 0.5, 0, 0.95, 0.02, 0.9, 'jp_net', { skip: ['bottom'] });
-    mb.box(0.35, 0.0, 0.35, 0.2, 0.1, 0.1, 'stone_rough', { color: 0xb05a3a });
+    // the crow net draped over the heap: high over the bags, slumping to a hem on the ground, held by a brick and a stone
+    const sm = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    const netH = (u: number, v: number) => 0.025 + 0.5 * (1 - sm(0.55, 0.96, Math.abs(u))) * (1 - sm(0.55, 0.96, Math.abs(v))) * (1 + 0.06 * Math.sin(u * 7 + v * 5));
+    netSheet(mb, (s, t) => { const u = s * 2 - 1, v = t * 2 - 1; return [u * 0.49, netH(u, v), v * 0.47]; }, 14, 14, 0.0055, 0x2a64d0, { hem: 0.012 });
+    { const u = 0.82, v = 0.86; mb.box(u * 0.49, netH(u, v) - 0.03, v * 0.47, 0.2, 0.1, 0.1, 'stone_rough', { color: 0xb05a3a }); }
+    { const u = -0.84, v = -0.84; rockBlob(mb, u * 0.49, netH(u, v) - 0.03, v * 0.47, 0.1, 0.1, 0.09, 37415, 'jp_granite', 6, 3); }
   },
 });
 defObj({
@@ -686,11 +1010,25 @@ defObj({
   tags: [...T, 'trash'], container: { capacity: 14, kind: 'trash', loot: 'jp_trash' },
   desc: 'A folding wire cage for the neighbourhood\'s bags, a collection calendar wired to it in pictures. The day it shows is the day it always shows.',
   model: (mb) => {
-    for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) mb.box(x, 0, z, 0.04, 1.1, 0.04, 'metal_painted_green');
-    for (const f of [[0, 0.46, 1.9, 0.02], [0, -0.46, 1.9, 0.02]] as const) mb.box(f[0], 0.05, f[1], f[2], 1.0, f[3], 'jp_net', { color: 0x6a9a6a });
-    mb.box(0, 1.1, 0, 1.94, 0.04, 0.96, 'metal_painted_green');
-    for (let k = 0; k < 5; k++) rockBlob(mb, -0.7 + k * 0.35, 0, (k % 2) * 0.15 - 0.05, 0.2, 0.42 + (k % 3) * 0.08, 0.2, 37410 + k, 'jp_bag', 7, 4, { flat: 0.2 });
-    mb.box(0.5, 0.6, 0.48, 0.32, 0.4, 0.01, 'jp_rule_6', { fit: true, color: 0xe8e8e8 });
+    // a folding garbage station: green steel frame with corner posts on feet, crow-proof net panels with a hinged
+    // lid, bags heaped inside, the collection calendar wired to the front, a brick holding the lid down
+    for (const x of [-0.95, 0.95]) for (const z of [-0.45, 0.45]) { mb.box(x, 0, z, 0.05, 1.1, 0.05, 'metal_painted_green', { color: 0x3a7a4a }); mb.box(x, 0, z, 0.09, 0.02, 0.09, 'metal_dark'); }
+    for (const z of [-0.45, 0.45]) for (const y of [0.05, 0.55, 1.05]) mb.box(0, y, z, 1.9, 0.035, 0.035, 'metal_painted_green', { color: 0x3a7a4a });
+    for (const x of [-0.95, 0.95]) for (const y of [0.05, 1.05]) mb.box(x, y, 0, 0.035, 0.035, 0.9, 'metal_painted_green', { color: 0x3a7a4a });
+    const NB = 0x2a64d0, no = { straight: true, hem: 0.008 };
+    for (const z of [-0.455, 0.455]) netSheet(mb, (s, t) => [-0.93 + s * 1.86, 0.07 + t * 0.98, z], 22, 12, 0.006, NB, no);
+    for (const x of [-0.955, 0.955]) netSheet(mb, (s, t) => [x, 0.07 + t * 0.98, -0.43 + s * 0.86], 10, 12, 0.006, NB, no);
+    mb.push(); mb.translate(0, 1.1, -0.45); mb.rotateX(-0.08);
+    mb.box(0, 0, 0.45, 1.92, 0.025, 0.92, 'metal_painted_green', { color: 0x2e6a3e, skip: ['top', 'bottom'] });
+    netSheet(mb, (s, t) => [-0.94 + s * 1.88, 0.016, 0.01 + t * 0.88], 22, 10, 0.006, NB, no);
+    for (const x of [-0.6, 0.6]) mb.cylinderX(x, 0, 0, 0.02, 0.12, 6, 'metal_brushed');
+    mb.pop();
+    for (let k = 0; k < 6; k++) rockBlob(mb, -0.72 + k * 0.29, 0.02, (k % 2) * 0.16 - 0.08, 0.19, 0.4 + (k % 3) * 0.1, 0.19, 37410 + k, 'jp_bag', 7, 4, { flat: 0.2 });
+    for (let k = 0; k < 3; k++) mb.cylinder(-0.58 + k * 0.58, 0.44 + (k % 2) * 0.1, 0.08, 0.03, 0.08, 5, 'jp_bag', { rTop: 0.05 });
+    mb.box(0.5, 0.58, 0.47, 0.34, 0.42, 0.006, 'plastic_white', { color: 0xf4f0e4, bevel: false });
+    mb.box(0.5, 0.6, 0.474, 0.32, 0.38, 0.003, 'jp_rule_6', { fit: true, color: 0xe8e8e8, bevel: false });
+    for (const x of [0.35, 0.65]) rod(mb, x, 0.98, 0.475, x, 1.0, 0.46, 0.003, 3, 'metal_brushed');
+    mb.box(-0.6, 1.13, 0.1, 0.2, 0.06, 0.1, 'stone_rough', { color: 0xb05a3a });
   },
 });
 defObj({
@@ -699,11 +1037,27 @@ defObj({
   desc: 'Yellow plastic crates stacked by a back door, a few brown bottles still in them.',
   model: (mb, s) => {
     const n = 2 + ((s.v ?? 0) % 2);
+    // yellow plastic crates with hand holes and lattice sides, brown bottles with caps in the top one
     for (let k = 0; k < n; k++) {
-      const y = k * 0.3, r = (k % 2) * 0.2;
-      mb.push(); mb.rotateY(r - 0.1);
-      mb.box(0, y, 0, 0.48, 0.3, 0.36, { sides: 'jp_crate', top: 'jp_crate', bottom: 'jp_crate' }, { color: [0xffffff, 0xffe0c0, 0xe0f0c0][k % 3] });
-      if (k === n - 1) for (let i = 0; i < 4; i++) mb.cylinder(-0.15 + (i % 2) * 0.3, y + 0.3, -0.08 + Math.floor(i / 2) * 0.16, 0.035, 0.14, 6, 'glass_dark', { color: 0x6a3a1a });
+      const y = k * 0.29, col = [0xffffff, 0xffe0c0, 0xe0f0c0][k % 3];
+      mb.push(); mb.rotateY((k % 2) * 0.2 - 0.1);
+      mb.box(0, y, 0, 0.48, 0.03, 0.36, 'jp_crate', { color: col });
+      for (const sx of [-1, 1]) {
+        mb.box(sx * 0.23, y, 0, 0.02, 0.29, 0.36, 'jp_crate', { color: col, fit: true });
+        mb.box(sx * 0.242, y + 0.2, 0, 0.006, 0.04, 0.12, 'q_void', { color: 0x2a2010, bevel: false });
+      }
+      for (const sz of [-1, 1]) mb.box(0, y, sz * 0.17, 0.44, 0.29, 0.02, 'jp_crate', { color: col, fit: true });
+      mb.box(0, y + 0.27, 0, 0.48, 0.02, 0.36, 'jp_crate', { color: mixHex(col, 0x000000, 0.1), skip: ['top', 'bottom'] });
+      for (let i = 1; i < 4; i++) mb.box(-0.24 + i * 0.12, y + 0.03, 0, 0.01, 0.2, 0.34, 'jp_crate', { color: col, bevel: false });
+      if (k === n - 1) for (let i = 0; i < 6; i++) {
+        const bx = -0.17 + (i % 3) * 0.17, bz = -0.08 + Math.floor(i / 3) * 0.16;
+        if (i === 4) continue;
+        mb.cylinder(bx, y + 0.03, bz, 0.035, 0.22, 8, 'glass_dark', { color: 0x6a3a1a });
+        mb.cylinder(bx, y + 0.25, bz, 0.035, 0.06, 8, 'glass_dark', { color: 0x6a3a1a, rTop: 0.014 });
+        mb.cylinder(bx, y + 0.31, bz, 0.015, 0.03, 6, 'glass_dark', { color: 0x6a3a1a });
+        if (i % 2 === 0) mb.cylinder(bx, y + 0.34, bz, 0.017, 0.008, 8, 'metal_brushed', { color: 0xd8b040 });
+        mb.box(bx, y + 0.1, bz + 0.035, 0.05, 0.06, 0.002, 'plastic_white', { color: 0xe8d8b0, bevel: false });
+      }
       mb.pop();
     }
   },
@@ -714,11 +1068,24 @@ defObj({
   desc: 'Flattened and not-flattened boxes tied with string for the paper collection. One of them is taped shut and breathing.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    mb.box(-0.1, 0, 0, 0.5, 0.38, 0.42, 'cardboard', { color: 0xd8b888 });
-    mb.box(-0.05, 0.38, 0.02, 0.36, 0.3, 0.32, 'cardboard', { color: 0xc8a878 });
-    mb.box(-0.05, 0.6, 0.18, 0.37, 0.02, 0.02, 'plastic_white');
-    mb.push(); mb.translate(0.3, 0, 0.1); mb.rotateZ(-0.25 - (v % 2) * 0.1); mb.box(0, 0, 0, 0.05, 0.75, 0.6, 'cardboard', { color: 0xb89868 }); mb.pop();
-    for (let k = 0; k < 3; k++) mb.box(0.3 + k * 0.02, 0.05 + k * 0.2, 0.1, 0.06, 0.006, 0.62, 'plastic_white', { color: 0xd8c8a0 });
+    // a stack of corrugated boxes with open flaps and tape, a flattened bundle tied with string for collection
+    const box = (x: number, y: number, z: number, w: number, h: number, d: number, r: number, open: boolean, col: number) => {
+      mb.push(); mb.translate(x, y, z); mb.rotateY(r);
+      mb.box(0, 0, 0, w, h, d, 'jp_cardboard', { color: col, bevel: 0.01 });
+      mb.box(0, h, 0, w + 0.004, 0.004, 0.06, 'plastic_white', { color: 0xc8a868, bevel: false });
+      for (const sx of [-1, 1]) mb.box(sx * (w / 2 + 0.002), h - 0.12, 0, 0.004, 0.12, 0.06, 'plastic_white', { color: 0xc8a868, bevel: false });
+      if (open) for (const sz of [-1, 1]) { mb.push(); mb.translate(0, h, sz * d / 2); mb.rotateX(sz * -2.1); mb.box(0, 0, sz * -0.0, w * 0.98, 0.006, d * 0.48, 'jp_cardboard', { color: mixHex(col, 0x000000, 0.12), bevel: false }); mb.pop(); }
+      mb.pop();
+    };
+    box(-0.12, 0, 0.02, 0.52, 0.38, 0.42, 0.05, false, 0xffffff);
+    box(-0.08, 0.38, 0.04, 0.38, 0.3, 0.32, -0.12 + v * 0.1, v % 2 === 0, 0xe8d8c0);
+    if (v % 3 !== 1) box(0.08, 0.68, 0.06, 0.24, 0.18, 0.2, 0.3, false, 0xf4e8d0);
+    // the flattened bundle leaning on them, criss-crossed with string
+    mb.push(); mb.translate(0.32, 0, 0.1); mb.rotateZ(-0.25 - (v % 2) * 0.1);
+    for (let k = 0; k < 4; k++) mb.box(0.012 * k, 0, 0, 0.012, 0.74 - k * 0.04, 0.6 - k * 0.03, 'jp_cardboard', { color: [0xd8c0a0, 0xc8b090, 0xe0c8a8, 0xb89c78][k], bevel: false, uvOffset: [k * 0.3, k * 0.2] });
+    for (const y of [0.2, 0.5]) mb.box(0.02, y, 0, 0.07, 0.006, 0.62, 'plastic_white', { color: 0xe8dcc0, bevel: false });
+    mb.box(0.02, 0, 0, 0.07, 0.76, 0.006, 'plastic_white', { color: 0xe8dcc0, bevel: false });
+    mb.pop();
   },
 });
 defObj({
@@ -726,15 +1093,47 @@ defObj({
   tags: [...T, 'umbrella', 'trash'],
   desc: 'An umbrella left at the roadside, blown inside out, ribs snapped, its canopy torn. It lies very still. The handle is pointing at you.',
   model: (mb, s) => {
-    const v = s.v ?? 0, paper = v % 2 === 1;
-    mb.push(); mb.rotateY(v * 1.3); mb.rotateZ(1.2);
-    rod(mb, 0, -0.1, 0, 0, 0.85, 0, 0.012, 5, paper ? 'jp_cedar' : 'metal_brushed');
-    rod(mb, 0, -0.1, 0, 0.06, -0.18, 0, 0.016, 5, paper ? 'jp_lacquer' : 'plastic_black');
-    for (let k = 0; k < 8; k++) {
-      const a = k / 8 * Math.PI * 2, bent = (k * 3 + v) % 4 === 0;
-      const ex = Math.cos(a) * 0.42, ez = Math.sin(a) * 0.42, ey = bent ? 0.95 : 0.58;
-      rod(mb, 0, 0.85, 0, ex * (bent ? 0.4 : 1), ey, ez * (bent ? 0.4 : 1), 0.006, 3, 'metal_dark');
-      if (k % 3 !== 1) { const a2 = (k + 1) / 8 * Math.PI * 2; mb.quadRaw([[0, 0.85, 0], [0, 0.85, 0], [Math.cos(a2) * 0.42, 0.58, Math.sin(a2) * 0.42], [ex, ey, ez]], [[0.5, 0], [0.5, 0], [1, 1], [0, 1]], paper ? 'jp_janome' : 'jp_vinyl', 0xffffff, 1, 0); }
+    const v = s.v ?? 0, paper = v % 2 === 1, tex = paper ? 'jp_janome' : 'jp_vinyl', tint = paper ? 0xffffff : [0xffffff, 0xa8c8e8, 0xffffff, 0xe8c8d0][v % 4];
+    const wood = paper ? 'jp_cedar' : 'metal_brushed', grip = paper ? 'jp_lacquer' : 'plastic_black';
+    const tri = (a: number[], b: number[], c: number[], col = tint) => {
+      mb.triRaw([a, b, c], [[0.5, 0], [0, 1], [1, 1]], tex, col);
+      mb.triRaw([a, c, b], [[0.5, 0], [1, 1], [0, 1]], tex, mixHex(col, 0x000000, 0.18));
+    };
+    // lying in the gutter, handle down, the canopy blown inside out and up off the ground
+    mb.push(); mb.rotateY(v * 1.3 + 0.4); mb.translate(-0.42, 0.04, 0); mb.rotateZ(-1.22);
+    rod(mb, 0, 0, 0, 0, 0.86, 0, 0.011, 6, wood);
+    mb.cylinder(0, 0.5, 0, 0.02, 0.06, 8, grip);
+    mb.cylinder(0, 0.78, 0, 0.024, 0.045, 8, grip);
+    mb.cylinder(0, 0.86, 0, 0.012, 0.08, 6, 'metal_brushed', { rTop: 0.004 });
+    // the J handle, and its loose strap
+    const hp: number[][] = [[0, 0.02, 0], [0, -0.12, 0]];
+    for (let i = 1; i <= 7; i++) { const t = i / 7 * Math.PI; hp.push([0.06 - 0.06 * Math.cos(t), -0.12 - 0.06 * Math.sin(t), 0]); }
+    for (let i = 0; i < hp.length - 1; i++) rod(mb, hp[i][0], hp[i][1], hp[i][2], hp[i + 1][0], hp[i + 1][1], hp[i + 1][2], 0.017, 6, grip);
+    mb.box(0.012, 0.18, 0, 0.004, 0.16, 0.03, 'fabric_grey', { color: 0x3a3a40, sway: 0.4, bevel: false });
+    // eight ribs: most bent forward past the tip, two snapped back toward the handle
+    const N = 8, ends: number[][] = [], mids: number[][] = [];
+    for (let k = 0; k < N; k++) {
+      const a = k / N * Math.PI * 2, snapped = (k * 3 + v) % 5 === 0;
+      const m = [Math.cos(a) * 0.2, 0.93, Math.sin(a) * 0.2];
+      const e = snapped ? [Math.cos(a) * 0.3, 0.68, Math.sin(a) * 0.3] : [Math.cos(a + 0.08) * 0.37, 1.02 + hashf(k, v, 37750) * 0.06, Math.sin(a + 0.08) * 0.37];
+      rod(mb, 0, 0.8, 0, m[0], m[1], m[2], 0.0055, 3, 'metal_dark');
+      rod(mb, m[0], m[1], m[2], e[0], e[1], e[2], 0.005, 3, 'metal_dark');
+      rod(mb, 0, 0.53, 0, m[0] * 0.85, m[1] - 0.02, m[2] * 0.85, 0.004, 3, 'metal_dark');
+      mb.sphere(e[0], e[1], e[2], 0.009, 4, 3, 'metal_brushed');
+      ends.push(e); mids.push(m);
+    }
+    // the canopy in scalloped panels between ribs; one torn out and hanging as a flap
+    const top = [0, 0.8, 0];
+    for (let k = 0; k < N; k++) {
+      const e0 = ends[k], e1 = ends[(k + 1) % N], torn = (k + v) % 4 === 1;
+      const mid = [(e0[0] + e1[0]) * 0.43, (e0[1] + e1[1]) * 0.5 - 0.04, (e0[2] + e1[2]) * 0.43];
+      if (torn) {
+        const f = [e0[0] * 0.8 + e1[0] * 0.2, e0[1] - 0.02, e0[2] * 0.8 + e1[2] * 0.2];
+        tri(top, mids[k], f); tri(mids[k], e0, f);
+        tri(e0, f, [e0[0] * 1.05, e0[1] - 0.2, e0[2] * 1.05]);
+        continue;
+      }
+      tri(top, e0, mid); tri(top, mid, e1);
     }
     mb.pop();
   },
@@ -760,14 +1159,40 @@ defObj({
   desc: 'A crowd of pots on the step: morning glories on bamboo canes, a dwarf maple, chrysanthemums, a cactus in a cracked bowl.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    const pots: [number, number, number, string, number][] = [[-0.25, -0.15, 0.13, 'jp_leaf_maple', 0.38], [0.18, -0.2, 0.11, 'jp_hydrangea', 0.32], [-0.05, 0.22, 0.15, 'q_leaf_oak_b', 0.36], [0.3, 0.2, 0.09, 'jp_leaf_cherry', 0.24]];
-    pots.forEach(([x, z, r, leaf, h], i) => {
-      mb.cylinder(x, 0, z, r * 0.8, r * 1.4, 10, 'porcelain', { rTop: r, color: [0xa85a3a, 0x3a5a7a, 0x8a6a4a, 0xd8d0c0][(i + v) % 4] });
-      mb.cylinder(x, r * 1.35, z, r * 0.92, 0.02, 10, 'jp_earth');
-      mb.push(); mb.translate(x, r * 1.4, z); mb.box(0, 0, 0, h * 1.1, h, h * 1.1, leaf, { fit: true, sway: 0.5 }); mb.pop();
+    // a crowd of pots on a plank step: glazed and terracotta pots with rims and drip trays, a dwarf maple,
+    // a hydrangea, a fern, morning glories climbing bamboo canes, a cactus in a cracked bowl
+    mb.box(0, 0, 0, 0.92, 0.05, 0.36, 'jp_wood_old', { color: 0x9a8a72 });
+    const pots: [number, number, number, number][] = [[-0.28, -0.12, 0.13, 0], [0.16, -0.18, 0.11, 1], [-0.04, 0.2, 0.14, 2], [0.32, 0.18, 0.09, 3]];
+    const glaze = [0xa85a3a, 0x3a5a7a, 0x8a6a4a, 0xd8d0c0];
+    pots.forEach(([x, z, r, kind], i) => {
+      const g = glaze[(i + v) % 4], y0 = kind === 2 ? 0 : 0.05;
+      mb.cylinder(x, y0, z, r * 1.05, 0.015, 12, 'porcelain', { color: mixHex(g, 0x000000, 0.3) });
+      mb.cylinder(x, y0 + 0.015, z, r * 0.72, r * 1.3, 12, 'porcelain', { rTop: r, color: g });
+      torus(mb, x, y0 + 0.015 + r * 1.3, z, r * 0.98, 0.014, 12, 3, 'porcelain', { color: mixHex(g, 0xffffff, 0.15) });
+      mb.cylinder(x, y0 + r * 1.25, z, r * 0.92, 0.02, 12, 'jp_earth');
+      const top = y0 + r * 1.3;
+      if (kind === 0) {
+        rod(mb, x, top, z, x + 0.03, top + 0.18, z, 0.012, 4, 'q_bark');
+        canopy(mb, x + 0.03, top + 0.26, z, 0.17, 0.1, 0.15, 37850 + v, 'jp_core_maple', ['jp_leaf_maple', 'jp_leaf_maple_b'], { n: 8, tuft: 0.16, sway: 0.5, puffs: 2 });
+      } else if (kind === 1) {
+        canopy(mb, x, top + 0.1, z, 0.14, 0.11, 0.13, 37851 + v, 'jp_core_green', ['jp_leaf_green', 'jp_hydrangea'], { n: 8, tuft: 0.14, sway: 0.4, puffs: 2 });
+        for (let k = 0; k < 3; k++) { const a = k * 2.1 + v; mb.sphere(x + Math.cos(a) * 0.08, top + 0.17, z + Math.sin(a) * 0.08, 0.05, 7, 5, 'jp_hydrangea', { color: [0x8aa8ff, 0xc88ae8, 0xa8c8ff][k] }); }
+      } else if (kind === 2) {
+        for (let k = 0; k < 7; k++) { const a = k * 0.9 + v; mb.push(); mb.translate(x, top, z); mb.rotateY(a); mb.rotateX(0.55); mb.box(0, 0, 0.02, 0.07, 0.3, 0.004, 'jp_bamboo_leaf', { fit: true, sway: 0.6, bevel: false, color: 0x9ac878 }); mb.pop(); }
+        for (let k = 0; k < 3; k++) rod(mb, x - 0.05 + k * 0.05, top, z + 0.03, x - 0.08 + k * 0.08, top + 0.7, z + 0.02, 0.006, 3, 'jp_straw', { color: 0xc8b888 });
+        for (let k = 0; k < 9; k++) { const t = k / 9, a = t * 9; mb.flat(x + Math.cos(a) * 0.05, top + 0.1 + t * 0.55, z + 0.03 + Math.sin(a) * 0.05, 0.07, 0.07, 'jp_leaf_green', { rot: a }); if (k % 3 === 1) mb.sphere(x + Math.cos(a + 1) * 0.06, top + 0.12 + t * 0.55, z + 0.03 + Math.sin(a + 1) * 0.06, 0.025, 6, 4, 'plastic_white', { color: [0x6a7ae0, 0xc86ad8, 0xe8e8ff][k % 3] }); }
+      } else {
+        mb.cylinder(x, top - 0.02, z, 0.045, 0.12, 8, 'plastic_yellow', { color: 0x4a8a4a, rTop: 0.035 });
+        mb.sphere(x, top + 0.1, z, 0.035, 8, 5, 'plastic_yellow', { color: 0x4a8a4a });
+        mb.sphere(x + 0.045, top + 0.05, z, 0.022, 6, 4, 'plastic_yellow', { color: 0x5a9a4a });
+        mb.sphere(x, top + 0.14, z, 0.012, 5, 3, 'plastic_red', { color: 0xf06a8a });
+        mb.box(x + r * 0.7, top - 0.08, z + r * 0.5, 0.004, 0.08, 0.004, 'q_void', { color: 0x2a1a10, bevel: false });
+      }
     });
-    // the morning glory canes
-    for (let k = 0; k < 3; k++) rod(mb, -0.05 + k * 0.04, 0.2, 0.22, -0.1 + k * 0.08, 0.95, 0.18, 0.006, 3, 'straw');
+    // a watering can left on the step
+    mb.cylinder(0.38, 0.05, -0.05, 0.06, 0.12, 10, 'metal_brushed', { color: 0x8ab0c8 });
+    rod(mb, 0.44, 0.08, -0.05, 0.54, 0.2, -0.05, 0.01, 4, 'metal_brushed', { color: 0x8ab0c8 });
+    rod(mb, 0.32, 0.17, -0.05, 0.38, 0.22, -0.05, 0.008, 3, 'metal_brushed', { color: 0x8ab0c8 });
   },
 });
 defObj({
@@ -775,36 +1200,150 @@ defObj({
   tags: [...T, 'street', 'drain'],
   desc: 'Concrete covers over the roadside gutter, a slotted iron grate every few metres. Water runs underneath, and something that is not water runs along with it.',
   model: (mb, s) => {
-    const grate = (s.v ?? 0) % 2 === 1;
-    if (grate) { mb.box(0, 0, 0, 0.42, 0.03, 0.9, 'metal_rusty', { color: 0x5a4a3a }); for (let k = -3; k <= 3; k++) mb.box(0, 0.031, k * 0.12, 0.38, 0.002, 0.04, 'q_void'); }
-    else mb.box(0, 0, 0, 0.42, 0.04, 0.96, 'jp_granite', { color: 0xc8c4b8 });
-    mb.box(0.24, 0, 0, 0.05, 0.05, 1.0, 'jp_granite_moss');
+    const v = s.v ?? 0, grate = v % 2 === 1;
+    // the U-channel's granite kerbs either side, moss in the joints, dark water running underneath
+    for (const x of [-0.25, 0.25]) {
+      mb.box(x, -0.01, 0, 0.07, 0.056, 1.0, 'jp_granite', { color: 0xbcb8ac });
+      mb.box(x + (x > 0 ? 0.04 : -0.04), -0.005, 0, 0.014, 0.04, 1.0, 'jp_granite_moss', { color: 0x8aaa62, bevel: false });
+      for (let k = 0; k < 3; k++) mb.flat(x + (x > 0 ? 0.045 : -0.045), 0.04, -0.4 + k * 0.38 + hashf(k, v, 37771) * 0.1, 0.05, 0.12, 'jp_leaf_green', { rot: k });
+    }
+    mb.box(0, -0.035, 0, 0.43, 0.01, 1.0, 'glass', { color: 0x16242a, emissive: 0.06, bevel: false });
+    if (grate) {
+      // a cast-iron grating: frame, cross bars over the dark, a maple leaf caught in it, rust bleeding into the kerb
+      for (const z of [-0.47, 0.47]) mb.box(0, -0.004, z, 0.44, 0.044, 0.05, 'metal_rusty', { color: 0x5a4a3a });
+      for (const x of [-0.2, 0.2]) mb.box(x, -0.004, 0, 0.04, 0.044, 0.9, 'metal_rusty', { color: 0x4a3a2e });
+      for (let k = 0; k < 11; k++) mb.box(0, -0.002, -0.4 + k * 0.08, 0.38, 0.04, 0.026, 'metal_rusty', { color: k % 3 ? 0x5a4a3a : 0x6e4c30, bevel: false });
+      for (const x of [-0.12, 0.12]) mb.box(x, 0.0, 0, 0.012, 0.036, 0.86, 'metal_rusty', { color: 0x3a2e24, bevel: false });
+      mb.flat(0.1, 0.042, 0.12, 0.13, 0.13, 'jp_leaf_maple', { rot: 0.7 });
+      mb.flat(0.27, 0.047, 0.05, 0.03, 0.34, 'metal_rusty', { color: 0x8a5a3a });
+    } else {
+      // two precast covers, each with its pair of lifting holes, chipped and not quite level
+      for (let k = 0; k < 2; k++) {
+        const z = -0.245 + k * 0.49;
+        mb.push(); mb.translate(0, 0, z); mb.rotateX((hashf(k, v, 37780) - 0.5) * 0.05); mb.rotateY((hashf(k, 2, 37780) - 0.5) * 0.05);
+        mb.box(0, 0, 0, 0.42, 0.04, 0.47, 'jp_granite', { color: k ? 0xc4c0b4 : 0xd0ccc0 });
+        for (const x of [-0.11, 0.11]) { mb.box(x, 0.034, 0, 0.065, 0.008, 0.04, 'q_void', { color: 0x0a0c0c, bevel: false }); mb.flat(x, 0.0405, 0.026, 0.07, 0.01, 'jp_granite', { color: 0x8a867c }); }
+        if ((k + v) % 2) mb.flat(0.16, 0.041, 0.19, 0.09, 0.08, 'jp_granite', { color: 0x7a766c, rot: 0.6 });
+        mb.flat(-0.08, 0.041, -0.12, 0.2, 0.012, 'q_void', { color: 0x3a3a36, rot: 0.4 });
+        mb.pop();
+      }
+      // a weed in the crack between them
+      mb.cross(0.05, 0.02, 0, 0.16, 0.14, 'jp_leaf_green', { sway: 0.6, rot: v });
+    }
+    // leaves drifted against the kerb
+    for (let k = 0; k < 4; k++) mb.flat(-0.17 + (k % 3) * 0.12, 0.047 + k * 0.001, -0.38 + hashf(k, v, 37790) * 0.76, 0.1, 0.1, k % 2 ? 'jp_leaf_maple' : 'jp_leaf_maple_b', { rot: k * 1.7 });
   },
 });
 defObj({
-  key: 'jp_bench', name: 'Wooden Bench', w: 2, d: 1, height: 0.5, block: 'low', sit: true, sound: 'wood', surface: 0.45, movable: 22,
+  key: 'jp_bench', name: 'Wooden Bench', w: 2, d: 1, height: 0.8, block: 'low', sit: true, sound: 'wood', surface: 0.45, movable: 22, variant: STATE_V,
   tags: [...T, 'seat'],
-  desc: 'A slatted bench under the eaves, grey with weather. A cushion has been left on it, still dented.',
-  model: (mb) => {
-    for (let k = 0; k < 4; k++) mb.box(0, 0.4, -0.18 + k * 0.12, 1.8, 0.04, 0.1, 'jp_wood_old');
-    for (const x of [-0.75, 0.75]) { mb.box(x, 0, 0, 0.08, 0.4, 0.42, 'jp_cedar', { color: 0x6a5a48 }); }
-    mb.box(0.5, 0.44, 0, 0.4, 0.06, 0.38, 'fabric_red', { color: 0xa83a2a });
+  desc: 'A slatted bench, grey with weather, on precast concrete legs gone green at the foot. Someone has carved a name in the back rail and someone else has scratched it out.',
+  model: (mb, s) => {
+    const v = s.v ?? 0;
+    // two precast legs: a foot pad, a tapered upright, the seat bearer and the back post in one casting
+    for (const x of [-0.72, 0.72]) {
+      mb.box(x, 0, -0.01, 0.13, 0.05, 0.46, 'jp_bench_concrete', { color: 0xb8b4a8 });
+      mb.push(); mb.translate(x, 0.05, 0.02); mb.rotateX(-0.06); mb.box(0, 0, 0, 0.09, 0.33, 0.3, 'jp_bench_concrete'); mb.pop();
+      mb.box(x, 0.36, 0.0, 0.1, 0.05, 0.44, 'jp_bench_concrete', { color: 0xc8c4b8 });
+      mb.push(); mb.translate(x, 0.39, -0.19); mb.rotateX(-0.22); mb.box(0, 0, 0, 0.09, 0.42, 0.07, 'jp_bench_concrete', { color: 0xbcb8ac }); mb.pop();
+      // moss on the foot, a chipped corner showing the aggregate
+      for (let k = 0; k < 4; k++) rockBlob(mb, x + (k - 1.5) * 0.04, 0.03, -0.18 + k * 0.11, 0.035, 0.035, 0.03, 37600 + k + (x > 0 ? 9 : 0), 'jp_moss', 5, 3, { color: 0x6a9a4a, jit: 0.3 });
+      mb.box(x + 0.04, 0.33, 0.2, 0.03, 0.03, 0.03, 'jp_granite', { color: 0x8a867a });
+      // the iron bracket the slats bolt through
+      mb.box(x, 0.405, 0, 0.05, 0.012, 0.42, 'metal_rusty', { color: 0x6a4a3a, bevel: false });
+    }
+    // four seat slats with gaps, each its own grey; checks, a knot; a dip worn into the middle two
+    const SL = [[0.17, 0], [0.06, -0.006], [-0.05, -0.006], [-0.16, 0]] as const;
+    SL.forEach(([z, dip], k) => {
+      mb.push(); mb.translate(0, 0.418 + dip, z); mb.rotateZ((hashf(k, 1, 37610) - 0.5) * 0.008);
+      mb.box(0, 0, 0, 1.86 - (k % 2) * 0.03, 0.036, 0.095, { sides: 'jp_bench_slat', top: 'jp_bench_slat', bottom: 'jp_bench_slat' }, { color: [0xf0eee8, 0xe0dcd2, 0xeae6dc, 0xd8d4ca][k], uvOffset: [k * 0.37, 0], bevel: 0.008 });
+      mb.pop();
+      // two carriage bolts per leg per slat: domed heads, a rust ring round each
+      for (const x of [-0.72, 0.72]) { mb.cylinder(x, 0.453 + dip, z, 0.011, 0.006, 6, 'metal_rusty', { color: 0x5a3a2a }); mb.sphere(x, 0.459 + dip, z, 0.009, 6, 3, 'metal_dark', { sy: 0.5 }); }
+    });
+    // the back: two rails on the leaning posts, bolted, the top one with initials cut and scratched out
+    for (const [y, z, h] of [[0.6, -0.235, 0.085], [0.74, -0.265, 0.075]] as const) {
+      mb.push(); mb.translate(0, y, z); mb.rotateX(-0.22);
+      mb.box(0, 0, 0, 1.84, h, 0.034, { sides: 'jp_bench_slat', north: 'jp_bench_slat', south: 'jp_bench_slat' }, { color: y > 0.7 ? 0xe4e0d6 : 0xd8d4ca, uvOffset: [y, 0.3], bevel: 0.006 });
+      for (const x of [-0.72, 0.72]) mb.sphere(x, h / 2, 0.022, 0.01, 6, 3, 'metal_dark', { sy: 0.5 });
+      if (y > 0.7) for (let k = 0; k < 5; k++) mb.box(-0.2 + k * 0.035, h * 0.35, 0.018, 0.022, 0.03, 0.004, 'metal_dark', { color: 0x3a3228, bevel: false });
+      mb.pop();
+    }
+    // what is left on it: a cushion still dented (v0), a can and a folded newspaper (v1), nothing (v2)
+    if (v % 3 === 0) { mb.push(); mb.translate(0.45, 0.454, 0.0); mb.rotateY(0.12); mb.box(0, 0, 0, 0.42, 0.055, 0.38, 'fabric_red', { color: 0xa83a2a, bevel: 0.02 }); mb.box(0, 0.05, 0, 0.2, 0.01, 0.18, 'fabric_red', { color: 0x8a2a1e }); mb.pop(); }
+    if (v % 3 === 1) { mb.cylinder(-0.55, 0.454, 0.05, 0.033, 0.12, 10, 'metal_brushed', { color: 0xc84a3a }); mb.push(); mb.translate(0.3, 0.456, -0.02); mb.rotateY(-0.3); mb.box(0, 0, 0, 0.3, 0.02, 0.22, 'paper', { color: 0xe8e2d4 }); mb.pop(); }
   },
 });
 defObj({
-  key: 'jp_tanuki', name: 'Tanuki Statue', w: 1, d: 1, height: 1.0, block: 'solid', sound: 'ceramic', variant: STATE_V,
+  key: 'jp_tanuki', name: 'Tanuki Statue', w: 1, d: 1, height: 1.05, block: 'solid', sound: 'ceramic', variant: STATE_V,
   tags: [...T, 'statue'],
-  desc: 'A glazed earthenware tanuki in a straw hat with a sake flask and an IOU. Its belly is warm. It was facing the other way a moment ago.',
-  model: (mb) => {
-    rockBlob(mb, 0, 0, 0, 0.3, 0.55, 0.28, 37451, 'porcelain', 9, 5, { color: 0x8a6a4a, jit: 0.02 });
-    mb.sphere(0, 0.2, 0.12, 0.2, 10, 6, 'porcelain', { color: 0xd8c8a8 });
-    mb.sphere(0, 0.68, 0.02, 0.2, 10, 6, 'porcelain', { color: 0x7a5a3a });
-    mb.sphere(0, 0.65, 0.18, 0.06, 6, 4, 'porcelain', { color: 0x2a1a10 });
-    for (const x of [-0.08, 0.08]) { mb.sphere(x, 0.73, 0.17, 0.04, 6, 4, 'porcelain', { color: 0xf4ecd8 }); mb.sphere(x, 0.73, 0.2, 0.018, 4, 3, 'porcelain', { color: 0x1a1010 }); }
-    mb.cylinder(0, 0.82, 0, 0.28, 0.04, 12, 'straw', { rTop: 0.1 });
-    mb.cylinder(0, 0.86, 0, 0.1, 0.1, 10, 'straw', { rTop: 0.04 });
-    mb.cylinder(0.26, 0.15, 0.08, 0.07, 0.25, 8, 'porcelain', { color: 0xd8b878, rTop: 0.03 });
-    mb.box(-0.22, 0.3, 0.16, 0.12, 0.16, 0.02, 'paper', { color: 0xf4ecd8 });
+  desc: 'A glazed Shigaraki tanuki in a sedge hat, a sake flask in one hand and the bar tab in the other, belly out, grinning. Its glaze is crazed all over like old ice. It was facing the other way a moment ago.',
+  model: (mb, s) => {
+    const v = s.v ?? 0, G = 'jp_tnk_glaze', B = 'jp_tnk_belly', D = 'jp_tnk_dark';
+    const lean = (v % 2 ? 1 : -1) * 0.05;
+    // a worn stone plinth
+    mb.cylinder(0, 0, 0, 0.36, 0.06, 14, 'jp_granite_moss', { rTop: 0.34 });
+    mb.push(); mb.translate(0, 0.06, 0); mb.rotateY(lean);
+    // feet: round pads with three toes each, peeping out under the belly
+    for (const x of [-0.13, 0.13]) {
+      mb.push(); mb.translate(x, 0.035, 0.12); mb.scale(1, 0.55, 1.25); mb.sphere(0, 0, 0, 0.09, 12, 6, G); mb.pop();
+      for (let t = -1; t <= 1; t++) mb.sphere(x + t * 0.035, 0.03, 0.225, 0.026, 8, 4, G, { sy: 0.8 });
+    }
+    // the tail: thick, curled round to the right foot at the back
+    mb.push(); mb.translate(0.12, 0.08, -0.2); mb.rotateY(0.6); mb.scale(0.8, 0.6, 1.5); mb.sphere(0, 0, 0, 0.11, 12, 6, G); mb.pop();
+    mb.push(); mb.translate(0.2, 0.07, -0.08); mb.scale(0.9, 0.7, 1); mb.sphere(0, 0, 0, 0.07, 10, 5, D); mb.pop();
+    // the body: a squat pear, the shoulders narrow, the base wide
+    mb.push(); mb.translate(0, 0.32, -0.02); mb.scale(1.0, 1.08, 0.92); mb.sphere(0, 0, 0, 0.27, 20, 12, G); mb.pop();
+    mb.push(); mb.translate(0, 0.55, -0.03); mb.scale(0.9, 0.7, 0.85); mb.sphere(0, 0, 0, 0.21, 18, 10, G); mb.pop();
+    // the famous belly: cream glaze bulging forward, a navel
+    mb.push(); mb.translate(0, 0.3, 0.1); mb.scale(1.0, 1.05, 0.85); mb.sphere(0, 0, 0, 0.215, 20, 12, B); mb.pop();
+    mb.sphere(0, 0.3, 0.282, 0.016, 8, 4, D);
+    // the arms: rounded and short, the right holding the sake flask by its cord, the left the ledger
+    for (const sd of [-1, 1]) {
+      mb.push(); mb.translate(sd * 0.22, 0.48, 0.02); mb.rotateZ(sd * 0.55); mb.rotateX(0.35); mb.scale(0.8, 1.4, 0.8); mb.sphere(0, -0.05, 0, 0.075, 12, 6, G); mb.pop();
+      mb.sphere(sd * 0.27, 0.36, 0.1, 0.055, 10, 5, D);
+    }
+    // sake flask: the tokkuri, its cord, the character label (brush marks only)
+    mb.push(); mb.translate(0.3, 0.08, 0.13); mb.rotateZ(-0.12);
+    mb.push(); mb.scale(1, 1.15, 1); mb.sphere(0, 0.1, 0, 0.085, 14, 8, 'porcelain', { color: 0xe8d8b0 }); mb.pop();
+    mb.cylinder(0, 0.19, 0, 0.032, 0.09, 10, 'porcelain', { rTop: 0.026, color: 0xe8d8b0 });
+    mb.cylinder(0, 0.275, 0, 0.034, 0.015, 10, 'porcelain', { color: 0xd8c8a0 });
+    mb.box(0, 0.06, 0.08, 0.06, 0.08, 0.008, 'jp_tnk_ledger', { fit: true, bevel: false });
+    torus(mb, 0, 0.22, 0, 0.035, 0.006, 10, 3, 'jp_straw');
+    mb.pop();
+    rod(mb, 0.28, 0.33, 0.13, 0.3, 0.3, 0.13, 0.007, 4, 'jp_straw');
+    // the bar tab, hanging from the left hand on a string
+    mb.push(); mb.translate(-0.31, 0.16, 0.12); mb.rotateZ(0.1); mb.rotateY(0.3); mb.box(0, 0, 0, 0.13, 0.17, 0.03, { south: 'jp_tnk_ledger', all: 'paper' }, { fit: { south: true }, color: 0xf4ecd8, bevel: 0.006 }); mb.pop();
+    rod(mb, -0.28, 0.33, 0.12, -0.31, 0.33, 0.12, 0.006, 4, 'jp_straw');
+    // the head: big and round, the cream muzzle, the dark mask round the eyes, the eyes wide and glossy
+    mb.push(); mb.translate(0, 0.76, 0.0);
+    mb.push(); mb.scale(1.05, 0.95, 1); mb.sphere(0, 0, 0, 0.17, 20, 12, G); mb.pop();
+    mb.push(); mb.translate(0, -0.05, 0.11); mb.scale(1.15, 0.8, 0.9); mb.sphere(0, 0, 0, 0.1, 16, 8, B); mb.pop();
+    for (const sd of [-1, 1]) {
+      // the mask patch, the eye, its white and pupil and a glint
+      mb.push(); mb.translate(sd * 0.065, 0.015, 0.125); mb.rotateZ(sd * -0.35); mb.scale(1.25, 0.9, 0.55); mb.sphere(0, 0, 0, 0.055, 12, 6, D); mb.pop();
+      mb.push(); mb.translate(sd * 0.06, 0.025, 0.152); mb.scale(1, 1, 0.5); mb.sphere(0, 0, 0, 0.034, 12, 6, 'porcelain', { color: 0xfaf4e8 }); mb.pop();
+      mb.sphere(sd * 0.056, 0.024, 0.167, 0.019, 10, 5, D, { sy: 1.1 });
+      mb.sphere(sd * 0.05, 0.034, 0.181, 0.006, 5, 3, 'porcelain', { color: 0xffffff, emissive: 0.4 });
+      // eyebrows painted on, cream cheek ruffs
+      mb.push(); mb.translate(sd * 0.065, 0.075, 0.135); mb.rotateZ(sd * 0.3); mb.box(0, 0, 0, 0.05, 0.012, 0.02, D, { bevel: false }); mb.pop();
+      mb.push(); mb.translate(sd * 0.13, -0.06, 0.06); mb.scale(0.6, 0.9, 0.7); mb.sphere(0, 0, 0, 0.07, 10, 5, B); mb.pop();
+      // ears poking out under the brim
+      mb.push(); mb.translate(sd * 0.13, 0.12, -0.01); mb.rotateZ(sd * -0.5); mb.scale(1, 0.8, 0.5); mb.sphere(0, 0, 0, 0.045, 8, 4, D); mb.pop();
+    }
+    mb.sphere(0, -0.025, 0.205, 0.028, 10, 5, D, { sy: 0.8 });
+    mb.sphere(-0.008, -0.015, 0.228, 0.007, 5, 3, 'porcelain', { color: 0xffffff, emissive: 0.3 });
+    // the grin: a dark curve under the muzzle
+    for (let k = -3; k <= 3; k++) mb.box(k * 0.016, -0.085 + Math.abs(k) * 0.006, 0.185 - Math.abs(k) * 0.008, 0.017, 0.008, 0.01, D, { bevel: false });
+    // the sedge hat, tipped back: a wide woven cone, a crown, a cord under the chin
+    mb.push(); mb.translate(0, 0.13, -0.03); mb.rotateX(-0.28);
+    mb.cylinder(0, 0, 0, 0.33, 0.07, 22, 'jp_tnk_hat', { rTop: 0.12, fit: true });
+    mb.cylinder(0, -0.012, 0, 0.335, 0.014, 22, 'jp_straw', { color: 0x9a7a48 });
+    mb.cylinder(0, 0.07, 0, 0.12, 0.05, 16, 'jp_tnk_hat', { rTop: 0.06 });
+    mb.pop();
+    for (const sd of [-1, 1]) rod(mb, sd * 0.15, 0.1, 0.0, sd * 0.06, -0.12, 0.08, 0.005, 4, 'fabric_red', { color: 0x8a2a1e });
+    mb.pop();
+    mb.pop();
   },
 });
 defObj({
@@ -812,15 +1351,36 @@ defObj({
   tags: [...T, 'statue', 'shrine'],
   desc: 'A little stone bodhisattva at the roadside in a red bib and a knitted cap, a cup of water and a rice ball at its feet. The guardian of travellers and lost children. Its bib is new. The knitting is still warm.',
   model: (mb, s) => {
-    mb.box(0, 0, 0, 0.42, 0.14, 0.38, 'jp_granite_moss');
-    mb.cylinder(0, 0.14, 0, 0.14, 0.42, 9, 'jp_granite', { rTop: 0.12 });
-    mb.sphere(0, 0.64, 0, 0.12, 9, 6, 'jp_granite');
-    mb.cylinder(0, 0.36, 0.01, 0.15, 0.2, 9, 'jp_bib', { rTop: 0.12, caps: false });
-    mb.sphere(0, 0.7, 0, 0.115, 8, 4, 'fabric_red', { color: 0xc82a22, sy: 0.75 });
-    rod(mb, 0.1, 0.18, 0.08, 0.14, 0.62, 0.1, 0.01, 4, 'jp_cedar');
-    mb.cylinder(-0.13, 0.14, 0.13, 0.04, 0.05, 8, 'porcelain', { color: 0xf4f0e4 });
-    mb.sphere(0.12, 0.16, 0.13, 0.04, 6, 4, 'porcelain', { color: 0xf8f4ec, sy: 0.9 });
-    if ((s.v ?? 0) % 2) mb.box(0.12, 0.13, 0.13, 0.05, 0.03, 0.04, 'jp_lacquer');
+    const v = s.v ?? 0;
+    // a weathered stone jizō on a two-step lotus plinth: a round shaven head with long earlobes and closed
+    // eyes, a robe carved in folds, hands at the chest holding a jewel, the staff, a knitted red cap and a
+    // red bib, offerings of a cup of water, rice, a coin and a pinwheel
+    mb.box(0, 0, 0, 0.44, 0.08, 0.4, 'jp_granite_moss', { bevel: 0.02 });
+    mb.cylinder(0, 0.08, 0, 0.17, 0.05, 12, 'jp_granite', { rTop: 0.15 });
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; mb.sphere(Math.cos(a) * 0.15, 0.13, Math.sin(a) * 0.14, 0.035, 5, 3, 'jp_granite', { color: 0xa8a49a, sy: 0.6 }); }
+    mb.cylinder(0, 0.14, 0, 0.13, 0.42, 12, 'jp_granite', { rTop: 0.105, color: 0xb0aca0 });
+    for (let k = 0; k < 4; k++) mb.cylinder(0, 0.16 + k * 0.08, 0.005, 0.132 - k * 0.006, 0.012, 12, 'jp_granite', { color: 0x8a867a });
+    for (const x of [-0.05, 0.05]) { mb.sphere(x, 0.45, 0.1, 0.035, 6, 4, 'jp_granite', { color: 0xb8b4a8 }); }
+    mb.sphere(0, 0.47, 0.13, 0.025, 6, 4, 'jp_granite', { color: 0xc8c4b8 });
+    rod(mb, 0.11, 0.14, 0.07, 0.14, 0.8, 0.09, 0.009, 4, 'jp_granite', { color: 0x9a968a });
+    for (let k = 0; k < 3; k++) torus(mb, 0.14, 0.78 + k * 0.025, 0.09, 0.022, 0.003, 6, 3, 'jp_granite', { color: 0x9a968a });
+    mb.sphere(0, 0.64, 0, 0.115, 12, 8, 'jp_granite', { color: 0xbcb8ac });
+    for (const x of [-0.11, 0.11]) mb.cylinder(x, 0.58, 0.0, 0.02, 0.07, 6, 'jp_granite', { color: 0xb0aca0, rTop: 0.026 });
+    for (const x of [-0.04, 0.04]) mb.box(x, 0.64, 0.108, 0.04, 0.006, 0.006, 'q_void', { color: 0x4a4a44, bevel: false });
+    mb.box(0, 0.6, 0.112, 0.03, 0.004, 0.004, 'q_void', { color: 0x5a5a54, bevel: false });
+    mb.sphere(0, 0.73, -0.01, 0.105, 10, 5, 'jp_quilt', { color: 0xc82a22, sy: 0.6 });
+    mb.cylinder(0, 0.69, -0.01, 0.118, 0.035, 12, 'jp_quilt', { color: 0xa81e1a });
+    mb.sphere(0, 0.8, -0.01, 0.025, 6, 4, 'fabric_red', { color: 0xe83a2a });
+    mb.cylinder(0, 0.3, 0.01, 0.15, 0.22, 12, 'jp_bib', { rTop: 0.12, caps: false });
+    mb.box(0, 0.47, 0.06, 0.2, 0.025, 0.08, 'jp_bib', { color: 0xc82a22 });
+    mb.cylinder(-0.13, 0.08, 0.15, 0.03, 0.04, 8, 'porcelain', { color: 0xf4f0e4, rTop: 0.035 });
+    mb.cylinder(-0.13, 0.115, 0.15, 0.03, 0.003, 8, 'glass', { color: 0x9ab8c8, emissive: 0.1 });
+    mb.sphere(0.12, 0.1, 0.15, 0.035, 6, 4, 'porcelain', { color: 0xf8f4ec, sy: 0.8 });
+    mb.cylinder(0.02, 0.08, 0.17, 0.016, 0.003, 8, 'metal_brass', { color: 0xc8a050 });
+    if (v % 2) mb.box(0.12, 0.08, 0.16, 0.05, 0.03, 0.04, 'jp_lacquer');
+    // the pinwheel stuck in the plinth
+    rod(mb, -0.18, 0.08, -0.12, -0.2, 0.62, -0.12, 0.004, 3, 'jp_straw', { color: 0xc8b888 });
+    for (let k = 0; k < 4; k++) { mb.push(); mb.translate(-0.2, 0.62, -0.11); mb.rotateZ(k * Math.PI / 2 + v); mb.triRaw([[0, 0, 0], [0.07, 0.02, 0], [0.05, 0.07, 0]], [[0, 0], [1, 0], [1, 1]], 'paper', [0xe83a2a, 0xf0c030, 0x3a8ae8, 0x3ac85a][k]); mb.triRaw([[0, 0, 0], [0.05, 0.07, 0], [0.07, 0.02, 0]], [[0, 0], [1, 1], [1, 0]], 'paper', [0xe83a2a, 0xf0c030, 0x3a8ae8, 0x3ac85a][k]); mb.pop(); }
   },
 });
 defObj({
@@ -828,11 +1388,32 @@ defObj({
   tags: [...T, 'water'], water: { tainted: true, capacity: 60 },
   desc: 'A wooden rain barrel with a long-handled ladle across it. The water is very still, and in it the sky is a little darker than the sky.',
   model: (mb) => {
-    mb.cylinder(0, 0, 0, 0.3, 0.8, 12, 'jp_wood_old', { rTop: 0.33 });
-    for (const y of [0.12, 0.66]) mb.cylinder(0, y, 0, 0.32, 0.04, 12, 'metal_dark', { caps: false });
-    mb.cylinder(0, 0.74, 0, 0.3, 0.01, 12, 'glass_dark', { color: 0x3a4a5a });
-    rod(mb, -0.35, 0.82, -0.05, 0.35, 0.82, 0.08, 0.01, 4, 'jp_cedar');
-    mb.cylinder(-0.25, 0.8, -0.04, 0.05, 0.06, 8, 'jp_cedar');
+    // a stave rain barrel on two bricks: staves with gaps and moss at the foot, three iron hoops with rivets,
+    // dark water with a floating leaf, a wooden lid half off, the ladle across it, a downpipe chain into it
+    for (const x of [-0.14, 0.14]) mb.box(x, 0, 0, 0.18, 0.08, 0.36, 'stone_rough', { color: 0xa85a3a });
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2, a1 = (k + 0.92) / 16 * Math.PI * 2;
+      const q = [[Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3], [Math.cos(a1) * 0.3, 0.08, Math.sin(a1) * 0.3], [Math.cos(a1) * 0.33, 0.86, Math.sin(a1) * 0.33], [Math.cos(a) * 0.33, 0.86, Math.sin(a) * 0.33]];
+      mb.quadRaw(q, [[0, 0], [1, 0], [1, 1], [0, 1]], 'jp_wood_old', [0xffffff, 0xe8e0d0, 0xd8d0c0][k % 3], 1);
+      mb.quadRaw([...q].reverse(), [[0, 1], [1, 1], [1, 0], [0, 0]], 'jp_wood_old', [0xffffff, 0xe8e0d0, 0xd8d0c0][k % 3], 1);
+    }
+    mb.cylinder(0, 0.08, 0, 0.295, 0.78, 16, 'jp_wood_old', { rTop: 0.325, color: 0x4a3e30, caps: false });
+    mb.cylinder(0, 0.08, 0, 0.3, 0.02, 16, 'jp_wood_old', { color: 0x3a3028 });
+    mb.cylinder(0, 0.08, 0, 0.305, 0.1, 16, 'jp_granite_moss', { rTop: 0.31, caps: false, color: 0x8aa070 });
+    for (const y of [0.18, 0.5, 0.78]) {
+      const r = 0.3 + (y - 0.08) / 0.78 * 0.03 + 0.006;
+      mb.cylinder(0, y, 0, r, 0.035, 16, 'metal_rusty', { caps: false, color: 0x4a3a30 });
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.3; mb.sphere(Math.cos(a) * r, y + 0.017, Math.sin(a) * r, 0.008, 4, 3, 'metal_rusty'); }
+    }
+    mb.cylinder(0, 0.8, 0, 0.32, 0.005, 16, 'glass', { color: 0x1e2a30, emissive: 0.05 });
+    mb.flat(0.08, 0.806, -0.06, 0.09, 0.09, 'jp_leaf_maple', { rot: 0.6 });
+    mb.push(); mb.translate(-0.1, 0.87, 0.05); mb.rotateZ(0.12);
+    mb.cylinder(0, 0, 0, 0.26, 0.03, 16, 'jp_cedar', { color: 0x9a7a5a });
+    mb.box(0, 0.03, 0, 0.32, 0.03, 0.04, 'jp_cedar', { color: 0x7a5a3a });
+    mb.pop();
+    rod(mb, -0.34, 0.92, -0.04, 0.34, 0.95, 0.12, 0.01, 4, 'jp_cedar');
+    mb.cylinder(0.3, 0.88, 0.11, 0.05, 0.06, 8, 'jp_cedar', { rTop: 0.055 });
+    for (let k = 0; k < 8; k++) torus(mb, 0.0, 1.0 + k * 0.08, -0.25, 0.018, 0.004, 6, 3, 'metal_brass', { color: 0x8a6a3a });
   },
 });
 defObj({
@@ -840,10 +1421,23 @@ defObj({
   tags: [...T, 'street'], container: { capacity: 3, kind: 'bin' },
   desc: 'Red fire buckets stacked in a pyramid on a stand. There is water in the bottom one.',
   model: (mb) => {
-    mb.box(0, 0, 0, 0.66, 0.06, 0.36, 'jp_cedar');
-    const P: [number, number][] = [[-0.2, 0.06], [0.2, 0.06], [0, 0.34]];
-    for (const [x, y] of P) { mb.cylinder(x, y, 0, 0.11, 0.26, 10, 'plastic_red', { rTop: 0.14, color: 0xd8301e }); mb.cylinder(x, y + 0.13, 0.13, 0.04, 0.05, 6, 'plastic_white'); }
-    mb.cylinder(0, 0.62, 0, 0.14, 0.02, 10, 'plastic_red', { color: 0xd8301e });
+    // red fire buckets stacked in a pyramid on a cedar stand with a little tin roof, each with its white
+    // painted mark, a wire bail and a rolled lip; a sand pail and a rusty hook beside them
+    for (const x of [-0.3, 0.3]) for (const z of [-0.15, 0.15]) mb.box(x, 0, z, 0.04, 0.82, 0.04, 'jp_cedar', { color: 0x7a5a3a });
+    mb.box(0, 0.06, 0, 0.66, 0.04, 0.36, 'jp_cedar', { color: 0x8a6a4a });
+    mb.push(); mb.translate(0, 0.84, 0); mb.rotateX(0.18); mb.box(0, 0, 0, 0.76, 0.02, 0.46, 'metal_grey', { color: 0x8a8c84 }); mb.pop();
+    for (let k = 0; k < 5; k++) mb.box(-0.3 + k * 0.15, 0.86, 0.02, 0.006, 0.015, 0.46, 'metal_grey', { color: 0x6a6c64, bevel: false });
+    const P: [number, number][] = [[-0.16, 0.1], [0.16, 0.1], [0, 0.4]];
+    for (const [x, y] of P) {
+      mb.cylinder(x, y, 0, 0.1, 0.26, 12, 'plastic_red', { rTop: 0.13, color: 0xd8301e });
+      torus(mb, x, y + 0.26, 0, 0.13, 0.008, 12, 3, 'plastic_red', { color: 0xb8281a });
+      mb.box(x, y + 0.08, 0.115, 0.07, 0.07, 0.004, 'plastic_white', { color: 0xf4f0e4, bevel: false });
+      mb.box(x, y + 0.1, 0.118, 0.03, 0.03, 0.003, 'plastic_red', { color: 0xd8301e, bevel: false });
+      mb.push(); mb.translate(x, y + 0.26, 0); mb.rotateX(-0.6); torus(mb, 0, 0, 0, 0.125, 0.003, 12, 3, 'metal_dark'); mb.pop();
+    }
+    mb.cylinder(0.42, 0, 0.1, 0.09, 0.2, 10, 'metal_grey', { rTop: 0.1, color: 0x8a8a84 });
+    mb.cylinder(0.42, 0.18, 0.1, 0.09, 0.01, 10, 'jp_earth', { color: 0xc8b890 });
+    rod(mb, 0.3, 0.7, 0.17, 0.3, 0.6, 0.2, 0.006, 3, 'metal_rusty');
   },
 });
 defObj({
@@ -851,10 +1445,18 @@ defObj({
   tags: [...T, 'chime'],
   desc: 'A glass wind chime under the eave, a paper strip hanging from its clapper. It rings when there is no wind.',
   model: (mb) => {
+    // a glass wind bell under the eaves: a hook, the bell painted with goldfish, its clapper on a thread, and
+    // the paper strip that catches the wind, written on in ink
     rod(mb, 0, 2.38, -0.45, 0, 2.38, -0.3, 0.008, 3, 'metal_dark');
-    mb.sphere(0, 2.18, -0.3, 0.07, 10, 6, 'glass', { color: 0xd8f0ff, sy: 0.9 });
-    rod(mb, 0, 2.15, -0.3, 0, 1.98, -0.3, 0.003, 3, 'plastic_white');
-    mb.box(0, 1.76, -0.3, 0.05, 0.2, 0.004, 'paper', { color: 0xf0e8d8, sway: 1 });
+    rod(mb, 0, 2.38, -0.3, 0, 2.3, -0.3, 0.004, 3, 'metal_dark');
+    mb.sphere(0, 2.22, -0.3, 0.07, 12, 8, 'glass', { color: 0xd8f0ff, sy: 0.95 });
+    mb.cylinder(0, 2.15, -0.3, 0.068, 0.012, 12, 'glass', { color: 0xc8e8f8 });
+    for (let k = 0; k < 3; k++) { const a = k * 2.1; mb.sphere(Math.cos(a) * 0.068, 2.22 + (k % 2) * 0.02, -0.3 + Math.sin(a) * 0.068, 0.018, 5, 3, 'plastic_red', { color: 0xe84a2a, sy: 0.6 }); }
+    mb.sphere(0, 2.29, -0.3, 0.012, 6, 4, 'metal_brass', { color: 0xc8a050 });
+    rod(mb, 0, 2.2, -0.3, 0, 1.98, -0.3, 0.002, 3, 'plastic_white');
+    mb.cylinder(0, 2.13, -0.3, 0.006, 0.04, 5, 'glass', { color: 0xe8f8ff });
+    mb.box(0, 1.76, -0.3, 0.055, 0.22, 0.003, 'paper', { color: 0xf0e8d8, sway: 1, bevel: false });
+    for (let k = 0; k < 4; k++) mb.box(0, 1.92 - k * 0.04, -0.298, 0.022 - (k % 2) * 0.008, 0.012, 0.002, 'q_void', { color: 0x1a1a1a, sway: 1, bevel: false });
   },
 });
 defObj({
@@ -863,7 +1465,22 @@ defObj({
   desc: 'A standing wooden sign on the step, painted with a picture of what is sold inside.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    for (const z of [-0.12, 0.12]) { mb.push(); mb.translate(0, 0, z); mb.rotateX(z > 0 ? -0.18 : 0.18); mb.box(0, 0, 0, 0.5, 1.0, 0.03, 'jp_wood_old'); mb.box(0, 0.25, z > 0 ? 0.02 : -0.02, 0.36, 0.56, 0.005, ['jp_sign_a', 'jp_sign_b', 'jp_sign_c'][v % 3], { fit: true }); mb.pop(); }
+    // a folding A-frame stand sign: framed plank boards on a hinge, chalkboard face with a pinned poster,
+    // a chain holding the legs, a weight bag on the foot rail
+    for (const z of [-0.13, 0.13]) {
+      mb.push(); mb.translate(0, 0, z); mb.rotateX(z > 0 ? -0.18 : 0.18);
+      mb.box(0, 0, 0, 0.52, 1.0, 0.03, 'jp_wood_old', { color: 0x9a8670 });
+      for (const x of [-0.25, 0.25]) mb.box(x, 0, z > 0 ? 0.008 : -0.008, 0.035, 1.0, 0.04, 'jp_cedar', { color: 0x6a4a30 });
+      for (const y of [0.0, 0.96]) mb.box(0, y, z > 0 ? 0.008 : -0.008, 0.52, 0.04, 0.04, 'jp_cedar', { color: 0x6a4a30 });
+      mb.box(0, 0.12, z > 0 ? 0.018 : -0.018, 0.42, 0.78, 0.004, 'plastic_black', { color: 0x3a4a40, bevel: false });
+      mb.box(0, 0.32, z > 0 ? 0.022 : -0.022, 0.34, 0.5, 0.004, ['jp_sign_a', 'jp_sign_b', 'jp_sign_c'][v % 3], { fit: true, bevel: false });
+      for (const [x, y] of [[-0.15, 0.8], [0.15, 0.8]] as const) mb.sphere(x, y, z > 0 ? 0.026 : -0.026, 0.01, 4, 3, 'metal_brass', { color: 0xd84a3a });
+      for (let k = 0; k < 3; k++) mb.box(-0.1 + k * 0.1, 0.18, z > 0 ? 0.022 : -0.022, 0.06, 0.012, 0.003, 'plastic_white', { color: 0xf0ece0, bevel: false });
+      mb.pop();
+    }
+    for (const x of [-0.24, 0.24]) mb.cylinderX(x, 1.0, 0, 0.012, 0.04, 6, 'metal_dark');
+    for (const x of [-0.22, 0.22]) for (let k = 0; k < 6; k++) torus(mb, x, 0.3, -0.12 + k * 0.048, 0.012, 0.003, 6, 3, 'metal_dark');
+    mb.sphere(0.15, 0.04, 0.24, 0.07, 7, 4, 'fabric_brown', { color: 0xb8a070, sy: 0.6 });
   },
 });
 defObj({
@@ -871,11 +1488,31 @@ defObj({
   tags: [...T, 'fabric'],
   desc: 'A bamboo pole on two stands with the washing out: a child\'s shirt, towels, a cotton yukata. It has been out all night. It is still damp.',
   model: (mb, s) => {
-    for (const x of [-0.9, 0.9]) { mb.box(x, 0, 0, 0.05, 1.8, 0.05, 'metal_brushed'); mb.box(x, 0, 0, 0.4, 0.05, 0.05, 'metal_brushed'); }
-    mb.cylinderX(-0.95, 1.78, 0, 0.022, 1.9, 6, 'jp_bamboo');
-    const items: [number, number, number, number][] = [[-0.6, 0.5, 0.42, 0xe8e4d8], [-0.08, 0.36, 0.55, 0x3a5a9a], [0.38, 0.4, 0.38, 0xf0c8c8], [0.75, 0.22, 0.3, 0xffffff]];
-    items.forEach(([x, w, h, c], i) => { mb.box(x, 1.76 - h, 0, w, h, 0.01, i === 1 ? 'jp_noren' : 'towel', { color: c, sway: 0.8 }); });
-    for (let k = 0; k < 6; k++) mb.box(-0.8 + k * 0.32, 1.75, 0, 0.02, 0.05, 0.03, 'plastic_white', { color: [0xe8b830, 0x3a8ac8, 0xd84a6a][k % 3] });
+    const v = s.v ?? 0;
+    // a laundry stand: two weighted tripod feet with cross arms, the bamboo pole, wooden pegs, and a
+    // hanging square of socks and towels on a round clip hanger alongside shirts and a yukata
+    for (const x of [-0.9, 0.9]) {
+      mb.cylinder(x, 0, 0, 0.12, 0.06, 10, 'plastic_white', { color: 0x3a8a5a });
+      mb.cylinder(x, 0.06, 0, 0.022, 1.74, 8, 'metal_brushed');
+      mb.box(x, 1.74, 0, 0.05, 0.05, 0.36, 'metal_brushed');
+      for (const z of [-0.15, 0.15]) mb.box(x, 1.79, z, 0.05, 0.05, 0.04, 'plastic_white', { color: 0x3a8a5a });
+    }
+    mb.cylinderX(-0.98, 1.8, -0.15, 0.022, 1.96, 8, 'jp_straw', { color: 0xd8c890 });
+    mb.cylinderX(-0.98, 1.8, 0.15, 0.022, 1.96, 8, 'jp_straw', { color: 0xd8c890 });
+    const items: [number, number, number, number, string][] = [[-0.62, 0.42, 0.46, 0xe8e4d8, 'towel'], [-0.08, 0.5, 0.82, 0x3a5a9a, 'jp_noren'], [0.42, 0.36, 0.44, 0xf0c8c8, 'towel'], [0.78, 0.22, 0.32, 0xffffff, 'towel']];
+    items.forEach(([x, w, h, c, tex], i) => {
+      mb.box(x, 1.78 - h, -0.15, w, h, 0.01, tex, { color: c, sway: 0.8, bevel: false });
+      if (i === 1) for (const sx of [-1, 1]) mb.box(x + sx * (w / 2 + 0.08), 1.6, -0.15, 0.16, 0.2, 0.01, tex, { color: c, sway: 0.8, bevel: false });
+      for (const dx of [-w / 2 + 0.03, w / 2 - 0.03]) { mb.box(x + dx, 1.77, -0.15, 0.015, 0.06, 0.02, 'jp_cedar', { color: 0xd8b888 }); }
+    });
+    // the round clip hanger on the back pole with socks and small things
+    rod(mb, 0.1, 1.8, 0.15, 0.1, 1.62, 0.15, 0.003, 3, 'metal_brushed');
+    torus(mb, 0.1, 1.6, 0.15, 0.2, 0.006, 16, 3, 'plastic_white', { color: [0xf08ab0, 0x8ac8f0, 0xf0d070][v % 3] });
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2, x = 0.1 + Math.cos(a) * 0.2, z = 0.15 + Math.sin(a) * 0.2;
+      mb.box(x, 1.57, z, 0.02, 0.04, 0.02, 'plastic_white', { color: [0xe8b830, 0x3a8ac8, 0xd84a6a][k % 3], bevel: false });
+      if (k % 2 === 0) mb.box(x, 1.37, z, 0.07, 0.2, 0.01, 'towel', { color: [0xffffff, 0x3a3a3a, 0xc8d8e8, 0xe8c8a8][k / 2 % 4], sway: 0.9, bevel: false });
+    }
   },
 });
 defObj({
@@ -883,56 +1520,149 @@ defObj({
   tags: [...T, 'water'], water: { tainted: true, capacity: 400 },
   desc: 'A stone well with a wooden cover and a pulley on a frame, a bucket on its rope. The cover is off. The rope goes down further than the rope is long.',
   model: (mb) => {
-    mb.cylinder(0, 0, 0, 0.45, 0.7, 12, 'jp_granite_moss', { caps: false });
-    mb.cylinder(0, 0.7, 0, 0.47, 0.06, 12, 'jp_granite');
-    mb.cylinder(0, 0.4, 0, 0.36, 0.01, 12, 'q_void');
-    for (const x of [-0.42, 0.42]) mb.box(x, 0.7, 0, 0.08, 1.4, 0.08, 'jp_cedar', { color: 0x6a5040 });
-    mb.box(0, 2.08, 0, 1.0, 0.08, 0.1, 'jp_cedar', { color: 0x5a4030 });
-    roof(mb, 0, 1.2, -0.45, 2.3, 0.45, 2.0, true, 'jp_kawara');
-    mb.cylinderZ(0, 1.95, -0.04, 0.07, 0.08, 10, 'metal_dark');
-    rod(mb, 0.07, 1.95, 0, 0.07, 0.9, 0.12, 0.006, 3, 'jp_straw');
-    mb.cylinder(0.05, 0.76, 0.3, 0.1, 0.18, 9, 'jp_wood_old', { rTop: 0.12 });
-    mb.box(-0.25, 0.76, -0.15, 0.6, 0.04, 0.5, 'jp_wood_old');
+    // an old well: a ring of mortared granite blocks with moss and ferns, a heavy wooden lid half drawn, the two
+    // posts with a beam and a little tiled roof, a pulley wheel with the rope down into the dark, a bucket on
+    // the rim, a stone step
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 10; k++) {
+      const a = (k + (r % 2) * 0.5) / 10 * Math.PI * 2;
+      mb.push(); mb.translate(Math.cos(a) * 0.42, r * 0.175, Math.sin(a) * 0.42); mb.rotateY(-a);
+      mb.box(0, 0, 0, 0.12, 0.165, 0.27, (k + r) % 3 ? 'jp_granite' : 'jp_granite_moss', { color: [0xc0bcb0, 0xa8a49a, 0xb8b4a8][(k + r * 2) % 3], bevel: 0.015 });
+      mb.pop();
+    }
+    mb.cylinder(0, 0, 0, 0.38, 0.7, 14, 'jp_granite', { caps: false, color: 0x5a5a54 });
+    mb.cylinder(0, 0.3, 0, 0.36, 0.01, 14, 'q_void', { color: 0x050606 });
+    mb.cylinder(0, 0.7, 0, 0.49, 0.05, 14, 'jp_granite', { color: 0xb0aca0 });
+    for (let k = 0; k < 3; k++) { const a = k * 2.2 + 0.4; mb.cross(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52, 0.3, 0.3, 'jp_leaf_green', { rot: a, sway: 0.5 }); }
+    // the lid in planks, half drawn back
+    mb.push(); mb.translate(-0.18, 0.75, 0); mb.rotateY(0.1);
+    for (let k = 0; k < 5; k++) mb.box(0, 0, -0.32 + k * 0.16, 0.6, 0.04, 0.15, 'jp_wood_old', { color: [0x9a8a72, 0x8a7a62, 0xa89a82][k % 3] });
+    for (const x of [-0.2, 0.2]) mb.box(x, 0.04, 0, 0.06, 0.03, 0.78, 'jp_wood_old', { color: 0x6a5a48 });
+    mb.pop();
+    for (const x of [-0.45, 0.45]) { mb.box(x, 0.7, 0, 0.09, 1.42, 0.09, 'jp_cedar', { color: 0x6a5040, bevel: 0.01 }); mb.box(x, 0.7, 0, 0.11, 0.06, 0.11, 'metal_dark'); }
+    mb.box(0, 2.06, 0, 1.06, 0.09, 0.1, 'jp_cedar', { color: 0x5a4030, bevel: 0.01 });
+    roof(mb, 0, 1.24, -0.45, 2.3, 0.45, 2.0, true, 'jp_kawara');
+    // the pulley in its iron yoke, the rope, the bucket
+    mb.box(0, 1.95, 0, 0.12, 0.1, 0.03, 'metal_dark');
+    mb.push(); mb.translate(0, 1.9, 0); mb.rotateX(Math.PI / 2); torus(mb, 0, 0, 0, 0.07, 0.014, 12, 4, 'metal_dark'); mb.pop();
+    mb.cylinderZ(0, 1.9, 0, 0.03, 0.05, 8, 'metal_brushed');
+    rod(mb, 0.07, 1.9, 0, 0.07, 0.62, 0.0, 0.007, 3, 'jp_straw');
+    rod(mb, -0.07, 1.9, 0, 0.05, 0.98, 0.3, 0.007, 3, 'jp_straw');
+    mb.cylinder(0.05, 0.75, 0.3, 0.1, 0.2, 10, 'jp_wood_old', { rTop: 0.12, color: 0x9a8a70 });
+    for (const y of [0.79, 0.9]) mb.cylinder(0.05, y, 0.3, 0.112, 0.02, 10, 'metal_dark', { caps: false });
+    rod(mb, -0.07, 0.95, 0.3, 0.17, 0.95, 0.3, 0.006, 3, 'metal_dark');
+    mb.box(0.3, 0, 0.55, 0.36, 0.1, 0.22, 'jp_granite', { bevel: 0.02 });
   },
 });
 
 // ================================================================ nature
-function trunk(mb: MB, h: number, r: number, lean = 0.1, tex = 'q_bark', color = 0xffffff) {
-  mb.cylinder(0, 0, 0, r, h * 0.5, 8, tex, { rTop: r * 0.82, caps: false, color });
-  rod(mb, 0, h * 0.48, 0, lean, h, lean * 0.4, r * 0.8, 7, tex, { color });
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.5; mb.push(); mb.translate(Math.cos(a) * r * 0.9, 0, Math.sin(a) * r * 0.9); mb.rotateY(-a); mb.rotateZ(0.6); mb.box(0, -0.05, 0, r * 0.7, r * 1.6, r * 0.6, tex, { color }); mb.pop(); }
+// Round 37b: the trees are grown, not stacked. A trunk is a chain of tapering limbs with a root flare
+// and knots; a crown is an opaque lumpy core of leaf puffs with ragged leaf-card tufts over its surface,
+// so the silhouette breaks up into clumps instead of reading as boxes.
+type V3 = [number, number, number];
+function limbs(mb: MB, pts: V3[], r0: number, r1: number, tex = 'jp_bark_dark', color = 0xffffff) {
+  const n = pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const r = r0 + (r1 - r0) * (i / Math.max(1, n - 1)), [a, b] = [pts[i], pts[i + 1]];
+    rod(mb, a[0], a[1], a[2], b[0], b[1], b[2], r, 7, tex, { color });
+    if (i > 0) mb.sphere(a[0], a[1], a[2], r * 1.04, 7, 4, tex, { color });
+  }
 }
-function clump(mb: MB, x: number, y: number, z: number, s: number, h: number, tex: string, sway = 0.6, rot = 0) {
-  mb.push(); mb.translate(x, y, z); if (rot) mb.rotateY(rot); mb.box(0, 0, 0, s, h, s, tex, { fit: true, sway }); mb.pop();
+function trunk(mb: MB, pts: V3[], r0: number, r1: number, seed: number, tex = 'jp_bark_dark', color = 0xffffff) {
+  // root flare: five tapering roots biting into the ground
+  mb.cylinder(0, 0, 0, r0 * 1.15, 0.28, 9, tex, { rTop: r0, caps: false, color });
+  for (let k = 0; k < 5; k++) {
+    const a = k / 5 * Math.PI * 2 + seed, L = r0 * (1.6 + hashf(k, 1, seed) * 0.8);
+    rod(mb, Math.cos(a) * r0 * 0.5, 0.2, Math.sin(a) * r0 * 0.5, Math.cos(a) * L, -0.03, Math.sin(a) * L, r0 * 0.32, 5, tex, { color });
+  }
+  limbs(mb, pts, r0, r1, tex, color);
+  // knots and a dark hollow
+  for (let k = 0; k < 3; k++) {
+    const i = 1 + (k % Math.max(1, pts.length - 2)), p = pts[i], a = hashf(k, 2, seed) * Math.PI * 2, r = r0 * (1 - i / pts.length * 0.4);
+    mb.sphere(p[0] + Math.cos(a) * r * 0.8, p[1] - 0.25 - k * 0.1, p[2] + Math.sin(a) * r * 0.8, r * 0.35, 6, 4, tex, { color: mixHex(color, 0x2a2018, 0.25) });
+  }
+}
+function canopy(mb: MB, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, seed: number, core: string, tufts: string[], o: { n?: number; tuft?: number; sway?: number; puffs?: number; flat?: boolean; color?: number } = {}) {
+  const col = o.color ?? 0xffffff;
+  const n = o.n ?? 18, ts = o.tuft ?? 0.55, sway = o.sway ?? 0.5, P = o.puffs ?? 5, rm = Math.min(rx, rz);
+  for (let k = 0; k < P; k++) {
+    const a = k * 2.39996 + seed, r = k ? 0.48 : 0, py = k ? (hashf(k, 7, seed) - 0.4) * ry * 0.6 : 0;
+    const rr = rm * (k ? 0.5 + hashf(k, 9, seed) * 0.12 : 0.72);
+    mb.sphere(cx + Math.cos(a) * rx * r, cy + py, cz + Math.sin(a) * rz * r, rr, 8, 6, core, { sy: Math.min(1.1, ry / rm), sway: sway * 0.5, color: col });
+  }
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n, phi = Math.acos(1 - 2 * (o.flat ? 0.08 + t * 0.7 : t)), th = k * 2.39996 + seed;
+    const rr = 0.8 + hashf(k, 3, seed) * 0.3;
+    const x = cx + Math.sin(phi) * Math.cos(th) * rx * rr, y = cy + Math.cos(phi) * ry * rr, z = cz + Math.sin(phi) * Math.sin(th) * rz * rr;
+    const s = ts * (0.7 + hashf(k, 4, seed) * 0.6), fl = o.flat ? 0.45 : 0.75;
+    mb.push(); mb.translate(x, y, z); mb.rotateY(th + hashf(k, 5, seed));
+    mb.rotateX((hashf(k, 6, seed) - 0.5) * (o.flat ? 0.4 : 1.1)); mb.rotateZ((hashf(k, 8, seed) - 0.5) * (o.flat ? 0.4 : 0.9));
+    mb.box(0, -s * fl * 0.5, 0, s, s * fl, s, tufts[k % tufts.length], { fit: true, sway, bevel: false, color: col });
+    mb.pop();
+  }
+}
+/** a few fallen leaves or petals scattered flat round the foot of a tree */
+function litter(mb: MB, tex: string, n: number, R: number, seed: number) {
+  for (let k = 0; k < n; k++) {
+    const a = hashf(k, 1, seed) * Math.PI * 2, r = 0.3 + hashf(k, 2, seed) * R, s = 0.16 + hashf(k, 3, seed) * 0.16;
+    mb.flat(Math.cos(a) * r, 0.012 + k * 0.0008, Math.sin(a) * r, s, s, tex, { rot: a });
+  }
 }
 const TREES: [string, string, number, string, string, string][] = [
   ['jp_tree_maple', 'Japanese Maple', 4.2, 'jp_leaf_maple', 'jp_leaf_maple_b', 'A maple gone red to the last leaf. The leaves come down a few at a time, and never seem to land.'],
   ['jp_tree_persimmon', 'Persimmon Tree', 4.6, 'jp_leaf_persim', 'jp_leaf_persim', 'A persimmon heavy with orange fruit that nobody has picked. Leave the last one on the branch for the crows: the house that takes the last one is taken.'],
   ['jp_tree_cherry', 'Cherry Tree', 4.4, 'jp_leaf_cherry', 'jp_leaf_cherry', 'A cherry in full blossom out of season, petals drifting off it in a wind that is not blowing. They say the blossom is pale because of what is under the roots.'],
-  ['jp_tree_pine', 'Black Pine', 4.4, 'jp_leaf_pine', 'jp_leaf_pine', 'A black pine trained for a century into clouds of needles on crooked arms, propped on a crutch of bamboo.'],
+  ['jp_tree_pine', 'Black Pine', 4.4, 'jp_leaf_pine', 'jp_leaf_pine_b', 'A black pine trained for a century into clouds of needles on crooked arms, propped on a crutch of bamboo.'],
 ];
 for (const [key, name, H, la, lb, desc] of TREES) {
   defObj({
     key, name, w: 1, d: 1, height: H, block: 'solid', foliage: true, tall: true, sound: 'wood', flammable: 0.5, hp: 3000,
     tags: [...T, 'tree', 'nature'], variant: STATE_V, desc,
     model: (mb, s) => {
-      const v = s.v ?? 0, rt = v * 0.9;
-      mb.push(); mb.rotateY(rt);
+      const v = s.v ?? 0, sd = 37600 + v * 17 + key.length * 5;
+      mb.push(); mb.rotateY(v * 0.9);
       if (key === 'jp_tree_pine') {
-        trunk(mb, 2.4, 0.14, 0.5, 'q_bark', 0x9a8a7a);
-        rod(mb, 0.3, 1.8, 0.1, 1.3, 2.4, 0.2, 0.06, 5, 'q_bark'); rod(mb, 0.2, 2.2, 0, -0.9, 2.9, -0.2, 0.06, 5, 'q_bark');
-        for (const [x, y, z, sz] of [[1.35, 2.35, 0.2, 1.1], [-0.95, 2.85, -0.2, 1.0], [0.5, 3.4, 0.05, 1.2], [0.2, 2.1, 0.5, 0.8]] as const) { mb.push(); mb.translate(x, y, z); mb.box(0, 0, 0, sz * 1.3, sz * 0.45, sz, la, { fit: true, sway: 0.35 }); mb.pop(); }
-        rod(mb, 1.3, 0, 0.2, 1.3, 2.3, 0.2, 0.025, 4, 'jp_bamboo');
+        // a crooked trunk leaning out, then arms trained flat, each ending in a cloud pad of needles
+        trunk(mb, [[0, 0, 0], [0.18, 0.9, 0.05], [0.55, 1.7, 0.1], [0.4, 2.5, 0.0], [0.65, 3.3, 0.05]], 0.15, 0.08, sd, 'jp_bark_dark', 0x8a7a70);
+        const pads: [V3, V3, number, number][] = [
+          [[0.5, 1.6, 0.1], [1.5, 1.95, 0.35], 0.72, 0.24], [[0.45, 2.2, 0.05], [-0.75, 2.45, -0.3], 0.66, 0.22],
+          [[0.42, 2.6, 0.0], [0.95, 2.95, -0.55], 0.55, 0.2], [[0.5, 2.9, 0.03], [-0.25, 3.3, 0.45], 0.52, 0.2], [[0.65, 3.3, 0.05], [0.7, 3.75, 0.0], 0.6, 0.26],
+        ];
+        pads.forEach(([a, b, r, h], i) => {
+          const mid: V3 = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) - 0.08, (a[2] + b[2]) / 2];
+          limbs(mb, [a, mid, b], 0.055, 0.035, 'jp_bark_dark', 0x8a7a70);
+          canopy(mb, b[0], b[1] + 0.06, b[2], r, h, r * 0.85, sd + i * 11, 'jp_core_pine', [la, lb], { n: 13, tuft: 0.42, sway: 0.3, puffs: 4, flat: true, color: 0x9aa48e });
+        });
+        // the bamboo crutch under the long arm, bound with rope
+        rod(mb, 1.42, 0, 0.35, 1.45, 1.86, 0.35, 0.028, 6, 'jp_straw', { color: 0xc8b888 });
+        rod(mb, 1.25, 1.84, 0.35, 1.62, 1.84, 0.35, 0.022, 5, 'jp_straw', { color: 0xc8b888 });
+        torus(mb, 1.45, 1.8, 0.35, 0.04, 0.012, 8, 3, 'jp_straw');
+        litter(mb, 'jp_leaf_pine', 4, 1.0, sd);
       } else {
-        const lean = key === 'jp_tree_cherry' ? 0.4 : 0.15;
-        trunk(mb, 2.2, key === 'jp_tree_persimmon' ? 0.17 : 0.15, lean, 'q_bark', key === 'jp_tree_cherry' ? 0x8a6a6a : 0xffffff);
-        rod(mb, lean, 1.7, 0, 0.9, 2.5, 0.3, 0.06, 5, 'q_bark'); rod(mb, lean, 1.9, 0, -0.7, 2.7, -0.3, 0.06, 5, 'q_bark'); rod(mb, lean, 2.0, 0, 0.1, 3.0, -0.6, 0.05, 5, 'q_bark');
-        clump(mb, lean, 2.35, 0.05, 1.9, 1.25, la, 0.5, 0.2);
-        clump(mb, 0.8, 2.25, 0.35, 1.3, 1.0, lb, 0.6, 0.6);
-        clump(mb, -0.7, 2.45, -0.35, 1.35, 1.05, lb, 0.6, -0.4);
-        clump(mb, -0.25, 2.25, 0.6, 1.1, 0.85, la, 0.7, 0.9);
-        clump(mb, 0.2, 3.15, -0.15, 1.35, 1.0, la, 0.8, 0.5);
-        if (key === 'jp_tree_persimmon') for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.5 + (k % 3) * 0.3; mb.sphere(Math.cos(a) * r, 2.0 + (k % 4) * 0.35, Math.sin(a) * r + 0.3, 0.07, 6, 4, 'plastic_yellow', { color: 0xf07a1a }); }
+        const cherry = key === 'jp_tree_cherry', persim = key === 'jp_tree_persimmon';
+        const lean = cherry ? 0.35 : 0.15, core = cherry ? 'jp_core_cherry' : persim ? 'jp_core_persim' : 'jp_core_maple';
+        trunk(mb, [[0, 0, 0], [lean * 0.3, 0.8, 0.02], [lean * 0.7, 1.5, -0.03], [lean, 2.05, 0.02]], persim ? 0.17 : 0.15, 0.1, sd, cherry ? 'jp_bark_dark' : 'q_bark', cherry ? 0x9a7a7a : 0xffffff);
+        // scaffold limbs out to each crown
+        const crowns: [V3, number, number, string][] = cherry
+          ? [[[lean + 0.05, 2.75, 0.05], 1.25, 0.7, la], [[1.15, 2.35, 0.45], 0.85, 0.55, lb], [[-0.95, 2.5, -0.35], 0.9, 0.55, lb], [[-0.25, 2.3, 0.85], 0.75, 0.5, la], [[0.5, 3.35, -0.45], 0.8, 0.5, la]]
+          : persim
+            ? [[[lean, 2.95, 0.0], 1.0, 0.9, la], [[0.75, 2.45, 0.4], 0.75, 0.62, lb], [[-0.7, 2.6, -0.3], 0.78, 0.62, lb], [[0.05, 3.6, -0.2], 0.72, 0.55, la]]
+            : [[[lean, 2.7, 0.05], 1.05, 0.55, la], [[0.95, 2.3, 0.4], 0.8, 0.42, lb], [[-0.85, 2.5, -0.35], 0.82, 0.45, lb], [[-0.2, 2.25, 0.75], 0.7, 0.4, la], [[0.25, 3.3, -0.2], 0.85, 0.45, la]];
+        crowns.forEach(([c], i) => {
+          if (i === 0) return;
+          const mid: V3 = [(lean + c[0]) * 0.5, (1.9 + c[1]) * 0.5 + (cherry ? 0.15 : 0), c[2] * 0.5];
+          limbs(mb, [[lean, 1.85 + i * 0.07, 0], mid, [c[0] * 0.92, c[1] - 0.1, c[2] * 0.92]], 0.07, 0.04, cherry ? 'jp_bark_dark' : 'q_bark', cherry ? 0x9a7a7a : 0xffffff);
+        });
+        crowns.forEach(([c, r, h, tex], i) => canopy(mb, c[0], c[1], c[2], r, h, r * 0.9, sd + i * 13, core, [tex, i % 2 ? la : lb], { n: Math.round(10 + r * 9), tuft: cherry ? 0.5 : 0.48, sway: 0.5 + i * 0.06, puffs: 4 }));
+        // twigs poking out of the crown edge
+        for (let k = 0; k < 6; k++) { const a = k * 1.05 + v, c = crowns[k % crowns.length][0], r = crowns[k % crowns.length][1]; rod(mb, c[0], c[1] - 0.1, c[2], c[0] + Math.cos(a) * r * 1.05, c[1] - 0.25 + (k % 2) * 0.2, c[2] + Math.sin(a) * r * 1.05, 0.012, 3, 'q_bark'); }
+        if (persim) for (let k = 0; k < 14; k++) {
+          const c = crowns[k % crowns.length][0], r = crowns[k % crowns.length][1], a = k * 2.39996, e = (hashf(k, 3, sd) - 0.6) * 0.9;
+          const x = c[0] + Math.cos(a) * r * 1.06 * Math.cos(e), y = c[1] + Math.sin(e) * r * 0.75, z = c[2] + Math.sin(a) * r * 1.06 * Math.cos(e);
+          mb.sphere(x, y, z, 0.09, 8, 5, 'plastic_yellow', { color: k % 4 ? 0xf0781a : 0xe8501a, sy: 0.85 });
+          mb.box(x, y + 0.055, z, 0.07, 0.015, 0.07, 'jp_leaf_persim', { color: 0x4a5a1a, bevel: false });
+          rod(mb, x, y + 0.07, z, x, y + 0.14, z, 0.006, 3, 'q_bark');
+        }
+        litter(mb, cherry ? 'jp_leaf_cherry' : persim ? 'jp_leaf_persim' : (v % 2 ? 'jp_leaf_maple' : 'jp_leaf_maple_b'), cherry ? 9 : 6, 1.1, sd);
       }
       mb.pop();
     },
@@ -943,19 +1673,32 @@ defObj({
   tags: [...T, 'tree', 'nature', 'shrine'],
   desc: 'A camphor tree a thousand years old, its trunk girdled with a straw rope and paper streamers to mark a god living in it. Its branches reach over the road. Something up in them creaks like a well rope.',
   model: (mb) => {
-    // a buttressed trunk, two people round, and branches out over the road (south)
-    mb.cylinder(0, 0, 0, 0.62, 2.6, 12, 'q_bark', { rTop: 0.5, caps: false, color: 0x8a7a6a });
-    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; mb.push(); mb.translate(Math.cos(a) * 0.55, 0, Math.sin(a) * 0.55); mb.rotateY(-a); mb.rotateZ(0.55); mb.box(0, -0.1, 0, 0.36, 0.9, 0.3, 'q_bark', { color: 0x7a6a5a }); mb.pop(); }
-    rod(mb, 0, 2.4, 0, 0.3, 4.2, 0.1, 0.42, 9, 'q_bark', { color: 0x8a7a6a });
-    rod(mb, 0.1, 3.4, 0, 1.6, 4.4, 2.2, 0.2, 7, 'q_bark'); rod(mb, 0.1, 3.6, 0, -1.8, 4.6, 1.4, 0.18, 7, 'q_bark');
-    rod(mb, 0.2, 3.8, 0, 2.0, 5.0, -0.8, 0.16, 7, 'q_bark'); rod(mb, 0.1, 4.0, 0, -1.2, 5.6, -1.2, 0.15, 7, 'q_bark');
-    rod(mb, 1.6, 4.4, 2.2, 1.9, 4.4, 3.4, 0.09, 5, 'q_bark');
-    for (const [x, y, z, s2, h] of [[0.2, 4.2, 0.2, 3.4, 2.1], [1.7, 4.2, 2.4, 2.6, 1.6], [-1.8, 4.4, 1.3, 2.4, 1.6], [2.0, 4.8, -0.8, 2.2, 1.5], [-1.2, 5.3, -1.2, 2.3, 1.6], [0.4, 5.8, 0.4, 2.6, 1.5], [1.0, 3.9, 3.3, 1.8, 1.2]] as const) clump(mb, x, y, z, s2, h, 'jp_leaf_camphor', 0.35, x);
-    // the shimenawa and its zigzag paper shide
-    torus(mb, 0, 1.6, 0, 0.66, 0.07, 16, 5, 'jp_straw');
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.3; mb.push(); mb.translate(Math.cos(a) * 0.72, 1.18, Math.sin(a) * 0.72); mb.rotateY(-a + Math.PI / 2); mb.box(0, 0, 0, 0.12, 0.36, 0.005, 'jp_shide', { fit: true, sway: 0.5 }); mb.pop(); }
+    // a buttressed trunk, two people round: ridged flutes, burls and a hollow, then limbs out over the road (south)
+    mb.cylinder(0, 0, 0, 0.68, 0.5, 14, 'jp_bark_dark', { rTop: 0.6, caps: false, color: 0x8a7a6a });
+    mb.cylinder(0, 0.45, 0, 0.6, 2.2, 14, 'jp_bark_dark', { rTop: 0.48, caps: false, color: 0x8a7a6a });
+    for (let k = 0; k < 9; k++) {
+      const a = k / 9 * Math.PI * 2 + 0.2, L = 0.95 + hashf(k, 1, 37660) * 0.3;
+      limbs(mb, [[Math.cos(a) * 0.42, 0.85, Math.sin(a) * 0.42], [Math.cos(a) * 0.72, 0.24, Math.sin(a) * 0.72], [Math.cos(a) * L, -0.04, Math.sin(a) * L]], 0.2, 0.09, 'jp_bark_dark', 0x7a6a5a);
+      rod(mb, Math.cos(a + 0.35) * 0.56, 0.3, Math.sin(a + 0.35) * 0.56, Math.cos(a + 0.35) * 0.47, 2.5, Math.sin(a + 0.35) * 0.47, 0.06, 5, 'jp_bark_dark', { color: 0x6a5a4a });
+    }
+    for (const [x, y, z, r] of [[0.45, 1.9, 0.35, 0.2], [-0.5, 1.2, -0.3, 0.24], [0.2, 2.4, -0.48, 0.16]] as const) mb.sphere(x, y, z, r, 7, 5, 'jp_bark_dark', { color: 0x7a6a58 });
+    mb.box(0.0, 0.5, 0.56, 0.28, 0.5, 0.08, 'q_void', { color: 0x140c08, bevel: false });
+    limbs(mb, [[0, 2.5, 0], [0.15, 3.4, 0.05], [0.3, 4.3, 0.1]], 0.46, 0.36, 'jp_bark_dark', 0x8a7a6a);
+    const arms: [V3, V3][] = [[[0.1, 3.3, 0], [1.6, 4.4, 2.2]], [[0.1, 3.5, 0], [-1.8, 4.6, 1.4]], [[0.2, 3.8, 0], [2.0, 5.0, -0.8]], [[0.1, 4.0, 0], [-1.2, 5.6, -1.2]], [[1.6, 4.4, 2.2], [1.9, 4.4, 3.4]]];
+    for (const [a, b] of arms) limbs(mb, [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.25, (a[2] + b[2]) / 2], b], 0.2, 0.12, 'jp_bark_dark', 0x8a7a6a);
+    const crowns: [number, number, number, number, number][] = [[0.2, 5.0, 0.2, 1.9, 1.15], [1.7, 4.8, 2.5, 1.45, 0.9], [-1.8, 5.0, 1.3, 1.35, 0.9], [2.0, 5.4, -0.8, 1.25, 0.85], [-1.2, 5.9, -1.2, 1.3, 0.9], [0.4, 6.5, 0.4, 1.4, 0.8], [1.1, 4.4, 3.4, 1.0, 0.65]];
+    crowns.forEach(([x, y, z, r, h], i) => canopy(mb, x, y, z, r, h, r * 0.9, 37670 + i * 7, 'jp_core_camphor', ['jp_leaf_camphor', 'jp_leaf_green'], { n: Math.round(12 + r * 8), tuft: 0.62, sway: 0.3, puffs: 5 }));
+    // the shimenawa: a twisted straw rope with tassels, and its zigzag paper shide
+    torus(mb, 0, 1.62, 0, 0.66, 0.075, 18, 5, 'jp_straw');
+    torus(mb, 0, 1.55, 0, 0.67, 0.05, 18, 4, 'jp_straw', { color: 0xd8c890 });
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + 0.3;
+      mb.push(); mb.translate(Math.cos(a) * 0.73, 1.16, Math.sin(a) * 0.73); mb.rotateY(-a + Math.PI / 2); mb.box(0, 0, 0, 0.12, 0.36, 0.005, 'jp_shide', { fit: true, sway: 0.5 }); mb.pop();
+      const b = a + 0.5; mb.cylinder(Math.cos(b) * 0.72, 1.3, Math.sin(b) * 0.72, 0.025, 0.24, 5, 'jp_straw', { rTop: 0.012, sway: 0.4 });
+    }
     // an old well-bucket rope still hanging from the road branch
     rod(mb, 1.85, 4.4, 3.2, 1.85, 2.9, 3.2, 0.012, 3, 'jp_straw');
+    litter(mb, 'jp_leaf_camphor', 8, 1.8, 37690);
   },
 });
 defObj({
@@ -964,12 +1707,22 @@ defObj({
   desc: 'A clump of tall bamboo, creaking against itself. Inside the grove it is always a little darker and a little greener.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    for (let k = 0; k < 5; k++) {
-      const a = k * 2.3 + v, r = 0.15 + (k % 3) * 0.12, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 4.6 + ((k * 7 + v) % 5) * 0.3;
-      rod(mb, x, 0, z, x * 2 + 0.1, h, z * 2, 0.045, 6, 'jp_bamboo');
-      clump(mb, x * 2 + 0.1, h - 1.1, z * 2, 1.1, 1.4, 'jp_bamboo_leaf', 0.9, a);
-      clump(mb, x * 1.6, h - 2.2, z * 1.6, 0.8, 0.9, 'jp_bamboo_leaf', 0.8, a + 1);
+    for (let k = 0; k < 6; k++) {
+      const a = k * 2.3 + v, r = 0.1 + (k % 3) * 0.1, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 4.4 + ((k * 7 + v) % 5) * 0.3, tx = x * 2.2 + 0.08, tz = z * 2.2;
+      const rr = 0.05 - (k % 3) * 0.008;
+      // the culm in jointed segments with a swollen node ring at each joint
+      const segs = 7;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs, t1 = (i + 1) / segs;
+        rod(mb, x + (tx - x) * t0, h * t0, z + (tz - z) * t0, x + (tx - x) * t1, h * t1, z + (tz - z) * t1, rr * (1 - t0 * 0.35), 6, 'jp_bamboo', { color: k % 2 ? 0xd8e8a0 : 0xffffff, sway: t0 * 0.4 });
+        if (i) torus(mb, x + (tx - x) * t0, h * t0, z + (tz - z) * t0, rr * (1 - t0 * 0.35) + 0.004, 0.008, 8, 3, 'jp_bamboo', { color: 0xc8d890, sway: t0 * 0.4 });
+      }
+      // a papery sheath at the foot, branchlets up the top third, then leaf sprays
+      mb.cylinder(x, 0, z, rr * 1.25, 0.32, 6, 'jp_straw', { rTop: rr * 1.05, caps: false, color: 0xb8a070 });
+      for (let j = 0; j < 4; j++) { const t = 0.55 + j * 0.11, b = a + j * 1.9, px = x + (tx - x) * t, pz = z + (tz - z) * t; rod(mb, px, h * t, pz, px + Math.cos(b) * 0.45, h * t + 0.3, pz + Math.sin(b) * 0.45, 0.008, 3, 'jp_bamboo', { sway: 0.6 }); }
+      canopy(mb, tx * 0.95, h - 0.95, tz * 0.95, 0.5, 1.0, 0.5, 37700 + k * 9 + v, 'jp_core_green', ['jp_bamboo_leaf'], { n: 11, tuft: 0.48, sway: 0.9, puffs: 2 });
     }
+    litter(mb, 'jp_bamboo_leaf', 5, 0.7, 37720 + v);
   },
 });
 defObj({
@@ -978,9 +1731,16 @@ defObj({
   desc: 'A hydrangea bush in heavy blue and violet heads. Its colour depends on what is in the soil.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    clump(mb, 0, 0, 0, 0.95, 0.85, 'jp_hydrangea', 0.35, v);
-    clump(mb, 0.15, 0.35, -0.1, 0.7, 0.7, 'jp_hydrangea', 0.45, v + 1);
-    for (let k = 0; k < 6; k++) { const a = k * 1.1 + v; mb.sphere(Math.cos(a) * 0.38, 0.55 + (k % 3) * 0.15, Math.sin(a) * 0.38, 0.11, 7, 5, 'jp_hydrangea', { color: [0x8aa8ff, 0xc88ae8, 0xa8c8ff][k % 3] }); }
+    for (let k = 0; k < 5; k++) { const a = k * 1.3 + v; rod(mb, Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, Math.cos(a) * 0.3, 0.55, Math.sin(a) * 0.3, 0.014, 4, 'q_bark', { color: 0x8a7a5a }); }
+    canopy(mb, 0, 0.42, 0, 0.46, 0.36, 0.42, 37730 + v, 'jp_core_green', ['jp_leaf_green', 'jp_hydrangea'], { n: 14, tuft: 0.34, sway: 0.35, puffs: 3 });
+    // the mophead flowers: domes of florets in blue, violet and rose, each a cluster of little four-petal balls
+    const cols = [[0x7a9ae8, 0xa8c0ff], [0xa87ae0, 0xd0a8f8], [0x8ab0f0, 0xc0d8ff], [0xd88ac8, 0xf0b8e0]];
+    for (let k = 0; k < 8; k++) {
+      const a = k * 2.39996 + v, e = 0.25 + hashf(k, 1, 37740 + v) * 0.9, [c0, c1] = cols[(k + v) % 4];
+      const x = Math.cos(a) * Math.cos(e) * 0.44, y = 0.46 + Math.sin(e) * 0.36, z = Math.sin(a) * Math.cos(e) * 0.4;
+      mb.sphere(x, y, z, 0.1, 8, 6, 'jp_hydrangea', { color: c0, sy: 0.85 });
+      for (let i = 0; i < 7; i++) { const b = i * 2.39996, q = i ? 0.075 : 0; mb.sphere(x + Math.cos(b) * q, y + 0.06 + (i ? -0.01 : 0.02), z + Math.sin(b) * q, 0.035, 5, 4, 'plastic_white', { color: i % 2 ? c1 : mixHex(c0, 0xffffff, 0.2) }); }
+    }
   },
 });
 defObj({
@@ -1000,18 +1760,77 @@ defObj({
 defObj({
   key: 'jp_lilypads', name: 'Lily Pads', w: 1, d: 1, height: 0.05, block: 'none', sound: 'fabric', noShadow: true, variant: STATE_V,
   tags: [...T, 'plant', 'nature', 'water'],
-  desc: 'Lily pads on the pond, one pink flower open. Under them the water is very deep, and something is holding the stems.',
+  desc: 'Lily pads on the pond, overlapping, one flower open. Under them the water is very deep, and something is holding the stems.',
   model: (mb, s) => {
     const v = s.v ?? 0;
-    for (let k = 0; k < 5; k++) { const a = k * 2.5 + v, r = 0.1 + (k % 3) * 0.14; mb.flat(Math.cos(a) * r, -0.04, Math.sin(a) * r, 0.34 - (k % 2) * 0.1, 0.34 - (k % 2) * 0.1, 'jp_lily', { rot: a }); }
-    if (v % 2 === 0) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; mb.push(); mb.translate(0.05, -0.02, 0.05); mb.rotateY(a); mb.rotateX(0.6); mb.box(0, 0, 0.04, 0.05, 0.01, 0.1, 'plastic_white', { color: 0xf8b8d0 }); mb.pop(); }
+    // a cluster of notched round pads lying flat on the water, overlapping (each a hair higher than the last);
+    // a few curl up at the rim and show their red underside. Built flat: nothing here is tilted.
+    const n = 4 + (v % 3);
+    for (let k = 0; k < n; k++) {
+      const a = hashf(k, 1, 37620 + v) * Math.PI * 2, rr = k === 0 ? 0 : 0.12 + hashf(k, 2, 37620 + v) * 0.24;
+      const cx = Math.cos(a) * rr, cz = Math.sin(a) * rr, R = 0.09 + hashf(k, 3, 37620 + v) * 0.14, y = -0.036 + k * 0.0025;
+      const notch = hashf(k, 4, 37620 + v) * Math.PI * 2, N = 16, gap = 0.32;
+      const green = [0xffffff, 0xd8f0c8, 0xf0fff0, 0xc8e0b0, 0xe8f8d0][(k + v) % 5];
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= N; i++) {
+        const t = notch + gap / 2 + (i / N) * (Math.PI * 2 - gap);
+        const wob = 1 + (hashf(i, k, 37630 + v) - 0.5) * 0.06;
+        pts.push([cx + Math.cos(t) * R * wob, cz + Math.sin(t) * R * wob]);
+      }
+      // the fan runs from the stem point out to the rim: the notch is the open wedge
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+        const uv = (x: number, z: number) => [0.5 + (x - cx) / (2 * R), 0.5 - (z - cz) / (2 * R)];
+        mb.triRaw([[cx, y, cz], [bx, y, bz], [ax, y, az]], [uv(cx, cz), uv(bx, bz), uv(ax, az)], 'jp_lilypad', green, 1, 0);
+      }
+      // a curled rim on some: a short band of the edge turned up, the wine-red underside showing
+      if ((k + v) % 3 === 1) {
+        for (let i = 2; i < 8; i++) {
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+          const ux = (ax - cx) / R, uz = (az - cz) / R, wx = (bx - cx) / R, wz = (bz - cz) / R, up = 0.025, out = 0.012;
+          const q = [[ax, y, az], [bx, y, bz], [bx + wx * out, y + up, bz + wz * out], [ax + ux * out, y + up, az + uz * out]];
+          mb.quadRaw(q, [[0, 0], [1, 0], [1, 1], [0, 1]], 'jp_lily_petal', 0x9a2a3a, 0.9, 0);
+          mb.quadRaw([q[3], q[2], q[1], q[0]], [[0, 1], [1, 1], [1, 0], [0, 0]], 'jp_lilypad', 0xa8c890, 1, 0);
+        }
+      }
+    }
+    // the flower: a water lily open on the pads (pink or white), two rings of pointed petals round a gold heart;
+    // on others a closed bud on a short stem
+    if (v % 2 === 0) {
+      const fx = 0.04, fz = -0.03, fy = -0.02, white = v % 4 === 2;
+      for (const [ring, tilt, L, off] of [[0, 0.35, 0.09, 0], [1, 0.75, 0.075, 0.4], [2, 1.1, 0.055, 0.15]] as const) {
+        const N = ring === 2 ? 6 : 9;
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * Math.PI * 2 + off;
+          mb.push(); mb.translate(fx, fy + ring * 0.008, fz); mb.rotateY(-a); mb.rotateZ(tilt);
+          mb.triRaw([[0, 0, -0.02], [L, 0, 0], [0, 0, 0.02]], [[0, 0], [0.5, 1], [1, 0]], 'jp_lily_petal', white ? 0xfffaf4 : 0xffffff, 1, 0.08);
+          mb.triRaw([[0, 0, 0.02], [L, 0, 0], [0, 0, -0.02]], [[1, 0], [0.5, 1], [0, 0]], 'jp_lily_petal', white ? 0xf0ece4 : 0xf0d8e0, 0.85, 0);
+          mb.pop();
+        }
+      }
+      mb.cylinder(fx, fy, fz, 0.022, 0.022, 10, 'plastic_white', { color: 0xf0c030, emissive: 0.15 });
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; rod(mb, fx + Math.cos(a) * 0.012, fy + 0.02, fz + Math.sin(a) * 0.012, fx + Math.cos(a) * 0.02, fy + 0.038, fz + Math.sin(a) * 0.02, 0.003, 3, 'plastic_white', { color: 0xf8d040 }); }
+    } else {
+      const bx = -0.1, bz = 0.08;
+      rod(mb, bx, -0.04, bz, bx + 0.02, 0.12, bz, 0.007, 5, 'jp_lilypad', { color: 0x6a9a4a });
+      mb.push(); mb.translate(bx + 0.02, 0.12, bz); mb.scale(0.75, 1.3, 0.75); mb.sphere(0, 0.03, 0, 0.035, 10, 6, 'jp_lily_petal', { color: 0xffffff }); mb.pop();
+    }
   },
 });
 defObj({
   key: 'jp_rock', name: 'Mossy Rock', w: 1, d: 1, height: 0.7, block: 'solid', sound: 'ceramic', variant: STATE_V,
   tags: [...T, 'rock', 'nature'],
   desc: 'A garden rock gone green with moss, set where it was set three hundred years ago.',
-  model: (mb, s) => { const v = s.v ?? 0; rockBlob(mb, 0, 0, 0, 0.42, 0.62 - (v % 3) * 0.12, 0.38, 37500 + v, 'jp_granite_moss', 8, 5, { flat: 0.3 }); if (v % 2) rockBlob(mb, 0.3, 0, 0.25, 0.18, 0.2, 0.16, 37510 + v, 'jp_granite', 6, 3); },
+  model: (mb, s) => {
+    const v = s.v ?? 0, h = 0.62 - (v % 3) * 0.12, sd = 37500 + v;
+    // weathered granite with a thick moss cap, a split, pebbles and ferns at its foot
+    rockBlob(mb, 0, 0, 0, 0.44, h, 0.39, sd, 'jp_granite', 9, 6, { flat: 0.28, jit: 0.22, color: 0xb8b4a8 });
+    rockBlob(mb, 0.02, h * 0.5, -0.02, 0.37, h * 0.55, 0.33, sd + 1, 'jp_granite_moss', 8, 4, { flat: 0.55, jit: 0.2, color: 0x9ac078 });
+    rockBlob(mb, -0.12, h * 0.82, 0.05, 0.16, h * 0.22, 0.14, sd + 2, 'jp_core_green', 6, 3, { flat: 0.6, color: 0x8ab070 });
+    for (let k = 0; k < 4; k++) { const a = k * 1.9 + v, r = 0.42 + (k % 2) * 0.1; rockBlob(mb, Math.cos(a) * r, 0, Math.sin(a) * r, 0.06 + (k % 3) * 0.02, 0.05 + (k % 2) * 0.03, 0.05, sd + 10 + k, 'jp_granite', 5, 3, { color: 0xa8a49a }); }
+    for (let k = 0; k < 3; k++) { const a = k * 2.2 + v + 0.6; mb.cross(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.38, 0.3, 0.26, k % 2 ? 'jp_leaf_green' : 'jp_bamboo_leaf', { rot: a, sway: 0.5 }); }
+    if (v % 2) rockBlob(mb, 0.32, 0, 0.25, 0.18, 0.2, 0.16, 37510 + v, 'jp_granite_moss', 6, 3, { color: 0xb0c090 });
+  },
 });
 
 // ================================================================ shrine
@@ -1037,11 +1856,20 @@ defObj({
   model: (mb, s) => {
     const fade = 1 - ((s.v ?? 0) % 3) * 0.08;
     const c = mixHex(0xffffff, 0xc8b8a8, 1 - fade);
-    for (const x of [-0.46, 0.46]) { mb.cylinder(x, 0, 0, 0.065, 2.3, 9, 'jp_torii', { color: c }); mb.cylinder(x, 0, 0, 0.08, 0.2, 9, 'jp_lacquer'); }
-    mb.box(0, 1.9, 0, 1.1, 0.08, 0.08, 'jp_torii', { color: c });
-    mb.box(0, 2.25, 0, 1.3, 0.1, 0.14, 'jp_torii', { color: c });
-    mb.box(0, 2.35, 0, 1.4, 0.07, 0.16, 'jp_lacquer');
+    // a small vermilion torii: posts in black-lacquered base sleeves, the nuki tie beam with wedges, the gakuzuka
+    // strut, the shimaki and kasagi with up-swept ends, and a donor's plank tied to one post
+    for (const x of [-0.46, 0.46]) { mb.cylinder(x, 0, 0, 0.068, 2.3, 10, 'jp_torii', { color: c, rTop: 0.06 }); mb.cylinder(x, 0, 0, 0.085, 0.22, 10, 'jp_lacquer'); mb.cylinder(x, 0.22, 0, 0.09, 0.025, 10, 'jp_lacquer'); }
+    mb.box(0, 1.86, 0, 1.18, 0.09, 0.075, 'jp_torii', { color: c, bevel: 0.01 });
+    for (const x of [-0.46, 0.46]) mb.box(x + (x > 0 ? 0.08 : -0.08), 1.84, 0, 0.04, 0.12, 0.09, 'jp_lacquer');
+    mb.box(0, 1.95, 0, 0.08, 0.28, 0.07, 'jp_torii', { color: c });
+    mb.box(0, 2.22, 0, 1.3, 0.1, 0.13, 'jp_torii', { color: c, bevel: 0.01 });
+    mb.push(); mb.translate(0, 2.32, 0);
+    mb.box(0, 0, 0, 1.24, 0.08, 0.16, 'jp_lacquer', { bevel: 0.01 });
+    for (const sx of [-1, 1]) { mb.push(); mb.translate(sx * 0.66, 0.0, 0); mb.rotateZ(sx * 0.18); mb.box(0, 0, 0, 0.2, 0.08, 0.16, 'jp_lacquer', { bevel: 0.01 }); mb.pop(); }
+    mb.pop();
     mb.box(0.3, 0.9, 0.07, 0.06, 0.6, 0.004, 'jp_lacquer');
+    mb.box(0.535, 0.7, 0.0, 0.004, 0.5, 0.08, 'jp_wood_old', { color: 0xc8b8a0, bevel: false });
+    for (const y of [0.78, 1.12]) torus(mb, 0.46, y, 0, 0.075, 0.006, 10, 3, 'jp_straw');
   },
 });
 defObj({
@@ -1051,14 +1879,35 @@ defObj({
   desc: 'A granite tōrō, lichen on its hat, a candle burning in its fire box behind paper. Nobody lights them. They are always lit.',
   model: (mb, s) => {
     const m = (s.v ?? 0) % 2 ? 'jp_granite_moss' : 'jp_granite';
-    mb.box(0, 0, 0, 0.6, 0.16, 0.6, m);
-    mb.cylinder(0, 0.16, 0, 0.11, 0.7, 8, 'jp_granite');
-    mb.box(0, 0.86, 0, 0.5, 0.12, 0.5, m);
-    mb.box(0, 0.98, 0, 0.4, 0.34, 0.4, 'jp_granite');
-    mb.box(0, 1.03, 0.2, 0.22, 0.24, 0.02, 'jp_shoji', { emissive: 1.0, color: 0xffd090 });
-    mb.box(0.2, 1.03, 0, 0.02, 0.24, 0.16, 'jp_shoji', { emissive: 0.8, color: 0xffd090 });
-    mb.push(); mb.translate(0, 1.32, 0); mb.cylinder(0, 0, 0, 0.42, 0.22, 6, m, { rTop: 0.08 }); mb.pop();
-    mb.sphere(0, 1.62, 0, 0.08, 6, 4, 'jp_granite', { sy: 1.3 });
+    // a kasuga stone lantern: a hexagonal base with lotus petals, the round pillar with its collar bands, the
+    // carved middle platform, the fire box with its paper windows and deer and moon cut-outs, the hexagonal
+    // umbrella roof with upturned corners, and the jewel on top; moss in the crevices
+    mb.cylinder(0, 0, 0, 0.32, 0.14, 6, m, { rTop: 0.3 });
+    mb.cylinder(0, 0.14, 0, 0.24, 0.08, 6, 'jp_granite', { rTop: 0.18 });
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.52; mb.sphere(Math.cos(a) * 0.18, 0.2, Math.sin(a) * 0.18, 0.05, 6, 4, 'jp_granite', { sy: 0.6, color: 0xa8a49a }); }
+    mb.cylinder(0, 0.22, 0, 0.1, 0.62, 10, 'jp_granite', { rTop: 0.09 });
+    for (const y of [0.42, 0.5, 0.62]) mb.cylinder(0, y, 0, 0.11, 0.02, 10, 'jp_granite', { color: 0x9a968c });
+    mb.cylinder(0, 0.84, 0, 0.14, 0.04, 6, 'jp_granite', { rTop: 0.24 });
+    mb.cylinder(0, 0.88, 0, 0.25, 0.08, 6, m, { rTop: 0.22 });
+    // the fire box
+    mb.cylinder(0, 0.96, 0, 0.19, 0.34, 6, 'jp_granite', { caps: false });
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + Math.PI / 6, lit = k === 1 || k === 0;
+      mb.push(); mb.translate(Math.cos(a) * 0.168, 0.98, Math.sin(a) * 0.168); mb.rotateY(-a + Math.PI / 2);
+      mb.box(0, 0.02, 0, 0.12, 0.24, 0.012, 'jp_shoji', { emissive: lit ? 1.0 : 0.75, color: 0xffd090, bevel: false });
+      if (k === 1) { mb.box(0, 0.12, 0.008, 0.07, 0.06, 0.004, 'q_void', { color: 0xffe8a0, emissive: 1.0, bevel: false }); }
+      if (k === 3 || k === 0) mb.cylinder(0, 0.14, 0.008, 0.025, 0.004, 10, 'q_void', { color: 0xfff0b0, emissive: 1.0 });
+      mb.pop();
+    }
+    mb.cylinder(0, 1.3, 0, 0.22, 0.03, 6, 'jp_granite');
+    // the umbrella roof with upturned warabi corners
+    mb.cylinder(0, 1.33, 0, 0.44, 0.08, 6, m, { rTop: 0.36 });
+    mb.cylinder(0, 1.41, 0, 0.36, 0.16, 6, m, { rTop: 0.1 });
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; mb.push(); mb.translate(Math.cos(a) * 0.43, 1.39, Math.sin(a) * 0.43); mb.rotateY(-a); mb.rotateZ(0.6); mb.cylinder(0, 0, 0, 0.035, 0.1, 6, 'jp_granite', { rTop: 0.02 }); mb.pop(); }
+    mb.cylinder(0, 1.57, 0, 0.08, 0.05, 8, 'jp_granite', { rTop: 0.06 });
+    mb.sphere(0, 1.66, 0, 0.075, 8, 6, 'jp_granite', { sy: 1.1 });
+    mb.cylinder(0, 1.72, 0, 0.03, 0.08, 6, 'jp_granite', { rTop: 0.004 });
+    if (m === 'jp_granite_moss') for (let k = 0; k < 3; k++) rockBlob(mb, Math.cos(k * 2.1) * 0.25, 1.38, Math.sin(k * 2.1) * 0.25, 0.1, 0.05, 0.08, 37910 + k, 'jp_core_green', 5, 2, { flat: 0.6 });
   },
 });
 defObj({
@@ -1115,10 +1964,18 @@ defObj({
   container: { capacity: 10, kind: 'box', loot: 'jp_offerings' },
   desc: 'A slatted wooden offering box before the hall. Throw in a five-yen coin, ring the bell, bow twice, clap twice, bow once. The coins land a long way down.',
   model: (mb) => {
-    mb.box(0, 0, 0, 0.9, 0.7, 0.55, 'jp_cedar', { color: 0x8a5a3a });
-    for (let k = -3; k <= 3; k++) { mb.push(); mb.translate(k * 0.11, 0.78, 0); mb.rotateZ(0); mb.cylinderZ(0, 0, -0.27, 0.035, 0.54, 4, 'jp_cedar', { color: 0x9a6a44 }); mb.pop(); }
-    mb.box(0, 0.68, 0, 0.94, 0.06, 0.59, 'metal_brass', { color: 0xa88a40 });
-    mb.box(0, 0.3, 0.28, 0.4, 0.18, 0.01, 'metal_brass', { color: 0xd8b048 });
+    // a saisen-bako: a cedar chest on short legs, the slatted top of triangular bars that coins drop between,
+    // brass corner fittings and a gold crest on the front, a few coins caught on the slats
+    for (const x of [-0.4, 0.4]) for (const z of [-0.23, 0.23]) mb.box(x, 0, z, 0.08, 0.08, 0.08, 'jp_cedar', { color: 0x6a4028 });
+    mb.box(0, 0.08, 0, 0.9, 0.62, 0.55, 'jp_cedar', { color: 0x8a5a3a, bevel: 0.015 });
+    for (const y of [0.2, 0.45]) mb.box(0, y, 0.276, 0.88, 0.012, 0.006, 'q_void', { color: 0x3a2014, bevel: false });
+    mb.box(0, 0.68, 0, 0.96, 0.06, 0.61, 'jp_cedar', { color: 0x6a4028, bevel: 0.01 });
+    for (let k = -4; k <= 4; k++) { mb.push(); mb.translate(k * 0.095, 0.79, 0); mb.rotateZ(Math.PI / 4); mb.cylinderZ(0, 0, 0, 0.04, 0.54, 4, 'jp_cedar', { color: 0x9a6a44 }); mb.pop(); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { mb.box(sx * 0.46, 0.66, sz * 0.29, 0.07, 0.1, 0.07, 'metal_brass', { color: 0xc8a048 }); mb.box(sx * 0.44, 0.08, sz * 0.27, 0.06, 0.08, 0.06, 'metal_brass', { color: 0xb8903a }); }
+    mb.box(0, 0.24, 0.28, 0.42, 0.24, 0.012, 'metal_brass', { color: 0xd8b048, emissive: 0.1 });
+    mb.cylinderZ(0, 0.36, 0.29, 0.07, 0.01, 12, 'metal_brass', { color: 0xf0c858, emissive: 0.15 });
+    for (let k = 0; k < 5; k++) mb.cylinderZ(-0.03 + Math.cos(k * 1.256) * 0.045, 0.36 + Math.sin(k * 1.256) * 0.045, 0.296, 0.02, 0.006, 8, 'metal_brass', { color: 0xc89838 });
+    for (let k = 0; k < 3; k++) mb.cylinder(-0.2 + k * 0.19, 0.83, -0.05 + k * 0.06, 0.016, 0.004, 8, 'metal_brass', { color: k % 2 ? 0xc8a050 : 0xc0c0c0 });
   },
 });
 defObj({
@@ -1158,13 +2015,32 @@ defObj({
   tags: [...T, 'shrine', 'ritual'], interact: ['jp_fortune'],
   desc: 'Wires between two posts knotted white with paper fortunes: the bad ones, tied here to be left behind. One of them is untying itself.',
   model: (mb) => {
-    for (const x of [-0.42, 0.42]) mb.box(x, 0, 0, 0.07, 1.5, 0.07, 'jp_cedar', { color: 0x7a5a40 });
-    for (const y of [0.7, 1.0, 1.3]) {
-      rod(mb, -0.42, y, 0, 0.42, y, 0, 0.006, 3, 'metal_dark');
-      for (let k = 0; k < 9; k++) { const x = -0.36 + k * 0.09; mb.box(x, y - 0.03, 0, 0.03, 0.06, 0.03, 'paper', { color: 0xfaf6ee }); mb.box(x, y - 0.1, 0.005, 0.012, 0.06, 0.005, 'paper', { color: 0xeeeae0, sway: 0.4 }); }
+    // a cedar omikuji rack under a little gable: three wires thick with fortunes knotted on, a few slips
+    // hanging loose, and the hexagonal draw box with its stick and the coin slot
+    for (const x of [-0.44, 0.44]) { mb.box(x, 0, 0, 0.08, 1.56, 0.08, 'jp_cedar', { color: 0x7a5a40, bevel: 0.01 }); mb.box(x, 0, 0, 0.14, 0.06, 0.14, 'jp_granite'); }
+    mb.box(0, 1.5, 0, 1.04, 0.06, 0.1, 'jp_cedar', { color: 0x6a4a30, bevel: 0.01 });
+    mb.push(); mb.translate(0, 1.56, 0);
+    for (const sz of [-1, 1]) { mb.push(); mb.rotateX(sz * 0.6); mb.box(0, 0, sz * 0.12, 1.16, 0.025, 0.26, 'jp_cedar', { color: 0x5a3a24 }); mb.pop(); }
+    mb.box(0, 0.06, 0, 1.18, 0.04, 0.04, 'jp_cedar', { color: 0x4a2a1a });
+    mb.pop();
+    for (const y of [0.62, 0.92, 1.22]) {
+      rod(mb, -0.42, y, 0, 0.42, y, 0, 0.005, 3, 'metal_dark');
+      for (let k = 0; k < 13; k++) {
+        const x = -0.38 + k * 0.063 + (hashf(k, Math.round(y * 10), 37900) - 0.5) * 0.02;
+        mb.push(); mb.translate(x, y, 0); mb.rotateZ((hashf(k, 2, 37901 + Math.round(y * 10)) - 0.5) * 0.5);
+        mb.box(0, -0.02, 0, 0.026, 0.045, 0.026, 'paper', { color: k % 5 === 2 ? 0xf8e8e0 : 0xfaf6ee, bevel: false });
+        mb.box(0, -0.075, 0.004, 0.012, 0.05, 0.004, 'paper', { color: 0xeeeae0, sway: 0.4, bevel: false });
+        mb.pop();
+      }
     }
-    mb.box(0, 0.0, 0.2, 0.3, 0.6, 0.2, 'jp_cedar', { color: 0x8a5a3a });
-    mb.cylinder(0, 0.6, 0.2, 0.06, 0.2, 6, 'jp_cedar', { color: 0xc8a070 });
+    for (let k = 0; k < 3; k++) mb.box(-0.2 + k * 0.2, 0.3 - k * 0.05, 0.02, 0.02, 0.14, 0.004, 'paper', { color: 0xf4f0e4, sway: 0.7, bevel: false });
+    // the draw box: hexagonal, red, a brass cap with the hole, a numbered stick poking out; a tray of coins
+    mb.box(0.0, 0, 0.26, 0.36, 0.5, 0.26, 'jp_cedar', { color: 0x8a5a3a, bevel: 0.01 });
+    mb.cylinder(0.0, 0.5, 0.26, 0.08, 0.22, 6, 'jp_lacquer', { color: 0xc83a2a });
+    mb.cylinder(0.0, 0.72, 0.26, 0.085, 0.02, 6, 'metal_brass', { color: 0xc8a050 });
+    rod(mb, 0, 0.72, 0.26, 0.01, 0.82, 0.27, 0.006, 4, 'jp_cedar', { color: 0xd8b888 });
+    mb.box(0.12, 0.5, 0.3, 0.1, 0.02, 0.1, 'jp_lacquer');
+    for (let k = 0; k < 4; k++) mb.cylinder(0.1 + (k % 2) * 0.03, 0.52, 0.28 + Math.floor(k / 2) * 0.03, 0.012, 0.003, 8, 'metal_brass', { color: k % 2 ? 0xc8a050 : 0xb8b8b8 });
   },
 });
 defObj({
@@ -1173,15 +2049,31 @@ defObj({
   container: { capacity: 4, kind: 'box', loot: 'jp_offerings' },
   desc: 'A tiny shrine the size of a doll\'s house on a stone post, its doors open a crack, a pair of foxes and a cup of sake in front. Leave something. It notices what you leave.',
   model: (mb, s) => {
-    mb.box(0, 0, 0, 0.36, 0.7, 0.36, 'jp_granite_moss');
-    mb.box(0, 0.7, 0, 0.5, 0.06, 0.45, 'jp_granite');
-    mb.box(0, 0.76, -0.03, 0.36, 0.38, 0.3, 'jp_cedar', { color: 0x8a6a4a });
-    mb.box(-0.08, 0.78, 0.13, 0.15, 0.3, 0.01, 'jp_koshi', { fit: true, color: 0xd8584a });
-    mb.box(0.08, 0.78, 0.13, 0.15, 0.3, 0.01, 'jp_koshi', { fit: true, color: 0xd8584a });
-    roof(mb, 0, 0.56, -0.25, 1.36, 0.28, 1.1, true);
-    for (const x of [-0.17, 0.17]) { mb.sphere(x, 0.82, 0.18, 0.04, 6, 4, 'porcelain', { color: 0xf4f0e4, sy: 1.3 }); mb.cylinder(x, 0.86, 0.2, 0.015, 0.05, 4, 'porcelain', { color: 0xf4f0e4, rTop: 0.003 }); }
-    mb.cylinder(0, 0.76, 0.2, 0.025, 0.04, 6, 'porcelain', { color: 0xf8f8f0 });
-    if ((s.v ?? 0) % 2) mb.box(0, 0.76, 0.22, 0.06, 0.02, 0.04, 'plastic_white', { color: 0xc89a5a });
+    // a wayside hokora: a stacked granite plinth with moss, a cedar shrine house with posts, a lattice of red
+    // doors, a little gabled kawara roof with a ridge and crossed chigi, a shimenawa with shide over the doors,
+    // a pair of white fox figures, a sake cup and rice
+    mb.box(0, 0, 0, 0.5, 0.12, 0.48, 'jp_granite_moss', { bevel: 0.02 });
+    mb.box(0, 0.12, 0, 0.38, 0.5, 0.36, 'jp_granite', { bevel: 0.02, color: 0xb0aca0 });
+    mb.box(0, 0.62, 0, 0.52, 0.08, 0.48, 'jp_granite', { bevel: 0.02 });
+    for (const [x, z] of [[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.12], [0.17, 0.12]] as const) mb.box(x, 0.7, z, 0.04, 0.4, 0.04, 'jp_cedar', { color: 0x7a5a3a });
+    mb.box(0, 0.7, -0.03, 0.34, 0.4, 0.28, 'jp_cedar', { color: 0x8a6a4a, skip: ['south'] });
+    mb.box(0, 0.7, 0.13, 0.36, 0.03, 0.06, 'jp_cedar', { color: 0x6a4a2a });
+    for (const x of [-0.08, 0.08]) { mb.box(x, 0.73, 0.12, 0.15, 0.32, 0.012, 'jp_koshi', { fit: true, color: 0xd8584a }); mb.sphere(x + (x > 0 ? -0.06 : 0.06), 0.88, 0.13, 0.008, 4, 3, 'metal_brass', { color: 0xd8b048 }); }
+    roof(mb, 0, 0.6, -0.27, 1.38, 0.3, 1.12, true);
+    for (const z of [-0.26, 0.28]) for (const sx of [-1, 1]) { mb.push(); mb.translate(0, 1.4, z); mb.rotateZ(sx * 0.5); mb.box(0, 0, 0, 0.02, 0.18, 0.02, 'jp_cedar', { color: 0x6a4a2a }); mb.pop(); }
+    rod(mb, -0.2, 1.08, 0.16, 0.2, 1.08, 0.16, 0.014, 5, 'jp_straw');
+    for (const x of [-0.08, 0.08]) mb.box(x, 0.97, 0.165, 0.035, 0.1, 0.003, 'jp_shide', { fit: true, sway: 0.4 });
+    for (const x of [-0.19, 0.19]) {
+      mb.sphere(x, 0.75, 0.2, 0.035, 7, 5, 'porcelain', { color: 0xf8f4ec, sy: 1.4 });
+      mb.sphere(x, 0.82, 0.21, 0.025, 7, 5, 'porcelain', { color: 0xf8f4ec });
+      mb.cylinder(x, 0.83, 0.235, 0.008, 0.025, 5, 'porcelain', { color: 0xf8f4ec, rTop: 0.002 });
+      for (const ex of [-0.012, 0.012]) mb.cylinder(x + ex, 0.84, 0.21, 0.007, 0.025, 4, 'porcelain', { color: 0xf8f4ec, rTop: 0.001 });
+      mb.box(x, 0.79, 0.225, 0.03, 0.01, 0.01, 'fabric_red', { color: 0xc82a22, bevel: false });
+    }
+    mb.cylinder(0, 0.7, 0.2, 0.025, 0.03, 8, 'porcelain', { color: 0xf8f8f0, rTop: 0.03 });
+    mb.cylinder(-0.08, 0.7, 0.22, 0.03, 0.02, 8, 'porcelain', { color: 0xf4f0e4 });
+    mb.sphere(-0.08, 0.72, 0.22, 0.025, 6, 4, 'porcelain', { color: 0xffffff, sy: 0.8 });
+    if ((s.v ?? 0) % 2) mb.box(0.08, 0.7, 0.22, 0.06, 0.02, 0.04, 'plastic_white', { color: 0xc89a5a });
   },
 });
 defObj({
@@ -1206,10 +2098,24 @@ defObj({
   desc: 'The vermilion rail of the little bridge over the stream, a bronze giboshi cap on its post.',
   model: (mb, s) => {
     const post = (s.v ?? 0) % 2 === 0;
-    mb.box(0, 0.9, 0, 1.0, 0.08, 0.1, 'jp_torii');
-    mb.box(0, 0.45, 0, 1.0, 0.06, 0.06, 'jp_torii');
-    for (const x of [-0.25, 0.25]) mb.box(x, 0.06, 0, 0.05, 0.84, 0.05, 'jp_torii');
-    if (post) { mb.box(-0.5, 0, 0, 0.14, 1.05, 0.14, 'jp_torii'); mb.sphere(-0.5, 1.15, 0, 0.09, 8, 5, 'metal_brass', { color: 0x6a8a6a, sy: 1.2 }); mb.cylinder(-0.5, 1.25, 0, 0.012, 0.08, 4, 'metal_brass', { color: 0x6a8a6a }); }
+    // a vermilion bridge rail: a rounded top rail with a capping strip, a mid rail, balusters with chamfered
+    // tops, a kick board along the deck edge, worn paint showing the grey wood, and on the end post a bronze
+    // giboshi finial gone green
+    mb.box(0, 0.88, 0, 1.02, 0.08, 0.1, 'jp_torii', { bevel: 0.02 });
+    mb.cylinderX(0, 0.97, 0, 0.04, 1.02, 8, 'jp_torii', { color: 0xe8e0d8 });
+    mb.box(0, 0.45, 0, 1.0, 0.06, 0.06, 'jp_torii', { bevel: 0.01 });
+    mb.box(0, 0.0, 0, 1.0, 0.1, 0.08, 'jp_torii', { color: 0xc8b8a8 });
+    for (const x of [-0.25, 0.25]) { mb.box(x, 0.1, 0, 0.06, 0.78, 0.06, 'jp_torii', { bevel: 0.008 }); mb.box(x, 0.84, 0, 0.07, 0.04, 0.07, 'jp_lacquer'); }
+    for (const [x, y] of [[0.1, 0.92], [-0.35, 0.46], [0.4, 0.05]] as const) mb.box(x, y, 0.052, 0.08, 0.03, 0.004, 'jp_wood_old', { color: 0x9a948a, bevel: false });
+    if (post) {
+      mb.box(-0.5, 0, 0, 0.15, 1.05, 0.15, 'jp_torii', { bevel: 0.015 });
+      mb.box(-0.5, 1.02, 0, 0.17, 0.04, 0.17, 'jp_lacquer');
+      mb.cylinder(-0.5, 1.06, 0, 0.07, 0.04, 10, 'metal_brass', { color: 0x6a8a6a });
+      torus(mb, -0.5, 1.1, 0, 0.065, 0.01, 10, 3, 'metal_brass', { color: 0x5a7a5a });
+      mb.sphere(-0.5, 1.2, 0, 0.085, 10, 6, 'metal_brass', { color: 0x6a8a6a, sy: 1.15 });
+      mb.cylinder(-0.5, 1.28, 0, 0.02, 0.06, 6, 'metal_brass', { color: 0x6a8a6a, rTop: 0.004 });
+      for (let k = 0; k < 4; k++) mb.box(-0.5 + (k - 1.5) * 0.03, 1.1, 0.07, 0.012, 0.18, 0.004, 'metal_brass', { color: 0x9ab89a, bevel: false });
+    }
   },
 });
 defObj({
@@ -1218,12 +2124,36 @@ defObj({
   container: { capacity: 4, kind: 'box', loot: 'jp_kappa_offer' },
   desc: 'A mossy stone at the pond\'s edge carved with a beaked face and a dish on its head, cucumbers left on a plate before it. Bow to the pond. It is polite. Be polite back.',
   model: (mb) => {
-    rockBlob(mb, 0, 0, 0, 0.34, 0.8, 0.3, 37800, 'jp_granite_moss', 8, 5, { flat: 0.2 });
-    mb.cylinder(0, 0.78, 0.02, 0.15, 0.06, 10, 'jp_granite', { rTop: 0.17 });
-    mb.cylinder(0, 0.82, 0.02, 0.12, 0.01, 10, 'glass', { color: 0x7ab8c8, emissive: 0.15 });
-    mb.cylinder(0, 0.55, 0.26, 0.05, 0.1, 6, 'jp_granite', { rTop: 0.01 });
-    mb.box(0, 0.0, 0.42, 0.34, 0.03, 0.2, 'porcelain', { color: 0xf4f0e4 });
-    for (let k = 0; k < 3; k++) { mb.push(); mb.translate(-0.08 + k * 0.08, 0.05, 0.42); mb.rotateY(0.2 * k); mb.cylinderX(-0.1, 0, 0, 0.022, 0.2, 6, 'plastic_yellow', { color: 0x3a7a2a }); mb.pop(); }
+    // a mossy stone kappa on two flat stones: the dish on its crown holding water, a beak, a shell on its back,
+    // a straw rope with paper streamers round its middle, and the plate of cucumbers in front
+    rockBlob(mb, 0, 0, 0, 0.42, 0.1, 0.38, 37800, 'jp_granite', 8, 3, { flat: 0.6, color: 0xa8a49a });
+    rockBlob(mb, 0.02, 0.08, 0, 0.34, 0.08, 0.3, 37801, 'jp_granite_moss', 7, 3, { flat: 0.6 });
+    rockBlob(mb, 0, 0.15, -0.02, 0.27, 0.52, 0.24, 37802, 'jp_granite', 9, 5, { flat: 0.2, jit: 0.12, color: 0xb4b0a4 });
+    rockBlob(mb, -0.05, 0.4, -0.06, 0.2, 0.2, 0.18, 37804, 'jp_granite_moss', 7, 3, { flat: 0.5, color: 0xa8c090 });
+    rockBlob(mb, 0, 0.22, -0.18, 0.24, 0.42, 0.13, 37803, 'jp_granite', 8, 4, { color: 0x6a7a5a });
+    for (let k = 0; k < 5; k++) mb.box(-0.16 + k * 0.08, 0.28 + (k % 2) * 0.12, -0.3, 0.06, 0.05, 0.02, 'jp_granite', { color: 0x6a7a5a, bevel: false });
+    mb.sphere(0, 0.82, 0.02, 0.17, 10, 7, 'jp_granite', { color: 0xb0b0a4, sy: 0.92 });
+    mb.push(); mb.translate(0, 0.78, 0.15); mb.rotateX(Math.PI / 2 - 0.25); mb.cylinder(0, 0, 0, 0.055, 0.12, 8, 'jp_granite', { rTop: 0.012, color: 0xa09c8e }); mb.pop();
+    mb.box(0, 0.74, 0.16, 0.08, 0.008, 0.06, 'q_void', { color: 0x2a2a24, bevel: false });
+    for (const x of [-0.065, 0.065]) { mb.sphere(x, 0.86, 0.15, 0.03, 6, 4, 'jp_granite', { color: 0xc8c8bc }); mb.sphere(x, 0.86, 0.172, 0.014, 5, 3, 'q_void', { color: 0x141410 }); }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; mb.push(); mb.translate(Math.cos(a) * 0.15, 0.93, 0.02 + Math.sin(a) * 0.14); mb.rotateY(-a); mb.rotateZ(0.5); mb.box(0, -0.06, 0, 0.03, 0.08, 0.02, 'jp_granite_moss', { color: 0x8a9a7a, bevel: false }); mb.pop(); }
+    mb.cylinder(0, 0.95, 0.02, 0.11, 0.025, 12, 'jp_granite', { rTop: 0.12, color: 0x9a9a90 });
+    mb.cylinder(0, 0.972, 0.02, 0.095, 0.004, 12, 'glass', { color: 0x7ab8c8, emissive: 0.18, bevel: false });
+    for (const x of [-0.2, 0.2]) { mb.sphere(x, 0.48, 0.12, 0.06, 6, 4, 'jp_granite', { sy: 1.3, color: 0xa8a498 }); for (let j = 0; j < 3; j++) mb.box(x + (j - 1) * 0.02, 0.4, 0.17, 0.012, 0.03, 0.02, 'jp_granite', { color: 0x9a968a, bevel: false }); }
+    torus(mb, 0, 0.5, -0.02, 0.29, 0.03, 14, 4, 'jp_straw');
+    for (const a of [0.9, 2.2]) { mb.push(); mb.translate(Math.cos(a) * 0.3, 0.46, -0.02 + Math.sin(a) * 0.3); mb.rotateY(-a + Math.PI / 2); for (let j = 0; j < 4; j++) mb.box((j % 2) * 0.025, -j * 0.05, 0, 0.035, 0.05, 0.004, 'paper', { color: 0xfaf8f0, sway: 0.5, bevel: false }); mb.pop(); }
+    // the offering: a white plate of cucumbers, a cup of sake, a little cucumber nibbled at the end
+    mb.cylinder(0, 0.0, 0.46, 0.15, 0.022, 14, 'porcelain', { color: 0xf4f0e4, rTop: 0.17 });
+    for (let k = 0; k < 3; k++) {
+      mb.push(); mb.translate(-0.07 + k * 0.07, 0.05, 0.46); mb.rotateY(0.25 * k - 0.2);
+      mb.cylinderX(0, 0, 0, 0.024, 0.2, 8, 'plastic_yellow', { color: 0x3a7a2a });
+      for (let j = 0; j < 4; j++) mb.sphere(-0.07 + j * 0.045, 0.02, 0, 0.006, 3, 2, 'plastic_yellow', { color: 0x9ac85a });
+      mb.cylinderX(0.105, 0, 0, 0.012, 0.012, 6, 'plastic_yellow', { color: 0xb8a84a });
+      mb.pop();
+    }
+    mb.cylinder(0.24, 0.0, 0.4, 0.03, 0.035, 10, 'porcelain', { color: 0xf8f4e8, rTop: 0.04 });
+    mb.cylinder(0.24, 0.03, 0.4, 0.034, 0.003, 10, 'glass', { color: 0xf0e8c8, emissive: 0.1 });
+    for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; mb.cross(Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.3, 0.3, k % 2 ? 'jp_leaf_green' : 'jp_reed', { rot: a, sway: 0.6 }); }
   },
 });
 defObj({
@@ -1231,7 +2161,22 @@ defObj({
   tags: [...T, 'ritual', 'salt'],
   desc: 'Two neat cones of white salt on little plates either side of a threshold, set out to keep things from coming in. One of them has been stepped in.',
   model: (mb) => {
-    for (const x of [-0.3, 0.3]) { mb.cylinder(x, 0, 0.3, 0.09, 0.015, 10, 'porcelain', { color: 0xf4f0e4 }); mb.cylinder(x, 0.015, 0.3, 0.05, 0.11, 8, 'jp_salt', { rTop: 0.005 }); }
+    // two morijio cones on glazed dishes either side of the threshold; the right one stepped in and spilled
+    for (const x of [-0.3, 0.3]) {
+      const hit = x > 0;
+      mb.cylinder(x, 0, 0.3, 0.085, 0.014, 14, 'porcelain', { color: 0xf4f0e4, rTop: 0.1 });
+      torus(mb, x, 0.014, 0.3, 0.097, 0.006, 14, 3, 'porcelain', { color: 0xe8e0cc });
+      mb.cylinder(x, 0.004, 0.3, 0.06, 0.012, 12, 'porcelain', { color: 0x3a5a8a });
+      if (!hit) {
+        mb.cylinder(x, 0.016, 0.3, 0.058, 0.02, 12, 'jp_salt', { rTop: 0.054 });
+        mb.cylinder(x, 0.036, 0.3, 0.054, 0.1, 12, 'jp_salt', { rTop: 0.003 });
+      } else {
+        rockBlob(mb, x + 0.01, 0.014, 0.3, 0.07, 0.04, 0.06, 37760, 'jp_salt', 7, 3, { flat: 0.5 });
+        mb.cylinder(x - 0.02, 0.05, 0.29, 0.03, 0.035, 8, 'jp_salt', { rTop: 0.004 });
+        for (let k = 0; k < 14; k++) { const a = hashf(k, 1, 37761) * Math.PI * 2, r = 0.1 + hashf(k, 2, 37761) * 0.16; mb.box(x + Math.cos(a) * r, 0, 0.3 + Math.sin(a) * r, 0.012, 0.006, 0.012, 'jp_salt', { bevel: false }); }
+        mb.flat(x + 0.12, 0.004, 0.36, 0.1, 0.2, 'jp_salt', { color: 0xd8d8d8, rot: 0.3 });
+      }
+    }
   },
 });
 defObj({
@@ -1248,7 +2193,7 @@ defObj({
   desc: 'A wall. It was not here before. It is old plaster, warm, faintly damp, the height of a man and a half, and it goes on to either side further than you can walk. Going round does not work.',
   model: (mb, s) => {
     if (s.broken) { for (let k = 0; k < 6; k++) rockBlob(mb, -0.4 + k * 0.16, 0, (k % 2) * 0.2 - 0.1, 0.12, 0.08, 0.1, 37900 + k, 'jp_mushiko', 5, 3, { color: 0xe8dcc0 }); return; }
-    mb.box(0, 0, 0, 1.04, 2.55, 0.5, { sides: 'jp_mushiko', top: 'jp_granite_moss', south: 'jp_mushiko', north: 'jp_mushiko' }, { color: 0xf0e4c8, uvScale: 1, bevel: false });
+    mb.box(0, 0, 0, 1.04, 2.55, 0.5, { sides: 'jp_shikkui', top: 'jp_granite_moss', south: 'jp_shikkui', north: 'jp_shikkui' }, { uvScale: 1, bevel: false });
     mb.box(0, 0, 0, 1.06, 0.3, 0.54, 'jp_ishigaki');
     mb.box(0, 2.5, 0, 1.1, 0.12, 0.6, 'jp_kawara');
   },
@@ -1259,9 +2204,26 @@ defObj({
   tags: [...T, 'rail'],
   desc: 'Two rails on wooden sleepers in ballast, running north into the fog. They hum. There is no train.',
   model: (mb) => {
-    mb.box(0, 0, 0, 1.0, 0.06, 1.0, 'jp_gravel', { color: 0x8a8478 });
-    for (let k = 0; k < 2; k++) mb.box(0, 0.06, -0.25 + k * 0.5, 1.6, 0.06, 0.2, 'jp_wood_old', { color: 0x6a5a4a });
-    for (const x of [-0.36, 0.36]) mb.box(x, 0.12, 0, 0.07, 0.07, 1.0, 'metal_rusty', { color: 0x9a8a7a });
+    // ballast with loose stones, two creosoted sleepers with tie plates and spikes, then the rails in true
+    // profile (foot, web, head), the running top polished bright, weeds between
+    mb.box(0, -0.02, 0, 1.0, 0.07, 1.0, 'jp_gravel', { color: 0x8a8478, bevel: false });
+    for (let k = 0; k < 16; k++) { const x = -0.46 + hashf(k, 1, 37820) * 0.92, z = -0.46 + hashf(k, 2, 37820) * 0.92; rockBlob(mb, x, 0.04, z, 0.035 + hashf(k, 3, 37820) * 0.025, 0.03, 0.03, 37821 + k, 'jp_granite', 5, 2, { color: [0x9a968a, 0x7a766a, 0xaaa69a][k % 3] }); }
+    for (let k = 0; k < 2; k++) {
+      const z = -0.25 + k * 0.5;
+      mb.box(0, 0.04, z, 1.0, 0.08, 0.2, 'jp_wood_old', { color: 0x5a4a3a });
+      mb.box(-0.3 + k * 0.4, 0.119, z + 0.03, 0.18, 0.004, 0.008, 'q_void', { color: 0x1a140e, bevel: false });
+      for (const x of [-0.36, 0.36]) {
+        mb.box(x, 0.12, z, 0.16, 0.012, 0.12, 'metal_rusty', { color: 0x6a5040 });
+        for (const dx of [-0.065, 0.065]) { mb.box(x + dx, 0.132, z, 0.018, 0.012, 0.018, 'metal_dark', { bevel: false }); mb.box(x + dx * 0.8, 0.144, z, 0.03, 0.006, 0.02, 'metal_rusty', { color: 0x5a4030, bevel: false }); }
+      }
+    }
+    for (const x of [-0.36, 0.36]) {
+      mb.box(x, 0.132, 0, 0.1, 0.014, 1.0, 'metal_rusty', { color: 0x7a6050, bevel: false });
+      mb.box(x, 0.146, 0, 0.022, 0.05, 1.0, 'metal_rusty', { color: 0x8a6a54, bevel: false });
+      mb.box(x, 0.196, 0, 0.056, 0.028, 1.0, 'metal_rusty', { color: 0x9a7a62, bevel: false });
+      mb.box(x, 0.224, 0, 0.04, 0.003, 1.0, 'metal_brushed', { color: 0xe8e8ec, bevel: false, emissive: 0.08 });
+    }
+    for (let k = 0; k < 3; k++) mb.cross(-0.1 + k * 0.12, 0.03, -0.42 + k * 0.4, 0.22, 0.2 + (k % 2) * 0.08, k % 2 ? 'jp_leaf_green' : 'jp_reed', { rot: k * 1.3, sway: 0.6 });
   },
 });
 defObj({
@@ -1270,17 +2232,86 @@ defObj({
   light: { color: 0xffd8a0, intensity: 0.9, radius: 5.5, y: 1.8, kind: 'bulb', power: false },
   desc: 'A single old two-tone car standing at the platform with its doors open and its lights on, the same car you came in. It will go back. It is waiting for you. It will not wait forever.',
   model: (mb) => {
-    mb.box(0, 0.5, 0, 2.3, 2.3, 5.9, { sides: 'jp_tram', top: 'metal_grey', north: 'metal_painted_green', south: 'metal_painted_green' }, { emissive: 0.15, bevel: false });
-    mb.box(0, 2.8, 0, 2.2, 0.3, 5.8, 'metal_grey', { color: 0x9aa098 });
-    mb.box(0, 0.2, 0, 2.0, 0.32, 5.6, 'metal_dark');
-    for (const z of [-2.0, 2.0]) for (const x of [-0.7, 0.7]) mb.cylinderX(x - 0.05, 0.3, z, 0.25, 0.1, 10, 'metal_dark');
-    // the open door on the platform side, warm light inside
-    mb.box(1.16, 0.55, 0.4, 0.04, 1.95, 1.0, 'q_void', { color: 0xffd090, emissive: 0.9 });
-    for (const z of [-1.4, 2.2]) mb.box(1.16, 1.6, z, 0.03, 0.6, 1.1, 'plastic_white', { color: 0xffe0a0, emissive: 0.95 });
-    // the headlamp and the destination blind (blank)
-    mb.cylinderZ(0, 2.2, -3.0, 0.14, 0.06, 10, 'glass', { emissive: 1.0, color: 0xfff4d0 });
-    mb.box(0, 2.55, -2.98, 0.9, 0.2, 0.02, 'plastic_white', { emissive: 0.7, color: 0xf8f0e0 });
-    rod(mb, 0, 3.1, 0, 0, 3.7, -0.5, 0.025, 4, 'metal_dark'); rod(mb, -0.4, 3.7, -0.5, 0.4, 3.7, -0.5, 0.025, 4, 'metal_dark');
+    // a Showa single car: green below the waist, cream above, a canvas roof with ventilators and a pantograph,
+    // bogies with spoked wheels and leaf springs, a row of lit windows with straps and seat backs behind,
+    // the platform door open on warm light, three-pane ends with a headlamp, a blank destination blind,
+    // tail lamps and a lifeguard grille
+    const W = 1.15, L = 2.95, sill = 1.3, eave = 2.5;
+    // underframe and the two bogies
+    mb.box(0, 0.42, 0, 2.0, 0.22, 5.7, 'metal_dark', { color: 0x2a2a28 });
+    for (const z of [-1.95, 1.95]) {
+      mb.box(0, 0.22, z, 1.7, 0.16, 1.5, 'metal_dark', { color: 0x1e1e1c });
+      for (const dz of [-0.5, 0.5]) for (const x of [-0.82, 0.82]) {
+        mb.cylinderX(x, 0.3, z + dz, 0.29, 0.07, 14, 'metal_dark', { color: 0x3a3a38 });
+        mb.cylinderX(x + Math.sign(x) * 0.04, 0.3, z + dz, 0.12, 0.04, 10, 'metal_brushed', { color: 0x8a8a84 });
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; rod(mb, x + Math.sign(x) * 0.04, 0.3, z + dz, x + Math.sign(x) * 0.04, 0.3 + Math.sin(a) * 0.24, z + dz + Math.cos(a) * 0.24, 0.012, 3, 'metal_dark'); }
+      }
+      for (const x of [-0.9, 0.9]) {
+        mb.box(x, 0.36, z, 0.06, 0.08, 1.3, 'metal_dark', { color: 0x2a2a28 });
+        for (let k = 0; k < 4; k++) mb.box(x, 0.24 + k * 0.025, z, 0.08, 0.018, 0.5 - k * 0.08, 'metal_rusty', { color: 0x4a3e34, bevel: false });
+        mb.cylinder(x, 0.4, z - 0.25, 0.04, 0.12, 6, 'metal_brushed', { color: 0x6a6a64 }); mb.cylinder(x, 0.4, z + 0.25, 0.04, 0.12, 6, 'metal_brushed', { color: 0x6a6a64 });
+      }
+    }
+    // the body: green lower panels with a belt rail, cream upper, rain gutter, canvas roof
+    mb.box(0, 0.53, 0, 2 * W, sill - 0.53, 2 * L, { sides: 'jp_tram_green', top: 'jp_tram_green', north: 'jp_tram_green', south: 'jp_tram_green' }, { bevel: 0.04 });
+    mb.box(0, sill - 0.02, 0, 2 * W + 0.04, 0.07, 2 * L + 0.04, 'metal_painted_green', { color: 0xd8c898 });
+    mb.box(0, 0.53, 0, 2 * W + 0.03, 0.06, 2 * L + 0.03, 'metal_dark', { color: 0x2a3a2e });
+    // window band: posts between panes, panes are lit from inside
+    const panes = 8, pz0 = -2.35, pw = 0.5;
+    for (const sd of [-1, 1]) {
+      for (let k = 0; k <= panes; k++) {
+        const z = pz0 + k * 0.6 - 0.05;
+        mb.box(sd * W, sill + 0.05, z, 0.06, eave - sill - 0.05, 0.1, 'jp_tram_cream', { bevel: false });
+      }
+      for (let k = 0; k < panes; k++) {
+        const z = pz0 + k * 0.6 + 0.25, door = sd > 0 && (k === 3 || k === 4);
+        if (door) continue;
+        mb.box(sd * (W - 0.01), sill + 0.06, z, 0.02, 0.86, pw, 'jp_tram_win', { fit: true, emissive: 0.75, bevel: false });
+        mb.box(sd * (W + 0.005), sill + 0.5, z, 0.012, 0.025, pw, 'jp_tram_cream', { bevel: false });
+      }
+      mb.box(sd * W, sill + 0.92, 0, 0.06, eave - sill - 0.92, 2 * L, 'jp_tram_cream', { bevel: false });
+      mb.box(sd * (W + 0.03), eave - 0.04, 0, 0.05, 0.04, 2 * L, 'metal_dark', { color: 0x3a3a34, bevel: false });
+      // a little number plate as pixel marks, and the rivet line of the belt
+      mb.box(sd * (W + 0.012), 0.82, -1.9, 0.01, 0.12, 0.3, 'plastic_white', { color: 0xf0e8d0, bevel: false });
+      for (let k = 0; k < 3; k++) mb.box(sd * (W + 0.018), 0.86, -1.98 + k * 0.08, 0.004, 0.05, 0.04, 'q_void', { color: 0x1a2a1e, bevel: false });
+    }
+    // the open platform door: the warm vestibule, a grab pole, a step
+    mb.box(W - 0.02, 0.55, 0.1, 0.03, 1.85, 1.0, 'plastic_white', { color: 0xffd8a0, emissive: 0.85, bevel: false });
+    mb.box(W - 0.3, 0.55, 0.1, 0.02, 1.9, 1.0, 'jp_tram_win', { fit: true, emissive: 0.6, bevel: false });
+    rod(mb, W - 0.06, 0.6, -0.36, W - 0.06, 2.3, -0.36, 0.018, 6, 'metal_brushed', { color: 0xd8d0b8 });
+    mb.box(W + 0.12, 0.4, 0.1, 0.22, 0.05, 0.9, 'metal_dark', { color: 0x4a4a44 });
+    for (const dz of [-0.62, 0.82]) mb.box(W + 0.01, 0.55, dz, 0.04, 1.95, 0.42, 'jp_tram_green', { bevel: false });
+    // the canvas roof: a low barrel in three bands, ventilators down the ridge, gutters
+    mb.box(0, eave, 0, 2 * W + 0.08, 0.1, 2 * L + 0.08, 'jp_tram_roof', { bevel: 0.03 });
+    mb.box(0, eave + 0.1, 0, 2 * W - 0.4, 0.12, 2 * L - 0.1, 'jp_tram_roof', { bevel: 0.05 });
+    mb.box(0, eave + 0.22, 0, 1.2, 0.08, 2 * L - 0.3, 'jp_tram_roof', { bevel: 0.03 });
+    for (let k = 0; k < 5; k++) { const z = -2.0 + k * 1.0; mb.box(0, eave + 0.3, z, 0.36, 0.12, 0.3, 'metal_grey', { color: 0x8a8c84 }); mb.box(0, eave + 0.42, z, 0.42, 0.03, 0.36, 'metal_grey', { color: 0x6a6c64 }); }
+    // the pantograph: insulators, the folding diamond frame, the collector shoe, the wire it reaches for
+    for (const x of [-0.35, 0.35]) for (const z of [-0.45, 0.45]) { mb.cylinder(x, eave + 0.3, z - 0.6, 0.035, 0.1, 6, 'porcelain', { color: 0x8a5a3a }); mb.cylinder(x, eave + 0.4, z - 0.6, 0.045, 0.02, 6, 'porcelain', { color: 0x8a5a3a }); }
+    mb.box(0, eave + 0.42, -0.6, 0.8, 0.04, 0.9, 'metal_dark', { color: 0x2a2a28 });
+    const pY = eave + 0.44;
+    for (const x of [-0.3, 0.3]) { rod(mb, x, pY, -1.0, x * 0.4, pY + 0.42, -0.6, 0.016, 4, 'metal_dark'); rod(mb, x, pY, -0.2, x * 0.4, pY + 0.42, -0.6, 0.016, 4, 'metal_dark'); rod(mb, x * 0.4, pY + 0.42, -0.6, x * 0.9, pY + 0.82, -0.6, 0.014, 4, 'metal_dark'); }
+    mb.box(0, pY + 0.82, -0.6, 1.4, 0.04, 0.06, 'metal_brushed', { color: 0x9a9a94 });
+    for (const x of [-0.72, 0.72]) rod(mb, x, pY + 0.84, -0.6, x * 1.12, pY + 0.78, -0.6, 0.012, 3, 'metal_brushed');
+    // the two ends: three panes, a lit centre, the headlamp on the roof, a blank blind, tail lamps, coupler, guard
+    for (const e of [-1, 1]) {
+      const z = e * L;
+      for (const x of [-0.72, 0, 0.72]) mb.box(x, sill + 0.06, z + e * 0.005, x ? 0.6 : 0.66, 0.86, 0.02, 'jp_tram_win', { fit: true, emissive: x ? 0.6 : 0.8, bevel: false });
+      for (const x of [-1.05, -0.36, 0.36, 1.05]) mb.box(x, sill + 0.04, z + e * 0.01, 0.1, eave - sill - 0.04, 0.03, 'jp_tram_cream', { bevel: false });
+      mb.box(0, sill + 0.92, z + e * 0.01, 2 * W, eave - sill - 0.92, 0.03, 'jp_tram_cream', { bevel: false });
+      mb.box(0, eave - 0.36, z + e * 0.03, 0.9, 0.24, 0.04, 'metal_dark', { color: 0x1a1a18 });
+      mb.box(0, eave - 0.33, z + e * 0.052, 0.82, 0.18, 0.004, 'plastic_white', { emissive: 0.75, color: 0xf8f0e0, bevel: false });
+      mb.cylinderZ(0, eave + 0.2, z + e * 0.04, 0.16, 0.16, 12, 'metal_painted_green', { color: 0x2e5a3e });
+      mb.cylinderZ(0, eave + 0.2, z + e * 0.125, 0.12, 0.01, 12, 'glass', { emissive: e < 0 ? 1.0 : 0.5, color: 0xfff4d0 });
+      for (const x of [-0.85, 0.85]) { mb.cylinderZ(x, 0.95, z + e * 0.02, 0.06, 0.05, 10, 'glass', { emissive: e > 0 ? 0.9 : 0.3, color: e > 0 ? 0xff3020 : 0xffe8b0 }); }
+      mb.box(0, 0.5, z + e * 0.12, 0.2, 0.14, 0.24, 'metal_dark', { color: 0x2a2a28 });
+      mb.box(0, 0.25, z + e * 0.18, 1.7, 0.06, 0.06, 'metal_rusty', { color: 0x3a3a34 });
+      for (let k = 0; k < 7; k++) rod(mb, -0.75 + k * 0.25, 0.12, z + e * 0.24, -0.75 + k * 0.25, 0.42, z + e * 0.14, 0.012, 3, 'metal_dark');
+      mb.box(0, 0.12, z + e * 0.24, 1.6, 0.04, 0.04, 'metal_dark', { color: 0xe8c040 });
+      // wipers, and grab handles beside the end
+      rod(mb, -0.15, sill + 0.15, z + e * 0.03, -0.45, sill + 0.7, z + e * 0.03, 0.006, 3, 'metal_dark');
+      for (const x of [-1.12, 1.12]) rod(mb, x, 0.8, z - e * 0.02, x, 1.6, z - e * 0.02, 0.014, 4, 'metal_brushed', { color: 0xd8d0b8 });
+    }
   },
 });
 defObj({
@@ -1288,9 +2319,25 @@ defObj({
   tags: [...T, 'station'],
   desc: 'A round clock on an iron post. Twelve minutes to seven. Its second hand moves and its minute hand does not.',
   model: (mb) => {
-    mb.cylinder(0, 0, 0, 0.06, 2.7, 8, 'metal_painted_green');
-    mb.box(0, 2.6, 0, 0.5, 0.06, 0.06, 'metal_painted_green');
-    mb.cylinderZ(0, 2.95, -0.06, 0.27, 0.12, 14, 'metal_painted_green');
-    for (const z of [0.065, -0.065]) mb.box(0, 2.7, z, 0.46, 0.46, 0.005, 'jp_clock', { fit: true, emissive: 0.5 });
+    // a cast-iron post on a granite plinth: fluted shaft, collars, a scrolled bracket, and a double-faced
+    // clock in a bezel under a little cap and finial
+    mb.box(0, 0, 0, 0.42, 0.14, 0.42, 'jp_granite', { color: 0xb8b4a8 });
+    mb.cylinder(0, 0.14, 0, 0.13, 0.12, 12, 'metal_painted_green', { rTop: 0.09, color: 0x3a6a4a });
+    mb.cylinder(0, 0.26, 0, 0.09, 0.05, 12, 'metal_painted_green', { color: 0x2e5a3e });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; rod(mb, Math.cos(a) * 0.058, 0.3, Math.sin(a) * 0.058, Math.cos(a) * 0.05, 2.5, Math.sin(a) * 0.05, 0.014, 4, 'metal_painted_green', { color: 0x3a6a4a }); }
+    mb.cylinder(0, 0.3, 0, 0.055, 2.25, 8, 'metal_painted_green', { color: 0x2a5038 });
+    for (const y of [1.2, 2.45]) { mb.cylinder(0, y, 0, 0.08, 0.05, 12, 'metal_painted_green', { color: 0x2e5a3e }); mb.cylinder(0, y + 0.05, 0, 0.065, 0.02, 12, 'metal_brass', { color: 0xc8a050 }); }
+    mb.cylinder(0, 2.5, 0, 0.06, 0.24, 10, 'metal_painted_green', { rTop: 0.04, color: 0x3a6a4a });
+    // the scroll bracket under the clock
+    for (const s of [-1, 1]) {
+      const pts: number[][] = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([s * (0.04 + t * 0.2), 2.6 + Math.sin(t * Math.PI) * 0.06 + t * 0.1, 0]); }
+      for (let i = 0; i < 6; i++) rod(mb, pts[i][0], pts[i][1], pts[i][2], pts[i + 1][0], pts[i + 1][1], pts[i + 1][2], 0.012, 4, 'metal_painted_green', { color: 0x2e5a3e });
+      torus(mb, s * 0.24, 2.66, 0, 0.03, 0.008, 8, 3, 'metal_painted_green', { color: 0x2e5a3e });
+    }
+    mb.cylinderZ(0, 2.97, 0, 0.29, 0.14, 18, 'metal_painted_green', { color: 0x2e5a3e });
+    for (const z of [0.07, -0.07]) { mb.push(); mb.translate(0, 2.97, z); mb.rotateX(Math.PI / 2); torus(mb, 0, 0, 0, 0.275, 0.018, 18, 4, 'metal_brass', { color: 0xc8a050 }); mb.pop(); }
+    for (const z of [0.0705, -0.0705]) mb.box(0, 2.72, z, 0.5, 0.5, 0.002, 'jp_clock', { fit: true, emissive: 0.55, bevel: false });
+    mb.cylinder(0, 3.25, 0, 0.1, 0.06, 10, 'metal_painted_green', { rTop: 0.03, color: 0x2e5a3e });
+    mb.sphere(0, 3.33, 0, 0.035, 8, 5, 'metal_brass', { color: 0xd8b060 });
   },
 });

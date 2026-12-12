@@ -358,6 +358,26 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
       wearPx(c, o, g);
       return;
     }
+    if (k === 'coat' && g.item === 'kimono') {
+      // a kimono: the left panel crossed over the right from the neck down to the obi with a pale under-collar along
+      // its edge, the overlap running on to the hem, the obi wrapped round the waist with a cord; no zip, no pockets
+      const lp = g.lp as { obi?: number; under?: number }, rgb = (n: number) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      const obiY = P.waistY + 0.012 * H, obiH = 0.03 * H;
+      const t = (yN - c.y) / Math.max(1e-3, yN - obiY), ex = -0.05 * H + Math.min(1, t) * 0.075 * H;
+      if (fr && c.y > obiY && c.y < yN) {
+        const d = c.x - ex;
+        if (d < 0 && d > -0.01 * H) shadeInto(o, rgb(lp.under ?? 0xf0ece4), 1.02);
+        if (Math.abs(d) < c.px * 0.7 || Math.abs(d + 0.01 * H) < c.px * 0.5) over(o, INK, 0.4);
+      }
+      if (fr && c.y < obiY - obiH && Math.abs(c.x - 0.025 * H) < c.px * 0.7) over(o, INK, 0.35);
+      if (Math.abs(c.y - obiY) < obiH) {
+        shadeInto(o, rgb(lp.obi ?? 0xc8a050), 0.98 + 0.06 * Math.sin(c.x * 900 + c.y * 400));
+        if (Math.abs(Math.abs(c.y - obiY) - obiH) < c.px * 0.7) over(o, INK, 0.35);
+        if (Math.abs(c.y - obiY) < c.px * 0.6) over(o, GOLD, 0.55);
+      }
+      wearPx(c, o, g);
+      return;
+    }
     if (k === 'coat') {
       // a closed zip front with a storm flap, flap pockets low, a belt line
       if (fr && Math.abs(c.x - 0.006 * H) < 0.012 * H) { scaleO(o, 1.04); if (line(c, c.x - 0.018 * H, 0.7)) over(o, INK, 0.4); }
@@ -889,7 +909,8 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
       shadeInto(o, g.col, kk * 0.97);
       if (c.rb < c.px * 1.4) over(o, INK, 0.35);
       if (g.kind === 'labcoat' && front(c) === false && c.nz > 0.3 && Math.abs(c.e) > 0.85) over(o, INK, 0.3);
-      if (back(c) && Math.abs(c.x) < c.px * 0.7 && c.y < P.crotchY) over(o, INK, 0.4); // the vent
+      if (back(c) && Math.abs(c.x) < c.px * 0.7 && c.y < P.crotchY && g.item !== 'kimono') over(o, INK, 0.4); // the vent
+      if (g.item === 'kimono' && front(c) && Math.abs(c.x - 0.025 * H) < c.px * 0.7) over(o, INK, 0.35); // the overlap
       if (g.kind === 'labcoat' && Math.abs(c.nx) > 0.6 && c.y > P.crotchY - 0.03 * H && c.y < P.crotchY + 0.03 * H && (line(c, c.y - (P.crotchY + 0.03 * H)) || line(c, c.e - 0.6, 3))) over(o, INK, 0.25);
       wearPx(c, o, g);
       return;

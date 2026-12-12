@@ -38,9 +38,9 @@ import { createItem, serializeItem } from '../items/factory';
 import { op } from '../game/ops';
 
 /** floor key -> palette row (0 the Meadow, 1 the Fields, 2 lawns) */
-export const GRASS_FLOORS: Record<string, number> = { vx_grass: 0, grass_dream: 1, grass: 2 };
+export const GRASS_FLOORS: Record<string, number> = { vx_grass: 0, grass_dream: 1, grass: 2, jp_moss: 2 };
 /** the open-air levels that grow it (where the battering hare runs) */
-export const GRASS_ZONES = new Set(['meadow', 'fields', 'suburbs', 'parking', 'homestead']);
+export const GRASS_ZONES = new Set(['meadow', 'fields', 'suburbs', 'parking', 'homestead', 'kisaragi']);
 
 interface Biome { dens: number; flowers: number; flowerMix: [number, number]; clover: number; straw: number; tall: number; short: number; bare: number }
 const BIOMES: Biome[] = [
@@ -53,7 +53,7 @@ const BIOMES: Biome[] = [
 ];
 
 /** wind per level (0..1), slightly stronger under rain */
-const WIND: Record<string, number> = { meadow: 0.55, fields: 0.75, suburbs: 0.45, parking: 0.12, homestead: 0.2 };
+const WIND: Record<string, number> = { meadow: 0.55, fields: 0.75, suburbs: 0.45, parking: 0.12, homestead: 0.2, kisaragi: 0.3 };
 
 const SIM_M = 64;            // metres the interaction texture covers around the camera
 const MAXM = 24;             // movers per frame

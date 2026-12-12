@@ -86,7 +86,9 @@ export interface SpecOverrides { bust?: number; makeup?: FaceSpec['makeup']; lip
   /** a shop mannequin: moulded plastic skin with seams at the joints, the face's relief and nothing painted on it */
   mannequin?: boolean;
   /** glossy plastic: the skin colour the PVC sheen picks out (the mannequin's shell) */
-  plastic?: number }
+  plastic?: number;
+  /** 0..1 a mouth slit open from the corners to the ears (the Kisaragi street's masked woman) */
+  slit?: number }
 
 /** the full spec for a rig */
 export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: RigCondition, ov: SpecOverrides = {}): GGSpec {
@@ -111,7 +113,7 @@ export function specOf(app: Appearance, o: Outfit, d: Dims, seed: number, cond: 
     makeup: mq ? undefined : ov.makeup ?? (fem > 0.65 ? { lash: 0.3 } : undefined),
     stubble: mq ? 0 : fh === 'stubble' ? 0.75 : fh === 'beard' || fh === 'goatee' || fh === 'moustache' || fh === 'handlebar' || fh === 'chops' || fh === 'chin_strap' ? 0.35 : fh === 'soul_patch' ? 0.2 : Math.max(0, 0.5 - fem) * 0.3,
     facial: mq ? 'none' : fh, freckles: mq ? 0 : app.freckles ?? 0, scars: mq ? 0 : app.scars ?? 0, age: mq ? 0 : app.age ?? 0,
-    blank: mq || undefined,
+    blank: mq || undefined, slit: ov.slit,
     glasses: ov.glasses ?? gl,
     shape: shapeOf(app), tattoo: app.tattoos?.face, expr: cond.expr || '',
   };

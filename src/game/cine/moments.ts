@@ -51,6 +51,10 @@ const REVEALS: Record<string, Reveal> = {
   parking: { lines: ['A parking level with no top and no bottom. Count the pillars if it helps.'], sounds: [['tunnel_air', 0.4]] },
   tunnels: { lines: ['Service tunnels. Mind the steam. Mind what is in it.'], sounds: [['tunnel_air', 0.5]] },
   suburbs: { lines: ['A street of houses with the lights on. Nobody is home. Everybody is home.'], sounds: [['wind', 0.3]], pan: 40 },
+  kisaragi: {
+    lines: ['Kisaragi. A station on no map, at the hour the light goes. It never finishes going.', 'Everything here has manners. Bow to the pond. Do not watch the wedding.'],
+    sounds: [['crickets', 0.45], ['glass_clink', 0.3]], pan: 40, pitch: [6, -1], fov: [64, 50], dur: 8,
+  },
 };
 function revealFor(zoneKey: string): Reveal | null {
   const k = zoneKey.split('~')[0];

@@ -126,6 +126,15 @@ const AMB: Record<string, AmbProfile> = {
       { keys: ['door_far', 'thud_distant'], every: [40, 100], vol: 0.3, dist: [25, 60], when: 'night' }],
     music: 'musicbox', reverb: 'outdoor',
   },
+  // round 37, Kisaragi: crickets and frogs over the paddies, the stream, wind chimes under the eaves, the shrine's
+  // bell far off, geta on the stones somewhere and a knock inside a shut house (the yanari)
+  kisaragi: {
+    beds: [{ key: 'crickets', vol: 0.2 }, { key: 'water_lap', vol: 0.05, lp: 700 }, { key: 'wind', vol: 0.08 }],
+    events: [{ keys: ['glass_clink', 'glass_clink'], every: [5, 16], vol: 0.2, dist: [4, 14] },
+      { keys: ['tally_thirteen'], every: [70, 160], vol: 0.18, dist: [40, 70] },
+      { keys: ['steps_far', 'knock', 'wood_hit', 'birds_dream'], every: [18, 50], vol: 0.25, dist: [16, 40] }],
+    music: 'musicbox', reverb: 'outdoor',
+  },
   fields: {
     beds: [{ key: 'wind', vol: 0.26 }, { key: 'crickets', vol: 0.16, when: 'night' }],
     events: [{ keys: ['birds_dream'], every: [12, 40], vol: 0.3, dist: [15, 45], when: 'day' }, { keys: ['music_box_broken'], every: [120, 300], vol: 0.18, dist: [30, 60] }],
