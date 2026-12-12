@@ -5,6 +5,12 @@ import { HD_RULE, paintHd } from './textures/hd';
 
 /** Pixels of texture per metre of world surface. All surfaces are authored at this density. */
 export const PX_PER_M = 32;
+/**
+ * Side of the world atlas and of the close-up atlas in pixels (round 38: 4096, up from 2048, to hold the
+ * item models' own textures, src/items/glbModels.ts). The shaders read it through U.uAtlasSize / uHdSize.
+ */
+export const ATLAS_SIZE = 4096;
+export const HD_ATLAS_SIZE = 4096;
 
 export interface AtlasRect {
   name: string;
@@ -28,7 +34,7 @@ export interface HdRect { u0: number; v0: number; du: number; dv: number; s: num
  * Uploads are partial (just the new rows), so filling it never stalls a frame for long.
  */
 class HdAtlas {
-  readonly size = 2048;
+  readonly size = HD_ATLAS_SIZE;
   readonly data: Uint8Array;
   readonly texture: THREE.DataTexture;
   private shelves: { y: number; h: number; x: number }[] = [];
@@ -98,7 +104,7 @@ export class TextureAtlas {
   /** the close-up atlas texture (created on first use) */
   get hdTexture(): THREE.DataTexture { return (this.hdAtlas ??= new HdAtlas()).texture; }
   /** pixels per uv of the hd atlas */
-  get hdSize(): number { return 2048; }
+  get hdSize(): number { return HD_ATLAS_SIZE; }
 
   /**
    * The close-up version of a texture, made the first time it is asked for (null when the texture
@@ -112,14 +118,16 @@ export class TextureAtlas {
     const hdA = (this.hdAtlas ??= new HdAtlas());
     if (hdA.full) return null;
     if (src) {
-      // a close-up drawn from its own high-resolution source (a printed photograph, gfx/prints.ts) at 4x
-      const W = r.w * 4, H = r.h * 4, big = src(W, H);
+      // a close-up drawn from its own high-resolution source (a printed photograph, gfx/prints.ts) at 4x;
+      // an item model's texture (src/items/glbModels.ts) asks for its own factor
+      const k = this.hdScale.get(r.name) ?? 4;
+      const W = r.w * k, H = r.h * k, big = src(W, H);
       if (!big) { r.hd = undefined; return null; }
       const pos = hdA.alloc(W, H);
       if (!pos) return null;
       hdA.write(big, W, H, pos[0], pos[1]);
       const N = hdA.size;
-      r.hd = { u0: pos[0] / N, v0: pos[1] / N, du: W / N, dv: H / N, s: 4 };
+      r.hd = { u0: pos[0] / N, v0: pos[1] / N, du: W / N, dv: H / N, s: k };
       return r.hd;
     }
     const px = this.pixelsOf(r);
@@ -140,10 +148,13 @@ export class TextureAtlas {
     return out;
   }
 
-  constructor(size = 2048) {
+  /** the GPU has the whole texture (after its first upload): later changes go up as just their rows */
+  private onGpu = false;
+  constructor(size = ATLAS_SIZE) {
     this.size = size;
     this.data = new Uint8Array(size * size * 4);
     const t = new THREE.DataTexture(this.data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.onUpdate = () => { this.onGpu = true; };
     t.magFilter = THREE.NearestFilter;
     t.minFilter = THREE.NearestFilter;
     t.generateMipmaps = false;
@@ -168,7 +179,9 @@ export class TextureAtlas {
 
   /** close-up sources: textures whose 4x version comes from real high-resolution art, not the upscaler */
   private hdSrc = new Map<string, (w: number, h: number) => Uint8Array | null>();
-  hdSource(name: string, src: (w: number, h: number) => Uint8Array | null) { this.hdSrc.set(name, src); }
+  private hdScale = new Map<string, number>();
+  /** a texture's close-up comes from `src` (asked for w x h = the texture's size times `scale`, default 4) */
+  hdSource(name: string, src: (w: number, h: number) => Uint8Array | null, scale?: number) { this.hdSrc.set(name, src); if (scale) this.hdScale.set(name, scale); }
 
   add(name: string, w: number, h: number, draw: TexDraw, mw?: number, mh?: number) {
     const p = { name, w, h, draw, mw, mh };
@@ -177,6 +190,16 @@ export class TextureAtlas {
   }
 
   has(name: string) { return this.rects.has(name) || this.defs.has(name); }
+
+  /** would a w x h texture still fit (counting what is already queued)? */
+  canFit(w: number, h: number): boolean {
+    // by area, with some slack for shelf packing (an estimate: the queue is packed tallest-first at flush)
+    let free = (this.size - this.nextShelfY) * this.size;
+    for (const s of this.shelves) free += s.h * (this.size - s.x);
+    let need = (w + 2) * (h + 2);
+    for (const p of this.pending) need += (p.w + 2) * (p.h + 2);
+    return need * 1.2 < free;
+  }
 
   private alloc(w: number, h: number): [number, number] {
     const pw = w + 2, ph = h + 2; // 1px gutter
@@ -198,10 +221,18 @@ export class TextureAtlas {
     for (const p of this.pending) {
       const [x, y] = this.alloc(p.w, p.h);
       this.paint(p, x, y);
+      this.queueRows(x, y, p.w, p.h);
     }
     this.pending.length = 0;
     this.texture.needsUpdate = true;
     this.dirty = false;
+  }
+
+  /** once the texture is on the GPU, a change uploads only its own rows (with the gutter), not 64 MB */
+  private queueRows(x: number, y: number, w: number, h: number) {
+    if (!this.onGpu) return;
+    const S = this.size;
+    for (let j = -1; j <= h; j++) this.texture.addUpdateRange(((y + j) * S + x - 1) * 4, (w + 2) * 4);
   }
 
   private paint(p: Pending, x: number, y: number) {
@@ -236,6 +267,7 @@ export class TextureAtlas {
     if (draw) d.draw = draw;
     const hd = r.hd;
     this.paint(d, r.x, r.y);
+    this.queueRows(r.x, r.y, r.w, r.h);
     this.texture.needsUpdate = true;
     // animated textures keep their close-up version in step (same place in the hd atlas)
     const nr = this.rects.get(name)!;
@@ -274,6 +306,6 @@ export class TextureAtlas {
 
 let _atlas: TextureAtlas | null = null;
 export function atlas(): TextureAtlas {
-  if (!_atlas) _atlas = new TextureAtlas(2048);
+  if (!_atlas) _atlas = new TextureAtlas(ATLAS_SIZE);
   return _atlas;
 }

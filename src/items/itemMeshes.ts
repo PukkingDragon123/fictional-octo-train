@@ -10,12 +10,25 @@ import { DETAIL5 } from './detailModels5';
 Object.assign(DETAIL, DETAIL3, DETAIL4, DETAIL5);
 import { bakeLook } from './itemLook';
 import { isSoftItem } from './softItems';
+import { glbBuild, glbReleaseSources, onItemModels } from './glbModels';
+import { RICH } from './rich/index';
 
 const geo = new Map<string, THREE.BufferGeometry | null>();
 const closeGeo = new Map<string, THREE.BufferGeometry | null>();
 
-/** the item's model into a builder: its hand-detailed version (src/items/detailModels.ts) when it has one */
+/**
+ * the item's model into a builder: the converted real-world model when it has one (src/items/glbModels.ts,
+ * round 38), else its rebuilt high-detail model (src/items/rich), else its hand-detailed version
+ * (src/items/detailModels.ts), else the model its definition carries
+ */
 function buildModel(mb: ModelBuilder, key: string) {
+  if (glbBuild(mb, key)) { glbReleaseSources(key); return; }
+  const rich = RICH[key];
+  if (rich) { rich(mb); return; }
+  legacyModel(mb, key);
+}
+/** the pre-round-38 chain (also the frame the old points of interest were written in) */
+function legacyModel(mb: ModelBuilder, key: string) {
   const d = itemDef(key), det = DETAIL[key];
   if (det?.build) det.build(mb);
   else if (d.model) d.model(mb);
@@ -25,6 +38,37 @@ function buildModel(mb: ModelBuilder, key: string) {
     det.add(mb, g0.boundingBox!.clone());
     g0.dispose();
   }
+}
+
+// models that arrive after boot replace the stand-ins already cached
+onItemModels((keys) => { for (const k of keys) { geo.delete(k); closeGeo.delete(k); poiMap.delete(k); } });
+
+/** does the item draw a rebuilt model (converted or rich) instead of the one its old points of interest fit? */
+const poiMap = new Map<string, ((p: [number, number, number]) => [number, number, number]) | null>();
+/**
+ * A point written against the item's old model (DETAIL poi), moved onto its rebuilt model: the same place
+ * relative to the bounds (both follow the item frame: grip at -x, resting on y = 0).
+ */
+export function remapPoi(key: string, p: [number, number, number]): [number, number, number] {
+  let f = poiMap.get(key);
+  if (f === undefined) {
+    f = null;
+    const g = itemGeometry(key);
+    const mb = new ModelBuilder();
+    if (g && (RICH[key] || glbBuild(mb, key))) {
+      const old = new ModelBuilder();
+      try { legacyModel(old, key); } catch { /* none */ }
+      if (!old.isEmpty) {
+        const og = old.build(); og.computeBoundingBox();
+        const a = og.boundingBox!.clone(), b = g.boundingBox!.clone();
+        og.dispose();
+        const sa = a.getSize(new THREE.Vector3()), sb = b.getSize(new THREE.Vector3());
+        f = (q) => [0, 1, 2].map((k) => { const ax = (['x', 'y', 'z'] as const)[k]; return sa[ax] > 1e-5 ? b.min[ax] + ((q[k] - a.min[ax]) / sa[ax]) * sb[ax] : (b.min[ax] + b.max[ax]) / 2; }) as [number, number, number];
+      }
+    }
+    poiMap.set(key, f);
+  }
+  return f ? f(p) : p;
 }
 
 /** Cached geometry for an item's 3D model (real-world scale, resting on y=0) */

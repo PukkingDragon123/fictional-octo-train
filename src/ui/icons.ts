@@ -7,6 +7,7 @@ import { buildObjGeometry } from '../world/objects';
 import { PixelCanvas, mixHex } from '../gfx/pixel';
 import { pxScale } from './pixelkit';
 import { upscaleRows, rowsToCanvas, shadeSprite, dprK, pcUrl } from './hiPixel';
+import { onItemModels } from '../items/glbModels';
 
 /**
  * Item icons as pixel art, rendered from each item's real 3D model.
@@ -65,6 +66,8 @@ export function objIcon(key: string, size = 16): string {
 }
 
 export function clearIconCache() { cache.clear(); }
+// item models that arrive late (src/items/glbModels.ts): their icons are drawn again from the real model
+onItemModels(() => cache.clear());
 
 // ------------------------------------------------------------------ renderer
 let rt: THREE.WebGLRenderTarget | null = null;

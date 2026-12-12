@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atlas } from './atlas';
+import { atlas, ATLAS_SIZE, HD_ATLAS_SIZE } from './atlas';
 
 /**
  * Shared uniforms driving the whole look of the world. Every world material
@@ -41,7 +41,7 @@ export const U = {
   uSnapOn: { value: 0 },
   uGridScale: { value: 4.0 },
   uWetness: { value: 0 },
-  uAtlasSize: { value: 2048 },
+  uAtlasSize: { value: ATLAS_SIZE },
   // ---- realism layer (src/gfx/wetmap.ts, src/gfx/postfx.ts)
   /** per-zone surface map: r reflectivity (gloss / wet), g water, b outdoor (rain wets it), a water proximity (caustics) */
   uWetTex: { value: null as THREE.Texture | null },
@@ -72,7 +72,7 @@ export const U = {
   uDetailF: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** close-up atlas (src/gfx/atlas.ts hdTexture), its size, and 1 while the first-person eye draws the world */
   uHdMap: { value: null as THREE.Texture | null },
-  uHdSize: { value: 2048 },
+  uHdSize: { value: HD_ATLAS_SIZE },
   uCloseUp: { value: 0 },
   /** floor height the key light's falloff is measured from (the floor under the camera focus) */
   uFloorRef: { value: 0 },

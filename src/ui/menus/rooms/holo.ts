@@ -10,13 +10,13 @@
 import * as THREE from 'three';
 import { species } from '../../../creatures/registry';
 import { itemGeometry } from '../../../items/itemMeshes';
-import { atlas } from '../../../gfx/atlas';
+import { atlas, ATLAS_SIZE } from '../../../gfx/atlas';
 import { U } from '../../../gfx/materials';
 import type { Model } from './archiveData';
 
 export const HOLO_U = {
   uTime: { value: 0 }, uTint: { value: new THREE.Color(0x8af0ff) }, uTop: { value: 10 }, uSweep: { value: -10 }, uGlitch: { value: 0 }, uAlpha: { value: 1 },
-  uMap: { value: null as THREE.Texture | null }, uAtlasSize: { value: 2048 },
+  uMap: { value: null as THREE.Texture | null }, uAtlasSize: { value: ATLAS_SIZE },
 };
 
 const VERT = /* glsl */`
@@ -101,7 +101,7 @@ function holoMat(tex: boolean, colors: boolean): THREE.ShaderMaterial {
   let m = mats.get(k);
   if (m) return m;
   HOLO_U.uMap.value = atlas().texture;
-  HOLO_U.uAtlasSize.value = (U as any).uAtlasSize?.value ?? 2048;
+  HOLO_U.uAtlasSize.value = (U as any).uAtlasSize?.value ?? ATLAS_SIZE;
   m = new THREE.ShaderMaterial({
     uniforms: HOLO_U as unknown as Record<string, THREE.IUniform>, vertexShader: VERT, fragmentShader: FRAG, defines: tex ? { TEX: 1 } : {},
     vertexColors: colors, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,

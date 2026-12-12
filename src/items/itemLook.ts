@@ -20,6 +20,7 @@ import { U } from '../gfx/materials';
 import { metalEnv } from '../craft/metal';
 import { itemDef, freshness, type Item } from './item';
 import { DETAIL } from './detailModels';
+import { remapPoi } from './itemMeshes';
 
 export const SURF_NAMES = ['matte', 'steel', 'painted steel', 'plastic', 'rubber', 'cloth', 'leather', 'paper', 'wood', 'glass', 'wet tissue', 'dry organic', 'ceramic', 'glow', 'rust', 'liquid'];
 
@@ -83,9 +84,11 @@ export function bakeLook(g: THREE.BufferGeometry, key: string) {
   const out = new Float32Array(n * 2);
   const def = defaultClass(key);
   const tally = new Float32Array(16);
+  const SH = g.attributes.aSurfHint as THREE.BufferAttribute | undefined;
   for (let i = 0; i < n; i++) {
-    const nm = texAt(A.getX(i), A.getY(i));
-    let c = nm ? classOfName(nm) : -1;
+    const sh = SH ? SH.getX(i) : -1;
+    const nm = sh >= 0 ? undefined : texAt(A.getX(i), A.getY(i));
+    let c = sh >= 0 ? sh : nm ? classOfName(nm) : -1;
     if (c < 0) c = def;
     out[i * 2] = c; out[i * 2 + 1] = 1;
     tally[c]++;
@@ -310,7 +313,7 @@ const HANDLING: Record<number, string> = {
 export function itemPois(it: Item, g: THREE.BufferGeometry | null): PoiAt[] {
   const d = itemDef(it.key), det = DETAIL[it.key];
   const out: PoiAt[] = [];
-  if (det?.poi) for (const p of det.poi) out.push({ at: new THREE.Vector3(...p.at), label: p.label, note: typeof p.note === 'function' ? p.note(it) : p.note });
+  if (det?.poi) for (const p of det.poi) out.push({ at: new THREE.Vector3(...remapPoi(it.key, p.at)), label: p.label, note: typeof p.note === 'function' ? p.note(it) : p.note });
   if (out.length >= 2 || !g) return out.slice(0, 4);
   if (!g.boundingBox) g.computeBoundingBox();
   const bb = g.boundingBox!, c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3());

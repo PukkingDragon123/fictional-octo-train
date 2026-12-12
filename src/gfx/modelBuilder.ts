@@ -77,6 +77,7 @@ export class ModelBuilder {
   private atl: number[] = [];
   private hd: number[] = [];
   private fx: number[] = [];
+  private sf: number[] = [];
   private idx: number[] = [];
   private stack: THREE.Matrix4[] = [];
   private m = new THREE.Matrix4();
@@ -85,6 +86,11 @@ export class ModelBuilder {
   private tmpN = new THREE.Vector3();
   /** global tint multiplied into every vertex colour */
   tint = 0xffffff;
+  /**
+   * The surface the next parts are made of, for the close-up look (src/items/itemLook.ts SURF_NAMES index;
+   * -1 = tell it from the texture name, the default). Written as aSurfHint when any part sets it.
+   */
+  surf = -1;
   /** default aFx.y when a primitive gives no sway (walls store their axis here: 1 = along x, 2 = along z) */
   swayDefault = 0;
   private faceShade = true;
@@ -127,7 +133,8 @@ export class ModelBuilder {
     this.nor.push(this.tmpN.x, this.tmpN.y, this.tmpN.z);
     this.uv.push(u, v);
     const t = this.tint;
-    const s = this.faceShade ? shade : 1;
+    // shade < 0: work it out from the transformed normal (smooth meshes, src/items/glbModels.ts)
+    const s = this.faceShade ? (shade < 0 ? shadeOf(this.tmpN.x, this.tmpN.y, this.tmpN.z) : shade) : 1;
     this.col.push(
       (((c >> 16) & 255) / 255) * (((t >> 16) & 255) / 255) * s,
       (((c >> 8) & 255) / 255) * (((t >> 8) & 255) / 255) * s,
@@ -138,6 +145,7 @@ export class ModelBuilder {
     const h = r.hd !== undefined ? r.hd : atlas().hdOf(r);
     if (h) this.hd.push(h.u0, h.v0, h.du, -h.dv); else this.hd.push(0, 0, 0, 0);
     this.fx.push(emis, sway || this.swayDefault);
+    this.sf.push(this.surf);
   }
 
   /**
@@ -531,13 +539,68 @@ export class ModelBuilder {
     return this;
   }
 
+  /**
+   * Any triangle mesh into the builder (round 38: the item models' lathed, extruded and swept parts, and the
+   * converted real-world models), through the transform stack, each vertex shaded from its own normal.
+   *   uv 'own'   the geometry's uvs, in texture repeats (a fitted label: 0..1 across the texture)
+   *   uv 'box'   each triangle projected on the plane its normal faces most, at the texture's real size
+   *              (the material textures: texel density matches the rest of the model)
+   *   flipV      the uvs are glTF's (v down the image)
+   */
+  geom(g: THREE.BufferGeometry, tex: string, o: { color?: number; emissive?: number; uv?: 'own' | 'box'; uvScale?: number; uvOffset?: [number, number]; flipV?: boolean; flat?: boolean } = {}) {
+    const P = g.getAttribute('position') as THREE.BufferAttribute;
+    if (!P || P.count === 0) return this;
+    let N = g.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    if (!N) { g.computeVertexNormals(); N = g.getAttribute('normal') as THREE.BufferAttribute; }
+    const UV = g.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    const I = g.getIndex();
+    const r = atlas().get(tex);
+    const c = o.color ?? 0xffffff, e = o.emissive ?? 0, k = o.uvScale ?? 1;
+    const [ou, ov] = o.uvOffset ?? [0, 0];
+    const tri = I ? I.count / 3 : P.count / 3;
+    const box = o.uv === 'box' || !UV;
+    // a glTF map is one unique image: keep 0 and 1 off the wrap seam (fract(1) would read the far edge)
+    const sq = (t: number) => (o.flipV && t >= 0 && t <= 1 ? 2e-5 + t * 0.99996 : t);
+    if (!box && !o.flat) {
+      // shared vertices: copy straight through
+      const base = this.vertexCount;
+      for (let i = 0; i < P.count; i++) {
+        const u = sq(UV!.getX(i)) * k + ou, v = sq(o.flipV ? 1 - UV!.getY(i) : UV!.getY(i)) * k + ov;
+        this.vert(P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i), u, v, c, -1, r, e, 0);
+      }
+      if (I) for (let i = 0; i < I.count; i++) this.idx.push(I.getX(i) + base);
+      else for (let i = 0; i < P.count; i++) this.idx.push(i + base);
+      return this;
+    }
+    const vi = (t: number) => (I ? I.getX(t) : t);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), cc = new THREE.Vector3(), fn = new THREE.Vector3();
+    for (let t = 0; t < tri; t++) {
+      const i0 = vi(t * 3), i1 = vi(t * 3 + 1), i2 = vi(t * 3 + 2);
+      a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1); cc.fromBufferAttribute(P, i2);
+      fn.subVectors(b, a).cross(cc.clone().sub(a));
+      const ax = Math.abs(fn.x), ay = Math.abs(fn.y), az = Math.abs(fn.z);
+      const base = this.vertexCount;
+      for (const [i, q] of [[i0, a], [i1, b], [i2, cc]] as [number, THREE.Vector3][]) {
+        let u: number, v: number;
+        if (box) {
+          if (ay >= ax && ay >= az) { u = q.x / r.mw; v = q.z / r.mh; } else if (ax >= az) { u = q.z / r.mw; v = q.y / r.mh; } else { u = q.x / r.mw; v = q.y / r.mh; }
+          u = u * k + ou; v = v * k + ov;
+        } else { u = sq(UV!.getX(i)) * k + ou; v = sq(o.flipV ? 1 - UV!.getY(i) : UV!.getY(i)) * k + ov; }
+        if (o.flat) { const l = fn.length() || 1; this.vert(q.x, q.y, q.z, fn.x / l, fn.y / l, fn.z / l, u, v, c, -1, r, e, 0); }
+        else this.vert(q.x, q.y, q.z, N.getX(i), N.getY(i), N.getZ(i), u, v, c, -1, r, e, 0);
+      }
+      this.idx.push(base, base + 1, base + 2);
+    }
+    return this;
+  }
+
   /** Append another builder's geometry (already in world space) */
   append(other: ModelBuilder) {
     const base = this.vertexCount;
     // element-wise (a spread of a big chunk's arrays would overflow the call stack)
     const cat = (a: number[], b: number[]) => { for (let i = 0; i < b.length; i++) a.push(b[i]); };
     cat(this.pos, other.pos); cat(this.nor, other.nor); cat(this.uv, other.uv);
-    cat(this.col, other.col); cat(this.atl, other.atl); cat(this.hd, other.hd); cat(this.fx, other.fx);
+    cat(this.col, other.col); cat(this.atl, other.atl); cat(this.hd, other.hd); cat(this.fx, other.fx); cat(this.sf, other.sf);
     for (const i of other.idx) this.idx.push(i + base);
     return this;
   }
@@ -549,7 +612,7 @@ export class ModelBuilder {
   appendGeometry(g: THREE.BufferGeometry, m: THREE.Matrix4, tint = 0xffffff, fxY?: number) {
     const base = this.vertexCount;
     const P = g.getAttribute('position'), N = g.getAttribute('normal'), UV = g.getAttribute('uv');
-    const C = g.getAttribute('color'), A = g.getAttribute('aAtlas'), F = g.getAttribute('aFx'), HD = g.getAttribute('aHd');
+    const C = g.getAttribute('color'), A = g.getAttribute('aAtlas'), F = g.getAttribute('aFx'), HD = g.getAttribute('aHd'), SH = g.getAttribute('aSurfHint');
     const nm = new THREE.Matrix3().getNormalMatrix(m);
     const v = new THREE.Vector3(), n = new THREE.Vector3();
     const tr = ((tint >> 16) & 255) / 255, tg = ((tint >> 8) & 255) / 255, tb = (tint & 255) / 255;
@@ -562,6 +625,7 @@ export class ModelBuilder {
       this.atl.push(A.getX(i), A.getY(i), A.getZ(i), A.getW(i));
       if (HD) this.hd.push(HD.getX(i), HD.getY(i), HD.getZ(i), HD.getW(i)); else this.hd.push(0, 0, 0, 0);
       this.fx.push(F.getX(i), fxY ?? F.getY(i));
+      this.sf.push(SH ? SH.getX(i) : -1);
     }
     const I = g.getIndex()!;
     for (let i = 0; i < I.count; i++) this.idx.push(I.getX(i) + base);
@@ -576,6 +640,7 @@ export class ModelBuilder {
     g.setAttribute('aAtlas', new THREE.Float32BufferAttribute(this.atl, 4));
     g.setAttribute('aHd', new THREE.Float32BufferAttribute(this.hd, 4));
     g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2));
+    if (this.sf.some((v) => v >= 0)) g.setAttribute('aSurfHint', new THREE.Float32BufferAttribute(this.sf, 1));
     const vc = this.vertexCount;
     g.setIndex(vc > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere();
@@ -585,7 +650,7 @@ export class ModelBuilder {
 
   reset() {
     this.pos.length = 0; this.nor.length = 0; this.uv.length = 0; this.col.length = 0;
-    this.atl.length = 0; this.hd.length = 0; this.fx.length = 0; this.idx.length = 0; this.m.identity(); this.stack.length = 0; this.nmDirty = true;
+    this.atl.length = 0; this.hd.length = 0; this.fx.length = 0; this.sf.length = 0; this.idx.length = 0; this.m.identity(); this.stack.length = 0; this.nmDirty = true;
     return this;
   }
 }

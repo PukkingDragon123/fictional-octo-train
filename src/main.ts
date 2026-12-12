@@ -2,18 +2,21 @@ import './platform/boot';
 import './ui/fonts.css';
 import { registerContent } from './content/index';
 import { bootLoader, loaderStage } from './ui/loading';
+import { itemModelsLoading, itemModelsReady } from './items/glbModels';
 
 const params = new URLSearchParams(location.search);
 // the painted loading screen goes up first (src/ui/loading.ts)
 if (!params.get('gallery') && !params.has('sandbox') && !params.has('achstudio')) { try { bootLoader(params.has('quick') ? 'Waking the unit' : 'Warming the terminal'); } catch (e) { console.warn('loader', e); } }
 registerContent();
+// the converted item models (src/items/glbModels.ts) load while the rest boots; the game waits for them below
+void itemModelsLoading();
 loaderStage(0.18, 'Filing the inhabitants');
 
 const gallery = params.get('gallery');
 if (import.meta.env.DEV && params.has('loader')) {
   // dev: the loading screen alone (src/ui/loading.ts; window.__loader.seek(t) for stills)
 } else if (gallery) {
-  import('./dev/gallery').then((m) => m.runGallery(gallery, params));
+  import('./dev/gallery').then(async (m) => { await itemModelsReady(); m.runGallery(gallery, params); });
 } else if (import.meta.env.DEV && params.has('surgery')) {
   // dev: straight onto the operating table
   Promise.all([import('./ui/surgery/surgery'), import('./entities/humanRig'), import('./entities/humanLooks')]).then(([S, R, L]) => {
@@ -28,10 +31,11 @@ if (import.meta.env.DEV && params.has('loader')) {
 } else if (params.has('quick')) {
   // dev: straight into a fresh world
   loaderStage(0.3, 'Loading the level');
-  import('./game/session').then((m) => { loaderStage(0.62, 'Building the backrooms'); setTimeout(() => m.startSolo({ name: 'Survivor', seed: Number(params.get('seed') || 1337) }), 30); });
+  import('./game/session').then(async (m) => { await itemModelsReady(); loaderStage(0.62, 'Building the backrooms'); setTimeout(() => m.startSolo({ name: 'Survivor', seed: Number(params.get('seed') || 1337) }), 30); });
 } else {
   loaderStage(0.3, 'Loading the institute');
   import('./game/launch').then(async (L) => {
+    await itemModelsReady();
     loaderStage(0.55, 'Opening the files');
     const cfg = L.takeLaunch();
     if (cfg) { L.launch(cfg); return; }

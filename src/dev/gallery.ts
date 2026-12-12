@@ -83,7 +83,10 @@ export async function runGallery(kind: string, params: URLSearchParams) {
       if (!g) return;
       const m = new THREE.Mesh(g, worldMaterial({}));
       m.position.set(x, 0, y);
-      m.scale.setScalar(2.5);
+      // &iscale=1: true size (the default blows them up for reading), &irot=deg: each turned on the floor
+      m.scale.setScalar(Number(params.get('iscale') || 2.5));
+      m.rotation.y = THREE.MathUtils.degToRad(Number(params.get('irot') || 0));
+      m.castShadow = true; m.receiveShadow = true;
       pr.scene.add(m);
       labels.push({ text: d.key, pos: new THREE.Vector3(x, 0, y + 0.6) });
     });
