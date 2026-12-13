@@ -6,7 +6,7 @@ from ikit import *
 from fam_kit import M_, steelc, dbg, join
 
 WD = {'ash': (0xc49a62, 0xe0bc84), 'maple': (0xd8b47c, 0xecd09c), 'hickory': (0xa8743e, 0xc89458), 'pine': (0xd0a464, 0xe8c48a),
-      'dark': (0x5a3820, 0x7a5030), 'ebony': (0x24160e, 0x3a2416)}
+      'dark': (0x5a3820, 0x7a5030), 'ebony': (0x24160e, 0x3a2416), 'oak': (0x7a5232, 0x986a42), 'old': (0x6a4c34, 0x8a6648)}
 
 
 def setup(ns):
@@ -309,18 +309,19 @@ def build_golf_club(key):
     v = np.array((-u[2], 0, u[0])) * -1                                      # up the face (toward the shaft side)
     heel = np.array((0.468, 0, 0.0))
     outline = [(0.0, 0.0), (0.03, -0.004), (0.06, -0.003), (0.074, 0.003), (0.08, 0.016), (0.078, 0.032), (0.07, 0.041), (0.03, 0.034), (0.008, 0.028), (-0.004, 0.018), (-0.006, 0.006)]
-    pts = [heel + u * a + v * b for a, b in outline]
-    hd = extrude('head', [(p[0], p[2]) for p in pts], 0.011, bevel=0.002, segs=2)
-    xform(hd, T(0, -0.0055, 0))
-    dense(hd, 0.004)
+    K = 1.4                                                                  # a full-size 7-iron head
+    pts = [heel + (u * a + v * b) * K for a, b in outline]
+    hd = extrude('head', [(p[0], p[2]) for p in pts], 0.015, bevel=0.0025, segs=2)
+    xform(hd, T(0, -0.0075, 0))
+    dense(hd, 0.0056)
     def hdisp(g, n):
-        rel = g - heel
+        rel = (g - heel) / K
         b = rel @ v
-        return 0.0035 * smooth(0.02, 0.0, b) * (g[:, 1] > 0.003)
+        return 0.0045 * smooth(0.02, 0.0, b) * (g[:, 1] > 0.004)
     displace(hd, hdisp)
     shade(hd, sharp=math.radians(40))
     def hcol(g, n):
-        rel = g - heel
+        rel = (g - heel) / K
         a, b = rel @ u, rel @ v
         cc = steelc(g, n, 0x6a727a, 0xb0b8c0, 5)
         cc = mixc(cc, 0xb82a22, ((b > 0.008) & (b < 0.02) & (a > 0.03) & (a < 0.055) & (n[:, 1] > 0.5)) * 0.9)

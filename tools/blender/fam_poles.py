@@ -207,8 +207,8 @@ def build_spear_wood(key):
     def c(g, n):
         x = g[:, 0]
         bark = smooth(0.0, 0.25, nz(g * [0.15, 1, 1], 120, 3)) * smooth(X1 - 0.3, X1 - 0.4, x)
-        cc = woodc(g, n, 'pine', 4, 120)
-        cc = mixc(cc, 0x4a3a2c, bark * 0.85)
+        cc = woodc(g, n, 'oak', 4, 120)
+        cc = mixc(cc, 0x3a2a1e, bark * 0.85)
         cc = mixc(cc, 0x5a4a3a, (np.abs(nz(g, 900, 5)) < 0.03) * bark * 0.5)
         cc = mixc(cc, 0x1c1814, smooth(X1 - 0.12, X1 - 0.02, x) * (0.7 + 0.3 * nz(g, 900, 6)))
         return grime(cc, g, X0, X0 + 0.35, 0.4, 7)
@@ -264,9 +264,9 @@ def build_nailed_plank(key):
     rng = np.random.default_rng(4)
     kx = rng.uniform(-0.3, 0.3, 3)
     def c(g, n):
-        cc = woodc(g, n, 'pine', 2, 160)
+        cc = woodc(g, n, 'old', 2, 160)
         for k in kx:
-            cc = mixc(cc, 0x6a4422, smooth(0.012, 0.004, np.hypot(g[:, 0] - k, (g[:, 2] - 0.01 * k / 0.3) * 1.5)) * 0.8)
+            cc = mixc(cc, 0x3a2414, smooth(0.012, 0.004, np.hypot(g[:, 0] - k, (g[:, 2] - 0.01 * k / 0.3) * 1.5)) * 0.8)
         endg = np.abs(n[:, 0]) > 0.7
         cc = np.where(endg[:, None], lit(hexmix(0xb88a52, 0xd8aa70, smooth(-0.5, 0.5, np.sin(np.hypot(g[:, 1] + 0.05, g[:, 2]) * 600))), n), cc)
         cc = grime(cc, g, -L, -0.15, 0.4, 3)

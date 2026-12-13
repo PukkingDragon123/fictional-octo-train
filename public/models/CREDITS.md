@@ -38,12 +38,14 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_almond_water | tools/blender/item_almond_water.py | original (project) |
 | item_antibiotics | tools/blender/item_antibiotics.py | original (project) |
 | item_axe | tools/blender/item_axe.py | original (project) |
+| item_baby_food | tools/blender/item_baby_food.py | original (project) |
 | item_bandage | tools/blender/item_bandage.py | original (project) |
 | item_baseball | tools/blender/item_baseball.py | original (project) |
 | item_bat_baseball | tools/blender/item_bat_baseball.py | original (project) |
 | item_bat_nailed | tools/blender/item_bat_nailed.py | original (project) |
 | item_baton | tools/blender/item_baton.py | original (project) |
 | item_beaker | tools/blender/item_beaker.py | original (project) |
+| item_beans_open | tools/blender/item_beans_open.py | original (project) |
 | item_beer | tools/blender/item_beer.py | original (project) |
 | item_binoculars | tools/blender/item_binoculars.py | original (project) |
 | item_bleach | tools/blender/item_bleach.py | original (project) |
@@ -56,6 +58,13 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_bucket | tools/blender/item_bucket.py | original (project) |
 | item_can_opener | tools/blender/item_can_opener.py | original (project) |
 | item_candle | tools/blender/item_candle.py | original (project) |
+| item_canned_beans | tools/blender/item_canned_beans.py | original (project) |
+| item_canned_corn | tools/blender/item_canned_corn.py | original (project) |
+| item_canned_dogfood | tools/blender/item_canned_dogfood.py | original (project) |
+| item_canned_peaches | tools/blender/item_canned_peaches.py | original (project) |
+| item_canned_soup | tools/blender/item_canned_soup.py | original (project) |
+| item_canned_spam | tools/blender/item_canned_spam.py | original (project) |
+| item_canned_tuna | tools/blender/item_canned_tuna.py | original (project) |
 | item_canteen | tools/blender/item_canteen.py | original (project) |
 | item_chalk | tools/blender/item_chalk.py | original (project) |
 | item_checksum_pills | tools/blender/item_checksum_pills.py | original (project) |
@@ -63,10 +72,13 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_cigarettes | tools/blender/item_cigarettes.py | original (project) |
 | item_coffee_brewed | tools/blender/item_coffee_brewed.py | original (project) |
 | item_compass | tools/blender/item_compass.py | original (project) |
+| item_corn_open | tools/blender/item_corn_open.py | original (project) |
 | item_crowbar | tools/blender/item_crowbar.py | original (project) |
 | item_custody_baton | tools/blender/item_custody_baton.py | original (project) |
 | item_disinfectant | tools/blender/item_disinfectant.py | original (project) |
+| item_dogfood_open | tools/blender/item_dogfood_open.py | original (project) |
 | item_empty_bottle | tools/blender/item_empty_bottle.py | original (project) |
+| item_empty_can | tools/blender/item_empty_can.py | original (project) |
 | item_energy_drink | tools/blender/item_energy_drink.py | original (project) |
 | item_engagement_ring | tools/blender/item_engagement_ring.py | original (project) |
 | item_fire_axe | tools/blender/item_fire_axe.py | original (project) |
@@ -106,6 +118,7 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_nailed_plank | tools/blender/item_nailed_plank.py | original (project) |
 | item_noisemaker | tools/blender/item_noisemaker.py | original (project) |
 | item_painkillers | tools/blender/item_painkillers.py | original (project) |
+| item_peaches_open | tools/blender/item_peaches_open.py | original (project) |
 | item_peanut_butter | tools/blender/item_peanut_butter.py | original (project) |
 | item_pearl_necklace | tools/blender/item_pearl_necklace.py | original (project) |
 | item_pen | tools/blender/item_pen.py | original (project) |
@@ -135,6 +148,8 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_soda_can | tools/blender/item_soda_can.py | original (project) |
 | item_soda_can_empty | tools/blender/item_soda_can_empty.py | original (project) |
 | item_soldering_iron | tools/blender/item_soldering_iron.py | original (project) |
+| item_soup_open | tools/blender/item_soup_open.py | original (project) |
+| item_spam_open | tools/blender/item_spam_open.py | original (project) |
 | item_spear_knife | tools/blender/item_spear_knife.py | original (project) |
 | item_spear_wood | tools/blender/item_spear_wood.py | original (project) |
 | item_spiked_club | tools/blender/item_spiked_club.py | original (project) |
@@ -150,6 +165,7 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_toolbox_item | tools/blender/item_toolbox_item.py | original (project) |
 | item_torch | tools/blender/item_torch.py | original (project) |
 | item_trowel | tools/blender/item_trowel.py | original (project) |
+| item_tuna_open | tools/blender/item_tuna_open.py | original (project) |
 | item_umbrella | tools/blender/item_umbrella.py | original (project) |
 | item_vitamins | tools/blender/item_vitamins.py | original (project) |
 | item_water_bottle | tools/blender/item_water_bottle.py | original (project) |

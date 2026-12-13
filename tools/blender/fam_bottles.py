@@ -365,28 +365,55 @@ def build_water_pouch(key):
 
 
 def build_soda_can_empty(key, col=0x1e5ab0, band=0xe8ecf0):
+    """crushed underfoot: the wall folded into an accordion of pleats, skewed, the top end knocked in on one side"""
     setup(globals())
     R = 0.0331
-    prof = [(0.0, -0.061), (0.02, -0.0608), (0.026, -0.0592), (0.0305, -0.0565), (R, -0.051)] + [(R, y) for y in np.linspace(-0.045, 0.04, 16)] + \
+    prof = [(0.0, -0.061), (0.02, -0.0608), (0.026, -0.0592), (0.0305, -0.0565), (R, -0.051)] + [(R, y) for y in np.linspace(-0.047, 0.042, 44)] + \
            [(R, 0.044), (0.0302, 0.0525), (0.027, 0.0575), (0.027, 0.0595), (0.0281, 0.0606), (0.027, 0.0618), (0.0, 0.0592)]
-    can = lathe('can', prof, 48)
+    can = lathe('can', prof, 56)
     g = get_co(can)
+    g0 = g.copy()
     a = np.arctan2(g[:, 2], g[:, 0])
-    y = g[:, 1]
-    k = smooth(-0.04, 0.0, y) * smooth(0.04, 0.0, y)
-    rr = 1 + 0.12 * k - 0.3 * k * np.abs(np.sin(a * 2.5 + y * 40))
+    y = g0[:, 1]
+    body = smooth(-0.05, -0.044, y) * smooth(0.045, 0.039, y)
+    # four pleats, their fold lines tilted round the can (a diagonal, not stacked rings)
+    ph = (y + 0.047) / 0.089 * 4.0 + 0.35 * np.sin(a) + 0.12 * np.sin(a * 3 + 1)
+    tri = np.abs((ph % 1.0) - 0.5) * 2              # 1 at a ridge, 0 in a valley
+    lobe = 0.7 + 0.3 * np.sin(a * 4 + ph * 2.2)     # each pleat buckles into lobes
+    rr = 1 + body * (0.26 * tri ** 1.5 - 0.08) * lobe
+    # crushed to under half its height, the folds pressed over one another
+    yc = -0.047 + (y + 0.047) * 0.42 + body * 0.0035 * np.sin(ph * 2 * math.pi)
+    yc = np.where(y > 0.042, y - 0.089 * 0.58 + 0.0, np.where(y < -0.047, y, yc))
+    # the top end knocked in and down on one side
+    top = smooth(0.038, 0.05, y)
+    side = 0.5 + 0.5 * np.cos(a - 2.2)
+    yc -= top * 0.015 * side
+    rr *= 1 - top * 0.14 * side
+    panel = (y > 0.05) * (np.hypot(g0[:, 0], g0[:, 2]) < 0.027)
+    yc -= panel * 0.005 * smooth(0.012, 0.0, np.abs(g0[:, 0] * 0.5 + g0[:, 2] * 0.87))
     g[:, 0] *= rr; g[:, 2] *= rr
-    g[:, 1] = y - 0.05 * smooth(-0.045, 0.045, y) + 0.008 * k * np.sin(a * 2)
-    g[:, 0] += 0.006 * smooth(-0.02, 0.06, y) * 1.0
+    g[:, 1] = yc
+    g[:, 0] += 0.007 * smooth(-0.05, 0.02, y)
+    g[:, 2] += 0.003 * smooth(-0.05, 0.02, y)
     set_co(can, g)
-    recalc(can)
+    can.data.update()
     art = canvas(256, 512, col)
     shape(art, lambda u, v: (np.abs(v - 0.5 - 0.14 * np.sin(u * 2 * math.pi * 2)) < 0.08).astype(float), band)
     for c0 in (0.25, 0.75): disc(art, c0, 0.3, 0.1, band, 2.0)
     grunge(art, 0.15, 3)
     img = decal_image(key + '_art', art)
-    decal_uv_fn(can, lambda p, n: ((math.atan2(p[2], p[0]) / (2 * math.pi)) % 1.0, 0.5 - p[1] / 0.07) if (abs(n[1]) < 0.6) else None)
+    me = can.data
+    uvl = me.uv_layers.get('decal') or me.uv_layers.new(name='decal')
+    for poly in me.polygons:
+        vs = [me.loops[li].vertex_index for li in poly.loop_indices]
+        side = all(-0.05 < g0[v, 1] < 0.044 for v in vs)
+        us = [(math.atan2(g0[v, 2], g0[v, 0]) / (2 * math.pi)) % 1.0 for v in vs]
+        wrap = max(us) - min(us) > 0.5
+        for li, v, u in zip(poly.loop_indices, vs, us):
+            uvl.data[li].uv = ((u + 1.0 if wrap and u < 0.5 else u), 1 - (0.5 - g0[v, 1] / 0.07)) if side else (-1.0, -1.0)
+    me.uv_layers.active = me.uv_layers[0]
     shade(can, sharp=math.radians(50))
-    paint(can, lambda g, n: mixc(steelc(g, n, 0x8a9298, 0xc0c8cc, 1), 0x3a3a3a, smooth(0.6, 0.9, nz(g, 200, 2)) * 0.3), edge=0xe0e6ea)
+    hole = ((g0[:, 1] > 0.055) & (np.hypot((g0[:, 0] - 0.013) * 0.7, g0[:, 2]) < 0.0065)).astype(float)
+    paint(can, lambda g, n: mixc(mixc(steelc(g, n, 0x8a9298, 0xc0c8cc, 1), 0x3a3a3a, smooth(0.6, 0.9, nz(g, 200, 2)) * 0.3), 0x0e0e10, hole), edge=0xe0e6ea)
     give(can, material(key + '_can', grain=(800, 0.05), ao=(0.003, 0.4), wear=(0.52, 0.58, 0.8), surf='steel', decal=img))
     finish_bottle([can], key, 384, 128)
