@@ -530,6 +530,7 @@ def paint(ob, fn, edge=None, per_face=False):
     else:
         g = get_co(ob); nr = get_nor(ob); lp = None; dom = 'POINT'
     col = np.clip(np.asarray(fn(g, nr), dtype=float).reshape(-1, 3), 0, 1)
+    if len(col) == 1: col = np.tile(col, (len(g), 1))
     e = col if edge is None else (np.asarray(edge(g, nr), dtype=float).reshape(-1, 3) if callable(edge) else np.tile(np.array(srgb(edge)), (len(g), 1)))
     if lp is not None: col, e = col[lp], e[lp]
     _attr(ob, 'col', col, dom)
@@ -547,7 +548,7 @@ def _attr(ob, name, c, domain='POINT'):
 SURF = {'matte': 0, 'steel': 1, 'paint': 2, 'plastic': 3, 'rubber': 4, 'cloth': 5, 'leather': 6, 'paper': 7, 'wood': 8, 'glass': 9,
         'wet': 10, 'organic': 11, 'ceramic': 12, 'glow': 13, 'rust': 14, 'liquid': 15}
 
-def material(name, grain=(60.0, 0.12), ao=(0.03, 0.55), fleck=None, wear=None, decal=None, gloss=0.0, cav=0.0, surf='matte'):
+def material(name, grain=(60.0, 0.12), ao=(0.03, 0.55), fleck=None, wear=None, decal=None, gloss=0.0, cav=0.0, surf='matte', weave=None, streak=None):
     """
     the bake material: the painted colour, a texel grain (scale per metre, amount), ambient occlusion (distance,
     amount), optional wet flecks (scale, threshold, amount, hex), edge wear (pointiness lo, hi, amount: mixes in
@@ -597,6 +598,29 @@ def material(name, grain=(60.0, 0.12), ao=(0.03, 0.55), fleck=None, wear=None, d
         c = lerp(c, im.outputs['Color'], im.outputs['Alpha'])
     if cav:
         c = lerp(c, vm('SCALE', c, s=1.0 + cav * 2), mr(geo.outputs['Pointiness'], 0.5, 0.6, 0.0, 0.5))
+    if streak:
+        # wood grain: noise stretched along one axis of the game ('x', 'y' up or 'z'), so it runs in long fibres
+        ax, along, across, amt = streak
+        mp = node('ShaderNodeMapping'); Lk.new(tc.outputs['Object'], mp.inputs['Vector'])
+        bi = {'x': 0, 'y': 2, 'z': 1}[ax]
+        sv = [across, across, across]; sv[bi] = along
+        mp.inputs['Scale'].default_value = sv
+        n1 = node('ShaderNodeTexNoise'); Lk.new(mp.outputs[0], n1.inputs['Vector'])
+        n1.inputs['Scale'].default_value = 1.0; n1.inputs['Detail'].default_value = 8; n1.inputs['Roughness'].default_value = 0.62
+        c = vm('SCALE', c, s=mr(n1.outputs['Fac'], 0.3, 0.7, 1.0 - amt, 1.0 + amt * 0.7))
+    if weave:
+        # a plain weave in the object's (Blender) x-y plane: threads one way and the other, period in metres
+        per, amt = weave
+        th = []
+        for d in ('X', 'Y'):
+            w = node('ShaderNodeTexWave', wave_type='BANDS', bands_direction=d, wave_profile='SIN')
+            Lk.new(tc.outputs['Object'], w.inputs['Vector']); w.inputs['Scale'].default_value = 0.6283 / per
+            w.inputs['Distortion'].default_value = 0.6; w.inputs['Detail'].default_value = 1.0
+            th.append(w.outputs['Fac'])
+        sm = node('ShaderNodeMath', operation='MULTIPLY'); Lk.new(th[0], sm.inputs[0]); Lk.new(th[1], sm.inputs[1])
+        ad = node('ShaderNodeMath', operation='ADD'); Lk.new(th[0], ad.inputs[0]); Lk.new(th[1], ad.inputs[1])
+        mx = node('ShaderNodeMath', operation='ADD'); Lk.new(ad.outputs[0], mx.inputs[0]); Lk.new(sm.outputs[0], mx.inputs[1])
+        c = vm('SCALE', c, s=mr(mx.outputs[0], 0.0, 3.0, 1.0 - amt, 1.0 + amt * 0.6))
     if grain and grain[1] > 0:
         g = node('ShaderNodeTexNoise'); Lk.new(tc.outputs['Object'], g.inputs['Vector'])
         g.inputs['Scale'].default_value = grain[0]; g.inputs['Detail'].default_value = 6; g.inputs['Roughness'].default_value = 0.6
@@ -647,18 +671,54 @@ def give(ob, mat):
     ob.data.materials.clear(); ob.data.materials.append(mat)
     return ob
 
-def unwrap(objs, margin=0.004, angle=60):
-    activate(objs[0], objs[1:])
+def unwrap(objs, margin=0.004, angle=60, density=None):
+    """
+    each object unwrapped and packed on its own, then given its own square of the image (sized by its surface
+    area), so islands of different parts never sit side by side: when the game shrinks the image into its atlas,
+    a part's colour can only bleed into more of the same part
+    """
     for o in objs:
         if not o.data.uv_layers.get('UVMap'):
             o.data.uv_layers.new(name='UVMap')
         o.data.uv_layers.active = o.data.uv_layers['UVMap']
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
-    bpy.ops.uv.average_islands_scale()
-    bpy.ops.uv.pack_islands(margin=margin, rotate=True)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    areas = []
+    for o in objs:
+        activate(o)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin * 2, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(margin=margin * 2, rotate=True)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        areas.append(max(1e-8, sum(p.area for p in o.data.polygons)))
+    # squares of side ~ sqrt(area), shelf-packed into the unit square; the largest scale that fits
+    side = [math.sqrt(a) * (density or {}).get(o.name, 1.0) for a, o in zip(areas, objs)]
+    order = sorted(range(len(objs)), key=lambda i: -side[i])
+    gap = margin * 1.5
+    def place(k):
+        x = y = 0.0; shelf = 0.0; out = {}
+        for i in order:
+            w = side[i] * k
+            if w > 1: return None
+            if x + w > 1 + 1e-9:
+                x = 0.0; y += shelf + gap; shelf = 0.0
+            if y + w > 1 + 1e-9: return None
+            out[i] = (x, y, w); x += w + gap; shelf = max(shelf, w)
+        return out
+    lo, hi = 0.0, 1.0 / max(side)
+    best = place(lo) or {i: (0.0, 0.0, 0.0) for i in order}
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        r = place(mid)
+        if r: best, lo = r, mid
+        else: hi = mid
+    for i, o in enumerate(objs):
+        x, y, w = best[i]
+        uv = o.data.uv_layers['UVMap']
+        a = np.empty(len(uv.data) * 2); uv.data.foreach_get('uv', a); a = a.reshape(-1, 2)
+        a = a * w + [x, y]
+        uv.data.foreach_set('uv', a.ravel())
+    activate(objs[0], objs[1:])
 
 def bake(objs, size, name='bake'):
     img = bpy.data.images.new(name, size, size, alpha=False)
@@ -679,23 +739,29 @@ def finalize(objs, img, name):
     """the baked image on every object: one material per surface class (all the same image), so the game knows
     which triangles are steel and which are paint for its close-up look"""
     finals = {}
-    def final(surf):
-        if surf not in finals:
-            m = bpy.data.materials.new(f'{name}_{surf}'); m.use_nodes = True
+    def final(surf, dbl):
+        # closed meshes are one-sided (the game would otherwise add every triangle again, facing in); a mesh with open
+        # edges (a sheet, a torn rim) gets the glTF double-sided flag and the game gives it real back faces
+        k = (surf, dbl)
+        if k not in finals:
+            m = bpy.data.materials.new(f'{name}_{surf}' + ('d' if dbl else '')); m.use_nodes = True
+            m.use_backface_culling = not dbl
             nt = m.node_tree
             bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
             tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img
             nt.links.new(tn.outputs['Color'], bsdf.inputs['Base Color'])
             m['surf'] = surf
-            finals[surf] = m
-        return finals[surf]
+            finals[k] = m
+        return finals[k]
     for o in objs:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        dbl = any(e.is_boundary for e in bm.edges); bm.free()
         old = [int(m.get('surf_', 0)) if m else 0 for m in o.data.materials]
         idx = np.zeros(len(o.data.polygons), dtype=np.int32)
         o.data.polygons.foreach_get('material_index', idx)
         surfs = sorted(set(old[i] if i < len(old) else 0 for i in set(idx.tolist()))) or [0]
         o.data.materials.clear()
-        for sf in surfs: o.data.materials.append(final(sf))
+        for sf in surfs: o.data.materials.append(final(sf, dbl))
         remap = np.array([surfs.index(old[i]) if i < len(old) and old[i] in surfs else 0 for i in range(max(len(old), 1))], dtype=np.int32)
         o.data.polygons.foreach_set('material_index', remap[np.clip(idx, 0, len(remap) - 1)])
         for nm in ('col', 'col2'):
@@ -740,11 +806,13 @@ def check_spikes(objs, frac=0.45):
     if bad:
         raise RuntimeError('[blkit] spike edges: ' + '; '.join(bad))
 
-def finish(objs, size, tex, name, jpeg=False, spikes=0.45):
+def finish(objs, size, tex, name, jpeg=False, spikes=0.45, angle=66, density=None):
     """check for slivers, unwrap, bake, put the one baked material on, export"""
+    for o in objs:
+        if not np.isfinite(get_co(o)).all(): raise RuntimeError('[blkit] %s has NaN / inf vertices' % o.name)
     if spikes: check_spikes(objs, spikes)
     for o in objs: activate(o)
-    unwrap(objs)
+    unwrap(objs, angle=angle, density=density)
     img = bake(objs, size, name + '_albedo')
     finalize(objs, img, name)
     export(objs, tex, jpeg=jpeg)

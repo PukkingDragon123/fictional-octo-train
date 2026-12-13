@@ -2871,6 +2871,16 @@ defObj({
   desc: 'A wall. It was not here before. It is old plaster, warm, faintly damp, the height of a man and a half, and it goes on to either side further than you can walk. Going round does not work.',
   model: (mb, s) => {
     const v = (s.v as number) ?? 0, sd = 37900 + v * 13;
+    // round 38: the standing wall modelled in Blender (tools/blender/yk_nurikabe.py): the footing and the tiled cap,
+    // the body of this variant (a big piece of the lime gone to the lath on the even ones), the face on v 1
+    if (!s.broken && blBuild(mb, 'yk_nurikabe', 'cap')) {
+      const bv = ((v % 4) + 4) % 4;
+      blBuild(mb, 'yk_nurikabe', bv % 2 === 0 ? 'wallh' + bv : 'wall' + bv);
+      if (bv % 2 === 0) blBuild(mb, 'yk_nurikabe', 'lath' + bv);
+      if (v % 3 === 1) blBuild(mb, 'yk_nurikabe', 'face');
+      for (const sz of [-1, 1]) for (let k = 0; k < 2; k++) fern(mb, -0.3 + k * 0.55 + hashf(k, sz + 10, sd) * 0.1, 0.05, sz * 0.34, 0.26, sd + k + sz * 5, { n: 5, sway: 0.6, lod: 0 });
+      return;
+    }
     // the footing: a course of rounded field stones bedded in mud, green in the joints
     mb.box(0, 0, 0, 1.0, 0.28, 0.56, 'jp_tsuchi', { color: 0x6a5a44, bevel: false });
     for (const sz of [-1, 1]) for (let k = 0; k < 5; k++) {

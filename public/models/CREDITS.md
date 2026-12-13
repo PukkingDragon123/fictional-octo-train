@@ -34,8 +34,26 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 
 | Model | Script | Source / licence |
 |---|---|---|
+| item_box_cutter | tools/blender/item_box_cutter.py | original (project) |
 | item_crowbar | tools/blender/item_crowbar.py | original (project) |
+| item_hammer | tools/blender/item_hammer.py | original (project) |
+| item_knife_hunting | tools/blender/item_knife_hunting.py | original (project) |
+| item_knife_kitchen | tools/blender/item_knife_kitchen.py | original (project) |
+| item_lighter | tools/blender/item_lighter.py | original (project) |
 | item_machete | tools/blender/item_machete.py | original (project) |
+| item_pocket_knife | tools/blender/item_pocket_knife.py | original (project) |
+| item_scalpel | tools/blender/item_scalpel.py | original (project) |
+| item_scissors | tools/blender/item_scissors.py | original (project) |
 | item_tape_measure | tools/blender/item_tape_measure.py | original (project) |
 | kappa | tools/blender/kappa.py | original (project) |
 | kappa_statue | tools/blender/kappa_statue.py | original (project) |
+| yk_akaname | tools/blender/yk_akaname.py | original (project) |
+| yk_betobeto | tools/blender/yk_betobeto.py | original (project) |
+| yk_chochin | tools/blender/yk_chochin.py | original (project) |
+| yk_fox | tools/blender/yk_fox.py | original (project) |
+| yk_hito | tools/blender/yk_hito.py | original (project) |
+| yk_kasa | tools/blender/yk_kasa.py | original (project) |
+| yk_moku | tools/blender/yk_moku.py | original (project) |
+| yk_momen | tools/blender/yk_momen.py | original (project) |
+| yk_nurikabe | tools/blender/yk_nurikabe.py | original (project) |
+| yk_zori | tools/blender/yk_zori.py | original (project) |

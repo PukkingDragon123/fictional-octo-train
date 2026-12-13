@@ -25,7 +25,7 @@ if (!fs.existsSync(PY)) {
 }
 fs.mkdirSync(OUT, { recursive: true });
 
-const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && f !== 'blkit.py').map((f) => f.slice(0, -3)).sort();
+const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && !['blkit.py', 'ykit.py'].includes(f)).map((f) => f.slice(0, -3)).sort();
 const want = process.argv.slice(2);
 const names = want.length ? want.map((n) => (all.includes(n) ? n : all.includes('item_' + n) ? 'item_' + n : n)) : all;
 

@@ -7,7 +7,7 @@
 //   --only ACH_A,ACH_B                                           just those icons
 // Columns follow the Steamworks achievement page: API name, display name, description, hidden (0/1), the achieved
 // icon and the unachieved (greyed) icon (upload both in Steamworks; 256 x 256 is scaled to Steam's 64 x 64).
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -36,7 +36,7 @@ if (iconsAt >= 0) {
   const onlyAt = process.argv.indexOf('--only');
   const only = onlyAt >= 0 ? new Set(String(process.argv[onlyAt + 1] || '').split(',').filter(Boolean)) : null;
   const { chromium } = await import('playwright-core');
-  const exe = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+  const exe = process.env.CHROME || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f));
   const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 256, height: 256 }, deviceScaleFactor: 1 });
   page.setDefaultTimeout(600000);

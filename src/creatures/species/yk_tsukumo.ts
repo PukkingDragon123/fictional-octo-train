@@ -18,6 +18,7 @@ import { hitPlayer } from '../kit/oddkit';
 import { bus } from '../../core/events';
 import { ksOffend, ksPhase, ksDarkFor, ksSay, KS_HOOKS, KS_ZONE } from '../../game/kisaragi';
 import '../../world/kisaragiFx';
+import { blBuild } from '../../items/glbModels';
 
 // =====================================================================================
 // KISARAGI'S THINGS (round 37): the street's smaller inhabitants. Old objects that turned (tsukumogami) and the
@@ -61,6 +62,8 @@ addTextureModule(() => {
 const ghost = () => worldMaterial({ transparent: true, opacity: 0.16, depthWrite: false });
 const glowM = () => worldMaterial({ unlit: true });
 interface TRig extends Rig { m: Record<string, number> }
+/** round 38b: the Blender model of an inhabitant's part (tools/blender/yk_*.py), else false and the code builds it */
+const YB = (mb: ModelBuilder, model: string, p: string) => blBuild(mb, model, p);
 const rot = (r: Rig, n: string, x: number, y = 0, z = 0) => { const o = r.parts[n]; if (o) o.rotation.set(x, y, z); };
 const pl = () => G.local as Player | undefined;
 const near = (c: Creature) => { const p = pl(); return p && p.zoneKey === c.zoneKey && !p.body.dead ? { p, d: Math.hypot(p.x - c.x, p.z - c.z) } : null; };
@@ -91,6 +94,7 @@ function buildKasa(): Rig {
   const R = newRig(1.2) as TRig; R.m = {};
   const body = part(R, 'hop', R.body, [0, 0, 0], () => {});
   part(R, 'leg', body, [0, 0, 0], (mb) => {
+    if (YB(mb, 'yk_kasa', 'leg')) return;
     geta(mb, 0, 0, 0, 1.05, { worn: 1 });
     // the handle become a leg, and jointed wrong: from the geta it runs back and up to a knee that bends the wrong
     // way, lashed with straw at the joint, then forward again up to the runner; bamboo nodes along both lengths
@@ -105,6 +109,7 @@ function buildKasa(): Rig {
     for (const sx of [-1, 1]) tube(mb, [[0, 0.1, 0.012], [sx * 0.03, 0.09, 0.02], [sx * 0.046, 0.075, 0.0]], 0.0025, 'jp_straw', { color: 0x9a7a48, rs: 4 });
   });
   part(R, 'canopy', body, [0, 0.52, 0], (mb) => {
+    if (YB(mb, 'yk_kasa', 'canopy')) return;
     const N = KASA_N, J = KASA_J, H = KASA_H;
     const holes = new Set<string>();
     for (let k = 4; k <= 7; k++) { holes.add(`2,${k}`); holes.add(`4,${k}`); holes.add(`5,${k}`); }
@@ -173,6 +178,7 @@ function buildKasa(): Rig {
   });
   part(R, 'lid', eye, [0, 0, 0], (mb) => { mb.rotateX(-0.3); eyelid(mb, 0.074, 'c_yk_wpaper', 0x9a2e20, { lash: 9, lashLen: 0.5 }); });
   part(R, 'tongue', R.parts.canopy, [0, 0.205, 0.2], (mb) => {
+    if (YB(mb, 'yk_kasa', 'tongue')) return;
     const c = (t: number): V3 => [Math.sin(t * 3) * 0.025, -t * 0.36 + t * t * 0.1, 0.02 + t * 0.16 - t * t * 0.08];
     ribbon(mb, c, (t) => 0.046 * (1 - 0.55 * t), (t) => 0.013 * (1 - 0.4 * t), 'c_yk_tng', { color: 0xe06878, segs: 18 });
     tube(mb, [0.08, 0.3, 0.55, 0.8].map((t) => { const q = c(t); return [q[0], q[1], q[2] + 0.011 * (1 - 0.4 * t)]; }), 0.003, 'c_yk_tng', { color: 0xa83848, rs: 3 });
@@ -255,6 +261,7 @@ function buildChochin(): Rig {
   const ang = (k: number) => (k / N) * Math.PI * 2;
   const eyeHole = (a: number, y: number) => { const da = Math.atan2(Math.sin(a - CH_EYE.a), Math.cos(a - CH_EYE.a)) * chRb(y); return Math.hypot(da, y - CH_EYE.y) < CH_EYE.r * 1.05; };
   partMat(R, 'paper', fl, [0, 0, 0], glowM(), (mb) => {
+    if (YB(mb, 'yk_chochin', 'paper')) return;
     for (let j = 0; j < J1 + J2; j++) for (let k = 0; k < N; k++) {
       const a0 = ang(k), a1 = ang(k + 1), y0 = rowY(j), y1 = rowY(j + 1), up = j >= J1;
       if (eyeHole((a0 + a1) / 2, (y0 + y1) / 2)) continue;
@@ -281,6 +288,7 @@ function buildChochin(): Rig {
     mb.sphere(0, 0.16, 0, 0.012, 5, 4, 'jp_chochin_w', { sy: 1.8, color: 0xffffff });
   });
   part(R, 'caps', fl, [0, 0, 0], (mb) => {
+    if (YB(mb, 'yk_chochin', 'caps')) return;
     // the hoops: split bamboo, following the paper's lips where it has torn; the one along the split broken
     for (let i = 1; i < CH_NR; i++) {
       const y0 = (i * CH_H) / CH_NR, up = y0 > CH_YM + 0.001;
@@ -325,6 +333,7 @@ function buildChochin(): Rig {
   part(R, 'lid', eye, [0, 0, 0], (mb) => { mb.rotateY(Math.PI / 2 - CH_EYE.a); eyelid(mb, CH_EYE.r, 'jp_chochin', 0xd04030, { lash: 7, lashCol: 0x2a1410 }); });
   const mz = chRad(CH_YM) * 1.02;
   part(R, 'tongue', fl, [0, CH_YM - 0.02, mz - 0.04], (mb) => {
+    if (YB(mb, 'yk_chochin', 'tongue')) return;
     const c = (t: number): V3 => [Math.sin(t * 4) * 0.03, -t * 0.55 + Math.max(0, t - 0.8) * 0.2, 0.03 + Math.sin(t * 2.4) * 0.09];
     ribbon(mb, c, (t) => 0.054 * (1 - 0.5 * t), (t) => 0.014 * (1 - 0.4 * t), 'c_yk_tng', { color: 0xe06070, segs: 22 });
     tube(mb, [0.06, 0.25, 0.5, 0.75, 0.9].map((t) => { const q = c(t); return [q[0], q[1], q[2] + 0.012 * (1 - 0.4 * t)]; }), 0.003, 'c_yk_tng', { color: 0xa83040, rs: 3 });
@@ -373,6 +382,7 @@ function buildBetobeto(): Rig {
   const cy = 0.4, Rb = 0.36, SY = 0.92;
   const onS = (x: number, y: number, off = 0.006) => { const dy = (y - cy) / (Rb * SY); return [x, y, Rb * Math.sqrt(Math.max(0, 1 - (x / Rb) ** 2 - dy * dy)) + off]; };
   partMat(R, 'blob', R.body, [0, 0.12, 0], ghost(), (mb) => {
+    if (YB(mb, 'yk_betobeto', 'blob')) return;
     mb.sphere(0, cy, 0, Rb, 16, 11, 'c_yk_beto', { sy: SY });
     mb.sphere(0.02, cy + 0.3, -0.04, 0.09, 8, 5, 'c_yk_beto', { sy: 0.75 });
     // the grin: a smile line with the corners up, a deep lower arc, dark inside
@@ -405,6 +415,7 @@ function buildBetobeto(): Rig {
   for (const s of [-1, 1]) {
     const g = part(R, s < 0 ? 'getaL' : 'getaR', R.body, [s * 0.12, 0, 0], (mb) => {
       // a geta: a planed paulownia board, a worn footprint, two teeth, a vermilion hanao from its front knot
+      if (YB(mb, 'yk_betobeto', s < 0 ? 'getaL' : 'getaR')) return;
       geta(mb, 0, 0, 0, 0.95, { wood: 0xe8d8b8, hanao: 0xc8301e, worn: 0.6 });
     });
     // the short smoky leg standing in it, ghostly like the body
@@ -490,6 +501,7 @@ function buildZori(): Rig {
   const hop = part(R, 'hop', R.body, [0, 0.6, 0], () => {});
   const cT = Math.cos(ZTILT), sT = Math.sin(ZTILT), hy0 = -ZL, hz0 = -0.02;
   const sole = part(R, 'sole', hop, [0, -(hy0 * cT - hz0 * sT), -(hy0 * sT + hz0 * cT)], (mb) => {
+    if (YB(mb, 'yk_zori', 'sole')) return;
     // the sole: a darker straw base, the woven top over it, a braided rim of two twisted strands round the edge
     zoriSlab(mb, -0.02, 0.022, 0.006, 'jp_straw', 0x7a5a32);
     zoriSlab(mb, 0, ZT, 0, 'c_yk_weave', 0xffffff);
@@ -525,6 +537,7 @@ function buildZori(): Rig {
     teethRow(mb, (t) => [-0.056 + t * 0.112, my - 0.022 + Math.sin(t * Math.PI) * 0.004, ZT + 0.006], 11, false, 0.01, 9649, { gum: 0x9a4a50, gap: [7] });
   });
   part(R, 'tongue', sole, [0, -ZL * 0.66 - 0.01, ZT + 0.01], (mb) => {
+    if (YB(mb, 'yk_zori', 'tongue')) return;
     const tc = (t: number): V3 => [Math.sin(t * 5) * 0.016, -0.04 * t - 0.28 * t * t, 0.012 + 0.05 * Math.sin(t * Math.PI * 0.5) - 0.2 * t * t];
     ribbon(mb, tc, (t) => 0.026 * (1 - 0.35 * t), (t) => 0.008 * (1 - 0.3 * t), 'c_yk_tng', { color: 0xa87c84, side: [1, 0, 0], segs: 20 });
     { const e = tc(1); mb.sphere(e[0], e[1] - 0.01, e[2] - 0.006, 0.005, 5, 4, 'c_yk_water', { color: 0xe8f4f0, emissive: 0.15, sy: 1.8 }); }
@@ -620,6 +633,7 @@ function buildAkaname(): Rig {
   const R = newRig(0.75) as AKRig; R.m = {};
   R.body.scale.setScalar(AKS);
   const hip = part(R, 'hip', R.body, [0, 0.18, 0], (mb) => {
+    if (YB(mb, 'yk_akaname', 'hip')) return;
     // the trunk, up the spine: a pelvis of bone, a pinched waist, a slack pot belly creased across, a narrow
     // ribbed chest, shoulders like coat-hanger ends
     const rx = (yn: number) => 0.066 + 0.028 * Math.exp(-(((yn - 0.08) / 0.12) ** 2)) + 0.024 * Math.exp(-(((yn - 0.74) / 0.16) ** 2)) - 0.014 * Math.exp(-(((yn - 0.42) / 0.1) ** 2));
@@ -652,12 +666,14 @@ function buildAkaname(): Rig {
     strip(mb, [[0, 0.02, 0.07], [0.004, -0.03, 0.078], [0.01, -0.07, 0.07], [0.02, -0.1, 0.06]], [0.04, 0.038, 0.03, 0.012], [0, 0, 1], 'c_yk_cotton', [0x6a5a44, 0x5a4a36, 0x4a3a2a], { sway: [0, 0.3, 0.6, 0.9] });
   });
   const neck = part(R, 'neck', hip, [0, 0.305, 0.012], (mb) => {
+    if (YB(mb, 'yk_akaname', 'neck')) return;
     // a stalk of neck: the windpipe and two cords standing out in front, a knob of vertebra at the back
     ttube(mb, [[0, -0.02, 0], [0, 0.04, 0.004], [0, 0.1, 0]], [0.03, 0.018, 0.022], AK, { color: AKC, rs: 10 });
     for (const s of [-1, 1]) ttube(mb, [[s * 0.016, -0.005, 0.016], [s * 0.01, 0.05, 0.014], [s * 0.006, 0.095, 0.016]], [0.004, 0.0035, 0.003], AK, { color: 0xd88a74, rs: 5 });
     for (let k = 0; k < 3; k++) { mb.push(); mb.translate(0, 0.01 + k * 0.03, -0.02); mb.scale(0.8, 0.8, 1.2); mb.sphere(0, 0, 0, 0.009, 6, 4, AK, { color: 0xe09a84 }); mb.pop(); }
   });
   const head = part(R, 'head', neck, [0, 0.1, 0], (mb) => {
+    if (YB(mb, 'yk_akaname', 'head')) return;
     // the skull: big, bald, the bone showing through, hollow temples, the brow a shelf over two deep sockets
     sculpt(mb, 24, 18, (p) => {
       let dent = 0;
@@ -692,6 +708,7 @@ function buildAkaname(): Rig {
     }
   });
   part(R, 'jaw', head, [0, 0.022, -0.02], (mb) => {
+    if (YB(mb, 'yk_akaname', 'jaw')) return;
     // the lower jaw hanging open off its hinge: a thin U of bone under slack skin, the small lower teeth
     sculpt(mb, 16, 8, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.058 * (1 - t * 0.35), -0.012 + p.y * 0.014 - t * 0.008, 0.0 + p.z * 0.052 + 0.045); }, AK, { color: AKC });
     const le = (t: number): V3 => { const a = Math.PI * 0.12 + t * Math.PI * 0.76; return [Math.cos(a) * 0.056, 0.0, Math.sin(a) * 0.07 + 0.026]; };
@@ -718,13 +735,16 @@ function buildAkaname(): Rig {
     const sd = s < 0 ? 'L' : 'R';
     // the arms: sticks of bone with the hide hanging off them, knobbed elbows, three long fingers with black claws
     const ua = part(R, 'uarm' + sd, hip, [s * 0.088, 0.29, 0.0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'uarm' + sd)) return;
       ttube(mb, [[0, 0.012, 0], [s * 0.004, -0.105, 0.004], [0, -0.21, 0]], [0.018, 0.011, 0.014], AK, { color: AKC, rs: 8, bulge: (t, a) => (t > 0.85 ? 0.25 * Math.max(0, -Math.cos(a)) : 0) });
       strip(mb, [[0, -0.02, -0.012], [s * 0.004, -0.1, -0.02], [0, -0.19, -0.014]], [0.006, 0.016, 0.004], [s, 0, 0], AK, [0xa84a3a, 0x8a3a2c], { shadeBack: 0.6, sway: [0, 0.3, 0.2] });
     });
     const fa = part(R, 'farm' + sd, ua, [0, -0.21, 0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'farm' + sd)) return;
       ttube(mb, [[0, 0, 0], [0, -0.105, 0.006], [0, -0.21, 0]], [0.012, 0.009, 0.011], AK, { color: AKC, rs: 8 });
     });
     part(R, 'hand' + sd, fa, [0, -0.21, 0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'hand' + sd)) return;
       mb.push(); mb.translate(0, -0.018, 0.004); mb.scale(1, 1.2, 0.45); mb.sphere(0, 0, 0, 0.018, 8, 6, AK); mb.pop();
       for (let k = -1; k <= 1; k++) {
         const a = k * 0.3, L = k === 0 ? 0.1 : 0.085;
@@ -735,14 +755,17 @@ function buildAkaname(): Rig {
     });
     // the legs: thigh, a big knob of knee, a long shin; the foot long and narrow with one toe and its claw
     const th = part(R, 'thigh' + sd, hip, [s * 0.06, 0.0, 0.0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'thigh' + sd)) return;
       ttube(mb, [[0, 0.015, 0], [s * 0.004, -0.11, 0.006], [0, -0.22, 0]], [0.028, 0.019, 0.02], AK, { color: AKC, rs: 9 });
       mb.push(); mb.translate(0, -0.22, 0.016); mb.scale(1, 1, 0.9); mb.sphere(0, 0, 0, 0.022, 8, 6, AK, { color: 0xe09a84 }); mb.pop();
     });
     const sh = part(R, 'shin' + sd, th, [0, -0.22, 0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'shin' + sd)) return;
       ttube(mb, [[0, 0, 0], [0, -0.15, -0.008], [0, -0.3, 0]], [0.018, 0.013, 0.014], AK, { color: AKC, rs: 8 });
       for (const sx of [-1, 1]) mb.sphere(sx * 0.012, -0.296, 0, 0.007, 5, 4, AK, { color: 0xe09a84 });
     });
     part(R, 'foot' + sd, sh, [0, -0.3, 0], (mb) => {
+      if (YB(mb, 'yk_akaname', 'foot' + sd)) return;
       sculpt(mb, 12, 8, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.02 * (0.8 + t * 0.3), -0.008 + p.y * 0.012 * (1 - t * 0.4), 0.04 + p.z * 0.065); }, AK, { color: AKC });
       ttube(mb, [[0, -0.008, 0.095], [0, -0.008, 0.14], [0, -0.012, 0.18]], [0.011, 0.009, 0.008], AK, { rs: 7, bulge: (t, a) => (Math.abs(t - 0.5) < 0.1 ? 0.2 : 0) * Math.max(0, Math.sin(a)) });
       ttube(mb, [[0, -0.008, 0.178], [0, 0.002, 0.2], [0, -0.006, 0.226], [0, -0.022, 0.236]], [0.0085, 0.0065, 0.004, 0.0006], 'c_yk_horn', { color: 0x14100e, rs: 6 });
@@ -830,6 +853,8 @@ const MOMEN_L = 4.48, MOMEN_W = 0.36;
 function buildMomen(): Rig {
   const R = newRig(4) as TRig; R.m = {};
   part(R, 'cloth', R.body, [0, 0, 0], (mb) => {
+    // the Blender cloth: the open sheet and what sits on it, into the one mesh animateMomen bends
+    if (YB(mb, 'yk_momen', 'cloth')) { YB(mb, 'yk_momen', 'clothx'); return; }
     const NU = 72, NV = 6, hw = MOMEN_W / 2, du = MOMEN_L / NU, UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
     const face = (q: number[][], up: boolean) => { const a = [q[1][0] - q[0][0], q[1][2] - q[0][2]], b = [q[2][0] - q[0][0], q[2][2] - q[0][2]]; if ((a[1] * b[0] - a[0] * b[1] > 0) !== up) q.reverse(); return q; };
     const tint = (u: number, v: number) => mixHex(0xffffff, 0xd8ccb0, Math.min(1, Math.pow(u / MOMEN_L, 2.2) * 0.8 + (hashf(Math.floor(u * 3), Math.floor(v * 8), 9661) < 0.06 ? 0.3 : 0)));
@@ -958,6 +983,7 @@ function buildMoku(): Rig {
   const eyeAt = new Set<string>();
   for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const e = mkEye(i, j); eyeAt.add(`${e.x.toFixed(3)},${e.y.toFixed(3)}`); }
   part(R, 'frame', R.body, [0, 0, 0], (mb) => {
+    if (YB(mb, 'yk_moku', 'frame')) { YB(mb, 'yk_moku', 'paper'); return; }
     // the sill with its two runner grooves, the lintel, the posts
     mb.box(0, 0, 0, 2.02, 0.1, 0.16, 'jp_wood_old', { color: 0x8a6a4a });
     for (const z of [-0.035, 0.035]) mb.box(0, 0.096, z, 1.9, 0.006, 0.022, 'jp_wood_old', { color: 0x3a2a1a });
@@ -1016,7 +1042,7 @@ function buildMoku(): Rig {
   for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
     const e = mkEye(i, j), z = (j % 2 ? -0.035 : 0.035) - 0.002;
     const iris = [0x4a2a18, 0x3a2414, 0x5a3a20, 0x2a1a10][(i + j) % 4];
-    part(R, `e${i}${j}`, R.body, [e.x, e.y, z], (mb) => { eyeball(mb, MK_ER, iris, { white: (i * 4 + j) % 3 === 0 ? 0xffe0d8 : 0xffffff }); });
+    part(R, `e${i}${j}`, R.body, [e.x, e.y, z], (mb) => { if (!YB(mb, 'yk_moku', 'eye')) eyeball(mb, MK_ER, iris, { white: (i * 4 + j) % 3 === 0 ? 0xffe0d8 : 0xffffff }); });
     part(R, `l${i}${j}`, R.body, [e.x, e.y, z + 0.004], (mb) => { eyelid(mb, MK_ER, 'c_yk_skin', 0xecc8b4, { lash: 10, lashLen: 0.5 }); });
   }
   return R;

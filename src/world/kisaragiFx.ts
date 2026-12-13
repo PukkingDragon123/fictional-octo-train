@@ -8,6 +8,7 @@ import { G } from '../game/G';
 import { atlas } from '../gfx/atlas';
 import { addTextureModule } from '../gfx/textures/index';
 import { ModelBuilder } from '../gfx/modelBuilder';
+import { blBuild } from '../items/glbModels';
 import { worldMaterial } from '../gfx/materials';
 import { KoiPond } from './kisaragiKoi';
 import { leafGeometry, type LeafKind } from '../content/furniture/zm_kisaragi_kit';
@@ -179,6 +180,8 @@ class KisaragiFx {
           const fg = new THREE.Group(); fg.rotation.y = sz < 0 ? Math.PI : 0; g.add(fg);
           const sa = (v + (sz > 0 ? 0 : 1)) % 2 ? 'jp_dobei_skin_b' : 'jp_dobei_skin', sb = sa === 'jp_dobei_skin' ? 'jp_dobei_skin_b' : 'jp_dobei_skin';
           const bg = geo((mb) => {
+            // the Blender wall's own patch of the upper face (tools/blender/yk_nurikabe.py), the same texels
+            if (blBuild(mb, 'yk_nurikabe', 'swell')) return;
             const n = 12, x0 = BX - BW, x1 = BX + BW, ya = BY - BH, yb = BY + BH;
             const P = (i: number, j: number) => { const x = x0 + (x1 - x0) * i / n, y = ya + (yb - ya) * j / n; return [x, y, wallZ(y)]; };
             const UV = (q: number[]) => [uo + 0.5 + sz * q[0] + 0.5, (q[1] - W_YM) / (W_Y1 - W_YM)];

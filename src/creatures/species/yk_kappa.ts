@@ -5,9 +5,7 @@ import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ph } from '../../gfx/pixel';
 import { torus, disc, hashf, mixHex, tileFbm } from '../../content/furniture/b_common';
-import { sculpt, lathe, strip, pushNormal, tube, ttube, eyeball, eyelid, teethRow, rbox, headL, headPt } from '../../content/furniture/zm_kisaragi_kit';
-import { HumanRig, type Appearance, type Pose as HPose } from '../../entities/humanRig';
-import { worldMaterial } from '../../gfx/materials';
+import { sculpt, lathe, strip, pushNormal, tube, ttube, eyeball, eyelid, teethRow, rbox } from '../../content/furniture/zm_kisaragi_kit';
 import type { ModelBuilder } from '../../gfx/modelBuilder';
 import { blBuild } from '../../items/glbModels';
 type V3 = number[];
@@ -100,20 +98,22 @@ addTextureModule(() => {
 // ------------------------------------------------------------------ the body (round 37c, third pass)
 // A man-sized thing crouched on all fours like a starved ape, its back nearly level: from above you see the spine,
 // a ridge of vertebrae standing up through slack wet skin from the skull down the long neck to the shell, the
-// shoulder blades jutting, and the shell itself, and stretched across the whole top of the shell a person's face,
-// wide as the shell, pale with drowning, its eyes following you. The kappa's own head is a flat snapping-turtle
+// shoulder blades jutting, and the shell itself, its horn scutes cracked and several torn clean off over raw wet
+// meat where leeches feed and a cluster of small amber goat-eyes look out of the flesh. Its own head, much too big
+// for the neck and the first thing you see from above, is a flat snapping-turtle
 // skull with a hooked horn beak and crowded human teeth along both edges of it, small sunk goat-pupilled eyes, the
 // water dish sunk in its crown, lank black hair. Its arms are far too long, an extra joint in each forearm, the
 // hands flat on the ground before it with long webbed fingers; loose skin hangs off it everywhere in folds.
 // Round 38: every part of the body below is modelled in Blender (tools/blender/kappa.py, public/models/bl/kappa.glb)
 // and loaded into the same animated part (blBuild); the code-built version of each part is its fallback. The
-// eyeballs, the blinking lids, the water in the dish and the face on the shell (HumanRig) stay in code.
-interface KRig extends Rig { m: Record<string, number>; hr?: HumanRig; ex?: string }
+// skull's eyeballs, the blinking lids and the water in the dish stay in code. Round 38b: no human face on it.
+interface KRig extends Rig { m: Record<string, number> }
 /** the Blender model of a kappa part, else false (the caller draws the code-built one) */
 const KB = (mb: ModelBuilder, name: string) => blBuild(mb, 'kappa', name);
 const SK = 'c_yk_kskin3';
 const KS = 1.7;
-const KFACE: Appearance = { skin: 0x86947e, hair: 0x0a0c0a, hairStyle: 'bald', face: 3, build: 'slim', height: 0.94, bodyShape: 0.55, age: 0.7, eyeColor: 0x1e1a14 };
+/** the head is drawn far too big for its neck: from above it is the thing you see */
+const KHEAD = 1.45;
 function buildKappa(): Rig {
   const R = newRig(1.4) as KRig; R.m = {};
   R.body.scale.setScalar(KS);
@@ -188,6 +188,7 @@ function buildKappa(): Rig {
     sculpt(mb, 12, 8, (p) => { p.set(p.x * 0.032, 0.07 + p.y * 0.07 - Math.max(0, -p.y) * 0.02, 0.048 + p.z * 0.02 + Math.max(0, -p.y) * 0.014); }, SK, { color: 0x94a284 });
   });
   const head = part(R, 'head', neck, [0, 0.2, 0.035], () => {});
+  head.scale.setScalar(KHEAD);
   const skR = (y: number) => (y > 0.04 ? Math.sqrt(Math.max(0, 1 - ((y - 0.04) / 0.05) ** 2)) : 1);
   part(R, 'skull', head, [0, 0, 0], (mb) => {
     // the Blender skull has its sockets cut for the eyes, which stay in code
@@ -240,40 +241,6 @@ function buildKappa(): Rig {
     mb.cylinder(0, -0.006, 0, 0.044, 0.01, 16, 'c_yk_water', { emissive: 0.12, color: 0x6a8a7c });
     torus(mb, 0, 0.004, 0, 0.025, 0.0022, 14, 3, 'c_yk_water', { color: 0xc8e4e8, emissive: 0.2 });
   });
-  // the face on its back: a person's head (HumanRig) pressed out through the flesh of the shell and stretched to
-  // its width, chin to the tail, eyes open and following whoever is behind it
-  const sf = part(R, 'sface', hip, [0, 0.15, -0.1], () => {}); sf.rotation.x = 0.3;
-  const hr = new HumanRig(KFACE, worldMaterial({}));
-  hr.ggOverrides = { eyeGap: 1.12, eyeW: 1.3, eyeH: 1.55, blush: 0 } as HumanRig['ggOverrides'];
-  hr.setOutfit({});
-  hr.setExpression('surprised');
-  (hr.skin as unknown as { clone: () => THREE.Object3D }).clone = () => new THREE.Group();
-  hr.j.hips.scale.setScalar(0.001); hr.j.head.scale.setScalar(1000);
-  const hx = 1.75, hy = 1.55, hz = 0.95;
-  hr.root.scale.set(hx, hy, hz); hr.root.rotation.y = Math.PI; hr.root.position.set(0, -hr.j.hips.position.y * hy - 0.0767 * hy, -0.064);
-  sf.add(hr.root); R.hr = hr; R.ex = 'surprised';
-  // the mouth hangs open on far too many small teeth, two crowded rows top and bottom, wet and dark behind them
-  { const L = headL(hr), yU = (a: number) => L.mouth + 0.007 - a * a * 0.012, yD = (a: number) => L.mouth - 0.016 + a * a * 0.05;
-    part(R, 'smaw', hr.j.head, [0, 0, 0], (mb) => {
-      sculpt(mb, 18, 8, (p) => { const a = p.x * 0.5, v = (p.y + 1) / 2, q = headPt(L, yD(a) + (yU(a) - yD(a)) * v, a, 0.0014 + p.z * 0.0008); p.set(q[0], q[1], q[2]); }, 'c_yk_flesh', { color: 0x140606 });
-      for (let row = 0; row < 2; row++) {
-        const o = 0.0028 - row * 0.0011, sp = 0.48 - row * 0.06;
-        teethRow(mb, (t) => { const a = (t - 0.5) * 2 * sp; return headPt(L, yU(a) - row * 0.0025, a, o); }, 22 - row * 4, true, 0.0062 - row * 0.001, 9746 + row, { gum: 0x6a3a3a });
-        teethRow(mb, (t) => { const a = (t - 0.5) * 2 * sp; return headPt(L, yD(a) + row * 0.0025, a, o); }, 20 - row * 4, false, 0.0058 - row * 0.001, 9748 + row, { gum: 0x6a3a3a });
-      }
-    });
-  }
-  // where the skull pushes up out of the flesh of the shell: a collar of swollen lumps of raw tissue and grey
-  // skin all round its sides, at the depth the flesh meets it (head space; the flesh lies at z = zc there), so only
-  // the face itself stands out of the meat
-  { const L = headL(hr), zc = (-0.064 + 0.121) / hz, yc = L.chin + L.hu * 0.5, ry = L.hu * 0.5 + 0.006, rx = L.hw * 0.98 + 0.004;
-    const ring = (mb2: ModelBuilder, n: number, k: number, z: number, r0: number, r1: number, seed: number, cols: number[]) => {
-      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + hashf(i, 1, seed) * 0.1, c = Math.cos(a), sn = Math.sin(a), q = 1 + (hashf(i, 2, seed) - 0.5) * 0.08;
-        const px = Math.sign(c) * Math.pow(Math.abs(c), 0.5) * rx * k * q, py = yc + Math.sign(sn) * Math.pow(Math.abs(sn), 0.5) * ry * k * q, r = r0 + hashf(i, 3, seed) * (r1 - r0);
-        mb2.sphere(px, py, z, r, 7, 5, SK, { color: cols[i % cols.length], sy: 1.15 }); }
-    };
-    part(R, 'srim', hr.j.head, [0, 0, 0], (mb) => { ring(mb, 30, 1.0, zc, 0.009, 0.016, 9741, [0x8a4a44, 0x6a3a38, 0x7a8670]); ring(mb, 24, 1.12, zc - 0.01, 0.012, 0.02, 9742, [0x5a3430, 0x6a7660, 0x8a5a50]); });
-  }
   for (const s of [-1, 1]) {
     const sd = s < 0 ? 'L' : 'R';
     // the arms: far too long, a knob of shoulder, an elbow, then an extra joint halfway down the forearm; a
@@ -367,20 +334,6 @@ function animateKappa(rig: Rig, c: Creature, t: number, dt: number) {
     rot(R, 'uarm' + sd, tu - hp, 0, sg * (0.28 + m.ang * 0.2));
     rot(R, 'farm' + sd, tf - tu, 0, -sg * 0.05);
     rot(R, 'hand' + sd, -1.35 - tf + Math.sin(t * 1.7 + sg) * 0.06 + lift * 0.4 + m.ang * 0.5, 0, 0);
-  }
-  // the face on its back: barely moves; its eyes follow the unit
-  const hr = R.hr;
-  if (hr) {
-    const ex = md === 'bow' || md === 'spill' ? 'smile' : angry ? 'pain' : md === 'sink' ? 'dead' : (n.full ?? 1) < 0.3 ? 'sad' : 'surprised';
-    if (ex !== R.ex) { hr.setExpression(ex); R.ex = ex; }
-    const p = G.local;
-    if (p && p.zoneKey === c.zoneKey) {
-      const dx = p.x - c.x, dz = p.z - c.z, f = c.facing, lz = dx * Math.cos(f) + dz * Math.sin(f), lx = dx * Math.sin(f) - dz * Math.cos(f), d = Math.hypot(lx, lz) || 1;
-      hr.lookEyes(Math.max(-1.2, Math.min(1.2, (-lx / d) * 1.3)), Math.max(-0.6, Math.min(0.9, (-lz / d) * 0.8 + 0.15)));
-    }
-    const bl = (t * 0.17 + 1.3 + (c.id.length % 7) * 0.13) % 3 < 0.09 ? 1 : 0;
-    hr.applyPose({ blink: bl } as HPose);
-    hr.faceTick(dt);
   }
   const full = n.full ?? 1;
   const w = R.parts.water;

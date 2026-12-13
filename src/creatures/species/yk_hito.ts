@@ -5,6 +5,7 @@ import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { worldMaterial } from '../../gfx/materials';
 import { ModelBuilder } from '../../gfx/modelBuilder';
+import { blBuild } from '../../items/glbModels';
 import { ph } from '../../gfx/pixel';
 import { HumanRig, type Appearance, type Outfit, type Pose as HPose } from '../../entities/humanRig';
 import { rod, torus, mixHex, hashf } from '../../content/furniture/b_common';
@@ -85,6 +86,8 @@ function walkPose(P: HPose, phs: number, go: number, arms = 0.5) {
 function foxMask(): THREE.Object3D {
   const g = new THREE.Group();
   g.add(mesh((mb) => {
+    // round 38b: the Blender mask (tools/blender/yk_fox.py), else the code's
+    if (blBuild(mb, 'yk_fox', 'mask')) return;
     // the shell: wrapped round the face, a domed brow
     sculpt(mb, 16, 12, (p) => { const x = p.x * 0.09, w = x * x * 9; p.set(x, 0.03 + p.y * 0.072 + Math.max(0, p.y) * Math.max(0, p.z) * 0.012, (p.z > 0 ? p.z * 0.03 : p.z * 0.008) - w * 0.4 + 0.01); }, 'c_yk_silk', { color: 0xfaf6ee });
     // the snout: far too long, out and down over the mouth and bent off to one side at the end, a black lacquer
@@ -124,6 +127,7 @@ function foxMask(): THREE.Object3D {
 /** a fox's tail from under the hem: a long brush trailing on the ground behind, tufted, a pale tip (hips frame) */
 function foxTail(col: number, tip: number, k: number): THREE.Object3D {
   return mesh((mb) => {
+    if (blBuild(mb, 'yk_fox', col === 0xf4f0e8 ? 'tailW' + k : 'tailO')) return;
     const sw = (k - 1) * 0.35;
     const c = (t: number): number[] => [Math.sin(sw) * t * 0.4 + Math.sin(t * 3 + k) * 0.05, -0.1 - t * 0.75 + t * t * 0.45, -0.08 - t * 0.6];
     ribbon(mb, c, (t) => 0.03 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.075, (t) => 0.03 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.07, 'c_yk_silk', { color: col, side: [1, 0, 0], segs: 20, round: 2.5 });
@@ -151,6 +155,7 @@ function wataboshi(): THREE.Object3D {
  *  between 24 ribs, the white ring round it, the stays and runner under it, a lacquer cap */
 function wagasa(): THREE.Object3D {
   return mesh((mb) => {
+    if (blBuild(mb, 'yk_fox', 'wagasa')) return;
     limb(mb, [0, -0.12, 0], [0, 1.3, 0], [[0.013, 0], [0.012, 0.5], [0.011, 1]], 7, 'jp_bamboo', { color: 0xc8b070 });
     coil(mb, 0, -0.1, 0, 0.16, 0.0145, 0.0028, 14, 'jp_straw', 0x4a2a1a);
     for (const y of [0.25, 0.6]) torus(mb, 0, y, 0, 0.0135, 0.003, 8, 3, 'jp_bamboo', { color: 0xa89050 });
@@ -317,6 +322,8 @@ function buildTsurube(): Rig {
   // rope knotted three times above. Long tangled strands of hair hang below the chin with dead leaves and twigs
   // caught in them from the tree it lives in
   const rope = mesh((mb) => {
+    // round 38b: the Blender rope, hook and hair mass (tools/blender/yk_hito.py), else the code's
+    if (blBuild(mb, 'yk_hito', 'rope')) return;
     const y0 = 1.27, L = 1.85, N = 240;
     for (let st = 0; st < 2; st++) {
       const pts: V3[] = [];
@@ -421,6 +428,7 @@ function buildKuchi(): Rig {
   // pivot screw, a little open; bow handles of black lacquered iron, one round and one long for the fingers;
   // rust and old blood along the edges
   const sh = mesh((mb) => {
+    if (blBuild(mb, 'yk_hito', 'shears')) return;
     mb.push(); mb.rotateZ(Math.PI);
     for (const s of [-1, 1]) {
       mb.push(); mb.rotateZ(s * 0.07);

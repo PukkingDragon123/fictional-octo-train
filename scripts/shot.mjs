@@ -1,6 +1,9 @@
 // Headless screenshot harness: node scripts/shot.mjs [url] [out.png] [waitMs] [script]
 // Starts nothing itself; expects a dev/preview server to be running.
 import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
+// the browser build moves between containers: the first that exists
+const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f));
 import fs from 'node:fs';
 
 const url = process.argv[2] || 'http://localhost:5173/';
@@ -10,7 +13,7 @@ const scriptFile = process.argv[5];
 fs.mkdirSync('scripts/out', { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  executablePath: CHROME,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
 });
 const VW = Number(process.env.VW || 1280), VH = Number(process.env.VH || 720);
