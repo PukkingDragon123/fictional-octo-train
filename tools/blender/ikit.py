@@ -272,3 +272,40 @@ def outward(ob):
     a = np.empty(n); me.polygons.foreach_get('area', a)
     if (((c - c.mean(0)) * nn).sum(1) * a).sum() < 0: flip(ob)
     return ob
+
+# ---- round 38c: shared pieces for the family scripts (fam_*.py)
+def rod(name, xs, r, nsec=20, sq=2.0, ry=None, cy=None, cz=None):
+    """a round (or squarish: sq) solid along x: r(x) its radius in z, ry(x) across in y (default r), centre offsets"""
+    return loft(name, list(xs), lambda x: ellipse(ry(x) if ry else r(x), r(x), nsec, cy=cy(x) if cy else 0.0, cz=cz(x) if cz else 0.0, sq=sq))
+
+def polyrod(name, xs, r, nsides=6, corner=0.16, per=3, rot=0.0):
+    """a faceted bar along x (a pencil's hexagon): r(x) to the flats; the section keeps its count as it shrinks"""
+    base = rounded_poly(nsides, 1.0, corner, per, rot)
+    return loft(name, list(xs), lambda x: [(a * r(x), b * r(x)) for a, b in base])
+
+def mixc(c, col, m):
+    """c (rows) toward hex col by m (per row 0..1)"""
+    return c + (C(col) - c) * np.asarray(m, float)[:, None]
+
+def print_rows(im, x0, y0, x1, y1, col, rows=3, seed=0, fill=0.55, a=1.0):
+    """small print: rows of word-length dashes (reads as text at any size, says nothing)"""
+    rng = np.random.default_rng(seed)
+    H = (y1 - y0) / rows
+    for r_ in range(rows):
+        x = x0
+        while x < x1:
+            w = rng.uniform(0.03, 0.12) * (x1 - x0) / 0.5
+            rect(im, x, y0 + r_ * H, min(x1, x + w), y0 + r_ * H + H * fill, col, a)
+            x += w + 0.02 * (x1 - x0) / 0.5
+        if rng.random() < 0.35: x1 = x1 - rng.uniform(0, 0.3) * (x1 - x0)
+
+def disc(im, cu, cv, r, col, asp=1.0):
+    shape(im, lambda u, v: ((((u - cu) * asp) ** 2 + (v - cv) ** 2) < r * r).astype(float), col)
+
+def wrap_uv(x0, x1, ax=0, lim=0.6):
+    """a decal wrapped round a body along axis ax (0 x, 1 y) between x0 and x1: (u round, v along)"""
+    def f(p, n):
+        if not (x0 < p[ax] < x1) or abs(n[ax]) > lim: return None
+        a = math.atan2(p[2], p[1]) if ax == 0 else math.atan2(p[2], p[0])
+        return ((a / (2 * math.pi)) % 1.0, (p[ax] - x0) / (x1 - x0))
+    return f

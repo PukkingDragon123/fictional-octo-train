@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mxOk, sheet, MXU } from './core';
 import { itemGeometry, itemCloseGeometry } from '../../items/itemMeshes';
+import { onItemModels, itemModelPending } from '../../items/glbModels';
 import { atlas } from '../../gfx/atlas';
 import { U } from '../../gfx/materials';
 
@@ -80,8 +81,13 @@ function itemModel(key: string, S: number, yaw: number): THREE.Object3D {
 }
 
 const PAD = 4;
+/** an item's sheets are drawn again when its real model lands (src/items/glbModels.ts): a new generation each time */
+const gen = new Map<string, number>();
+const redraw = new Map<string, Set<() => void>>();
+function onLand(key: string, fn: () => void) { if (!itemModelPending(key)) return () => false; let s = redraw.get(key); if (!s) redraw.set(key, (s = new Set())); s.add(fn); return () => s!.delete(fn); }
+onItemModels((keys) => { for (const k of keys) { gen.set(k, (gen.get(k) ?? 0) + 1); const fs = redraw.get(k); redraw.delete(k); for (const fn of [...(fs ?? [])]) fn(); } });
 const SHOT = { shear: [0, 0] as [number, number], shadow: [2, 3] as [number, number], shadowA: 0.45 };
-const sheetOf = (key: string, size: number, frames: number, retry = 0) => sheet(`item|${key}|${size}|${frames}${retry ? '|r' + retry : ''}`, size, size, PAD, frames, (f) => itemModel(key, size, -0.6 + (f / frames) * TAU), SHOT);
+const sheetOf = (key: string, size: number, frames: number, retry = 0) => sheet(`item|${key}|${size}|${frames}${retry ? '|r' + retry : ''}${gen.get(key) ? '|g' + gen.get(key) : ''}`, size, size, PAD, frames, (f) => itemModel(key, size, -0.6 + (f / frames) * TAU), SHOT);
 /** did a sheet's first frame come out with nothing on it */
 function blank(sh: HTMLCanvasElement, fw: number, fh: number): boolean {
   try {
@@ -128,6 +134,7 @@ export function mxItemSpin(key: string, size = 64, phase = Math.random()): ItemS
   };
   draw();
   live.add(s); run();
+  const off = onLand(key, () => { if (!cv.isConnected && !live.has(s)) { off(); return; } sh = sheetOf(key, size, FRAMES) ?? sh; tries = blank(sh!, fw, fh) ? 1 : 0; cur = -1; draw(); });
   return s;
 }
 
@@ -139,5 +146,11 @@ export function mxItemStill(key: string, size = 20): HTMLCanvasElement | null {
   const cv = document.createElement('canvas');
   cv.width = sh.width; cv.height = sh.height; cv.className = 'mxi-cv';
   cv.getContext('2d')!.drawImage(sh, 0, 0);
+  const ref = new WeakRef(cv);
+  const off = onLand(key, () => {
+    const c = ref.deref(), s2 = c && sheetOf(key, size, 1);
+    if (!c) { off(); return; }
+    if (s2) { const x = c.getContext('2d')!; x.clearRect(0, 0, c.width, c.height); x.drawImage(s2, 0, 0); }
+  });
   return cv;
 }

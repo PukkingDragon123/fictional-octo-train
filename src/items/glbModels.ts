@@ -1,11 +1,13 @@
 // THE CONVERTED ITEM MODELS (round 38). Real-world items whose model comes from a CC0 source are baked offline by
 // scripts/itemModels.mjs into small .glb files (public/models/items, listed in ./glbManifest.ts). They are fetched
-// once at boot, and each becomes ordinary item geometry: the same ModelBuilder output every procedural item makes,
+// on demand (the first time the item is built), and each becomes ordinary item geometry: the same ModelBuilder output every procedural item makes,
 // textured from the shared pixel atlas, so icons, the ground, hands, the pack, inspect and every other consumer of
 // itemGeometry() draw it through the game's own pipeline and lighting with no change.
-//   preloadItemModels()   fetch + decode all of them (boot; resolves when done, never rejects)
-//   glbBuild(mb, key)     emit a loaded model into a builder (false when it is not loaded: use the procedural one)
-//   onItemModels(fn)      called when models arrive after boot (cached geometry / icons should be dropped)
+//   preloadItemModels()   fetch + decode the non-item Blender models (boot; resolves when done, never rejects)
+//   glbBuild(mb, key)     emit a loaded model into a builder; false when it is not in yet (it is then fetched, and
+//                         the procedural model stands in until it lands)
+//   loadItemModel(key)    fetch one item's model now (resolves true once in)
+//   onItemModels(fn)      called with the item keys whose models just landed (cached geometry / icons are redrawn)
 // Each material's texture goes into the atlas at a size fitted to the item (64-256 px) with its close-up version
 // (2x, from the full 512 px source) in the hd atlas; the surface class the converter worked out (metal, wood,
 // rubber...) is written per vertex for the close-up look. Should the atlas ever be too full the item quietly keeps
@@ -25,7 +27,6 @@ interface Model { parts: Map<string, Prim[]>; srcs: (ImageBitmap | null)[] }
 
 const ready = new Map<string, Model>();
 const listeners: ((keys: string[]) => void)[] = [];
-let booted = false;
 
 export function hasGlbModel(key: string): boolean { return ready.has(key) || ready.has(BL + 'item_' + key); }
 export function glbListed(key: string): boolean { return key in GLB_MODELS || ('item_' + key) in BL_MODELS; }
@@ -139,23 +140,85 @@ async function load(id: string): Promise<Model | null> {
   return { parts, srcs };
 }
 
-/** fetch and decode every listed model (a few at a time); resolves when all are in or have failed */
+// ---------------------------------------------------------------- loading: items on demand, the rest at boot
+// An item's model is fetched the first time anything builds the item (glbBuild: an icon, the floor, a hand, a
+// machine screen...), a few at a time, and kept. Until it lands the item draws its procedural model; when it does,
+// onItemModels() listeners hear the key (src/items/itemMeshes.ts swaps the cached geometry in place, the icons and
+// the machine sheets are drawn again). The Blender models that are not items (creature and furniture parts) are
+// still loaded at boot: a creature part has no later rebuild.
+const pending = new Map<string, Promise<boolean>>();
+const failed = new Set<string>();
+const queue: { id: string; done: (ok: boolean) => void }[] = [];
+let running = 0;
+const PAR = 4;
+/** (dev: ?nobl leaves the Blender models out, for before/after shots) */
+const noBl = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobl');
+let landed: string[] = [];
+let landT: ReturnType<typeof setTimeout> | null = null;
+/** arrivals close together are told in one go (one atlas upload, one round of rebuilds) */
+function announce(key: string) {
+  landed.push(key);
+  if (landT) return;
+  landT = setTimeout(() => {
+    landT = null;
+    const keys = landed; landed = [];
+    try { atlas().flush(); } catch (e) { console.warn('[items] atlas', e); }
+    for (const fn of listeners) try { fn(keys); } catch (e) { console.warn(e); }
+  }, 30);
+}
+function pump() {
+  while (running < PAR && queue.length) {
+    const { id, done } = queue.shift()!;
+    running++;
+    load(id).then((m) => {
+      if (!m) { failed.add(id); return false; }
+      ready.set(id, m);
+      announce(id.startsWith(BL + 'item_') ? id.slice(BL.length + 5) : id.startsWith(BL) ? id.slice(BL.length) : id);
+      return true;
+    }, (e) => { console.warn('[items] model', id, e); failed.add(id); return false; })
+      .then((ok) => { running--; done(ok); pump(); });
+  }
+}
+/** fetch one model (by its stored id) once; resolves true when it is in */
+function request(id: string, front = false): Promise<boolean> {
+  if (ready.has(id)) return Promise.resolve(true);
+  // (no browser: a headless check such as scripts/zonecheck.mjs keeps the procedural models)
+  if (failed.has(id) || typeof createImageBitmap === 'undefined') return Promise.resolve(false);
+  let p = pending.get(id);
+  if (!p) {
+    p = new Promise<boolean>((done) => { const job = { id, done }; if (front) queue.unshift(job); else queue.push(job); });
+    pending.set(id, p);
+    p.then(() => pending.delete(id));
+    pump();
+  }
+  return p;
+}
+/** the ids item `key` may draw from, best first */
+function itemIds(key: string): string[] {
+  const out: string[] = [];
+  if (!noBl && ('item_' + key) in BL_MODELS) out.push(BL + 'item_' + key);
+  if (key in GLB_MODELS) out.push(key);
+  return out;
+}
+/**
+ * load item `key`'s model now (its Blender model, else its converted one); resolves true once the best one it
+ * has is in, false when it has none or it failed
+ */
+export async function loadItemModel(key: string): Promise<boolean> {
+  for (const id of itemIds(key)) if (await request(id)) return true;
+  return false;
+}
+/** is item `key`'s model on its way (listed, not in yet, not failed)? */
+export function itemModelPending(key: string): boolean {
+  const ids = itemIds(key);
+  return ids.length > 0 && !ids.some((id) => ready.has(id)) && ids.some((id) => !failed.has(id));
+}
+
+/** fetch and decode the boot set: the Blender models that are not items; resolves when all are in or have failed */
 export async function preloadItemModels(): Promise<void> {
-  // (dev: ?nobl leaves the Blender models out, for before/after shots)
-  const noBl = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobl');
-  const keys = [...(noBl ? [] : Object.keys(BL_MODELS).map((k) => BL + k)), ...Object.keys(GLB_MODELS)].filter((k) => !ready.has(k));
-  const got: string[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < keys.length) {
-      const k = keys[next++];
-      try { const m = await load(k); if (m) { ready.set(k, m); got.push(k.startsWith(BL + 'item_') ? k.slice(BL.length + 5) : k); } } catch (e) { console.warn('[items] model', k, e); }
-    }
-  };
-  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  const ids = noBl ? [] : Object.keys(BL_MODELS).filter((k) => !k.startsWith('item_')).map((k) => BL + k);
+  await Promise.all(ids.map((id) => request(id)));
   try { atlas().flush(); } catch (e) { console.warn('[items] atlas', e); }
-  if (booted && got.length) for (const fn of listeners) try { fn(got); } catch (e) { console.warn(e); }
-  booted = true;
 }
 
 let pre: Promise<void> | null = null;
@@ -163,18 +226,23 @@ let pre: Promise<void> | null = null;
 export function itemModelsLoading(): Promise<void> { return (pre ??= preloadItemModels()); }
 /** wait for the preload, but never longer than `ms` (a slow disk must not hold the game) */
 export function itemModelsReady(ms = 12000): Promise<void> {
-  return Promise.race([itemModelsLoading(), new Promise<void>((r) => setTimeout(r, ms))]).then(() => { booted = true; });
+  return Promise.race([itemModelsLoading(), new Promise<void>((r) => setTimeout(r, ms))]).then(() => undefined);
 }
 
 /** emit the loaded model of item `key` into the builder (its Blender model first); false when it has none (yet) */
 export function glbBuild(mb: ModelBuilder, key: string): boolean {
-  return emit(mb, ready.get(BL + 'item_' + key)) || emit(mb, ready.get(key));
+  if (!noBl && emit(mb, ready.get(BL + 'item_' + key))) return true;
+  // not in yet: ask for it (Blender model first, else the converted one) and draw what is in meanwhile
+  const ids = itemIds(key);
+  if (ids.length && !ready.has(ids[0])) void loadItemModel(key);
+  return emit(mb, ready.get(key));
 }
 /**
  * emit the Blender model `name` (one part of it, or all) into the builder, in the part's own frame; false when it
  * is not loaded (yet), so the caller draws its procedural model instead
  */
 export function blBuild(mb: ModelBuilder, name: string, part?: string): boolean {
+  if (!ready.has(BL + name) && name in BL_MODELS && !noBl) void request(BL + name);
   return emit(mb, ready.get(BL + name), part);
 }
 function emit(mb: ModelBuilder, m: Model | undefined, part?: string): boolean {

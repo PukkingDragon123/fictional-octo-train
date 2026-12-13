@@ -417,6 +417,22 @@ function orientHeld(obj: THREE.Object3D, grip: HeldGrip, k: number): THREE.Objec
   const m = src as THREE.Mesh | null;
   if (!m) return obj;
   const geo = m.geometry;
+  const holder = new THREE.Group();
+  const mesh = new THREE.Mesh(geo, m.material);
+  mesh.castShadow = true;
+  holder.add(mesh);
+  seatHeld(holder, mesh, grip, k);
+  // the item's real model can land later (src/items/glbModels.ts; src/items/itemMeshes.ts swaps the cached
+  // geometry in place and says so): seated again for its new size then
+  const ref = new WeakRef(holder);
+  const ed = geo as unknown as THREE.EventDispatcher<{ swapped: object }>;
+  const re = () => { const h = ref.deref(); if (h) seatHeld(h, mesh, grip, k); else ed.removeEventListener('swapped', re); };
+  ed.addEventListener('swapped', re);
+  return holder;
+}
+/** place the mesh in its holder for the grip, from its geometry's bounds */
+function seatHeld(holder: THREE.Group, mesh: THREE.Mesh, grip: HeldGrip, k: number) {
+  const geo = mesh.geometry;
   if (!geo.boundingBox) geo.computeBoundingBox();
   const bb = geo.boundingBox!;
   const size = new THREE.Vector3(); bb.getSize(size);
@@ -428,17 +444,16 @@ function orientHeld(obj: THREE.Object3D, grip: HeldGrip, k: number): THREE.Objec
   if (long === 'y') toX.makeRotationZ(-Math.PI / 2);
   else if (long === 'z') toX.makeRotationY(Math.PI / 2);
   const box = bb.clone().applyMatrix4(toX);
-  const holder = new THREE.Group();
-  const mesh = new THREE.Mesh(geo, m.material);
-  mesh.castShadow = true;
   if ((grip as string) === 'small') {
     // small things sit in the palm, centred
     const c = new THREE.Vector3(); bb.getCenter(c);
+    mesh.matrixAutoUpdate = true;
     mesh.position.copy(c).multiplyScalar(-1);
-    holder.add(mesh);
+    mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
     holder.position.set(0, 0.01, 0.01);
-    return holder;
+    return;
   }
+  holder.position.set(0, 0, 0);
   // 2. grip point: a fifth of the way up from the handle end (a third for short items), mid-height
   const gx = box.min.x + (box.max.x - box.min.x) * (L > 0.3 ? 0.2 : 0.3);
   const gy = (box.min.y + box.max.y) / 2 - (grip === 'along' ? (box.max.y - box.min.y) * 0.25 : 0);
@@ -456,8 +471,6 @@ function orientHeld(obj: THREE.Object3D, grip: HeldGrip, k: number): THREE.Objec
   }
   mesh.matrixAutoUpdate = false;
   mesh.matrix.copy(orient).multiply(place);
-  holder.add(mesh);
-  return holder;
 }
 
 /**

@@ -40,8 +40,37 @@ function legacyModel(mb: ModelBuilder, key: string) {
   }
 }
 
-// models that arrive after boot replace the stand-ins already cached
-onItemModels((keys) => { for (const k of keys) { geo.delete(k); closeGeo.delete(k); poiMap.delete(k); } });
+// A model that lands later (src/items/glbModels.ts loads them on demand) replaces the stand-in IN PLACE: the cached
+// geometry object keeps its identity and takes the new model's buffers, so every mesh already showing the item (the
+// floor, hands, machine screens, the pack) shows the real model on its next frame; held meshes are re-posed for it.
+onItemModels((keys) => {
+  for (const k of keys) {
+    poiMap.delete(k);
+    swapIn(geo, k, () => itemGeometry(k));
+    swapIn(closeGeo, k, () => itemCloseGeometry(k));
+    const fl = flutterCache.get(k), g = geo.get(k);
+    if (fl && g) { flutter(g, fl); swapped(fl); }
+    const hs = held.get(k);
+    if (hs) for (const r of [...hs]) { const h = r.deref(); if (h) poseHeld(h, k); else hs.delete(r); }
+  }
+});
+/** rebuild a cached geometry and move the new buffers into the old object (a null entry is simply dropped) */
+function swapIn(cache: Map<string, THREE.BufferGeometry | null>, k: string, rebuild: () => THREE.BufferGeometry | null) {
+  const old = cache.get(k);
+  cache.delete(k);
+  if (!old) return;
+  const g = rebuild();
+  if (!g) { cache.set(k, old); return; }
+  old.dispose();                       // the renderer lets go of the old buffers; the object is uploaded afresh
+  old.copy(g);
+  old.boundingSphere = null;
+  if (!old.boundingBox) old.computeBoundingBox();
+  g.dispose();
+  cache.set(k, old);
+  swapped(old);
+}
+/** tell whoever fitted something to this geometry's bounds (a fist: src/entities/humanRig.ts) that it changed */
+function swapped(g: THREE.BufferGeometry) { (g as unknown as THREE.EventDispatcher<{ swapped: object }>).dispatchEvent({ type: 'swapped' }); }
 
 /** does the item draw a rebuilt model (converted or rich) instead of the one its old points of interest fit? */
 const poiMap = new Map<string, ((p: [number, number, number]) => [number, number, number]) | null>();
@@ -125,31 +154,43 @@ export function makeItemMesh(key: string): THREE.Mesh | null {
 export function makeHeldMesh(key: string): THREE.Object3D | null {
   const g = itemGeometry(key);
   if (!g) return null;
+  const holder = new THREE.Group();
+  const inner = new THREE.Group();
+  const mesh = new THREE.Mesh(g, worldMaterial({}));
+  mesh.castShadow = true;
+  inner.add(mesh);
+  holder.add(inner);
+  poseHeld(holder, key);
+  // re-posed when the item's real model lands (src/items/glbModels.ts)
+  let hs = held.get(key);
+  if (!hs) held.set(key, (hs = new Set()));
+  hs.add(new WeakRef(holder));
+  return holder;
+}
+/** the hands holding each item kind (weakly: a dropped holder just goes) */
+const held = new Map<string, Set<WeakRef<THREE.Group>>>();
+/** fit a held item's inner group and mesh to its current model */
+function poseHeld(holder: THREE.Group, key: string) {
+  const inner = holder.children[0] as THREE.Group | undefined, mesh = inner?.children[0] as THREE.Mesh | undefined;
+  const g = itemGeometry(key);
+  if (!inner || !mesh || !g) return;
+  mesh.geometry = isSoftItem(key) ? flutterGeo(key, g) : g;
+  const fl = mesh.geometry.userData.flutter as { tick(): void } | undefined;
+  mesh.onBeforeRender = fl ? () => fl.tick() : () => { /* none */ };
   const bb = g.boundingBox!;
   const size = new THREE.Vector3(); bb.getSize(size);
   const center = new THREE.Vector3(); bb.getCenter(center);
-  const mesh = new THREE.Mesh(isSoftItem(key) ? flutterGeo(key, g) : g, worldMaterial({}));
-  mesh.castShadow = true;
-  const fl = mesh.geometry.userData.flutter as { tick(): void } | undefined;
-  if (fl) mesh.onBeforeRender = () => fl.tick();
-  const holder = new THREE.Group();
-  const inner = new THREE.Group();
-  inner.add(mesh);
   mesh.position.copy(center).multiplyScalar(-1);
   const long = size.x >= size.y && size.x >= size.z ? 'x' : size.z >= size.y ? 'z' : 'y';
   const L = Math.max(size.x, size.y, size.z);
+  inner.rotation.set(0, 0, 0);
   if (L > 0.22) {
     // rotate long axis onto -Y and slide so the grip (25% from one end) sits in the hand
     if (long === 'x') inner.rotation.z = Math.PI / 2;
     else if (long === 'z') inner.rotation.x = -Math.PI / 2;
     else inner.rotation.x = Math.PI;
-    holder.add(inner);
-    inner.position.y = -(L * 0.25);
-  } else {
-    holder.add(inner);
-    inner.position.y = -0.03;
-  }
-  return holder;
+    inner.position.set(0, -(L * 0.25), 0);
+  } else inner.position.set(0, -0.03, 0);
 }
 
 /**
@@ -163,8 +204,11 @@ function flutterGeo(key: string, g: THREE.BufferGeometry): THREE.BufferGeometry 
   if (!f) { f = flutter(g); flutterCache.set(key, f); }
   return f;
 }
-function flutter(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const c = g.clone();
+function flutter(g: THREE.BufferGeometry, into?: THREE.BufferGeometry): THREE.BufferGeometry {
+  // (into: an existing copy takes the new model in place; the hands already ticking it keep its tick object)
+  const prev = into?.userData.flutter as { tick(): void } | undefined;
+  const c = into ?? g.clone();
+  if (into) { into.dispose(); into.copy(g); into.userData = {}; into.boundingSphere = null; }
   const pos = c.getAttribute('position') as THREE.BufferAttribute;
   const base = Float32Array.from(pos.array as Float32Array);
   const bb = g.boundingBox!;
@@ -184,6 +228,6 @@ function flutter(g: THREE.BufferGeometry): THREE.BufferGeometry {
     }
     pos.needsUpdate = true;
   } };
-  c.userData.flutter = holder;
+  if (prev) { prev.tick = holder.tick; c.userData.flutter = prev; } else c.userData.flutter = holder;
   return c;
 }

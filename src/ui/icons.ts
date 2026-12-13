@@ -66,8 +66,27 @@ export function objIcon(key: string, size = 16): string {
 }
 
 export function clearIconCache() { cache.clear(); }
-// item models that arrive late (src/items/glbModels.ts): their icons are drawn again from the real model
-onItemModels(() => cache.clear());
+// item models land on demand (src/items/glbModels.ts): their icons are drawn again from the real model, and every
+// icon already on screen (an <img>, a CSS background) is switched to the new picture where it stands
+onItemModels((keys) => {
+  const set = new Set(keys), swap = new Map<string, string>();
+  for (const [ck, old] of [...cache]) {
+    const [key, variant, size] = ck.split('|');
+    if (!set.has(key) || variant === 'obj') continue;
+    cache.delete(ck);
+    const now = itemIcon(key, variant, Number(size));
+    if (now !== old) swap.set(old, now);
+  }
+  if (!swap.size || typeof document === 'undefined') return;
+  for (const im of document.querySelectorAll('img')) { const u = swap.get(im.getAttribute('src') ?? ''); if (u) im.src = u; }
+  for (const el of document.querySelectorAll<HTMLElement>('[style*="data:image"]')) {
+    const bg = el.style.backgroundImage;
+    if (!bg) continue;
+    for (const [o, u] of swap) if (bg.includes(o)) { el.style.backgroundImage = `url(${u})`; break; }
+  }
+  // canvases that drew an icon keep their pixels: they can listen for this and draw again
+  window.dispatchEvent(new CustomEvent('itemicons', { detail: keys }));
+});
 
 // ------------------------------------------------------------------ renderer
 let rt: THREE.WebGLRenderTarget | null = null;

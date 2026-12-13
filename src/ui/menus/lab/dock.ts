@@ -89,6 +89,8 @@ export class DeliveryDock {
     scr.position.set(-0.95, 1.36, 0.66); scr.userData.noGlow = true;
     this.group.add(scr);
     this.board = { cv, tex, icons: new Map() };
+    const me = new WeakRef(this), re = () => { const d = me.deref(); if (d) d.drawBoard(); else window.removeEventListener('itemicons', re); };
+    window.addEventListener('itemicons', re);
     hots.push({ key: 'dock', objs: [this.plat, scr], label: '', press: () => this.rattle() });
     onFreight(() => this.sync());
     bus.on('researchUnlocked', () => this.sync());
@@ -165,7 +167,9 @@ export class DeliveryDock {
     VAL_KEYS.forEach((k, i) => {
       const y = 6 + i * 38;
       let img = icons.get(k);
-      if (!img) { img = new Image(); icons.set(k, img); img.onload = () => this.drawBoard(); try { img.src = itemIcon(VAL_CLASS[k].icon, '', 32); } catch { /* no icon */ } }
+      if (!img) { img = new Image(); icons.set(k, img); img.onload = () => this.drawBoard(); }
+      // (the icon is drawn again when its item's real model lands: src/ui/icons.ts)
+      try { const u = itemIcon(VAL_CLASS[k].icon, '', 32); if (img.getAttribute('src') !== u) img.src = u; } catch { /* no icon */ }
       if (img.complete && img.naturalWidth) c.drawImage(img, 10, y, 32, 32);
       const n = dockCount(k);
       bitText(c, String(n).padStart(2, '0'), 160, y + 6, { color: n ? '#ffc040' : '#5a3a14', outline: null, scale: 3, align: 'right' });
