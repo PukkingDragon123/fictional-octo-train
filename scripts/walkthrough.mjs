@@ -9,9 +9,12 @@
 // Timed actions and the transport's timeline are fast-forwarded once started.
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only]
 import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173';
 const mainOnly = process.argv.includes('--main-only');
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// (the browser build moves between containers: the old fixed path, else the stable /opt/pw-browsers/chromium link)
+const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f));
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;

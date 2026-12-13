@@ -27,3 +27,15 @@ ambient occlusion and normal-map cavity baked in, 512 px) and turned to the game
 | screwdriver.glb | Flathead Screwdriver | Dylan Detwiller | https://polyhaven.com/a/flathead_screwdriver | CC0 1.0 |
 | tape_measure.glb | Measuring Tape 01 | Kuutti Siitonen | https://polyhaven.com/a/measuring_tape_01 | CC0 1.0 |
 | wrench.glb | Combination Wrench | BKS | https://polyhaven.com/a/combination_wrench | CC0 1.0 |
+
+## Built in Blender (tools/blender)
+
+Modelled for this project with headless Blender (scripts/blenderModels.mjs); textures baked from the scripts' own procedural materials. Original work unless a source is named.
+
+| Model | Script | Source / licence |
+|---|---|---|
+| item_crowbar | tools/blender/item_crowbar.py | original (project) |
+| item_machete | tools/blender/item_machete.py | original (project) |
+| item_tape_measure | tools/blender/item_tape_measure.py | original (project) |
+| kappa | tools/blender/kappa.py | original (project) |
+| kappa_statue | tools/blender/kappa_statue.py | original (project) |

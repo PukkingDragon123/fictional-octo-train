@@ -8,3 +8,5 @@ dist/
 /release/
 /dist-desktop/
 /desktop/game/
+/tools/blender/.venv/
+__pycache__/

@@ -24,6 +24,7 @@ import { makeRamp, mixHex, ph, tileFbm, hashf, fillNoise, woodFill, rod, torus, 
 import type { PixelCanvas } from '../../gfx/pixel';
 import { leafAt, scatterLeaves, fern, weed, mossPad, spiderLily, reeds, pineNeedles, chips, leaf, tube, ttube, pushNormal, coil, lathe, sculpt, limb as klimb, ribbon, rbox, strip, eyeball, eyelid, type LeafKind } from './zm_kisaragi_kit';
 import type { ModelBuilder, TexSpec } from '../../gfx/modelBuilder';
+import { blBuild } from '../../items/glbModels';
 
 const T = ['kisaragi', 'jp'];
 type MB = ModelBuilder;
@@ -2685,12 +2686,35 @@ defObj({
     }
   },
 });
+/** the kappa shrine's offerings and the weeds round it (round 38: shared by the Blender statue and the code-built one) */
+function kappaOfferings(mb: ModelBuilder) {
+  // the offering: a white plate of cucumbers, a cup of sake, and a small red child's sandal lying wet on its side
+  lathe(mb, 0, 0, 0.46, [[0.001, 0.004], [0.1, 0.004], [0.14, 0.014], [0.165, 0.026], [0.16, 0.03], [0.13, 0.02], [0.001, 0.016]], 18, 'porcelain', { color: 0xf4f0e4 });
+  for (let k = 0; k < 3; k++) {
+    mb.push(); mb.translate(-0.07 + k * 0.07, 0.044, 0.46); mb.rotateY(0.25 * k - 0.2);
+    ribbon(mb, (t) => [-0.1 + t * 0.2, Math.sin(t * Math.PI) * 0.006, 0], (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), 'plastic_yellow', { color: 0x2e6a22, side: [0, 0, 1], segs: 12, round: 6 });
+    for (let j = 0; j < 7; j++) mb.sphere(-0.08 + j * 0.026, 0.018 + (j % 2) * 0.002, (j % 3 - 1) * 0.012, 0.004, 3, 2, 'plastic_yellow', { color: 0x8ab84a });
+    if (k === 1) lathe(mb, 0.1, -0.012, 0, [[0.018, 0], [0.019, 0.012], [0.0005, 0.013]], 8, 'plastic_yellow', { color: 0xd8e0a0 });
+    mb.pop();
+  }
+  lathe(mb, 0.25, 0, 0.38, [[0.001, 0], [0.026, 0], [0.03, 0.006], [0.04, 0.04], [0.037, 0.042], [0.001, 0.034]], 12, 'porcelain', { color: 0xf8f4e8 });
+  mb.cylinder(0.25, 0.033, 0.38, 0.034, 0.003, 12, 'glass', { color: 0xf0e8c8, emissive: 0.1, bevel: false });
+  mb.push(); mb.translate(-0.3, 0.012, 0.3); mb.rotateY(0.7); mb.rotateZ(1.25);
+  rbox(mb, 0, 0, 0, 0.05, 0.012, 0.12, 'c_yk_cotton', { color: 0xb02a20, e: 0.45 });
+  for (const sx of [-1, 1]) tube(mb, [[0, 0.006, 0.04], [sx * 0.012, 0.018, 0.015], [sx * 0.022, 0.008, -0.015]], 0.0035, 'c_yk_cotton', { color: 0xe8e0d0, rs: 4 });
+  mb.pop();
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; if (k % 2) weed(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.28, 37990 + k, { sway: 0.6 }); else reeds(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.42, 37990 + k, { n: 6, heads: 0, sway: 0.6 }); }
+}
 defObj({
   key: 'jp_kappa_shrine', name: 'Kappa Shrine', w: 1, d: 1, height: 1.2, block: 'solid', sound: 'ceramic', variant: STATE_V,
   tags: [...T, 'shrine', 'ritual', 'kappa'], interact: ['jp_offer'],
   container: { capacity: 4, kind: 'box', loot: 'jp_kappa_offer' },
   desc: 'A stone kappa squatting at the pond\'s edge, too thin, arms wound twice round its knees. Its head was broken off once and mortared back on the wrong way round, so it looks behind it. The beak is broken off; under it someone carved teeth. Cucumbers on a plate before it, and a child\'s sandal. Bow to the pond. Be polite.',
   model: (mb) => {
+    // round 38: the statue modelled in Blender (tools/blender/kappa_statue.py, public/models/bl/kappa_statue.glb),
+    // the stones, figure, mortar, bib, rope and streamers in one piece; the code-built statue below is its fallback.
+    // The offerings and the weeds round it are drawn in code either way (kappaOfferings)
+    if (blBuild(mb, 'kappa_statue')) { kappaOfferings(mb); return; }
     // round 37c (carved again): one weathered granite kappa squatting on two flat stones, everything in soft worn
     // carved forms, no joins: a pear of a body leaning over drawn-up knees, the shell on its back with the scutes
     // cut in as soft grooves, the arms one long sweep from the shoulders round the outsides of the knees to long
@@ -2806,22 +2830,7 @@ defObj({
       strip(mb, pts, [0.014, 0.014, 0.014, 0.014, 0.014], [Math.cos(a), 0, Math.sin(a)], 'c_yk_wpaper', [0xfaf8f0, 0xe8e4d4], { sway: [0.2, 0.4, 0.6, 0.8] });
     }
     mb.pop();
-    // the offering: a white plate of cucumbers, a cup of sake, and a small red child's sandal lying wet on its side
-    lathe(mb, 0, 0, 0.46, [[0.001, 0.004], [0.1, 0.004], [0.14, 0.014], [0.165, 0.026], [0.16, 0.03], [0.13, 0.02], [0.001, 0.016]], 18, 'porcelain', { color: 0xf4f0e4 });
-    for (let k = 0; k < 3; k++) {
-      mb.push(); mb.translate(-0.07 + k * 0.07, 0.044, 0.46); mb.rotateY(0.25 * k - 0.2);
-      ribbon(mb, (t) => [-0.1 + t * 0.2, Math.sin(t * Math.PI) * 0.006, 0], (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), (t) => 0.022 * (0.7 + Math.sin(t * Math.PI) * 0.3), 'plastic_yellow', { color: 0x2e6a22, side: [0, 0, 1], segs: 12, round: 6 });
-      for (let j = 0; j < 7; j++) mb.sphere(-0.08 + j * 0.026, 0.018 + (j % 2) * 0.002, (j % 3 - 1) * 0.012, 0.004, 3, 2, 'plastic_yellow', { color: 0x8ab84a });
-      if (k === 1) lathe(mb, 0.1, -0.012, 0, [[0.018, 0], [0.019, 0.012], [0.0005, 0.013]], 8, 'plastic_yellow', { color: 0xd8e0a0 });
-      mb.pop();
-    }
-    lathe(mb, 0.25, 0, 0.38, [[0.001, 0], [0.026, 0], [0.03, 0.006], [0.04, 0.04], [0.037, 0.042], [0.001, 0.034]], 12, 'porcelain', { color: 0xf8f4e8 });
-    mb.cylinder(0.25, 0.033, 0.38, 0.034, 0.003, 12, 'glass', { color: 0xf0e8c8, emissive: 0.1, bevel: false });
-    mb.push(); mb.translate(-0.3, 0.012, 0.3); mb.rotateY(0.7); mb.rotateZ(1.25);
-    rbox(mb, 0, 0, 0, 0.05, 0.012, 0.12, 'c_yk_cotton', { color: 0xb02a20, e: 0.45 });
-    for (const sx of [-1, 1]) tube(mb, [[0, 0.006, 0.04], [sx * 0.012, 0.018, 0.015], [sx * 0.022, 0.008, -0.015]], 0.0035, 'c_yk_cotton', { color: 0xe8e0d0, rs: 4 });
-    mb.pop();
-    for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; if (k % 2) weed(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.28, 37990 + k, { sway: 0.6 }); else reeds(mb, Math.cos(a) * 0.45, 0, -0.1 + Math.sin(a) * 0.4, 0.42, 37990 + k, { n: 6, heads: 0, sway: 0.6 }); }
+    kappaOfferings(mb);
   },
 });
 defObj({

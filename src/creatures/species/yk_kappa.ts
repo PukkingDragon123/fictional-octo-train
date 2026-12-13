@@ -9,6 +9,7 @@ import { sculpt, lathe, strip, pushNormal, tube, ttube, eyeball, eyelid, teethRo
 import { HumanRig, type Appearance, type Pose as HPose } from '../../entities/humanRig';
 import { worldMaterial } from '../../gfx/materials';
 import type { ModelBuilder } from '../../gfx/modelBuilder';
+import { blBuild } from '../../items/glbModels';
 type V3 = number[];
 import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
@@ -104,7 +105,12 @@ addTextureModule(() => {
 // skull with a hooked horn beak and crowded human teeth along both edges of it, small sunk goat-pupilled eyes, the
 // water dish sunk in its crown, lank black hair. Its arms are far too long, an extra joint in each forearm, the
 // hands flat on the ground before it with long webbed fingers; loose skin hangs off it everywhere in folds.
+// Round 38: every part of the body below is modelled in Blender (tools/blender/kappa.py, public/models/bl/kappa.glb)
+// and loaded into the same animated part (blBuild); the code-built version of each part is its fallback. The
+// eyeballs, the blinking lids, the water in the dish and the face on the shell (HumanRig) stay in code.
 interface KRig extends Rig { m: Record<string, number>; hr?: HumanRig; ex?: string }
+/** the Blender model of a kappa part, else false (the caller draws the code-built one) */
+const KB = (mb: ModelBuilder, name: string) => blBuild(mb, 'kappa', name);
 const SK = 'c_yk_kskin3';
 const KS = 1.7;
 const KFACE: Appearance = { skin: 0x86947e, hair: 0x0a0c0a, hairStyle: 'bald', face: 3, build: 'slim', height: 0.94, bodyShape: 0.55, age: 0.7, eyeColor: 0x1e1a14 };
@@ -115,6 +121,7 @@ function buildKappa(): Rig {
   const bodyR = (yn: number) => 0.086 + 0.04 * Math.sin(Math.PI * Math.min(1, (1 - yn) * 1.1)) + (yn > 0.8 ? (yn - 0.8) * 0.2 : 0);
   const backZ = (yn: number) => -bodyR(yn) * 0.8 + yn * yn * 0.04;
   part(R, 'trunk', hip, [0, 0, 0], (mb) => {
+    if (KB(mb, 'trunk')) return;
     sculpt(mb, 24, 16, (p) => {
       const yn = (p.y + 1) / 2, r = bodyR(yn), sag = Math.max(0, p.z) * Math.max(0, 0.55 - yn) * 0.7;
       p.set(p.x * r * (1 + sag * 0.15), 0.02 + yn * 0.5 - sag * 0.1, p.z * r * (p.z > 0 ? 1.04 + sag * 1.3 : 0.8) + yn * yn * 0.04);
@@ -174,6 +181,7 @@ function buildKappa(): Rig {
     }
   });
   const neck = part(R, 'neck', hip, [0, 0.5, 0.04], (mb) => {
+    if (KB(mb, 'neck')) return;
     // long and thin, carried forward, ringed with loose wrinkles, the vertebrae standing up along its top, a wattle
     ttube(mb, [[0, -0.05, -0.01], [0, 0.05, 0.0], [0, 0.15, 0.02], [0, 0.2, 0.035]], [0.062, 0.046, 0.04, 0.046], SK, { rs: 12, bulge: (t, a) => Math.sin(t * 40) * 0.04 * (1 - Math.abs(Math.cos(a))) });
     for (let k = 0; k < 4; k++) { pushNormal(mb, [0, 0.0 + k * 0.045, -0.036 + k * 0.003], [0, 0.3, -1]); sculpt(mb, 8, 6, (p) => { const t = (p.y + 1) / 2; p.set(p.x * 0.012 * (1 - t * 0.5), p.y * 0.012 + 0.006, p.z * 0.016); }, SK, { color: 0xb4c0a8 }); mb.pop(); }
@@ -182,18 +190,23 @@ function buildKappa(): Rig {
   const head = part(R, 'head', neck, [0, 0.2, 0.035], () => {});
   const skR = (y: number) => (y > 0.04 ? Math.sqrt(Math.max(0, 1 - ((y - 0.04) / 0.05) ** 2)) : 1);
   part(R, 'skull', head, [0, 0, 0], (mb) => {
-    sculpt(mb, 20, 14, (p) => {
-      const lo = Math.max(0, -p.y), brow = Math.max(0, 1 - Math.abs(p.y - 0.25) * 5) * Math.max(0, p.z - 0.3) * (Math.abs(p.x) > 0.15 ? 1 : 0.4);
-      p.set(p.x * (0.074 + lo * 0.016), 0.04 + (p.y > 0 ? p.y * 0.05 : p.y * 0.062) + brow * 0.006, p.z * (p.z > 0 ? 0.078 : 0.07) - lo * 0.012 + brow * 0.01);
-    }, SK);
-    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) ttube(mb, [[sx * 0.06, -0.004 - k * 0.012, 0.035 - k * 0.006], [sx * 0.074, -0.01 - k * 0.013, 0.0], [sx * 0.07, -0.016 - k * 0.012, -0.04]], [0.003, 0.005, 0.003], SK, { color: 0x6e7e64, rs: 5 });
+    // the Blender skull has its sockets cut for the eyes, which stay in code
+    const bl = KB(mb, 'skull');
+    if (!bl) {
+      sculpt(mb, 20, 14, (p) => {
+        const lo = Math.max(0, -p.y), brow = Math.max(0, 1 - Math.abs(p.y - 0.25) * 5) * Math.max(0, p.z - 0.3) * (Math.abs(p.x) > 0.15 ? 1 : 0.4);
+        p.set(p.x * (0.074 + lo * 0.016), 0.04 + (p.y > 0 ? p.y * 0.05 : p.y * 0.062) + brow * 0.006, p.z * (p.z > 0 ? 0.078 : 0.07) - lo * 0.012 + brow * 0.01);
+      }, SK);
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) ttube(mb, [[sx * 0.06, -0.004 - k * 0.012, 0.035 - k * 0.006], [sx * 0.074, -0.01 - k * 0.013, 0.0], [sx * 0.07, -0.016 - k * 0.012, -0.04]], [0.003, 0.005, 0.003], SK, { color: 0x6e7e64, rs: 5 });
+    }
     for (const sx of [-1, 1]) {
       mb.push(); mb.translate(sx * 0.043, 0.05, 0.05); mb.rotateY(sx * 0.42); mb.rotateX(-0.08);
-      mb.push(); mb.scale(1, 0.75, 0.5); torus(mb, 0, 0, 0.004, 0.02, 0.0065, 14, 5, SK, { color: 0x6e7e66 }); mb.pop();
+      if (!bl) { mb.push(); mb.scale(1, 0.75, 0.5); torus(mb, 0, 0, 0.004, 0.02, 0.0065, 14, 5, SK, { color: 0x6e7e66 }); mb.pop(); }
       eyeball(mb, 0.0155, 0xb4a868, { pupil: 'bar', ir: 0.72, white: 0xe8e0c8 });
       mb.push(); mb.rotateX(2.1); eyelid(mb, 0.0155, SK, 0xa08070, { rim: 0.2 }); mb.pop();
       mb.pop();
     }
+    if (bl) return;
     sculpt(mb, 12, 10, (p) => { const t = (p.z + 1) / 2, rr = 1 - t * 0.86; p.set(p.x * 0.03 * rr, 0.02 + (p.y > 0 ? p.y * 0.022 * (1 - t * 0.55) : p.y * 0.004) - t * t * 0.036, 0.05 + t * 0.086); }, 'c_yk_bone', { color: 0x4e4a3a });
     sculpt(mb, 8, 6, (p) => { const t = (p.z + 1) / 2; p.set(p.x * 0.006 * (1 - t * 0.8), -0.006 + p.y * 0.009 - t * 0.01, 0.128 + t * 0.012); }, 'c_yk_bone', { color: 0x9a9070 });
     tube(mb, [[0.0, 0.044, 0.07], [0.002, 0.04, 0.095], [-0.002, 0.03, 0.115], [0.0, 0.016, 0.128]], 0.0016, 'c_yk_gum', { color: 0x2a2014, rs: 3 });
@@ -216,6 +229,7 @@ function buildKappa(): Rig {
     mb.sphere(0.0, -0.022, 0.132, 0.005, 5, 4, 'c_yk_water', { color: 0xc8f0ff, emissive: 0.3, sy: 1.8 });
   });
   part(R, 'jaw', head, [0, 0.012, 0.048], (mb) => {
+    if (KB(mb, 'jaw')) return;
     sculpt(mb, 12, 8, (p) => { const t = (p.z + 1) / 2, rr = 1 - t * 0.8; p.set(p.x * 0.026 * rr, (p.y < 0 ? p.y * 0.014 * (1 - t * 0.5) : p.y * 0.003) - t * 0.01, 0.002 + t * 0.068); }, 'c_yk_bone', { color: 0x5a5444 });
     sculpt(mb, 10, 6, (p) => { p.set(p.x * 0.02, -0.002 + p.y * 0.003, 0.03 + p.z * 0.03); }, 'c_yk_flesh', { color: 0x6a2a2e });
     const le = (t: number): V3 => { const u = t * 2 - 1, L = 1 - Math.abs(u); return [Math.sign(u) * 0.023 * (1 - L * 0.78), 0.002 - L * 0.008, 0.006 + L * 0.058]; };
@@ -265,13 +279,16 @@ function buildKappa(): Rig {
     // the arms: far too long, a knob of shoulder, an elbow, then an extra joint halfway down the forearm; a
     // flap of loose skin hanging from the upper arm
     const ua = part(R, 'uarm' + sd, hip, [s * 0.16, 0.46, 0.03], (mb) => {
+      if (KB(mb, 'uarm' + sd)) return;
       ttube(mb, [[0, 0.02, 0], [s * 0.012, -0.14, 0.01], [s * 0.03, -0.38, 0.02]], [0.032, 0.023, 0.016, 0.019], SK, { rs: 10, bulge: (t, a) => (t > 0.85 ? 0.15 * Math.max(0, Math.cos(a)) : 0) });
       strip(mb, [[s * 0.004, -0.02, -0.018], [s * 0.012, -0.15, -0.03], [s * 0.025, -0.33, -0.02]], [0.012, 0.03, 0.006], [s, 0, 0], SK, [0x8a9a80, 0x7a8a70], { shadeBack: 0.6, sway: [0, 0.3, 0.2] });
     });
     const fa = part(R, 'farm' + sd, ua, [s * 0.03, -0.38, 0.02], (mb) => {
+      if (KB(mb, 'farm' + sd)) return;
       ttube(mb, [[0, 0, 0], [0, -0.11, 0.03], [0, -0.23, 0.07], [0, -0.34, 0.06], [0, -0.46, 0.02]], [0.018, 0.014, 0.019, 0.013, 0.015], SK, { rs: 9, bulge: (t, a) => (Math.abs(t - 0.5) < 0.08 ? 0.18 : 0) * Math.max(0, Math.cos(a)) });
     });
     part(R, 'hand' + sd, fa, [0, -0.46, 0.02], (mb) => {
+      if (KB(mb, 'hand' + sd)) return;
       mb.push(); mb.translate(0, -0.035, 0.006); mb.scale(1, 1.35, 0.42); mb.sphere(0, 0, 0, 0.032, 10, 7, SK); mb.pop();
       const tips: V3[][] = [];
       for (let k = 0; k < 4; k++) {
@@ -287,11 +304,13 @@ function buildKappa(): Rig {
         tri([A0[0], B0[0], A0[1]]); tri([B0[0], B0[1], A0[1]]); tri([A0[1], B0[1], mid]); tri([A0[1], mid, A0[2]]); tri([B0[1], B0[2], mid]);
       }
     });
-    const th = part(R, 'thigh' + sd, hip, [s * 0.09, 0.04, 0], (mb) => { ttube(mb, [[0, 0.03, 0], [s * 0.02, -0.12, 0.012], [s * 0.03, -0.27, 0]], [0.046, 0.04, 0.03, 0.03], SK, { rs: 10, bulge: (t, a) => (t < 0.6 ? 0.12 * Math.max(0, -Math.sin(a)) : 0) }); });
+    const th = part(R, 'thigh' + sd, hip, [s * 0.09, 0.04, 0], (mb) => { if (KB(mb, 'thigh' + sd)) return; ttube(mb, [[0, 0.03, 0], [s * 0.02, -0.12, 0.012], [s * 0.03, -0.27, 0]], [0.046, 0.04, 0.03, 0.03], SK, { rs: 10, bulge: (t, a) => (t < 0.6 ? 0.12 * Math.max(0, -Math.sin(a)) : 0) }); });
     const sh = part(R, 'shin' + sd, th, [s * 0.03, -0.27, 0], (mb) => {
+      if (KB(mb, 'shin' + sd)) return;
       ttube(mb, [[0, 0.01, 0.004], [0, -0.12, -0.016], [0, -0.29, 0]], [0.033, 0.031, 0.019, 0.02], SK, { rs: 10 });
     });
     part(R, 'foot' + sd, sh, [0, -0.29, 0], (mb) => {
+      if (KB(mb, 'foot' + sd)) return;
       mb.push(); mb.translate(0, 0.0, 0.045); mb.scale(1, 0.3, 1.8); mb.sphere(0, 0, 0, 0.042, 10, 7, SK); mb.pop();
       const tp: V3[] = [];
       for (let k = 0; k < 4; k++) {
