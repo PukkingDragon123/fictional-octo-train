@@ -11,6 +11,7 @@ import { CS, zoneOf, creatureMenu, poke, poked, pulse, stop, findSpot } from '..
 import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } from '../behaviors_b';
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash } from '../kit/humanoids';
 import { chain, sac, paintCap, paintEye, paintFeathers } from '../kit/organic';
+import { kitBlSkin } from '../kit/blSkin';
 import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
@@ -107,7 +108,12 @@ function paintP(p: Page, x: BuildCtx) {
   p.R('WICK').fill(makeRamp(0x1a1410, 3), (xx, yy) => 1 + (yy < 2 ? 1 : 0));
   paintCap(p.R('CAP'), mixHex(0xe8dcc0, 0x8a90a0, 0.3), 0xe0d0b0, 0xa89070);
 }
-const PIGEON_KIT: KitDef = { key: 'tallow_pigeon', variants: 3, W: 128, H: 128, bones: bonesP, layout: layoutP, build: buildP, paint: paintP, sphere: [0, 0.18, 0, 0.3] };
+// Round 39b: the body is sculpted in Blender (tools/blender/tallow_pigeon.py: the runnelled tallow column with quills
+// set in it, the slumped barred wings, the grimy puddle and the toes through it, the iridescent neck, the too-small
+// head half buried in wax, the charred wick) and skinned to these bones (kit/blSkin.ts); the drip beads ride their
+// bones. The three variants keep their wax tints. The lofted body above is the fallback.
+const PIGEON_KIT: KitDef = { key: 'tallow_pigeon', variants: 3, W: 128, H: 128, bones: bonesP, layout: layoutP, build: buildP, paint: paintP, sphere: [0, 0.18, 0, 0.3],
+  decorate: (rig) => { kitBlSkin(rig, 'tallow_pigeon', { skip: ['drip0', 'drip1', 'drip2', 'drip3'], rigid: [0, 1, 2, 3].map((i) => ({ part: 'drip' + i, bone: 'drip' + i })), tint: [0xffffff, 0xf4ecd8, 0xece8f0] }); } };
 function buildPigeon(): Rig { return buildKitRig(PIGEON_KIT, 0, 0.32); }
 
 // ------------------------------------------------------------------ animation: the head-bob waddle, pecking, cooing, slow melt

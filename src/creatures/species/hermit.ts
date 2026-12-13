@@ -6,6 +6,7 @@ import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { worldMaterial } from '../../gfx/materials';
 import { ModelBuilder } from '../../gfx/modelBuilder';
+import { blBuild } from '../../items/glbModels';
 import { ph } from '../../gfx/pixel';
 import { HumanRig, SKIN_TONES, type Appearance, type Outfit, type Pose as HPose } from '../../entities/humanRig';
 import type { Creature } from '../creature';
@@ -78,6 +79,12 @@ function shellGeo(v: number): THREE.BufferGeometry {
   let g = SHELLS.get(v);
   if (g) return g;
   const mb = new ModelBuilder();
+  // round 39b: the panels, trim, pinned memos and the flesh grown over them are modelled in Blender
+  // (tools/blender/hermit.py); the code-built shell below is the fallback
+  if (blBuild(mb, 'hermit', 'shell')) {
+    if (v !== 1) blBuild(mb, 'hermit', 'side');
+    g = mb.build(); SHELLS.set(v, g); return g;
+  }
   const TRIM = { color: 0xa8aeb4 };
   // one partition panel, bent along its length into three facets, trimmed in aluminium
   const panel = (w: number, h: number, bend: number, seed: number) => {

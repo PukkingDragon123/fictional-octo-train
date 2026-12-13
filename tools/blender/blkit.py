@@ -831,3 +831,35 @@ def finish(objs, size, tex, name, jpeg=False, spikes=0.45, angle=66, density=Non
     img = bake(objs, size, name + '_albedo')
     finalize(objs, img, name)
     export(objs, tex, jpeg=jpeg)
+
+# ------------------------------------------------------------------------------------------------ round 39b helpers
+def torus(name, R, r, nu=32, nv=10, c=(0, 0, 0), m=None, fn=None):
+    """a ring round +y: tube radius r on a circle of radius R (fn(u, v) -> (dR, dr) varies them: u, v in 0..1)"""
+    rows = []
+    for i in range(nu):
+        u = i / nu; a = u * math.pi * 2
+        row = []
+        for j in range(nv):
+            v = j / nv; b = v * math.pi * 2
+            dR, dr = fn(u, v) if fn else (0.0, 0.0)
+            rr = r + dr; RR = R + dR
+            row.append((math.cos(a) * (RR + math.cos(b) * rr), math.sin(b) * rr, math.sin(a) * (RR + math.cos(b) * rr)))
+        rows.append(row)
+    ob = grid_mesh(name, rows, close_u=True, close_v=True)
+    xform(ob, M(T(*c), m if m is not None else np.eye(4)))
+    return ob
+
+def wire(name, pts, r, sides=6, closed=False):
+    """a thin round wire through exact points (no smoothing); closed joins the last point to the first"""
+    P = [np.asarray(p, float) for p in pts]
+    if closed: P = P + [P[0], P[1]]
+    prof = lambda t: [(math.cos(a) * r, math.sin(a) * r) for a in np.linspace(0, 2 * math.pi, sides + 1)[:-1]]
+    ob = sweep(name, None, prof, path=P, caps=not closed)
+    return ob
+
+def subdiv_edges(ob, cuts):
+    """split every edge into cuts + 1 (flat: no smoothing), so displacement and paint have vertices to work with"""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    bm.to_mesh(ob.data); bm.free(); ob.data.update()
+    return ob

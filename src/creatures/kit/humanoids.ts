@@ -704,8 +704,9 @@ export interface KitState {
   who: string;
   /** free animation memory */
   m: Record<string, any>;
-  /** the body is the Blender sculpt (./blSkin.ts): personalising leaves its geometry and material alone */
+  /** the body is the Blender sculpt (./blSkin.ts): personalising re-skins it for the new variant (blRe) */
   bl?: boolean;
+  blRe?: () => void;
 }
 export interface KitRig extends Rig { kit: KitState }
 
@@ -771,6 +772,7 @@ export function kitPersonalize(rig: KitRig, variant: number) {
   K.material.map = e.tex;
   placeBones(rig);
   K.skeleton.boneInverses = e.rest.map((r) => new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]));
+  if (K.bl) K.blRe?.();
   K.proxies.forEach((p, i) => { p.geometry = e.proxyGeo[i]; });
   const C = K.cut;
   C.rest0 = K.bones.map((b) => b.position.clone());

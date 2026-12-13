@@ -1,5 +1,4 @@
 import { horrify } from '../kit/horror';
-import * as THREE from 'three';
 import { def, Rig } from '../species';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
@@ -7,10 +6,12 @@ import { makeRamp, ph, mixHex } from '../../gfx/pixel';
 import { G } from '../../game/G';
 import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
-import { net, netOf, snd, playersIn, dist, hold, face, hashId, fakeCreature, rng, fx, fxPoll, playAt, live, fearOf, threatNear, localIn, thinkOnce, partB, matB, lineOfSightB } from '../behaviors_b';
+import { net, netOf, snd, playersIn, dist, hold, face, hashId, fakeCreature, rng, fx, fxPoll, playAt, live, fearOf, threatNear, localIn, thinkOnce, lineOfSightB } from '../behaviors_b';
 import '../../audio/sounds_creatures_b';
 import { SkinKit, KRig, tube, blob, lathe, damp, V3 } from '../kit/anomalies';
 import '../kit/anomalyTextures';
+import { blBuild, hasBlModel } from '../../items/glbModels';
+import type { ModelBuilder } from '../../gfx/modelBuilder';
 
 // Lamplighter: a night-light from Mia Hale's bedroom that learned to walk (or
 // at least to float, little legs dangling). A small brass lantern under a
@@ -76,15 +77,6 @@ addTextureModule(() => {
     for (let x = 0; x < 16; x++) { pc.set(x, 0, 0xc84a4a); pc.set(x, 1, 0xc84a4a); pc.set(x, 3, x % 2 ? 0xe0d4c4 : 0xf8f0e4); }
     pc.set(3, 6, 0xd8ccbc); pc.set(10, 5, 0xd8ccbc);
   }, 0.08, 0.04);
-  A.add('c_lamplighter_halo', 16, 16, (pc) => {
-    pc.wrap = false;
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const d = Math.hypot(x - 7.5, y - 7.5) / 7.5;
-      const v = Math.max(0, 1 - d);
-      const q = Math.floor(v * v * 5 + (((x + y) & 1) ? 0.25 : 0)) / 5; // stepped, pixel-art falloff
-      pc.set(x, y, ((Math.round(q * 255) << 16) | (Math.round(q * 190) << 8) | Math.round(q * 90)));
-    }
-  });
   void mixHex;
 });
 
@@ -104,7 +96,13 @@ function buildLamp(): Rig {
   K.bone('shin0', 'leg0', [0, -0.05, 0]);
   K.bone('shin1', 'leg1', [0, -0.05, 0]);
   const BR = 'c_ll_brass';
+  // Round 39b: every part is modelled in Blender (tools/blender/lamplighter.py: the green-seamed brass frame, the
+  // smoked panes, the candle melted into a face that fills the empty front frame, wax run over the base, broken glass
+  // in the corners, a tin moon, flannel legs in sagging socks); the code-built parts below are the fallback.
+  const BLM = hasBlModel('lamplighter');
+  const BL = (mb: ModelBuilder, part: string, glow = 0) => blBuild(mb, 'lamplighter', part, glow);
   K.local('lamp', (mb) => {
+    if (BL(mb, 'lamp')) return;
     // base: stepped plate with little ball feet
     mb.box(0, -0.028, 0, W2 * 2 + 0.04, 0.016, W2 * 2 + 0.04, BR);
     mb.box(0, -0.014, 0, W2 * 2 + 0.024, 0.014, W2 * 2 + 0.024, BR);
@@ -125,39 +123,37 @@ function buildLamp(): Rig {
   });
   // glowing panes (sides and back with a little flame, the face on the front)
   K.local('glass', (mb) => {
+    if (BL(mb, 'glass', 0.7)) return;
     for (let s = 1; s < 4; s++) { mb.push().rotateY(s * Math.PI / 2); mb.box(0, 0.002, W2 - 0.001, W2 * 2 - 0.006, H - 0.004, 0.002, 'c_ll_glass', { fit: true, emissive: 1 }); mb.pop(); }
   }, 'g');
-  K.local('faceA', (mb) => { mb.box(0, -H / 2 + 0.002, -0.001, W2 * 2 - 0.006, H - 0.004, 0.002, 'c_ll_face', { fit: true, emissive: 1 }); }, 'g');
-  K.local('faceB', (mb) => { mb.box(0, -H / 2 + 0.002, -0.0005, W2 * 2 - 0.006, H - 0.004, 0.002, 'c_ll_face_open', { fit: true, emissive: 1 }); }, 'g');
+  K.local('faceA', (mb) => { if (BL(mb, 'faceA', 0.6)) return; mb.box(0, -H / 2 + 0.002, -0.001, W2 * 2 - 0.006, H - 0.004, 0.002, 'c_ll_face', { fit: true, emissive: 1 }); }, 'g');
+  K.local('faceB', (mb) => { if (BL(mb, 'faceB', 0.6)) return; mb.box(0, -H / 2 + 0.002, -0.0005, W2 * 2 - 0.006, H - 0.004, 0.002, 'c_ll_face_open', { fit: true, emissive: 1 }); }, 'g');
   // the crescent moon perched on the roof, and a star hanging from its tip on a thread
   K.local('moon', (mb) => {
+    if (BL(mb, 'moon')) return;
     const pts: V3[] = [];
     for (let k = 0; k <= 9; k++) { const a = -0.5 + (k / 9) * 2.9; pts.push([Math.cos(a) * 0.075 - 0.01, 0.03 + Math.sin(a) * 0.072, 0]); }
     tube(mb, pts, (t) => 0.004 + Math.sin(t * Math.PI) * 0.02, 6, 'c_ll_moon', { capStart: true, capEnd: true, emissive: 1, squash: [1, 0.6] });
-  }, 'g');
+  }, BLM ? 'n' : 'g');
   K.local('star', (mb) => {
+    if (BL(mb, 'star')) return;
     mb.box(0, -0.06, 0, 0.002, 0.06, 0.002, BR);
     for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; mb.push().translate(0, -0.075, 0).rotateZ(a); mb.box(0, 0, 0, 0.007, 0.016, 0.006, 'c_ll_moon', { emissive: 1 }); mb.pop(); }
     blob(mb, [0, -0.075, 0], [0.008, 0.008, 0.006], 5, 3, 'c_ll_moon', { emissive: 1 });
-  }, 'g');
+  }, BLM ? 'n' : 'g');
   // stubby legs in star-print pyjamas, striped socks
   for (const i of [0, 1]) {
-    K.local('leg' + i, (mb) => { tube(mb, [[0, 0.01, 0], [0, -0.025, 0.003], [0, -0.055, 0]], 0.019, 6, 'c_ll_pj', { capStart: true }); });
+    K.local('leg' + i, (mb) => { if (BL(mb, 'leg' + i)) return; tube(mb, [[0, 0.01, 0], [0, -0.025, 0.003], [0, -0.055, 0]], 0.019, 6, 'c_ll_pj', { capStart: true }); });
     K.local('shin' + i, (mb) => {
+      if (BL(mb, 'shin' + i)) return;
       tube(mb, [[0, 0, 0], [0, -0.035, 0]], 0.0155, 6, 'c_ll_pj', {});
       tube(mb, [[0, -0.03, 0], [0, -0.055, 0.002]], 0.0165, 6, 'c_ll_sock', { fitU: true });
       blob(mb, [0, -0.062, 0.012], [0.018, 0.014, 0.026], 6, 3, 'c_ll_sock', {});
     });
   }
   const rig = K.finish({ sphere: [0, FLOAT, 0, 0.6] });
-  // soft halo on the root: seen through darkness like a real night-light
-  const halo = new THREE.Group();
-  halo.name = 'halo';
-  rig.root.add(halo);
-  rig.parts.halo = halo;
-  partB(rig, 'haloA', halo, [0, 0, 0], (mb) => { mb.panel(-0.32, 0, 0.32, 0, -0.32, 0.32, 'c_lamplighter_halo', { fit: true, emissive: 1 }); }, matB('dust'));
-  partB(rig, 'haloB', halo, [0, 0, 0], (mb) => { mb.panel(0, -0.32, 0, 0.32, -0.32, 0.32, 'c_lamplighter_halo', { fit: true, emissive: 1 }); }, matB('dust'));
-  rig.eyes = [halo];
+  // (round 39b: the square halo card is gone; its glow is the real point light in animateLamp and the lit panes)
+  rig.eyes = [];
   return rig;
 }
 
@@ -206,12 +202,6 @@ function animateLamp(rig: Rig, c: Creature, t: number, dt: number) {
   const p = localIn(c);
   const near = p && Math.hypot(p.x - c.x, p.z - c.z) < 3 ? 1 : 0;
   poseLamp(R, { h: ud.h, glow: ud.glow, speed: c.speed, happy: happy ? 1 : 0, dead: c.dead ? 1 : 0, awake: happy && near ? 1 : near * 0.5, flinch: Math.min(1, c.hitFlash / 0.15) }, t, seed, ud, dt);
-  // halo follows the lamp (on the root so it shows in the dark)
-  const halo = P.halo;
-  halo.position.y = ud.h + 0.08;
-  const hs = c.dead ? 0 : 0.35 + ud.glow * (0.75 + Math.sin(t * 3.1 + seed) * 0.05);
-  halo.scale.setScalar(Math.max(0.001, hs));
-  halo.rotation.y = -rig.root.rotation.y + Math.PI / 4;
   // real light, on every peer: a candle flutter
   if (live() && !c.dead && rig.root.visible) {
     const I = (c.tamedBy ? 1.05 : 0.7) * (0.12 + ud.glow * 0.88) * (0.94 + Math.sin(t * 7.3 + seed * 9) * 0.04 + Math.sin(t * 17.1) * 0.02);
@@ -334,8 +324,6 @@ const S = def({
   const dim = q === 'dim', dead = q === 'dead';
   const h = dead ? 0.09 : dim ? 0.55 : FLOAT + Math.sin(t * 2.6) * 0.07;
   poseLamp(rig as KRig, { h, glow: dim || dead ? 0 : 1, speed: q === 'walk' ? 1 : 0, happy: 1, dead: dead ? 1 : 0, awake: q === 'awake' ? 1 : 0, flinch: 0 }, t, 0.3, ud, 1 / 60);
-  rig.parts.halo.position.y = h + 0.08;
-  rig.parts.halo.scale.setScalar(dim || dead ? 0.35 : 1.1);
   void fakeCreature;
 };
 

@@ -241,18 +241,18 @@ export function glbBuild(mb: ModelBuilder, key: string): boolean {
  * emit the Blender model `name` (one part of it, or all) into the builder, in the part's own frame; false when it
  * is not loaded (yet), so the caller draws its procedural model instead
  */
-export function blBuild(mb: ModelBuilder, name: string, part?: string): boolean {
+export function blBuild(mb: ModelBuilder, name: string, part?: string, emissive = 0): boolean {
   if (!ready.has(BL + name) && name in BL_MODELS && !noBl) void request(BL + name);
-  return emit(mb, ready.get(BL + name), part);
+  return emit(mb, ready.get(BL + name), part, emissive);
 }
-function emit(mb: ModelBuilder, m: Model | undefined, part?: string): boolean {
+function emit(mb: ModelBuilder, m: Model | undefined, part?: string, emissive = 0): boolean {
   if (!m) return false;
   const list = part ? m.parts.get(part) : [...m.parts.values()].flat();
   if (!list) return false;
   const surf0 = mb.surf;
   for (const p of list) {
     mb.surf = p.surf;
-    mb.geom(p.geo, p.tex, { color: p.color, uv: 'own', flipV: true });
+    mb.geom(p.geo, p.tex, { color: p.color, uv: 'own', flipV: true, emissive });
     if (p.double) {
       // two-sided parts (thin sheets) get their back faces as real triangles: the world material culls
       const b = p.geo.clone();
@@ -260,7 +260,7 @@ function emit(mb: ModelBuilder, m: Model | undefined, part?: string): boolean {
       if (n) for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
       const I = b.getIndex();
       if (I) for (let i = 0; i < I.count; i += 3) { const t = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, t); }
-      mb.geom(b, p.tex, { color: p.color, uv: 'own', flipV: true });
+      mb.geom(b, p.tex, { color: p.color, uv: 'own', flipV: true, emissive });
     }
   }
   mb.surf = surf0;

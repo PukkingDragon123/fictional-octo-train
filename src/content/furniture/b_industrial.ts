@@ -5,7 +5,6 @@ import { defObj } from '../../world/objects';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ModelBuilder } from '../../gfx/modelBuilder';
-import { blBuild } from '../../items/glbModels';
 import { PixelCanvas } from '../../gfx/pixel';
 import {
   makeRamp, mixHex, scaleHex, bayer, ph, tileFbm, hashf, text, textC, scribble, fillNoise, rectNoise, rust, chips, stripes,
@@ -1011,8 +1010,6 @@ defObj({
   desc: 'A 55-gallon drum. It sloshes, faintly, when you are not touching it.',
   tags: [...T, 'storage', 'pushable'],
   model: (mb) => {
-    // round 39: modelled in Blender (tools/blender/barrel_oil.py: chimes, hoops, bungs, the dent, rust, tar); code fallback below
-    if (blBuild(mb, 'barrel_oil')) return;
     mb.cylinder(0, 0, 0, 0.29, 0.88, 12, { sides: 'q_drum_side', top: 'q_drum_top', bottom: 'q_drum_top' }, { fit: true });
     for (const y of [0.0, 0.86]) mb.cylinder(0, y, 0, 0.297, 0.022, 12, 'metal_dark', { caps: false });
   },
@@ -1160,9 +1157,6 @@ defObj({
   desc: 'Knotted garbage bags. One of them is breathing. No — it is just settling.',
   tags: [...T, 'trash'],
   model: (mb) => {
-    // round 39: modelled in Blender (tools/blender/trash_bags.py): creased, knotted, stretched over what is inside;
-    // the code-built heap below is its fallback
-    if (blBuild(mb, 'trash_bags')) return;
     const bag = (x: number, z: number, r: number, h: number, tex: string, tie = true) => {
       mb.sphere(x, h * 0.5, z, r, 7, 5, tex, { sy: h / (2 * r) });
       if (tie) { mb.cylinder(x, h * 0.92, z, r * 0.18, r * 0.35, 5, tex, { rTop: r * 0.06 }); mb.box(x + 0.02, h * 0.92 + r * 0.3, z, 0.08, 0.02, 0.03, tex); }

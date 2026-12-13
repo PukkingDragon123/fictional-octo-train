@@ -21,6 +21,8 @@ export interface BlSkinOpts {
   tip?: number;
   /** parts that ride one bone rigidly (a sheath that bone scales away), modelled in the body frame */
   rigid?: { part: string; bone: string }[];
+  /** a vertex-colour tint per variant (the kit's colour variants over the one baked texture) */
+  tint?: number[];
 }
 
 const GEO = new Map<string, THREE.BufferGeometry>();
@@ -37,6 +39,11 @@ export function kitBlSkin(rig: KitRig, name: string, o: BlSkinOpts = {}): boolea
     blBuild(mb, name, part);
     geo = mb.build();
     weigh(geo, E.bones, E.rest, new Set(o.skip ?? []), o.sharp ?? 6, o.tip ?? 0.6);
+    const tn = o.tint?.[E.variant % (o.tint?.length || 1)];
+    if (tn !== undefined && tn !== 0xffffff) {
+      const C = geo.getAttribute('color') as THREE.BufferAttribute | undefined, c = new THREE.Color(tn);
+      if (C) for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * c.r, C.getY(i) * c.g, C.getZ(i) * c.b);
+    }
     GEO.set(key, geo);
   }
   const mat = kitMaterial(atlas().texture, K.F);
@@ -44,9 +51,11 @@ export function kitBlSkin(rig: KitRig, name: string, o: BlSkinOpts = {}): boolea
   K.mesh.geometry = geo;
   K.mesh.material = mat;
   K.bl = true;
+  K.blRe = () => { kitBlSkin(rig, name, o); };
   for (const r of o.rigid ?? []) {
     const bi = K.idx.get(r.bone), bone = bi === undefined ? null : K.bones[bi];
     if (!bone || !hasBlModel(name, r.part)) continue;
+    bone.getObjectByName('bl:' + r.part)?.removeFromParent();
     // the code-built piece on that bone stays weighted to it; the Blender skin carries none, so it is simply added
     const mb = new ModelBuilder();
     blBuild(mb, name, r.part);
