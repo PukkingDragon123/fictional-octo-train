@@ -4,6 +4,7 @@ and a knocked corner, every face printed (front art, nutrition panel and barcode
 puffed with their contents, crimped seals, gussets, a zip and a tear notch; the coffee and sugar bags with their
 tops rolled down; a sleeve of biscuits with twisted ends; a stick pack of gum with two sticks drawn."""
 from fam_tins import *
+from ikit import _sring
 
 
 # ---------------------------------------------------------------------------------------------------- printed card
