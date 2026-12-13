@@ -25,13 +25,15 @@ if (!fs.existsSync(PY)) {
 }
 fs.mkdirSync(OUT, { recursive: true });
 
-const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && !['blkit.py', 'ykit.py'].includes(f)).map((f) => f.slice(0, -3)).sort();
+const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && !['blkit.py', 'ykit.py', 'ikit.py'].includes(f) && !f.startsWith('fam_')).map((f) => f.slice(0, -3)).sort();
 const want = process.argv.slice(2);
 const names = want.length ? want.map((n) => (all.includes(n) ? n : all.includes('item_' + n) ? 'item_' + n : n)) : all;
 
 // the manifest as it stands: one entry per line
 const entries = {};
 if (fs.existsSync(MAN)) for (const m of fs.readFileSync(MAN, 'utf8').matchAll(/^  ([\w]+): (\{.*\}),$/gm)) entries[m[1]] = JSON.parse(m[2]);
+// a model whose script or .glb is gone leaves the manifest
+for (const k of Object.keys(entries)) if (!all.includes(k) || !fs.existsSync(path.join(OUT, k + '.glb'))) delete entries[k];
 
 let failed = 0;
 for (const name of names) {

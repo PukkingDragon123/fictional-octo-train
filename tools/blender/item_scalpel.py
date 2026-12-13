@@ -11,12 +11,12 @@ imats(globals())
 H0, H1 = -0.075, 0.043
 def hz(x):
     u = (x - H0) / (H1 - H0)
-    return 0.0036 + 0.0006 * smooth(0.0, 0.35, u) - 0.0011 * smooth(0.82, 1.0, u)
+    return 0.0050 + 0.0008 * smooth(0.0, 0.35, u) - 0.0018 * smooth(0.82, 1.0, u)
 def hy(x):
     u = (x - H0) / (H1 - H0)
-    return 0.0011 + 0.0002 * smooth(0.3, 0.6, u)
+    return 0.0017 + 0.0003 * smooth(0.3, 0.6, u)
 zc = lambda x: 0.0
-hd = handle_loft('handle', H0, H1, hz, hy, zc, n=150, nsec=20, sq=5.5, round_end=0.0034)
+hd = handle_loft('handle', H0, H1, hz, hy, zc, n=110, nsec=16, sq=5.5, round_end=0.0034)
 def ribs(g, n):
     x = g[:, 0]
     on = smooth(-0.005, 0.0, x) * smooth(0.036, 0.031, x) * smooth(0.5, 0.9, np.abs(n[:, 1]))
@@ -24,15 +24,15 @@ def ribs(g, n):
 displace(hd, ribs)
 shade(hd, sharp=math.radians(40))
 def hcol(g, n):
-    c = hexmix(0x7e888e, 0x9ca4aa, smooth(-0.5, 0.5, nz(g * [0.05, 1, 1], 500, 60)))
+    c = hexmix(0x4e565c, 0x646c72, smooth(-0.5, 0.5, nz(g * [0.05, 1, 1], 500, 60)))
     x = g[:, 0]
     rib = smooth(-0.005, 0.0, x) * smooth(0.036, 0.031, x) * smooth(0.3, 0.8, np.sin(x * 2 * math.pi / 0.003) ** 2)
-    c = c * (1 - 0.35 * rib)[:, None]
+    c = c * (1 - 0.45 * rib)[:, None]
     return c
 paint(hd, hcol, edge=0xeef2f4)
 give(hd, M_CHROME)
 # the fitting: a thinner tongue with two guide rails
-tongue = box('tongue', (0.051, 0, 0), (0.017, 0.0016, 0.0042), bevel=0.0004, segs=1)
+tongue = box('tongue', (0.051, 0, 0), (0.017, 0.0024, 0.0050), bevel=0.0004, segs=1)
 rails = [box('rail', (0.0505, s_ * 0.0009, 0.0), (0.012, 0.0006, 0.0011), bevel=0.0002, segs=1) for s_ in (1, -1)]
 fit = dense(join([tongue] + rails, 'fitting'), 0.002)
 shade(fit, sharp=math.radians(40))
@@ -42,15 +42,15 @@ give(fit, M_STEEL)
 X0, X1 = 0.041, 0.083
 def spine(x):
     t = (x - X0) / (X1 - X0)
-    return -0.0026 + 0.0012 * np.clip((t - 0.7) / 0.3, 0, 1) ** 2
+    return -0.0032 + 0.0014 * np.clip((t - 0.7) / 0.3, 0, 1) ** 2
 def edge(x):
     t = (x - X0) / (X1 - X0)
-    base = 0.0012 + 0.0046 * math.sin(min(1.0, t / 0.42) * math.pi / 2)
+    base = 0.0016 + 0.0062 * math.sin(min(1.0, t / 0.42) * math.pi / 2)
     b = np.clip((t - 0.42) / 0.58, 0, 1)
     return base - (base - spine(X1)) * b ** 1.7
-def thick(u, x): return 0.0004 * (1 - smooth(0.7, 1.0, u) * 0.75) + 0.00008
+def thick(u, x): return 0.0006 * (1 - smooth(0.7, 1.0, u) * 0.75) + 0.0001
 blade = blade_mesh('blade', X0, X1 - 0.0003, spine, edge, thick, nx=48, us=np.r_[np.linspace(0, 0.7, 5), np.linspace(0.78, 1, 4)], sharp=30)
-xform(blade, T(0, 0.0012, 0))
+xform(blade, T(0, 0.0016, 0))
 def bcol(g, n):
     u = blade_u(g, spine, edge)
     c = steel_col(g, u, bev=0.72, flats=(0x8c949a, 0xa4acb2), bright=(0xd8e0e4, 0xf4f8fa), seed=62)

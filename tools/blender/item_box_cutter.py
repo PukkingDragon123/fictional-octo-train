@@ -82,5 +82,6 @@ paint(blade, blcol, edge=0xffffff)
 give(blade, M_STEEL)
 m = join([body, ch, stl, sl, blade], 'main')
 xform(m, RX(math.pi))                     # the slider's edge toward the viewer (+z), the blade's edge away
+budget(m)
 ground([m])
 finish([m], 512, 192, 'box_cutter', angle=70, spikes=0.7)

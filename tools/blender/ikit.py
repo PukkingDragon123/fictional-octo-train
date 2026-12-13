@@ -4,6 +4,25 @@ Item frame: lying on the floor as it would rest, y up, the long axis along x wit
 metres; ground() at the end sits it on y = 0 centred.
 """
 from blkit import *
+import blkit as _bk
+
+# bright albedo washes out under the game's lights (chrome, pale plastic, polished steel): every colour an item
+# paints goes through a soft knee, so nothing is brighter than ~0.8 and highlights keep their shape
+KNEE = (0.6, 0.5)
+def _tame(c):
+    c = np.asarray(c, float)
+    k, s = KNEE
+    return np.where(c > k, k + (c - k) * s, c)
+def paint(ob, fn, edge=None, per_face=False):
+    f2 = lambda g, n: _tame(fn(g, n))
+    if edge is None: e2 = None
+    elif callable(edge): e2 = lambda g, n: _tame(edge(g, n))
+    else: e2 = lambda g, n, e=edge: _tame(np.tile(np.array(srgb(e)), (len(g), 1)))
+    return _bk.paint(ob, f2, edge=e2, per_face=per_face)
+
+def budget(ob, n=7800):
+    """keep an item under n triangles (nothing past that shows at game zoom)"""
+    return decimate(ob, n)
 
 def imats(ns=None):
     d = dict(
@@ -157,4 +176,99 @@ def dense(ob, step=0.004, rounds=6):
         bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         bm.to_mesh(ob.data); bm.free(); ob.data.update()
+    return ob
+
+def turned(name, prof, segs=24, flutes=0, fdepth=0.0, frange=None):
+    """a turned part along +x (prof [(r, x), ...] from -x); flutes: grooves round it over x in frange"""
+    ob = lathe(name, [(r, x) for r, x in prof], segs)
+    if flutes:
+        g = get_co(ob)
+        a = np.arctan2(g[:, 2], g[:, 0])
+        r = np.hypot(g[:, 0], g[:, 2])
+        on = smooth(frange[0], frange[0] + 0.006, g[:, 1]) * smooth(frange[1], frange[1] - 0.006, g[:, 1])
+        k = 1 - fdepth * on * smooth(0.55, 0.95, np.cos(a * flutes) * 0.5 + 0.5) / np.maximum(r, 1e-5) * np.maximum(r, 1e-5)
+        g[:, 0] *= k; g[:, 2] *= k
+        set_co(ob, g)
+    xform(ob, RZ(-math.pi / 2))                   # lathe axis y -> x
+    recalc(ob)
+    return ob
+
+# ---- printed labels: an RGBA image over a 'decal' uv map (only the faces of the labelled material read it)
+def canvas(h, w, col, a=1.0):
+    im = np.zeros((h, w, 4)); im[..., :3] = srgb(col); im[..., 3] = a
+    return im
+def rect(im, x0, y0, x1, y1, col, a=1.0):
+    H, W = im.shape[:2]
+    im[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W), :3] = srgb(col)
+    im[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W), 3] = a
+def shape(im, mask_fn, col, soft=0.0):
+    """paint where mask_fn(u, v) > 0 (u, v 0..1 across and down the image)"""
+    H, W = im.shape[:2]
+    v, u = np.mgrid[0:H, 0:W]; u = (u + 0.5) / W; v = (v + 0.5) / H
+    m = np.clip(mask_fn(u, v), 0, 1)[..., None]
+    im[..., :3] = im[..., :3] * (1 - m) + np.array(srgb(col)) * m
+    im[..., 3:] = np.maximum(im[..., 3:], m)
+def grunge(im, amt=0.12, seed=0):
+    H, W = im.shape[:2]
+    rng = np.random.default_rng(seed)
+    n = rng.random((H // 8 + 2, W // 8 + 2))
+    n = np.kron(n, np.ones((8, 8)))[:H, :W]
+    im[..., :3] *= (1 - amt * n)[..., None]
+def decal_image(name, im):
+    im = im.copy(); im[..., :3] = _tame(im[..., :3]); im[0, :, 3] = 0; im[-1, :, 3] = 0; im[:, 0, 3] = 0; im[:, -1, 3] = 0    # a clear border
+    H, W = im.shape[:2]
+    img = bpy.data.images.new(name, W, H, alpha=True)
+    img.colorspace_settings.name = 'sRGB'
+    img.pixels.foreach_set(np.clip(im[::-1], 0, 1).astype(np.float32).ravel())
+    img.pack()
+    return img
+def decal_uv_fn(ob, fn):
+    """fn(point, normal) in game space -> (u, v) with v down the image, or None (not printed)"""
+    me = ob.data
+    uvl = me.uv_layers.get('decal') or me.uv_layers.new(name='decal')
+    co = get_co(ob)
+    nn = np.empty(len(me.polygons) * 3); me.polygons.foreach_get('normal', nn); nn = nn.reshape(-1, 3)
+    for poly in me.polygons:
+        n = nn[poly.index]; gn = np.array((n[0], n[2], -n[1]))
+        for li in poly.loop_indices:
+            r = fn(co[me.loops[li].vertex_index], gn)
+            uvl.data[li].uv = (r[0], 1 - r[1]) if r is not None else (-1.0, -1.0)
+    me.uv_layers.active = me.uv_layers[0]
+
+def pillow(name, lx, lz, th, nu=40, nv=32, ex=6, ez=8, crinkle=0.0012, seed=0):
+    """a sealed pouch puffed with contents, lying flat (seals along x at both ends): its top printable"""
+    rows = []
+    for i in range(nu):
+        u = i / (nu - 1) * 2 - 1
+        row = []
+        for j in range(nv):
+            a = j / nv * 2 * math.pi
+            v, w = math.cos(a), math.sin(a)
+            puff = (1 - abs(u) ** ex) * (1 - abs(v) ** ez)
+            row.append((u * lx, w * th * max(puff, 0.0) ** 0.6, v * lz))
+        rows.append(row)
+    ob = grid_mesh(name, rows, close_u=True)
+    outward(ob)
+    if crinkle:
+        displace(ob, lambda g, n: (nz(g, 140, seed, 2) * crinkle + nz(g * [1, 1, 3], 400, seed + 1) * crinkle * 0.4) * smooth(0.0, 0.3, np.abs(n[:, 1]) + 0.1))
+    xform(ob, T(0, th, 0))
+    return ob
+
+def seal_strips(name, lx, lz, th, w=0.012, along='x', pitch=0.0022):
+    out = []
+    for s_ in (1, -1):
+        sl = box(name, (s_ * (lx + w / 2 - 0.001), th, 0.0), (w, 0.0012, lz * 2.0), bevel=0.0004, segs=1)
+        dense(sl, 0.004)
+        displace(sl, lambda g, n: 0.0007 * np.sign(np.sin(g[:, 0] * 2 * math.pi / pitch)) * smooth(0.3, 0.7, np.abs(n[:, 1])))
+        out.append(sl)
+    return join(out, name)
+
+def outward(ob):
+    """a closed but pinched shell (a pouch's rim) can confuse the normal fix: flip it if it faces inward"""
+    me = ob.data
+    n = len(me.polygons)
+    c = np.empty(n * 3); me.polygons.foreach_get('center', c); c = c.reshape(-1, 3)
+    nn = np.empty(n * 3); me.polygons.foreach_get('normal', nn); nn = nn.reshape(-1, 3)
+    a = np.empty(n); me.polygons.foreach_get('area', a)
+    if (((c - c.mean(0)) * nn).sum(1) * a).sum() < 0: flip(ob)
     return ob

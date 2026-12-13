@@ -120,5 +120,6 @@ paint(bol, lambda g, n: hexmix(0x9aa0a2, 0xc8ccce, smooth(-0.5, 0.5, nz(g * [0.3
 give(bol, M_CHROME)
 
 m = join([blade, liner, spring, scale, bol], 'main')
+budget(m)
 ground([m])
 finish([m], 512, 192, 'pocket_knife', angle=70)

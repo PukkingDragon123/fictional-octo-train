@@ -111,5 +111,6 @@ paint(pm, pcol, edge=0xeef0f2)
 give(pm, M_ALU)
 
 m = join([blade, guard, hd, pm], 'main')
+budget(m)
 ground([m])
 finish([m], 512, 256, 'knife_hunting', angle=70)

@@ -82,5 +82,6 @@ paint(rv, lambda g, n: hexmix(0xa8b0b6, 0xdce2e6, smooth(0.3, 0.95, np.abs(n[:, 
 give(rv, M_CHROME)
 
 m = join([blade, bol, scales, tang, rv], 'main')
+budget(m)
 ground([m])
 finish([m], 512, 256, 'knife_kitchen', angle=70)

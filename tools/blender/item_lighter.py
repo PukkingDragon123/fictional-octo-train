@@ -19,7 +19,7 @@ shade(body)
 LEVEL = 0.003                                         # the liquid line (y: it lies on its side, the fuel pools low)
 def bcol(g, n):
     x = g[:, 0]
-    gas = hexmix(0xa81c16, 0xc02a20, smooth(-0.5, 0.5, nz(g, 300, 90)))
+    gas = hexmix(0x9a140e, 0xb4201a, smooth(-0.5, 0.5, nz(g, 300, 90)))
     liq = hexmix(0x5e0c08, 0x7a140e, smooth(-0.5, 0.5, nz(g, 300, 91)))
     lv = smooth(LEVEL + 0.0006, LEVEL - 0.0006, g[:, 1] + 0.004 * smooth(0.6, 1.0, n[:, 1]))
     c = gas + (liq - gas) * lv[:, None]
@@ -55,7 +55,7 @@ crimp = band('crimp', B1 - 0.0016, B1 + 0.0016, lambda x: 0.0127, 0.0068, zc, n=
 hd = join([hood, burner, crimp], 'hood')
 shade(hd, sharp=math.radians(40))
 def hcol(g, n):
-    c = hexmix(0x80888c, 0xb0b8bc, smooth(-0.2, 0.9, np.abs(n[:, 1]) + 0.2 * nz(g, 700, 94)))
+    c = hexmix(0x5e666a, 0x9aa2a6, smooth(-0.2, 0.9, np.abs(n[:, 1]) + 0.2 * nz(g, 700, 94)))
     smudge = smooth(0.4, 0.8, nz(g, 260, 95)) * 0.35
     return c + (C(0x5a5a58) - c) * smudge[:, None]
 paint(hd, hcol, edge=0xffffff)
@@ -74,5 +74,6 @@ shade(whl, sharp=math.radians(40))
 paint(whl, lambda g, n: hexmix(0x5a6268, 0x9aa2a8, smooth(0.0, 0.9, np.abs(n[:, 1]))), edge=0xd8dee2)
 give(whl, M_STEEL)
 m = join([body, blk, hd, whl], 'main')
+xform(m, S(1.12))
 ground([m])
 finish([m], 384, 128, 'lighter', angle=70)

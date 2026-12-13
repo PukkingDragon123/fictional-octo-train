@@ -1,0 +1,35 @@
+"""The cigarettes (item 'cigarettes'): a flip-top pack of twenty lying flat. Card printed white with a red chevron
+and a gold rule, a dark health-warning band, the hinged lid's cut line; the cellophane with its gold tear strip
+catching light; corners softened and scuffed from a pocket. Item frame: flat on the floor, the lid at +x."""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ikit import *
+
+reset(24)
+imats(globals())
+LX, LY, LZ = 0.088, 0.022, 0.055
+pk = box('pack', (0, LY / 2, 0), (LX, LY, LZ), bevel=0.0014, segs=2)
+dense(pk, 0.004)
+displace(pk, lambda g, n: 0.0003 * nz(g, 200, 240))
+shade(pk, sharp=math.radians(40))
+paint(pk, lambda g, n: hexmix(0xd8d4cc, 0xe4e0d8, 0.5 + 0.3 * nz(g, 300, 241)), edge=0xb8b0a4)
+art = canvas(256, 384, 0xe4e0d8)
+shape(art, lambda u, v: ((v > 0.12 + np.abs(u - 0.5) * 0.7) & (v < 0.42 + np.abs(u - 0.5) * 0.7)).astype(float), 0xb01a14)
+rect(art, 0.0, 0.66, 1.0, 0.68, 0xc8a040)
+rect(art, 0.0, 0.7, 1.0, 1.0, 0x1a1a1c)
+rect(art, 0.06, 0.74, 0.94, 0.78, 0xe4e0d8)
+rect(art, 0.06, 0.82, 0.7, 0.85, 0x8a8a8a)
+rect(art, 0.06, 0.88, 0.8, 0.91, 0x8a8a8a)
+rect(art, 0.0, 0.005, 1.0, 0.012, 0x6a6460)
+grunge(art, 0.1, 5)
+img = decal_image('cig_art', art)
+decal_uv_fn(pk, lambda p, n: (1 - (p[2] + LZ / 2) / LZ, 1 - (p[0] + LX / 2) / LX) if n[1] > 0.7 else None)
+give(pk, material('cig_card', grain=(600, 0.06), ao=(0.004, 0.5), wear=(0.52, 0.58, 0.5), surf='paper', decal=img))
+strip = box('strip', (LX * 0.18, LY + 0.0002, 0), (0.003, 0.0006, LZ + 0.0008), bevel=0.0002, segs=1)
+lid = box('lidline', (LX * 0.25, LY + 0.0001, 0), (0.0006, 0.0006, LZ + 0.0004))
+st = join([strip, lid], 'strip')
+dense(st, 0.004)
+paint(st, lambda g, n: np.where((np.abs(g[:, 0] - LX * 0.18) < 0.002)[:, None], hexmix(0xb89a3a, 0xd8b84a, 0.5), hexmix(0x6a6460, 0x6a6460, 0.5)), edge=0xf0e0a0)
+give(st, M_PAINT)
+m = join([pk, st], 'main')
+ground([m])
+finish([m], 256, 128, 'cigarettes', angle=70)

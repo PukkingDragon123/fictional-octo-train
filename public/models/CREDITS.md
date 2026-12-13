@@ -34,17 +34,46 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 
 | Model | Script | Source / licence |
 |---|---|---|
+| item_adrenaline | tools/blender/item_adrenaline.py | original (project) |
+| item_antibiotics | tools/blender/item_antibiotics.py | original (project) |
+| item_bandage | tools/blender/item_bandage.py | original (project) |
+| item_beer | tools/blender/item_beer.py | original (project) |
+| item_bolt_cutters | tools/blender/item_bolt_cutters.py | original (project) |
 | item_box_cutter | tools/blender/item_box_cutter.py | original (project) |
+| item_can_opener | tools/blender/item_can_opener.py | original (project) |
+| item_checksum_pills | tools/blender/item_checksum_pills.py | original (project) |
+| item_chips | tools/blender/item_chips.py | original (project) |
+| item_cigarettes | tools/blender/item_cigarettes.py | original (project) |
 | item_crowbar | tools/blender/item_crowbar.py | original (project) |
+| item_disinfectant | tools/blender/item_disinfectant.py | original (project) |
+| item_energy_drink | tools/blender/item_energy_drink.py | original (project) |
+| item_engagement_ring | tools/blender/item_engagement_ring.py | original (project) |
+| item_first_aid_kit | tools/blender/item_first_aid_kit.py | original (project) |
+| item_flashlight | tools/blender/item_flashlight.py | original (project) |
+| item_gold_chain | tools/blender/item_gold_chain.py | original (project) |
+| item_granola_bar | tools/blender/item_granola_bar.py | original (project) |
 | item_hammer | tools/blender/item_hammer.py | original (project) |
+| item_instant_noodles | tools/blender/item_instant_noodles.py | original (project) |
 | item_knife_hunting | tools/blender/item_knife_hunting.py | original (project) |
 | item_knife_kitchen | tools/blender/item_knife_kitchen.py | original (project) |
 | item_lighter | tools/blender/item_lighter.py | original (project) |
 | item_machete | tools/blender/item_machete.py | original (project) |
+| item_mre | tools/blender/item_mre.py | original (project) |
+| item_multitool | tools/blender/item_multitool.py | original (project) |
+| item_painkillers | tools/blender/item_painkillers.py | original (project) |
+| item_peanut_butter | tools/blender/item_peanut_butter.py | original (project) |
+| item_pearl_necklace | tools/blender/item_pearl_necklace.py | original (project) |
 | item_pocket_knife | tools/blender/item_pocket_knife.py | original (project) |
+| item_saw | tools/blender/item_saw.py | original (project) |
 | item_scalpel | tools/blender/item_scalpel.py | original (project) |
 | item_scissors | tools/blender/item_scissors.py | original (project) |
+| item_screwdriver | tools/blender/item_screwdriver.py | original (project) |
+| item_silver_candlestick | tools/blender/item_silver_candlestick.py | original (project) |
+| item_sleeping_pills | tools/blender/item_sleeping_pills.py | original (project) |
+| item_syringe | tools/blender/item_syringe.py | original (project) |
 | item_tape_measure | tools/blender/item_tape_measure.py | original (project) |
+| item_vitamins | tools/blender/item_vitamins.py | original (project) |
+| item_wrench | tools/blender/item_wrench.py | original (project) |
 | kappa | tools/blender/kappa.py | original (project) |
 | kappa_statue | tools/blender/kappa_statue.py | original (project) |
 | yk_akaname | tools/blender/yk_akaname.py | original (project) |
