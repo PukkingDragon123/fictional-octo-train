@@ -309,3 +309,80 @@ def wrap_uv(x0, x1, ax=0, lim=0.6):
         a = math.atan2(p[2], p[1]) if ax == 0 else math.atan2(p[2], p[0])
         return ((a / (2 * math.pi)) % 1.0, (p[ax] - x0) / (x1 - x0))
     return f
+
+# ---- round 38d: rounded-rectangle bodies (boxes, slabs, trays, cases) built ring by ring like a lathe
+def _sring(ax, az, sq, n):
+    """n points evenly spaced by arc length round a superellipse (half sizes ax, az), from +x counter-clockwise"""
+    a = np.linspace(0, 2 * math.pi, 721)
+    c, s = np.cos(a), np.sin(a)
+    p = np.stack([ax * np.sign(c) * np.abs(c) ** (2 / sq), az * np.sign(s) * np.abs(s) ** (2 / sq)], 1)
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    t = np.linspace(0, L[-1], n + 1)[:-1]
+    return np.stack([np.interp(t, L, p[:, 0]), np.interp(t, L, p[:, 1])], 1)
+
+def slathe(name, hx, hz, prof, sq=6.0, n=64, cx=0.0, cz=0.0):
+    """a rounded-rectangle body made like a lathe: prof [(s, d, y), ...] rings from one end to the other, each the
+    superellipse outline (hx, hz) inset by d and scaled by s, at height y; the two end rings are fanned shut"""
+    rows = []
+    for (s, d, y) in prof:
+        ring = _sring(max(hx - d, 1e-4) * s, max(hz - d, 1e-4) * s, sq, n)
+        rows.append([(cx + px, y, cz + pz) for px, pz in ring])
+    ob = grid_mesh(name, rows, close_u=True, cap=True)
+    recalc(ob)
+    return ob
+
+def slab(name, hx, hz, h, r=0.002, sq=6.0, n=64, y0=0.0, crown=0.0, rb=None, taper=0.0, cx=0.0, cz=0.0, step=0.006, caps=(0.2, 0.45, 0.7, 0.88), br=4):
+    """a closed rounded slab (a pad, a case, a body): plan half sizes hx, hz, height h from y0, edge radius r on
+    top (rb below), a crowned top, sides tapering in by taper toward the top"""
+    rb = r if rb is None else rb
+    pr = [(s, rb, y0) for s in caps]
+    pr += [(1, rb * (1 - math.sin(a)), y0 + rb * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, br)]
+    ns = max(2, int((h - r - rb) / step) + 1)
+    pr += [(1, 0.0, y) for y in np.linspace(y0 + rb, y0 + h - r, ns)[1:-1]]
+    pr += [(1, r * (1 - math.cos(a)), y0 + h - r + r * math.sin(a)) for a in np.linspace(0, math.pi / 2, br)]
+    pr += [(s, r, y0 + h + crown * (1 - s * s)) for s in caps[::-1]]
+    pr = [(s * (1 - taper * (y - y0) / max(h, 1e-6)), d, y) for s, d, y in pr]
+    return slathe(name, hx, hz, pr, sq, n, cx, cz)
+
+def tray(name, hx, hz, h, wall=0.0015, floor=0.0015, r=0.002, sq=8.0, n=64, y0=0.0, cx=0.0, cz=0.0, step=0.006, caps=(0.2, 0.45, 0.7, 0.88)):
+    """an open-topped box or tin (a tray, a drawer, a case bottom): rounded outside, a rolled lip, the inside floor"""
+    w = wall
+    pr = [(s, r, y0) for s in caps]
+    pr += [(1, r * (1 - math.sin(a)), y0 + r * (1 - math.cos(a))) for a in np.linspace(0, math.pi / 2, 4)]
+    ns = max(2, int((h - r - w) / step) + 1)
+    pr += [(1, 0.0, y) for y in np.linspace(y0 + r, y0 + h - w / 2, ns)[1:]]
+    pr += [(1, w / 2 - w / 2 * math.cos(a), y0 + h - w / 2 + w / 2 * math.sin(a)) for a in np.linspace(0, math.pi, 5)[1:]]
+    ri = max(r - w, 0.0006)
+    pr += [(1, w, y) for y in np.linspace(y0 + h - w / 2, y0 + floor + ri, ns)[1:]]
+    pr += [(1, w + ri * (1 - math.cos(a)), y0 + floor + ri * (1 - math.sin(a))) for a in np.linspace(0, math.pi / 2, 4)[1:]]
+    pr += [(s, w + ri, y0 + floor) for s in caps[::-1]]
+    return slathe(name, hx, hz, pr, sq, n, cx, cz)
+
+def top_uv(x0, x1, z0, z1, lim=0.7, ymin=-1.0):
+    """a decal laid flat on the faces looking up (u along x, v toward +z)"""
+    def f(p, n):
+        if n[1] < lim or p[1] < ymin or not (x0 <= p[0] <= x1 and z0 <= p[2] <= z1): return None
+        return ((p[0] - x0) / (x1 - x0), (p[2] - z0) / (z1 - z0))
+    return f
+
+def side_uv(x0, x1, y0, y1, sz=1, lim=0.7):
+    """a decal on the faces looking toward +z (sz 1) or -z (sz -1): u along x (mirrored behind), v down"""
+    def f(p, n):
+        if n[2] * sz < lim or not (x0 <= p[0] <= x1 and y0 <= p[1] <= y1): return None
+        u = (p[0] - x0) / (x1 - x0)
+        return (u if sz > 0 else 1 - u, 1 - (p[1] - y0) / (y1 - y0))
+    return f
+
+def cable(name, pts, r, sub=1, step=None, nsec=8):
+    """a flexible lead or cord through pts (Catmull-Rom): a round section swept along, rings every step"""
+    L = sum(np.linalg.norm(np.subtract(pts[i + 1], pts[i])) for i in range(len(pts) - 1))
+    n = max(8, int(L / (step or r * 2.5)) + 1)
+    return sweep(name, pts, lambda t: ellipse(r, r, nsec), n=n)
+
+def lit(c, n, lo=0.82, hi=0.22):
+    """shade painted rows by how much each faces up (a baked top light): keeps forms readable at icon size"""
+    return c * (lo + hi * np.clip(n[:, 1], 0, 1))[:, None]
+
+def tint(col, g, scale=300, amt=0.12, seed=0):
+    """a flat hex colour with a little mottle"""
+    return C(col, len(g)) * (1 - amt + amt * (nz(g, scale, seed) * 0.5 + 0.5))[:, None]
