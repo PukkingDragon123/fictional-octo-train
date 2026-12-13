@@ -6,6 +6,7 @@ import { CS, zoneOf, pulse, stop, findSpot } from '../behaviors_a';
 import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } from '../behaviors_b';
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash } from '../kit/humanoids';
 import { sac, paintSkin, paintChitin, paintCap } from '../kit/organic';
+import { kitBlSkin } from '../kit/blSkin';
 import { addInhabitant } from '../lore';
 import '../../audio/sounds_creatures_c';
 
@@ -96,7 +97,11 @@ function paintG(p: Page, x: BuildCtx) {
   sl.fill(makeRamp(0xf4eedc, 5, { spread: 0.35 }), (xx, yy) => 2.6 + (((xx + yy * 2) % 5) === 0 ? 1.2 : 0) + (((xx * 3 - yy) % 7) === 0 ? -0.8 : 0) + (sl.fbm(xx, yy, 2, 2, 4) - 0.5));
   paintCap(p.R('CAP'), base, 0xf0e8d0, 0xa89860);
 }
-const GRUB_KIT: KitDef = { key: 'carpet_grub', variants: 3, W: 128, H: 128, bones: bonesG, layout: layoutG, build: buildG, paint: paintG, sphere: [0, 0.06, 0, 0.32] };
+// Round 39: the larva is sculpted in Blender (tools/blender/carpet_grub.py: the carpet tufts grown out of its back, the
+// sores, the seam and staples, the chitin head) and skinned to these bones (kit/blSkin.ts); its silk sheath rides the
+// silk bone. The lofted body above is the fallback.
+const GRUB_KIT: KitDef = { key: 'carpet_grub', variants: 3, W: 128, H: 128, bones: bonesG, layout: layoutG, build: buildG, paint: paintG, sphere: [0, 0.06, 0, 0.32],
+  decorate: (rig) => { kitBlSkin(rig, 'carpet_grub', { skip: ['base', 'silk'], rigid: [{ part: 'silk', bone: 'silk' }] }); } };
 function buildGrub(): Rig { return buildKitRig(GRUB_KIT, 0, 0.1); }
 
 // ------------------------------------------------------------------ the loops: crawl, eat, sleep

@@ -754,16 +754,31 @@ def finalize(objs, img, name):
             finals[k] = m
         return finals[k]
     for o in objs:
-        bm = bmesh.new(); bm.from_mesh(o.data)
-        dbl = any(e.is_boundary for e in bm.edges); bm.free()
+        # round 39: per island, not per object: only the pieces that have open edges are double-sided, so one
+        # open sheet joined into a model no longer doubles every closed piece with it
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+        fd = np.zeros(len(bm.faces), dtype=bool); seen = np.zeros(len(bm.faces), dtype=bool)
+        for f0 in bm.faces:
+            if seen[f0.index]: continue
+            isl, stack, open_ = [], [f0], False
+            seen[f0.index] = True
+            while stack:
+                f = stack.pop(); isl.append(f.index)
+                for e in f.edges:
+                    if e.is_boundary: open_ = True
+                    for f2 in e.link_faces:
+                        if not seen[f2.index]: seen[f2.index] = True; stack.append(f2)
+            if open_: fd[isl] = True
+        bm.free()
         old = [int(m.get('surf_', 0)) if m else 0 for m in o.data.materials]
         idx = np.zeros(len(o.data.polygons), dtype=np.int32)
         o.data.polygons.foreach_get('material_index', idx)
-        surfs = sorted(set(old[i] if i < len(old) else 0 for i in set(idx.tolist()))) or [0]
+        fs = np.array([old[i] if i < len(old) else 0 for i in np.clip(idx, 0, max(0, len(old) - 1))] if old else [0] * len(idx), dtype=np.int32)
+        keys = sorted(set(zip(fs.tolist(), fd.tolist()))) or [(0, False)]
         o.data.materials.clear()
-        for sf in surfs: o.data.materials.append(final(sf, dbl))
-        remap = np.array([surfs.index(old[i]) if i < len(old) and old[i] in surfs else 0 for i in range(max(len(old), 1))], dtype=np.int32)
-        o.data.polygons.foreach_set('material_index', remap[np.clip(idx, 0, len(remap) - 1)])
+        for (sf, d) in keys: o.data.materials.append(final(sf, d))
+        kid = {k: i for i, k in enumerate(keys)}
+        o.data.polygons.foreach_set('material_index', np.array([kid[(a, b)] for a, b in zip(fs.tolist(), fd.tolist())], dtype=np.int32))
         for nm in ('col', 'col2'):
             if nm in o.data.attributes: o.data.attributes.remove(o.data.attributes[nm])
         for uv in [u for u in o.data.uv_layers if u.name != 'UVMap']:

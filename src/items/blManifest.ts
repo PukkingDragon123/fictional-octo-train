@@ -3,6 +3,9 @@
 // its baked image), parts (one mesh each, named for the rig part or 'main'), credit (sources it was built from).
 export interface BlEntry { v: string; size: number[]; min: number[]; tris: number; tex: number; parts: string[]; credit?: string }
 export const BL_MODELS: Record<string, BlEntry> = {
+  barrel_oil: {"v":"2512040344","size":[0.5943,0.8856,0.5947],"min":[-0.2968,-0.0008,-0.2972],"tris":9692,"tex":512,"parts":["main"]},
+  carpet_grub: {"v":"84ad64e8cb","size":[0.345,0.1238,0.5144],"min":[-0.1725,-0.007,-0.2551],"tris":12012,"tex":512,"parts":["skin","silk"]},
+  chair_plastic: {"v":"bf13cbb13c","size":[0.5699,0.8561,0.5942],"min":[-0.2847,0.0002,-0.2928],"tris":4252,"tex":512,"parts":["main"]},
   item_adrenaline: {"v":"27245b29c4","size":[0.1495,0.0224,0.0224],"min":[-0.0748,0,-0.0112],"tris":3360,"tex":128,"parts":["pen"]},
   item_almond_water: {"v":"58bdb4d21a","size":[0.063,0.2105,0.063],"min":[-0.0315,0,-0.0315],"tris":3676,"tex":160,"parts":["main"]},
   item_antibiotics: {"v":"f75b26dd25","size":[0.0464,0.081,0.0464],"min":[-0.0232,0,-0.0232],"tris":3120,"tex":128,"parts":["main"]},
@@ -160,6 +163,8 @@ export const BL_MODELS: Record<string, BlEntry> = {
   item_wrench: {"v":"89f9cb2378","size":[0.2577,0.0118,0.057],"min":[-0.1288,0,-0.0285],"tris":6576,"tex":160,"parts":["main"]},
   kappa: {"v":"d0a37d7eff","size":[0.4453,1.0103,0.4434],"min":[-0.2222,-0.474,-0.2225],"tris":40156,"tex":1024,"parts":["trunk","neck","skull","jaw","uarmL","farmL","handL","thighL","shinL","footL","uarmR","farmR","handR","thighR","shinR","footR"]},
   kappa_statue: {"v":"c4182334f5","size":[0.803,1.0574,0.926],"min":[-0.3878,0,-0.3811],"tris":47652,"tex":512,"parts":["main"]},
+  paper_grazer: {"v":"1786c08fd4","size":[0.1273,0.1153,0.52],"min":[-0.0636,0.0014,-0.2752],"tris":8786,"tex":512,"parts":["skin"]},
+  trash_bags: {"v":"9e5128904d","size":[0.9171,0.5791,0.8345],"min":[-0.4849,-0.005,-0.4212],"tris":9586,"tex":512,"parts":["main"]},
   yk_akaname: {"v":"e5caa66d70","size":[0.197,0.6133,0.3212],"min":[-0.0987,-0.3032,-0.093],"tris":29302,"tex":512,"parts":["hip","neck","head","jaw","uarmL","farmL","handL","thighL","shinL","footL","uarmR","farmR","handR","thighR","shinR","footR"]},
   yk_betobeto: {"v":"09ef1ea11c","size":[0.8866,0.769,0.7337],"min":[-0.4414,0,-0.3662],"tris":14540,"tex":512,"parts":["blob","getaL","getaR"]},
   yk_chochin: {"v":"6e06ca0d1a","size":[0.585,1.5846,0.5332],"min":[-0.2924,-0.5141,-0.26],"tris":28600,"tex":512,"parts":["paper","caps","tongue"]},

@@ -1,5 +1,6 @@
 // Furniture A — kitchen & break room.
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import {
   atlas, addTextureModule, PixelCanvas, makeRamp, mixHex, scaleHex, ph, tileFbm, WZ,
   txt, scribble, fillR, border, legs4, rlegs4, knob, hbar, vbar,
@@ -385,6 +386,8 @@ defObj({
   disassemble: { tools: [], time: 4, yields: [['scrap_metal', 0, 0]] },
   tags: T('kitchen', 'home', 'outdoor', 'chair', 'sit'),
   model: (mb) => {
+    // round 39: the moulded monobloc modelled in Blender (tools/blender/chair_plastic.py); the code chair is its fallback
+    if (blBuild(mb, 'chair_plastic')) return;
     const p = 'plastic_white', c = { color: 0xf2f0ea };
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       mb.push().translate(sx * 0.2, 0, sz * 0.19 + 0.02).rotateZ(sx * 0.12).rotateX(-sz * 0.12);

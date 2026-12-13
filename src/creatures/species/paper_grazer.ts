@@ -11,6 +11,7 @@ import { CS, zoneOf, creatureMenu, poke, poked, pulse, stop, faceTo, wallSpotsNe
 import { net, netOf, hashId, fakeCreature, rng, playersIn, dist, localIn, thinkOnce } from '../behaviors_b';
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, hash, flinchOf } from '../kit/humanoids';
 import { chain, sac, paintSkin, paintCap } from '../kit/organic';
+import { kitBlSkin } from '../kit/blSkin';
 import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
@@ -82,7 +83,10 @@ function paintP(p: Page) {
   p.R('MOUTH').fill(makeRamp(0x3a2010, 3), (xx) => 1 + (xx & 1) * 0.5);
   paintCap(p.R('CAP'), 0xc8b450, 0xe0d4a8, 0x5a4a20);
 }
-const GRAZER_KIT: KitDef = { key: 'paper_grazer', variants: 1, W: 128, H: 128, bones: bonesP, layout: layoutP, build: buildP, paint: paintP, sphere: [0, 0.05, 0, 0.35] };
+// Round 39: the body is sculpted in Blender (tools/blender/paper_grazer.py: the peeling paper-skin, the pore, the
+// eyes, the milk teeth) and skinned to these bones (kit/blSkin.ts); the lofted body above is its fallback.
+const GRAZER_KIT: KitDef = { key: 'paper_grazer', variants: 1, W: 128, H: 128, bones: bonesP, layout: layoutP, build: buildP, paint: paintP, sphere: [0, 0.05, 0, 0.35],
+  decorate: (rig) => { kitBlSkin(rig, 'paper_grazer', { skip: ['base'] }); } };
 function buildGrazer(): Rig { return buildKitRig(GRAZER_KIT, 0, 0.1); }
 
 // ------------------------------------------------------------------ animation: peristalsis, a sinuous track, rearing to graze, pulling in when touched

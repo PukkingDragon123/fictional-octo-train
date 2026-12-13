@@ -34,6 +34,9 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 
 | Model | Script | Source / licence |
 |---|---|---|
+| barrel_oil | tools/blender/barrel_oil.py | original (project) |
+| carpet_grub | tools/blender/carpet_grub.py | original (project) |
+| chair_plastic | tools/blender/chair_plastic.py | original (project) |
 | item_adrenaline | tools/blender/item_adrenaline.py | original (project) |
 | item_almond_water | tools/blender/item_almond_water.py | original (project) |
 | item_antibiotics | tools/blender/item_antibiotics.py | original (project) |
@@ -191,6 +194,8 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_wrench | tools/blender/item_wrench.py | original (project) |
 | kappa | tools/blender/kappa.py | original (project) |
 | kappa_statue | tools/blender/kappa_statue.py | original (project) |
+| paper_grazer | tools/blender/paper_grazer.py | original (project) |
+| trash_bags | tools/blender/trash_bags.py | original (project) |
 | yk_akaname | tools/blender/yk_akaname.py | original (project) |
 | yk_betobeto | tools/blender/yk_betobeto.py | original (project) |
 | yk_chochin | tools/blender/yk_chochin.py | original (project) |

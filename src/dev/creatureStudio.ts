@@ -128,6 +128,6 @@ export async function creatureStudio(o: StudioOpts) {
     const loop = () => { const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; frame(dt); requestAnimationFrame(loop); };
     loop();
   }
-  (window as any).__cstudio = { pr, list, z };
+  (window as any).__cstudio = { pr, list, z, tgt, fake };
   return list.length;
 }
