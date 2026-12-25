@@ -1,5 +1,5 @@
 // THE FACILITY DECK (round 27): the facility is upgraded the way the unit is, on the research lattice. A third deck
-// beside the trades and the lab's research (src/ui/menus/research/lattice.ts), five branches of facility upgrades:
+// beside the trades and the lab's research (src/game/unitTree.ts), five branches of facility upgrades:
 //   The Lab      stations (a lab bench, a CRT bank, steel shelving) and fittings (daylight troughs, epoxy floors)
 //   Quarters     cots and bunks, the infirmary (a medical cabinet, a hospital bed), a vending machine
 //   Workshop     a tool chest, the workbench, a welding cart, the armoury rack, a hydro rack

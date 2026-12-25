@@ -1,6 +1,6 @@
 // THE ECONOMY AS DATA. Everything round 15 added that research, the press or
 // the build mode can offer, as plain lists the lab's research lattice
-// (src/ui/menus/research/lattice.ts via src/game/treeData.ts) and the press
+// (src/game/treeData.ts, shown by the Archive) and the press
 // terminal (src/game/economy/terminal.ts) read:
 //   PATTERNS        print patterns: what the PRINTER can make out of filament spools (+ dollars) (round 20: the
 //                   press only takes now; src/game/economy/fab.ts, src/ui/menus/fab)

@@ -67,8 +67,15 @@ export class GGSkin {
     return m.geometry;
   }
 
+  /** set while rigs are made for later: their painting is handed over as steps to run a few milliseconds a frame
+   *  (src/ui/menus/archive/live.ts); null: painted at once */
+  static later: ((job: Generator<void>) => void) | null = null;
   /** paint the atlas: base layers (cached by baseKey), condition overlay, the face */
   paintAll(spec: GGSpec, app: Appearance, cond: RigCondition, baseKey: string) {
+    const job = this.painting(spec, app, cond, baseKey);
+    if (GGSkin.later) GGSkin.later(job); else while (!job.next().done) { /* all of it now */ }
+  }
+  private *painting(spec: GGSpec, app: Appearance, cond: RigCondition, baseKey: string): Generator<void> {
     if (!this.P || !this.block) return;
     const P = this.P;
     this.spec = spec;
@@ -76,7 +83,7 @@ export class GGSkin {
     if (baseKey !== this.baseKey) {
       this.baseKey = baseKey;
       this.base.fill(0);
-      this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); }, false);
+      yield* this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); }, false);
     }
     this.data.set(this.base);
     // the overlay only visits the faces of parts that carry something (everything when wet / dirty / corrupted)
@@ -92,7 +99,7 @@ export class GGSkin {
         for (const p of fp) if (parts.has(p)) return true;
         return false;
       };
-      this.walk(this.data, this.paint.overlay, true, want);
+      yield* this.walk(this.data, this.paint.overlay, true, want);
     }
     // the face block (its bake depends on the spec, not on the condition)
     const fk = JSON.stringify([spec.face, spec.hair, spec.skin, spec.dress.suit, spec.dress.mask?.kind, spec.dress.mask?.col, spec.dress.hazmat?.col, this.block]);
@@ -105,11 +112,13 @@ export class GGSkin {
   }
 
   /** run a painter over every texel of every (non-face-block) face */
-  private walk(out: Uint8Array, fn: Painter, read: boolean, want?: (f: Face) => boolean) {
+  private *walk(out: Uint8Array, fn: Painter, read: boolean, want?: (f: Face) => boolean): Generator<void> {
     const S = this.S, o = new Float32Array(4);
     const c: Ctx = { x: 0, y: 0, z: 0, i: 0, j: 0, f: null as unknown as Face, part: '', mat: '', bone: '', nx: 0, ny: 0, nz: 0, px: 0, kind: '', e: 0, rb: 0, rt: 0, rh: 0, side: 0 };
+    let n = 0;
     for (const f of this.faces) {
       if (want && !want(f)) continue;
+      if ((n += f.rect.w * f.rect.h) > 2400) { n = 0; yield; }
       c.f = f; c.part = f.seg.part; c.mat = f.seg.mat; c.bone = f.seg.bone; c.nx = f.N[0]; c.ny = f.N[1]; c.nz = f.N[2]; c.px = 1 / f.dens;
       c.kind = f.kind; c.side = f.seg.side;
       const R = f.rect, sw = f.s1 - f.s0, rh = f.r1 - f.r0;

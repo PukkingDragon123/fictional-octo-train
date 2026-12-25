@@ -100,7 +100,7 @@ export function installQuestTracker() {
     const c = cell(e?.id ?? '');
     if (c?.kind !== 'quest' || !G?.local) return;
     if (e.step === 'done') trackerFlash({ title: c.title, step: `${e.goal}/${e.goal}`, tone: 'ok', icon: 'coin' }, 4.5);
-    else if (e.step === 'progress' && c.goal > 1) trackerFlash({ title: c.title, step: `${e.n}/${e.goal}`, icon: DEED_IC[c.deed] ?? 'compass' }, 2.6);
+    else if (e.step === 'progress' && c.goal > 1) trackerFlash({ title: c.title, step: `${Math.min(e.n ?? 0, e.goal ?? 1)}/${e.goal}`, icon: DEED_IC[c.deed] ?? 'compass' }, 2.6);
   });
   tickFn = () => {
     const now = performance.now(); acc += now - last; last = now;
@@ -115,7 +115,7 @@ export function installQuestTracker() {
     let cIcon: IconKind | null = null, cOk = false;
     if (cv && (!v || v.status === 'done' || trackerTimeLeft() === null)) {
       const p = progressOf(cv.id);
-      v = { title: cv.title, status: 'active', objectives: [{ text: `${p.n}/${p.goal}`, done: false }] } as unknown as typeof v;
+      v = { title: cv.title, status: 'active', objectives: [{ text: `${Math.min(p.n, p.goal)}/${p.goal}`, done: false }] } as unknown as typeof v;
       cOk = p.done; cIcon = cOk ? 'coin' : DEED_IC[cv.deed] ?? 'compass';
     }
     const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));

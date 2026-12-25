@@ -1,5 +1,5 @@
 // PROFESSIONS (round 25): the research lattice's main deck. Eight trades a unit gets better at by doing them, each a
-// branch of the lattice (src/ui/menus/research/lattice.ts) whose nodes are bought with research points like any
+// branch of the tree whose nodes are bought with research points like any
 // other, but only once the trade's own level is high enough. The level is earned in the runs, by doing the work:
 //   combat      fighting (the weapon skills, strength)          medic       first aid
 //   engineer    building, welding, wiring, tailoring             scavenger   foraging, trapping, looting, sneaking
@@ -17,9 +17,7 @@
 // HOOKS FOR OTHER WORKERS (farming, livestock, crafting, discovery):
 //   profXp('handler', 10, 'milked')     award trade XP for an action (bus 'profession' fires)
 //   profMul('herd') / profAdd('carry')  read a stat (1 / 0 when nothing owned); any string stat works
-//   profNode({ key, prof, lane, title, ... fx })  register more nodes on a trade's branch (before the lattice opens)
-//   previewShot(key, shot)               the lattice monitor's 3D scene for a node (src/ui/menus/research/preview.ts:
-//                                        sets 'garden' 'pen' 'cook' 'bench' 'weld' 'store' 'lab' 'medic' 'combat')
+//   profNode({ key, prof, lane, title, ... fx })  register more nodes on a trade's branch (before the tree is first read)
 // Reserved stats for them: 'herd' (livestock produce), 'milk', 'breed', 'feed' (feed eaten), 'preserve' (spoil time),
 // 'forage' (finds), 'craftYield', 'discover' (finds in the codex).
 import { bus } from '../core/events';

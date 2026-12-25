@@ -718,8 +718,8 @@ export type IconKind = 'gear' | 'wrench' | 'play' | 'tape' | 'clipboard' | 'door
   | 'crt' | 'lattice' | 'scale' | 'flask' | 'spool' | 'cabinet'
   // the Institute's credit (src/ui/creditIcon.ts): a thick digital coin, milled edge, the meridian glyph, a lit circuit trace
   | 'credit'
-  // round 25 (the lattice's trades, src/ui/menus/research/tradeIcons.ts): a nailed club, a first-aid tin, a stock
-  // pot, a potted seedling, a feed pail
+  // round 25 (the trades, src/ui/menus/research/tradeIcons.ts): a nailed club, a first-aid tin, a stock pot, a potted
+  // seedling, a feed pail
   | 'club' | 'medkit' | 'pot' | 'sprout' | 'pail'
   // round 26 (the facility's works, src/ui/menus/front/build/icons.ts): a bunk, an enamel mug, a pill bottle, a skip,
   // a paint roller, a mop bucket

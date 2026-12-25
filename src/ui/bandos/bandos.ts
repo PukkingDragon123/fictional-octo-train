@@ -591,7 +591,7 @@ export class BandOS {
       if (e.code === 'Tab' && !e.repeat && !typing && !G.input?.textFocus && G.local && !(G as any).ui?.modal && !(G as any).build?.active && !document.querySelector('.ipnl, .kd-veil, .mx-over:not(.mx-embed)')) { e.preventDefault(); e.stopImmediatePropagation(); this.show(); }
       return;
     }
-    if (document.querySelector('.kd-veil, .ipnl')) return; // a dialog or an item card over the unit takes the keys
+    if (document.querySelector('.kd-veil, .ipnl, .arc')) return; // a dialog or an item card over the unit takes the keys
     if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.back(); return; }
     if (e.code === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); this.hide(); return; }
     if (typing) return;

@@ -55,6 +55,9 @@
 .mr-wkeys > * { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
 .mr-wkeys > .fresh { animation: mr-wk-new 0.9s cubic-bezier(.2,.9,.3,1.4) both; }
 @keyframes mr-wk-new { 0% { opacity: 0; transform: var(--wk-at) translateY(-40px) scale(1.6); } 55% { opacity: 1; transform: var(--wk-at) translateY(4px) scale(.94); } 100% { opacity: 1; transform: var(--wk-at); } }
+/* a room of the Archive waits to be claimed: its key hops and warms */
+.mr-ik.calling { animation: mr-calling 1.6s steps(8) infinite; }
+@keyframes mr-calling { 0%, 60%, 100% { translate: 0 0; filter: none; } 72% { translate: 0 -9px; filter: brightness(1.35) drop-shadow(0 0 7px #ffc860); } 84% { translate: 0 0; } 92% { translate: 0 -3px; } }
 .nx-title.mr.diving .tt3-menu, .nx-title.mr.diving .tt3-foot, .nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
 .nx-title.mr.lit .mr-hud, .nx-title.mr.lit .mr-feeds, .nx-title.mr.lit .mr-hotcap { display: none; }
 /* the tubes' DOM twins: invisible until focused, then four pixel corner ticks round the glass */

@@ -6,7 +6,7 @@
 // It listens to the menu-room registry (menuRooms.ts): every room that
 // registers gets its saved collectibles back (Furnisher), the guide follows
 // the active room, and the keys float in the top-right corner: the codex, the
-// research lattice, the emote jukebox and the BLUEPRINT (build mode for the
+// Archive, the emote jukebox and the BLUEPRINT (build mode for the
 // room on screen). The 2D parts hide while `root` has one of the classes
 // lit / paneled / playing / diving. (Round 30: the commissary is gone; the
 // lab's decor is researched on the lattice and delivered into its room,
@@ -162,7 +162,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   };
   // round 18: the corner keys are detailed 3D models drawn sharp at the device's pixel ratio (./hubModels.ts): just the
   // object floating over its shadow, the name in small type under the pointer. Each is a door straight to one thing:
-  // the codex, the research lattice, the emote jukebox, decorating the room. Dr. Calder herself (a
+  // the codex, the Archive, the emote jukebox, decorating the room. Dr. Calder herself (a
   // click on her) runs the guided tour; muting her and replaying the tour live in Settings.
   const J = opts.jump ?? {};
   // round 19 (the lab from zero, ../lab/stations.ts): a key whose station is not built yet stands dim; a press funds it
@@ -173,7 +173,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     fundTag(k, () => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom + 64 }; }, () => { el.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 420, easing: 'steps(6, end)' }); syncLab(); }, (t) => guide.now?.(t));
   };
   const codexKey: HTMLElement = icon(pixSheet('codex'), 'Codex', 'Codex: the files on every inhabitant and anomaly', gated('archive', () => codexKey, () => { if (J.codex) J.codex(); }));
-  const treeKey: HTMLElement = icon(pixSheet('tree'), 'Skill tree', 'Skill tree: the research lattice', gated('lattice', () => treeKey, () => { if (J.tree) J.tree(); }));
+  const treeKey: HTMLElement = icon(pixSheet('tree'), 'Archive', 'The Archive: every upgrade, quest and inhabitant', gated('lattice', () => treeKey, () => { if (J.tree) J.tree(); }));
   const emoteKey: HTMLElement = icon(pixSheet('jukebox'), 'Emotes', 'Emote jukebox: emotes for the wheel', gated('jukebox', () => emoteKey, () => { void import('../../../social/emotes/shop').then((m) => m.openEmoteShop()); }));
   const bpKey: HTMLElement = icon(pixSheet('blueprint'), 'Decorate', 'Blueprint: decorate this room', gated('decorate', () => bpKey, () => enterBuild()));
   const STATION_OF = new Map<HTMLElement, StationKey>([[codexKey, 'archive'], [treeKey, 'lattice'], [emoteKey, 'jukebox'], [bpKey, 'decorate']]);
@@ -196,7 +196,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   // Settings reaches the guide through these (guide/tour.ts): mute her, replay the tour
   guideHooks({ tour: J.tour ?? null, mute: (v) => guide.setMuted(v), muted: () => guide.muted });
   const tourHook = J.tour ?? null;
-  const KIND: Record<string, HubKind> = { Codex: 'codex', 'Skill tree': 'tree', Emotes: 'jukebox', Decorate: 'blueprint' };
+  const KIND: Record<string, HubKind> = { Codex: 'codex', Archive: 'tree', Emotes: 'jukebox', Decorate: 'blueprint' };
   const keysAll = [codexKey, treeKey, emoteKey, bpKey];
   for (const b of keysAll) {
     // a press: the model sinks with a clunk; under the pointer it lifts and lights

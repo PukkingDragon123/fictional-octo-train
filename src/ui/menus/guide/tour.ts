@@ -1,6 +1,6 @@
 // THE GUIDED TOUR (round 18): the lab menus explained, once on the first visit and again from Dr. Calder herself
 // (click her) or Settings. The camera visits each station in turn and the station does its thing while she says
-// what it is for in one short subtitle line: the archive, the research lattice (a branch swings onto the rig), the
+// what it is for in one short subtitle line: the archive, the Archive (its tubes flash in the model), the
 // sample fridge (its door opens), the talent bench (the balance tips), the jukebox up in the
 // corner, unit room 4. Brass pixel corner pieces close on the thing, a glint running round them; little lamps
 // count the stops; a pixel key cap skips. It ends on the loop as a pixel diagram (go in, loot, the press, pay the
@@ -31,7 +31,7 @@ export interface TourHost {
   aim(room: TourRoom, pose: string): void;
   /** where a station is on screen (a hotspot's middle and a half size), or null */
   spot(room: TourRoom, hot: string): { x: number; y: number; r: number } | null;
-  /** make a station do its thing (the lattice swings a branch on, the fridge opens, the balance tips) */
+  /** make a station do its thing (the Archive's model flashes, the fridge opens, the balance tips) */
   act(room: TourRoom, what: string): void;
   /** the room is ready for the tour (no panel, no creator, not moving) */
   ready(): boolean;
@@ -41,14 +41,14 @@ interface Stop { room: TourRoom; hot?: string; pose?: string; el?: string; act?:
 // round 28: a new game has three places (src/game/labUnlocks.ts): the small lab, unit room 4 and the exit door
 const STOPS: Stop[] = [
   { room: 'wing', hot: 'sealed', line: 'The wing. A small lab, the unit room and the door out. The rest is sealed, for now.' },
-  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'Your lab. The research lattice: spend research points on new kit.' },
+  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'Your lab. The archive: spend research points, open its rooms.' },
   { room: 'subject', line: 'Shape the next unit here. New unit sends them in.' },
   { room: 'wing', hot: 'exit', pose: 'exit', line: 'And the door. Through there, the run starts.' },
 ]
 // round 19, the lab from zero (../lab/stations.ts): a station not built yet is a taped build site; she names what
 // goes there instead, the archive stop waits until it is built, the hub keys stop waits until one of them shows
 const EMPTY: Partial<Record<StationKey, string>> = {
-  lattice: 'The research lattice goes here. Your runs pay for it.',
+  lattice: 'The archive goes here. Your runs pay for it.',
   fridge: 'A sample fridge, once we can afford one.',
   talent: 'And a talent bench. Everything in here is bought with runs.',
 };
@@ -212,7 +212,7 @@ function loopCard(layer: HTMLElement, onEnd: (f: () => void) => void): Promise<v
 // ================================================================== THE LAB INTRODUCTION (round 22)
 // A new game's first unit: before its first link, Dr. Calder walks the operator round the Meridian Institute of
 // Liminality herself, one cinematic run of the camera from room to room: the unit waking in unit room 4, the
-// control room, the research lattice, the archive, the fab bay, the clone vat, and back to the monitors. At each
+// control room, the Archive, the codex, the fab bay, the clone vat, and back to the monitors. At each
 // stop she says what the place is for in one or two short lines on the subtitle strip (her mouth and arm follow:
 // the lab guide's HumanRig), and a station not built yet is its taped build site (the lab from zero: your runs
 // fund them). About a minute, the input held (Esc, or hold Space / a click, skips; the pip lamps by the key cap
@@ -236,7 +236,7 @@ function introStops(met: boolean): IStop[] {
     ? ["There. It's awake. Before it goes down, let me show you the place properly.", 'Unit room four. Your unit sits in that chair, and you ride along from up here.']
     : ["Oh, good, you're awake. Hi! I'm Iris. Dr. Calder.", 'Welcome to the Meridian Institute of Liminality. This is unit room four: your unit sits in that chair, you ride along from up here.'] });
   // round 28: the small start (src/game/labUnlocks.ts): the lab, the unit room, the door; the rest is sealed
-  S.push({ room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ["This is the lab. Small, I know. The lattice reader is what we could afford.", 'Research points go in, new kit comes out.'] });
+  S.push({ room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ["This is the lab. Small, I know. The model on the wall is the archive.", 'Research points go in, new kit comes out.'] });
   S.push({ room: 'wing', hot: 'sealed', pose: 'sealed', lines: ['Everything past here is sealed. Your runs open it, one room at a time.'] });
   S.push({ room: 'wing', hot: 'exit', pose: 'exit', lines: ['And that is the door out.', "Right. That's the tour. Your unit's waiting. Let's get you linked."] });
   return S;

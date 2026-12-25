@@ -7,7 +7,7 @@
 // on a second page, the side chain (fuses → numbers → render nodes → root key → core → bands unlatch → exit);
 // on a third, death: the report's "Go back in", waking in the same world, the body on the map, taking it all back,
 // an inhabitant at the body, dying again, "To the lab" and out through the airlock into the same world;
-// then the hub (a quest cell claimed on the tray opens a room; cells cost RP only) and the opening film.
+// then the hub, the Archive (flown, a room opened by holding, a quest claimed, an inhabitant's room) and the opening film.
 // Timed actions and the transport's timeline are fast-forwarded once started.
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only]
 import { chromium } from 'playwright-core';
@@ -21,7 +21,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 51;
+const EXPECT = 58;
 
 async function session(q = '') {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -251,19 +251,19 @@ const step = async (page, name, fn, arg) => {
     if (!T.Q.completed('first_haul')) throw new Error('first_haul not completed');
     return { active, offers };
   });
-  await step(page, 'board: accept a permit, pay to complete it, scanner firmware is uploaded (Survey Licence)', async () => {
-    const T = window.T, Q = T.Q, R = await import('/src/game/research.ts');
-    await T.until(() => Q.status('rd_licence') === 'off', 30000, 'licence offered');
-    const rp0 = R.researchPoints(), range0 = T.g.scan.range();
-    T.g.debt.credit(1200, 'dev');
-    const cash0 = T.g.debt.surplus;
-    const e1 = Q.request('rd_licence', 'accept'); if (e1) throw new Error('accept: ' + e1);
-    await T.until(() => Q.status('rd_licence') === 'ready', 30000, 'ready to pay');
-    const e2 = Q.request('rd_licence', 'pay'); if (e2) throw new Error('pay: ' + e2);
-    await T.until(() => Q.status('rd_licence') === 'done', 30000, 'licence done');
+  // round 41: no permit sells a design any more (the old Survey Licence): the scanner's beam is behind Keen Eye's door
+  await step(page, 'archive: no permit sells what a room holds; Keen Eye opens and uploads the scanner\'s beam', async () => {
+    const T = window.T, R = await import('/src/game/research.ts'), A = await import('/src/game/archive/index.ts');
+    if (T.Q.list('offers').some((v) => v.key === 'rd_licence')) throw new Error('the licence is still on offer');
+    const range0 = T.g.scan.range();
+    if (R.hasUnlock('tool_beam')) throw new Error('the beam was given away already');
+    // First Print leads to it (the photograph above finished it)
+    if (A.cellState('q_print') === 'claimable') A.claimQuest('q_print');
+    R.grantResearch(10, 'test');
+    if (!A.openCell('keen_eye')) throw new Error('Keen Eye is ' + A.cellState('keen_eye'));
     await T.until(() => R.hasUnlock('tool_beam'), 10000, 'scanner beam uploaded');
     if (!(T.g.scan.range() > range0)) throw new Error('scan range did not grow');
-    return { rp: R.researchPoints() - rp0, billed: cash0 - T.g.debt.surplus, range: [range0, T.g.scan.range()] };
+    return { range: [range0, T.g.scan.range()] };
   });
   await step(page, 'board: courier run (carry the sealed case to another level, hand it in)', async () => {
     const T = window.T, Q = T.Q;
@@ -598,9 +598,9 @@ if (!mainOnly) {
     const T = window.__title, v = T.saves[0].vacant;
     if (!v || v.how !== 'died' || v.bodies !== 1) throw new Error('not left standing: ' + JSON.stringify(v));
     window.__gone = true;
-    // (the tray and the reveals play out first)
+    // (the reveals play out first)
     const t0 = performance.now();
-    const go = setInterval(() => { if (window.__title && !T.busy && !T.debriefing && !T.revealing && !T.moving) void T.goOut?.(); if (performance.now() - t0 > 400000) clearInterval(go); }, 3000);
+    const go = setInterval(() => { if (window.__title && !T.busy && !T.revealing && !T.moving) void T.goOut?.(); if (performance.now() - t0 > 400000) clearInterval(go); }, 3000);
     return v;
   });
   await page.waitForFunction(() => !window.__gone, null, { polling: 500, timeout: 500000 });
@@ -621,7 +621,7 @@ if (!mainOnly) {
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
   await page.goto(base + '/?notour&labintro=0&hub');
-  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; a done quest cell is paid on the tray and opens its room', async () => {
+  await step(page, 'hub: a new game has only the lab, the unit room and the airlock', async () => {
     const until = async (fn, ms = 300000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
     await until(() => window.__title?.mode === 'hub' && window.__title.research && window.__title.doors, 300000, 'hub');
     const T = window.__title;
@@ -634,23 +634,67 @@ if (!mainOnly) {
     T.section('door');
     await until(() => keys().join() === 'exit,fac:unit,sec:room', 20000, 'the door wall');
     T.section('room');
-    // round 40: the field's work is done (the main chain does it for real, with the camera), the unit is back: the lab
-    // claims the quest cell on the debrief tray (dollars, points), then the room it opens plays in
-    const A = await import('/src/game/archive/index.ts'), P = await import('/src/game/archive/payday.ts'), M = await import('/src/game/economy/money.ts'), RS = await import('/src/game/research.ts');
-    if (A.CELLS.filter((c) => A.cellState(c.id) !== 'dark').length > 6) throw new Error('too much of the archive is lit: ' + A.CELLS.filter((c) => A.cellState(c.id) !== 'dark').map((c) => c.id));
-    const d0 = M.dollars(), rp0 = RS.researchPoints(), want = A.cell('q_print').reward;
-    A.deed('photo', 1);
-    if (A.cellState('q_print') !== 'claimable') throw new Error('First Print is not done');
-    // (the hub's own watch may start the tray first: either way it plays once)
-    void T.debrief();
-    await until(() => T.research.debrief.active, 60000, 'the tray');
-    const pieces = T.research.debrief.pieces.length;
-    await until(() => !T.research.debrief.active && !P.payWaiting(), 180000, 'the tray done');
-    const paid = [M.dollars() - d0, RS.researchPoints() - rp0];
-    if (paid[0] !== want.cash || paid[1] !== want.rp) throw new Error('not paid: ' + paid.join(' / '));
+    return { start, keys: keys0 };
+  });
+  // round 41: the Archive itself (src/ui/menus/archive): opened from the lab, flown, a room opened by holding, a quest
+  // claimed at its vault, an inhabitant's room with its prints; and back in the lab the room the quest opened plays in
+  const E = async (what, fn, ms = 240000) => { await page.waitForFunction(fn, null, { polling: 250, timeout: ms }).catch(() => { throw new Error('timeout ' + what); }); };
+  const eye = (id) => page.evaluate((id) => window.__archive.focus(id), id);
+  await step(page, 'archive: the hub\'s key flies up to the model and into the wall, which comes on and brings the frontier in', async () => {
+    void window.__title.openLattice();
+    const until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    await until(() => window.__archive, 60000, 'the wall');
+    const f = window.__archive.fly, d0 = f.d;
+    await until(() => f.d < 12 && !f.moving, 120000, 'the way down');
+    if (!window.__title.stage.paused) throw new Error('the lab still draws behind it');
+    return { from: Math.round(d0), to: Math.round(f.d) };
+  });
+  const fly0 = await page.evaluate(() => [window.__archive.fly.x, window.__archive.fly.y, window.__archive.fly.d]);
+  await page.mouse.move(480, 270); await page.mouse.down(); for (let i = 1; i < 6; i++) await page.mouse.move(480 - i * 40, 270 + i * 12); await page.mouse.up();
+  await page.mouse.wheel(0, 300); await page.keyboard.down('KeyD'); await page.waitForTimeout(1500); await page.keyboard.up('KeyD');
+  await step(page, 'archive: a drag, the wheel and WASD move along the wall', async ([x, y, d]) => {
+    const f = window.__archive.fly; if (Math.abs(f.x - x) < 0.5 || Math.abs(f.y - y) < 0.1 || !(f.d > d)) throw new Error(`did not move: ${[x, y, d]} -> ${[f.x, f.y, f.d]}`);
+    return { moved: [f.x - x, f.y - y, f.d - d].map((v) => Math.round(v * 10) / 10) };
+  }, fly0);
+  await page.evaluate(async () => { const R = await import('/src/game/research.ts'), A = await import('/src/game/archive/index.ts'); R.grantResearch(8 - R.researchPoints(), 'test'); A.deed('photo', 1); });
+  await eye('light_fingers'); await page.waitForTimeout(1500);
+  await page.mouse.move(420, 270); await page.mouse.down();
+  await E('the hold', () => window.__archive.s.drama.p > 0.4 || window.__archive.s.drama.busy); await page.screenshot({ path: 'scripts/out/walk_archive_hold.png' });
+  await E('the door', () => window.__archive.s.drama.busy); await page.mouse.up();
+  await step(page, 'archive: holding the lever opens a room: paid in points, its neighbours wake', async () => {
+    const A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts');
+    if (!A.isOpen('light_fingers')) throw new Error('not open'); if (R.researchPoints() !== 0) throw new Error('points left: ' + R.researchPoints());
+    const t = performance.now(); while (window.__archive.s.drama.busy) { if (performance.now() - t > 120000) throw new Error('the light never got there'); await new Promise((r) => setTimeout(r, 250)); }
+    if (window.__archive.r.power.stateOf('soft_soles') !== 'reachable') throw new Error('the next room is ' + window.__archive.r.power.stateOf('soft_soles'));
+    return { next: ['soft_soles', 'edge_work', 'hatch'].map((k) => window.__archive.r.power.stateOf(k)) };
+  });
+  await eye('soft_soles'); await page.waitForTimeout(1500); await page.mouse.move(420, 270); await page.mouse.down(); await page.waitForTimeout(4000); await page.mouse.up();
+  await step(page, 'archive: without the points the lever jams', async () => { const A = await import('/src/game/archive/index.ts'); if (A.isOpen('soft_soles')) throw new Error('opened for nothing'); return A.cellState('soft_soles'); });
+  await eye('q_print'); await page.waitForTimeout(1500);
+  const purse = await page.evaluate(async () => { const M = await import('/src/game/economy/money.ts'), R = await import('/src/game/research.ts'), A = await import('/src/game/archive/index.ts'); if (A.cellState('q_print') !== 'claimable') throw new Error('First Print is ' + A.cellState('q_print')); return [M.dollars(), R.researchPoints()]; });
+  await page.keyboard.down('KeyE'); await E('the vault', () => window.__archive.s.drama.busy); await page.keyboard.up('KeyE'); await page.screenshot({ path: 'scripts/out/walk_archive_claim.png' });
+  await step(page, 'archive: a done quest is claimed at its vault, paid in dollars and points', async ([d0, rp0]) => {
+    const A = await import('/src/game/archive/index.ts'), M = await import('/src/game/economy/money.ts'), R = await import('/src/game/research.ts'), L = await import('/src/game/labUnlocks.ts'), want = A.cell('q_print').reward;
+    const paid = [M.dollars() - d0, R.researchPoints() - rp0]; if (paid[0] !== want.cash || paid[1] !== want.rp) throw new Error('not paid: ' + paid.join(' / '));
     if (!L.facOpen('archive')) throw new Error('the quest did not open the room');
+    const t = performance.now(); while (window.__archive.s.drama.busy) { if (performance.now() - t > 120000) throw new Error('never settled'); await new Promise((r) => setTimeout(r, 250)); }
+    return { paid };
+  }, purse);
+  await step(page, 'archive: an inhabitant\'s room: dark until met, then the live creature; a print and its page hang once it is photographed', async () => {
+    const A = await import('/src/game/archive/index.ts'), W = window.__archive, c = A.creatureCellOf('mulcher'), until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    if (!c) throw new Error('no room for the mulcher'); if (W.r.power.stateOf(c.id) !== 'dark') throw new Error('lit before it was met');
+    (await import('/src/game/meridian.ts')).discover('mulcher'); await until(() => W.r.power.stateOf(c.id) === 'reachable', 20000, 'half light'); W.focus(c.id);
+    await until(() => W.r.live.on.get(c.id)?.kit.beasts.length === 1, 60000, 'the creature'); const spots = () => W.r.live.on.get(c.id)?.kit.spots.length ?? -1; if (spots() !== 0) throw new Error('something hangs there already: ' + spots());
+    A.fileShot('mulcher'); await until(() => spots() === 2, 60000, 'the first print and its page'); return { room: c.id, spots: spots() };
+  });
+  await page.screenshot({ path: 'scripts/out/walk_archive_creature.png' });
+  await page.evaluate(() => window.__archive.s.close());
+  await step(page, 'archive: closed, the lab is back and the room the quest opened plays in', async () => {
+    const until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    const T = window.__title, L = await import('/src/game/labUnlocks.ts'), keys = () => [...document.querySelectorAll('.mr-hud .mr-bar [data-k]')].map((b) => b.dataset.k).sort();
+    await until(() => !document.querySelector('.arc') && !T.stage.paused, 20000, 'the lab');
     await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:archive'), 300000, 'the reveal');
-    return { start, keys: keys0, paid, pieces, after: L.openRooms().join(), keysAfter: keys().join() };
+    return { after: L.openRooms().join(), keysAfter: keys().join() };
   });
   await page.context().close();
 }

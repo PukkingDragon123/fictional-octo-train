@@ -17,16 +17,19 @@ export function makeThumb(src: HTMLCanvasElement, sx: number, sy: number, sw: nu
   c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'medium';
   c.drawImage(src, sx, sy, sw, sh, 0, 0, TW, TH);
   const im = c.getImageData(0, 0, TW, TH), d = im.data;
-  // expose for the picture's own brightest twentieth, so a dark level still prints
-  const hist = new Uint32Array(256);
-  for (let i = 0; i < d.length; i += 4) hist[Math.max(d[i], d[i + 1], d[i + 2])]++;
-  let n = 0, top = 255; for (; top > 40 && n < TW * TH * 0.07; top--) n += hist[top];
-  const gain = Math.min(3, 238 / Math.max(40, top)), L = 14;
+  // expose for the subject: a unit frames what it photographs, so the meter reads the middle of the picture (its brighter
+  // fifth), and only then holds back for a white wall round it
+  const hist = new Uint32Array(256), all = new Uint32Array(256); let inN = 0;
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const i = (y * TW + x) * 4, m = Math.max(d[i], d[i + 1], d[i + 2]); all[m]++; if (Math.abs(x / TW - 0.5) < 0.2 && Math.abs(y / TH - 0.5) < 0.3) { hist[m]++; inN++; } }
+  const top = (h: Uint32Array, k: number) => { let n = 0, q = 255; for (; q > 12 && n < k; q--) n += h[q]; return q; };
+  const subj = top(hist, inN * 0.2), hi = top(all, TW * TH * 0.04), gain = Math.max(0.7, Math.min(6, 158 / subj, Math.max(1.9, 300 / Math.max(40, hi)))), L = 14;
+  // what is still in shadow is lifted before it is printed
+  const lift = subj * gain < 120 ? 0.74 : 0.94;
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
     const i = (y * TW + x) * 4, r = Math.hypot(x / TW - 0.5, y / TH - 0.5);
     const vig = 1 - Math.max(0, r - 0.38) * 0.9, dit = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.7;
     for (let k = 0; k < 3; k++) {
-      let v = Math.min(1, (d[i + k] * gain * vig) / 255);
+      let v = Math.pow(Math.min(1, (d[i + k] * gain * vig) / 255), lift);
       v = v * v * (3 - 2 * v) * 0.35 + v * 0.65;
       v = [0.075, 0.06, 0.07][k] + v * [0.925, 0.92, 0.86][k];
       d[i + k] = (Math.max(0, Math.min(L, Math.round(v * L + dit))) / L) * 255;

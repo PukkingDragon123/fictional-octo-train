@@ -4,8 +4,6 @@
 //   herd, milk, feed, breed     src/game/economy/homestead.ts (produce rate, milk and eggs, trough, breeding / hatching)
 //   forage                      homestead.ts forage spots          preserve   src/survival/survivalSystem.ts (food ageing)
 //   discover                    src/craft/stores.ts discoverFrom (how often a find teaches a schematic)
-// Their lattice scenes are registered in src/ui/menus/research/preview.ts (FARM_SHOTS: the grow room, the pen, the
-// larder, the bench).
 import { profNode, type ProfKey } from '../professions';
 
 const N = (prof: ProfKey, lane: string, rows: [string, string, string, number[], number[], Partial<Record<string, number>>[], string[], string?, string[]?, string[]?][]) => {

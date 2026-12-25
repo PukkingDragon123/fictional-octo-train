@@ -1,7 +1,7 @@
 // The wrist terminal's apps (./bandos.ts). Each builds into the tube (full screen) and returns what it
 // needs each frame (tick) and when it closes (dispose). They reuse the game's own pages and systems; none
-// of the game's logic lives here. The research tree is not here: it is the 3D lattice on the lab's main
-// computer (src/ui/menus/research/lattice.ts).
+// of the game's logic lives here. The Archive opens from
+// the Codex, over the whole screen, to look at only (src/ui/menus/archive).
 import { G } from '../../game/G';
 import { bus } from '../../core/events';
 import { mxIcon, type IconKind } from '../machine/decor';

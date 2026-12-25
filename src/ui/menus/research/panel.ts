@@ -1,7 +1,7 @@
 // The research lab's paperwork, on riveted console plates in Alagard (the
 // creator's house style, creator/creator.css):
 //   openCodex(host)        every entry: its state, research %, what it pays
-//   openEntry(host, key)   one entry: the notes the research has revealed, the
+//   openEntry(host, key)   an inhabitant: its room in the Archive; an anomaly: its entry: the notes the research has revealed, the
 //                          samples banked, its prize tool; process a sample of it
 //   openFridge(host)       the banked samples: pick one for the benches
 //   openReq(host)          the requisition: research tools for the next run,
@@ -23,6 +23,9 @@ import {
 } from '../../../game/codex';
 import { COSMETICS } from '../../../game/cosmetics';
 import { itemDef, hasItemDef } from '../../../items/item';
+import { iconChip } from '../../iconChip';
+import { openArchive, roomOfSpecies } from '../archive';
+import { G } from '../../../game/G';
 
 export interface PanelHost { root: HTMLElement; onChange: () => void; onClose?: () => void; onProcess?: (s: Sample) => void }
 
@@ -83,7 +86,9 @@ export function openCodex(host: PanelHost) {
   // round 21 (src/ui/codex21.ts): no words on it: the title is the dossier, the counts sit by their models, the
   // entries are their models with a state lamp and a bar, each name only on hover
   codexHead(body);
-  body.append(codexStatIcons(st), bar('CODEX', st.pct, 'cx-big'));
+  // the way into the Archive (in a run: the same wall, to look at only)
+  const stats = codexStatIcons(st), arc = iconChip('lattice', 'Archive', () => { sfx('open', 0.6); openArchive({ readOnly: !!G.local }); }, { size: 40 }); arc.el.style.marginLeft = 'auto'; stats.append(arc.el);
+  body.append(stats, bar('CODEX', st.pct, 'cx-big'));
   const grid = el('div', 'cx-grid cx21g');
   for (const e of entries()) {
     const s = entryState(e.key), pct = researchPct(e.key), known = s !== 'unknown';
@@ -100,6 +105,8 @@ export function openCodex(host: PanelHost) {
 
 // ================================================================== one entry
 export function openEntry(host: PanelHost, key: string) {
+  // an inhabitant's file is its room in the Archive (its prints, its pages): in a run, to look at only
+  const room = roomOfSpecies(key); if (room) { openArchive({ focus: room, readOnly: !!G.local }); return; }
   const e = entry(key);
   if (!e) return;
   const s = entryState(key), known = s !== 'unknown', pct = researchPct(key);

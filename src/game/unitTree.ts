@@ -1,6 +1,6 @@
-// THE CONTROL ROOM'S RESEARCH TREE (the 3D lattice on the main computer, src/ui/menus/research/lattice.ts)
+// THE CONTROL ROOM'S RESEARCH TREE (the data the Archive's cells are made from; src/ui/menus/archive shows it)
 // and THE UNIT'S FIT (the unit room, src/ui/menus/intake.ts). Research points
-// (src/game/research.ts) buy nodes; a branch per category of src/game/treeData.ts
+// (src/game/research.ts) open cells; a branch per category of src/game/treeData.ts
 // (recipes, building pieces, device upgrades registered there as data, or any
 // defNode() research node, appear on their branch by themselves), each a page of
 // lanes whose nodes chain left to right and lock until the node before is owned:
@@ -18,13 +18,12 @@
 //   limb     LIMBS: the cyberware catalogue's research nodes ('cyber:<key>',
 //            src/survival/cyberParts.ts); owned limbs can be fitted to the unit.
 // A node with ranks is one research node per rank ('<key>', '<key>~2', ...).
-// Purchases are staged (undo / confirm) before any point is spent.
+// Ranks are bought with their Archive cells (src/game/archive).
 // The fit (chips in sockets, limbs on slots, designs worn) lives in the Meridian
 // file (src/game/meridian.ts) and goes into every new run (src/game/metaRun.ts:
 // applyUnitFit).
-import type { ResKey } from './nodeCost';
 import { bus } from '../core/events';
-import { defNode, researchNode, researchNodes, hasUnlock, researchPoints, buyNode, nodePrice, nodeCell, nodeWithin, type ResearchNode } from './research';
+import { defNode, researchNode, researchNodes, hasUnlock } from './research';
 import { treeCategories, treeOfferList, treeDataVersion, categoryFor, treeCategory } from './treeData';
 import { hasItemDef } from '../items/item';
 import { unlock, isUnlocked } from './profile';
@@ -34,14 +33,14 @@ import { file, saveFile } from './meridian';
 // the economy's offers (press patterns, press upgrades, homestead pieces, farming) register themselves as data
 import './economy/registry';
 import './mapUpgrades'; // the survey map's upgrades (UI worker, round 15)
-import './professions'; // round 25: the trades: eight branches of the lattice, levelled by doing the work
+import './professions'; // round 25: the trades: eight branches, levelled by doing the work
 
 /** a branch of the tree: one per category of src/game/treeData.ts (design, recipe, build, device, chip, limb, and any registered) */
 export type Branch = string;
 /** the branches in lattice order (filled from src/game/treeData.ts; syncTree() keeps it current) */
 export const BRANCHES: { key: Branch; name: string; sub: string; code: string }[] = [];
 
-/** what a node's icon shows (src/ui/menus/research/icons.ts paints it) */
+/** what a node is about, in one picture */
 export type IconSpec =
   | { kind: 'cos'; key: string }
   | { kind: 'item'; key: string; alt?: string[] }
@@ -293,15 +292,6 @@ export function syncTree() {
   const keep = treeCategories().filter((c) => NODES.some((n) => n.branch === c.key));
   BRANCHES.length = 0;
   for (const c of keep) BRANCHES.push({ key: c.key, name: c.name, sub: c.sub, code: c.code });
-  BRANCHES.push(...EXTRA);
-}
-/** round 32: branches the lattice draws from elsewhere (the field contracts' deck, src/ui/menus/research/contractDeck.ts):
- *  kept after the research's, their nodes are the owner's own (treeNodes has none of them) */
-const EXTRA: { key: Branch; name: string; sub: string; code: string }[] = [];
-export function extraBranch(b: { key: Branch; name: string; sub: string; code: string }) {
-  if (EXTRA.some((x) => x.key === b.key)) return;
-  EXTRA.push(b);
-  if (!BRANCHES.some((x) => x.key === b.key)) BRANCHES.push(b);
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const titleCase = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()) : s);
@@ -318,63 +308,6 @@ export function rankOf(n: TreeNode): number {
   return r;
 }
 export const owned = (k: string) => { const n = BY_KEY.get(k); return !!n && rankOf(n) > 0; };
-
-// ================================================================== the plan: staged purchases (undo / confirm)
-const plan: { node: string; rank: number; cost: number }[] = [];
-const planSubs = new Set<() => void>();
-const planChanged = () => { for (const cb of planSubs) cb(); };
-export function onPlan(cb: () => void) { planSubs.add(cb); return () => planSubs.delete(cb); }
-export const staged = () => plan as readonly { node: string; rank: number; cost: number }[];
-export const stagedCost = () => plan.reduce((s, p) => s + p.cost, 0);
-/** points left after the plan */
-export const pointsLeft = () => researchPoints() - stagedCost();
-/** round 40: a rank is bought with its whole Archive cell (src/game/archive), so staging one stages its neighbours */
-const cellId = (rk: string) => nodeCell(rk) ?? 'n:' + rk;
-const planCells = () => new Set(plan.map((p) => cellId(BY_KEY.get(p.node)!.rn[p.rank - 1])));
-/** what the next rank costs in research points (its cell's price) */
-export const priceOf = (n: TreeNode, r: number): number => (n.rn[r] ? nodePrice(n.rn[r]) : 0);
-/** ranks owned or staged */
-export function rankPlanned(n: TreeNode): number {
-  let r = rankOf(n);
-  if (plan.length) { const P = planCells(); while (r < n.ranks && P.has(cellId(n.rn[r]))) r++; }
-  return r;
-}
-export type NodeState = 'owned' | 'max' | 'open' | 'poor' | 'locked';
-/** what the next rank needs: 'open' can be staged now */
-export function nodeState(n: TreeNode): NodeState {
-  const r = rankPlanned(n);
-  if (r >= n.ranks) return 'max';
-  // round 40: the web decides (a room beside an open one), and research points are the whole price
-  if (!nodeWithin(n.rn[r])) return 'locked';
-  return pointsLeft() < priceOf(n, r) ? 'poor' : 'open';
-}
-/** round 27: the next rank's stores (round 40: none, a cell costs research points only) */
-export function nextCost(_n: TreeNode): { r: ResKey; n: number; have: number }[] { return []; }
-export function stage(k: string): boolean {
-  const n = BY_KEY.get(k);
-  if (!n || nodeState(n) !== 'open') return false;
-  const r = rankPlanned(n);
-  plan.push({ node: k, rank: r + 1, cost: priceOf(n, r) });
-  planChanged();
-  return true;
-}
-/** undo the last staged rank */
-export function unstage(): boolean { const p = plan.pop(); if (p) planChanged(); return !!p; }
-export function clearPlan() { if (plan.length) { plan.length = 0; planChanged(); } }
-/** buy everything staged, in order; returns the nodes bought */
-export function confirmPlan(): string[] {
-  const done: string[] = [];
-  for (const p of [...plan]) {
-    const n = BY_KEY.get(p.node)!;
-    const rk = n.rn[p.rank - 1];
-    if (hasUnlock(rk) || buyNode(rk)) done.push(p.node);
-  }
-  plan.length = 0;
-  planChanged();
-  return done;
-}
-/** the research node that will be bought for a staged rank */
-export const researchFor = (n: TreeNode, rank: number): ResearchNode | undefined => researchNode(n.rn[rank - 1]);
 
 // ================================================================== the unit's fit
 export interface UnitFit { chips: string[]; limbs: Partial<Record<CyberSlot, string>> }

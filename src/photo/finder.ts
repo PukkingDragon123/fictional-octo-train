@@ -149,7 +149,7 @@ export class Viewfinder {
     this.cock = 0.7; this.kickV -= 3.2;
     const t = aim(p, eyeCamera());
     G.audio?.flat?.('tc_shutter', 'sfx', 0.9, 0.97 + Math.random() * 0.06);
-    const pic = this.expose();
+    const pic = this.expose(t?.d ?? 4);
     this.flash();
     bus.emit('noise', { x: p.x, z: p.z, radius: 4.5, kind: 'shutter', zone: p.zoneKey, by: p.id });
     // the flash is seen by whatever it lights
@@ -177,11 +177,11 @@ export class Viewfinder {
     bus.emit('photographed', { species: key, cell: t.cell.id, risky: t.risky, grade: t.grade, tier });
   }
   /** draw the world once more, lit by the flash and without the hands, and cut the frame out of it */
-  private expose() {
+  private expose(d: number) {
     const pr = this.g.pr, cv = pr.renderer.domElement, e = eyeCamera().position, L = this.g.points[0];
     const had = pr.hideOverlay;
     try {
-      if (L) { L.position.copy(e).add(_d.set(0, 0.12, 0)); L.color.set(0xfff6e6); L.intensity = 26; L.distance = 13; }
+      if (L) { L.position.copy(e).add(_d.set(0, 0.12, 0)); L.color.set(0xfff6e6); L.intensity = 30 * Math.max(1, Math.min(9, (d / 3) ** 2)); L.distance = Math.max(13, d * 2.2); }
       pr.hideOverlay = true;
       pr.render(0);
       const h = cv.height * FRAME_H, w = Math.min(cv.width * 0.98, (h * 4) / 3);

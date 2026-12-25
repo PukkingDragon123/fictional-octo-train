@@ -1,5 +1,5 @@
 // WHAT THE LAB'S RESEARCH LATTICE OFFERS, AS DATA. The control room's 3D skill
-// tree (src/ui/menus/research/lattice.ts, data in src/game/unitTree.ts) lists
+// tree (src/game/unitTree.ts, shown by the Archive) lists
 // everything research can buy: unit designs, recipes, building pieces, device
 // upgrades, chips, limbs. Any module registers more here, at load time or later
 // (the lattice re-reads it each time it is opened); no UI code needed.

@@ -848,7 +848,9 @@ export function galleryDriver(key: string, poses: string[], anim: (rig: Rig, c: 
   setup: (pose: string, fc: any, t: number) => void) {
   return (rig: Rig, t: number) => {
     const ud = rig.root.userData;
-    const pose = galleryPoseParam() || poses[Math.floor(t / 4) % poses.length];
+    // (round 41: the Archive's rooms ask for one pose at a time: userData.pose out of userData.poses)
+    ud.poses = poses;
+    const pose = ud.pose || galleryPoseParam() || poses[Math.floor(t / 4) % poses.length];
     const fc: any = ud.fake || (ud.fake = { id: 'g-' + key, x: 0, z: 0, y: 0, facing: Math.PI / 2, speed: 0, state: 'idle', mem: {}, attackPhase: 0, hp: 30, hitFlash: 0, dead: false, deathT: 0, targetId: null, tamedBy: null, phase: 0, observed: false, stateT: 0 });
     fc.speed = 0; fc.attackPhase = 0; fc.dead = false; fc.observed = false; fc.tamedBy = null;
     setup(pose, fc, t);

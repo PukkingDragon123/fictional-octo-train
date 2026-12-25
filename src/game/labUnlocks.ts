@@ -30,7 +30,7 @@ export const FAC: FacDef[] = [
   { key: 'unit', name: 'Unit room', icon: 'plug', room: 'unit', line: '' },
   { key: 'lab', name: 'Lab', icon: 'lattice', room: 'lattice', furniture: [['labbench', 1.15, 1.05, -Math.PI / 2]], line: '' },
   { key: 'samples', name: 'Samples', icon: 'flask', room: 'clone', furniture: [['fridge', 1.5, -1.55, 0]], cell: 'q_tissue', line: 'Specimen lab. Bring samples back and we turn them into research.' },
-  { key: 'archive', name: 'Archive', icon: 'cabinet', room: 'archive', cell: 'q_print', line: 'The archive. Every scan you make gets a file in here.' },
+  { key: 'archive', name: 'Codex', icon: 'cabinet', room: 'archive', cell: 'q_print', line: 'The archive. Every scan you make gets a file in here.' },
   { key: 'quarters', name: 'Quarters', icon: 'bunk', room: 'bunks', cell: 'q_night', line: "You lasted a night. You've earned somewhere to sleep." },
   { key: 'talents', name: 'Talents', icon: 'scale', room: 'dress', cell: 'q_out', line: 'The talent bench. Gifts and flaws, weighed for the next unit.' },
   { key: 'stores', name: 'Stores', icon: 'ledger', room: 'annex2', furniture: [['shelves', -1.45, -1.5, 0], ['shelves', -0.55, -1.5, 0], ['toolchest', 1.2, -1.45, 0], ['cart', 0.6, 0.6, -0.3]], cell: 'stores', node: 'fl_shelves', line: 'Stores. Requisition draws your kit from these shelves now.' },

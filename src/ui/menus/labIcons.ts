@@ -4,12 +4,13 @@
 // worn enamel, steel, brass and glass under the panels' light.
 //
 //   crt      a little olive CRT set, its green tube lit, a knob and a vent    (the monitors)
-//   lattice  the research lattice: brass nodes on chrome rods, one lit       (the research tree)
+//   lattice  brass nodes on chrome rods, one lit                             (the Archive)
 //   scale    the talent balance: a beam on a post, two pans, a marble        (the talent bench)
 //   flask    a conical flask of glowing green sample, corked                 (process a sample)
 //   spool    a filament spool: two flanges, wound orange filament, a strand  (the fab bay)
 //   cabinet  a steel filing cabinet, three drawers, card slots, one ajar     (the codex archive)
 import * as THREE from 'three';
+import './research/tradeIcons';
 import { ICON_EXTRA } from '../machine/decor';
 import { Mold, M, STEEL, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../touch/stage3d';
 import { fcyl, fbox, fring, frod, plate, clipRect, gem, flathe } from '../touch/facet';

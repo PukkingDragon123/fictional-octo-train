@@ -1,4 +1,4 @@
-// THE TRADES' KEYS (round 25): little 3D models for the lattice's floating branch keys (research/lattice.ts), the
+// THE TRADES' KEYS (round 25): little 3D models for the trades (the hub's rooms, the quest tracker), the
 // trades the user levels by doing the work (src/game/professions.ts). Registered into the machine kit's icon set
 // (machine/decor.ts ICON_EXTRA) like the lab's room keys (menus/labIcons.ts): designed at 22 units, worn paint,
 // steel, brass, rubber and glass under the panels' light.

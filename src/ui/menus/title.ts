@@ -2,7 +2,7 @@
 // observation booth whose bank of CRTs shows three live feeds, the three parts
 // of the lab: the CODEX ARCHIVE (rooms/archive.ts: five cabinets of files, the
 // projection table and its holograms), the CONTROL ROOM (rooms/research.ts:
-// the main computer with the research tree, research/tree.ts; the sample
+// the main computer with the Archive on it, archive/index.ts; the sample
 // fridge, the benches and their first-person mini-games, the requisition) and
 // UNIT ROOM 4 (the SubjectRoom of room3d.ts, rooms/subject.ts: the unit in the
 // chair; tap a part of the unit and the lights come on for the creator).
@@ -48,7 +48,7 @@ import { ResearchLab } from './rooms/research';
 import { CodexArchive } from './rooms/archive';
 import type { GateRoom } from './rooms/gateRoom';
 import type { ApiaryRoom } from './rooms/apiary';
-import { openTree, treeOpen, closeTree } from './research/tree';
+import { openArchive, archiveOpen, closeArchive, roomOfSpecies } from './archive';
 import { SubjectView } from './rooms/subject';
 import { registerMenuRoom, setActiveMenuRoom, type MenuRoomId } from './menuRooms';
 import { installLabProps } from './props/labProps';
@@ -62,7 +62,7 @@ import { built, onLab } from './lab/stations';
 import { creditsPanel } from './credits';
 import { isDesktop, desktopQuit } from '../../platform/desktop';
 import { fundTag } from './lab/fund';
-import { openCodex, openEntry, openFridge, openReq, openFile, panelOpen, closePanel, type PanelHost } from './research/panel';
+import { openFridge, openReq, openFile, panelOpen, closePanel, type PanelHost } from './research/panel';
 import * as THREE from 'three';
 import { mxOk } from '../machine/core';
 import { mxFrame, mxSkinKey, panelSpec, type MxFrame } from '../machine/kit';
@@ -74,8 +74,8 @@ import { LabDoors } from './lab/doors';
 import { FrontEnd } from './front/front';
 import type { Reel } from '../../game/opening/reel';
 import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, type FacKey } from '../../game/labUnlocks';
-import { deferInstall, releaseInstall } from '../bandos/install';
-import { settle, pendingDebrief, debriefShown, payWaiting } from '../../game/archive/payday';
+import { claimable, creatureCells, creatureFile, newest } from '../../game/archive';
+import { sellOldDock } from '../../game/economy/homecoming';
 import { tracked } from '../../game/archive';
 import { installQuestTracker, trackerTick } from '../questTracker';
 
@@ -90,7 +90,7 @@ const ACT_ICON: Record<string, IconKind> = {
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
-  tree: 'Research', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
+  tree: 'Archive', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
   dial: 'Tuner', lines: 'Lines',
   hive: 'Hive', honey: 'Bench', bloom: 'Flowers', feed: 'Feed',
@@ -229,8 +229,7 @@ class TitleRoom {
     this.stage.onTick = (dt) => this.tick(dt);
     this.stage.onHot = (hh, x, y) => this.hotCaption(hh, x, y);
     this.stage.onPointer = (x, y) => this.pointer(x, y);
-    // a tap on nothing while the research lattice is up steps back out of it
-    this.stage.onMiss = () => { if (treeOpen()) (this.research?.lattice as { back?: () => void } | undefined)?.back?.(); else if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
+    this.stage.onMiss = () => { if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
     this.root.dataset.view = HOME;
     this.root.classList.add('reel');
     this.front = new FrontEnd(this.root);
@@ -278,7 +277,7 @@ class TitleRoom {
     this.readyRes();
     this.labRes();
     // round 32: back from the field with a contract done: the lab pays on the tray, then the rooms it opened play in
-    void this.debrief().then((shown) => { if (!shown) void this.playReveals(); });
+    void this.playReveals();
   }
   /** the booth's tubes carry a feed only for rooms that are open (a sealed room's tube is snow) */
   private liveFeeds() {
@@ -295,7 +294,7 @@ class TitleRoom {
     lab.mountDoors(doors.group, doors.hots);
     if (!nextSealed()) doors.setSealed(false);
     doors.onExit = () => void this.goOut();
-    // the sealed door: Dr. Calder says what opens the next room (a quest, or the lattice)
+    // the sealed door: Dr. Calder says what opens the next room (a quest, or the archive)
     doors.onSealed = () => {
       if (doors.busy || this.moving) return;
       const n = nextSealed(), c = tracked();
@@ -305,8 +304,8 @@ class TitleRoom {
     };
     this.wkeys.dataset.decoHide = '';
     onFac(() => { void this.playReveals(); if (this.view === 'monitor') this.buildFeedButtons(); });
-    // keep trying while something is in the way (a panel, the lattice, the creator, the menu)
-    setInterval(() => { if (payWaiting()) void this.debrief(); else if (pendingReveal().length) void this.playReveals(); }, 2000);
+    // keep trying while something is in the way (a panel, the archive, the creator, the menu)
+    setInterval(() => { this.pointToArchive(); if (pendingReveal().length) void this.playReveals(); }, 2000);
     installQuestTracker();
     setInterval(() => { try { trackerTick(); } catch { /* not up yet */ } }, 250);
   }
@@ -347,47 +346,18 @@ class TitleRoom {
   }
   /** rooms opened since the hub last looked: each one is played in at the sealed door (the boards, the lights, her line) */
   private revealing = false;
-  // ================================================================== round 32: the debrief (lab/debrief.ts)
-  private debriefing = false;
-  /** a quest cell done: the lab pays it (src/game/archive/payday.ts settle) and the tray on the dissection table shows
-   *  the pay; the rooms it opened play in after. Resolves true when a tray was shown */
-  async debrief(): Promise<boolean> {
-    const lab = this.research;
-    if (this.debriefing || this.revealing || !lab || !this.live || this.mode !== 'hub') return false;
-    this.debriefing = true;
-    let staged = false, shown = false;
-    // (a rare node in the pay uploads after the tray, not over it: ui/bandos/install.ts)
-    deferInstall(180000);
-    try {
-      const pay = settle();
-      if (!pay) return false;
-      // (after the way in, and never over a panel, the lattice, the tour or a bench)
-      const busy = () => isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || !!lab.bench || lab.talent.active || lab.sectionNow === 'inward' || !!document.querySelector('.ptm, .ps2');
-      for (let k = 0; k < 600 && busy(); k++) await new Promise((r) => setTimeout(r, 200));
-      if (busy()) return false;
-      if (this.view !== HOME) await this.go(HOME);
-      staged = true;
-      this.root.classList.add('revealing');
-      this.hud.hidden = true;
-      await lab.playDebrief(pay, (line) => calderNow(line));
-      debriefShown();
-      shown = true;
-    } catch (e) { console.warn('hub debrief', e); }
-    finally {
-      this.debriefing = false;
-      releaseInstall();
-      if (staged) { this.root.classList.remove('revealing'); this.hud.hidden = false; this.buildHud(); }
-      // the rooms the contract opened play in now
-      if (shown) setTimeout(() => void this.playReveals(), 300);
-    }
-    return shown;
+  /** a quest is done: Dr. Calder says where it is paid, once a visit, and the Archive's key keeps calling */
+  private told = new Set<string>();
+  private pointToArchive() {
+    sellOldDock(); const c = claimable().find((q) => !this.told.has(q.id)); if (!c || !this.live || this.mode !== 'hub' || this.view !== HOME || this.moving || this.revealing || tourRunning() || isLoading() || archiveOpen()) return;
+    for (const q of claimable()) this.told.add(q.id); calderNow(`${c.title}. Something in the archive is knocking to be let out.`); this.buildHud();
   }
   private async playReveals() {
     const d = this.doors;
-    if (this.revealing || this.debriefing || pendingDebrief() || !d || !this.live || this.mode !== 'hub') return;
+    if (this.revealing || !d || !this.live || this.mode !== 'hub') return;
     const pend = pendingReveal();
     if (!pend.length) return;
-    if (isLoading() || this.moving || tourRunning() || panelOpen() || treeOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
+    if (isLoading() || this.moving || tourRunning() || panelOpen() || archiveOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
     this.revealing = true;
     try {
       if (this.view !== HOME) await this.go(HOME);
@@ -470,7 +440,7 @@ class TitleRoom {
     void this.doors?.admit();
     sfx('hum', 0.5);
     this.buildHud();
-    void this.debrief().then((shown) => { if (!shown) void this.playReveals(); });
+    void this.playReveals();
   }
   /** New Game: the opening (the first time), then in */
   private async newFromMenu() {
@@ -528,8 +498,8 @@ class TitleRoom {
     lab.onPanel = (w, key) => {
       if (this.view !== 'research' || lab.bench) return;
       sfx('open', 0.6);
-      if (w === 'tree') { this.root.classList.add('benching'); this.hud.hidden = true; openTree({ branch: key, onClose: () => { lab.unfocus(); this.root.classList.remove('benching'); this.hud.hidden = false; this.buildHud(); } }); return; }
-      if (w === 'codex') openCodex(ph); else if (w === 'entry' && key) openEntry(ph, key); else if (w === 'fridge') openFridge(ph); else if (w === 'req') openReq(ph); else openFile(ph);
+      if (w === 'tree') { this.enterArchive(); return; }
+      if (w === 'codex' || w === 'entry') this.enterArchive(this.fileCell(key)); else if (w === 'fridge') openFridge(ph); else if (w === 'req') openReq(ph); else openFile(ph);
     };
     // the archive: its floating words ride the root; it borrows the stage's projection and pointer
     this.root.append(arc.layer);
@@ -556,8 +526,8 @@ class TitleRoom {
     installDecoAndGuide({
       root: this.root,
       jump: {
-        codex: () => void this.go('archive'),
-        tree: async () => { await this.go('research'); if (this.view === 'research' && !treeOpen()) (lab as unknown as { focus(k: string, cb?: () => void): void }).focus('codex', () => lab.onPanel?.('tree')); },
+        codex: () => void this.openLattice(this.fileCell()),
+        tree: () => void this.openLattice(),
         tour: () => void this.startTour(),
       },
     });
@@ -570,7 +540,7 @@ class TitleRoom {
     onBuildMode((id) => { mon.setBuild(id === 'monitor'); lab.setBuild(id === 'research'); arc.setBuild(id === 'archive'); });
   }
   // ================================================================== the guided tour (guide/tour.ts)
-  private tourReady() { return !isLoading() && !this.moving && !this.root.classList.contains('lit') && !this.root.classList.contains('playing') && !this.over.classList.contains('on') && !panelOpen() && !treeOpen() && !this.research?.bench && !this.research?.talent.active; }
+  private tourReady() { return !isLoading() && !this.moving && !this.root.classList.contains('lit') && !this.root.classList.contains('playing') && !this.over.classList.contains('on') && !panelOpen() && !archiveOpen() && !this.research?.bench && !this.research?.talent.active; }
   /** what the guided tour and the lab introduction drive: the rooms, the camera poses, the stations */
   private tourHost(): TourHost {
     const box = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3(), boxes = new Map<string, THREE.Box3>();
@@ -619,9 +589,9 @@ class TitleRoom {
       act: (r, what) => {
         // the station does its thing while she names it
         if (r === 'monitor' && what.startsWith('lean:')) { this.monitor?.leanTo(what.slice(5) as FeedKey); return; }
-        const lab = this.research as unknown as { lattice?: { setBranch(i: number): void; bi?: number }; doorT?: number; hots?: { key: string; press(): void }[] } | null;
+        const lab = this.research as unknown as { model?: { flash(): void }; doorT?: number; hots?: { key: string; press(): void }[] } | null;
         if (r !== 'research' || !lab) return;
-        if (what === 'lattice') lab.lattice?.setBranch(((lab.lattice as { bi?: number }).bi ?? 0) === 0 ? 1 : 0);
+        if (what === 'lattice') lab.model?.flash();
         else if (what === 'fridge') { lab.doorT = 1; sfx('creak', 0.5); }
         else if (what === 'bench') lab.hots?.find((q) => q.key === 'tb:scale')?.press();
       },
@@ -962,7 +932,7 @@ class TitleRoom {
   }
   private enter(k: View) {
     closePanel(true);
-    if (treeOpen()) closeTree();
+    if (archiveOpen()) closeArchive();
     if (k !== 'archive') this.archive?.leave();
     if (k !== 'gate') this.gate?.leave();
     if (k !== 'apiary') this.apiary?.leave();
@@ -997,7 +967,7 @@ class TitleRoom {
   }
   /** Q / E: the next room */
   private channel(d: -1 | 1) {
-    if (this.mode !== 'hub' || this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || treeOpen()) return;
+    if (this.mode !== 'hub' || this.root.classList.contains('lit') || this.research?.bench || this.research?.talent.active || archiveOpen()) return;
     // in the archive Q / E run along the drawers, or along the files in the projection
     const A = this.archive;
     if (this.view === 'archive' && A && A.state !== 'room') { if (A.state === 'holo') A.nextFile(d); else A.nextDrawer(d); return; }
@@ -1018,7 +988,7 @@ class TitleRoom {
     void this.back();
   }
   private onKey = (e: KeyboardEvent) => {
-    if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || treeOpen() || this.research?.bench || this.research?.talent.active) return;
+    if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || archiveOpen() || this.research?.bench || this.research?.talent.active) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
@@ -1087,7 +1057,7 @@ class TitleRoom {
     const viaAct = (a: string) => (Object.keys(VIA_LAB) as FacKey[]).find((f) => VIA_LAB[f] === a && facOpen(f));
     const acts: Way[] = roomActs.map((a) => {
       const f = viaAct(a.key);
-      return { kind: a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear', label: a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, run: () => { sfx('click', 0.8); a.run(); }, tone: 'olive', id: f ? 'fac:' + f : undefined, cls: 'act' };
+      return { kind: a.key === 'face' ? (this.subject.face ? 'door' : 'lens') : ACT_ICON[a.key] ?? 'gear', label: a.key === 'face' ? (this.subject.face ? 'Room' : 'Face') : SHORT[a.key] ?? a.label, run: () => { sfx('click', 0.8); a.run(); }, tone: 'olive', id: f ? 'fac:' + f : undefined, cls: a.key === 'tree' && claimable().length ? 'act calling' : 'act' };
     });
     const rest: Way[] = [];
     for (const v of C) if (v !== k && v !== HOME && !near.includes(v)) rest.push(facWay(v));
@@ -1122,11 +1092,20 @@ class TitleRoom {
     hud.append(bar);
     requestAnimationFrame(() => (bar.querySelector('.act') as HTMLElement | null ?? bar.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true }));
   }
-  /** the lattice from a room of the wing: through the lab, up to the rig */
-  private async openLattice() {
+  /** the Archive from any room: through the lab, up to its model on the main computer, and in */
+  private async openLattice(focus?: string) {
     await this.go('research');
-    if (this.view === 'research' && !treeOpen()) (this.research as unknown as { focus(k: string, cb?: () => void): void }).focus('codex', () => this.research?.onPanel?.('tree'));
+    if (this.view === 'research' && !archiveOpen()) this.research?.focus('codex', () => this.enterArchive(focus));
   }
+  /** the Archive takes the screen (archive/index.ts); the lab holds its breath behind it */
+  private enterArchive(focus?: string) {
+    if (archiveOpen()) return;
+    const back = () => { this.stage.paused = false; this.research?.refresh(); this.research?.unfocus(); this.root.classList.remove('benching'); this.hud.hidden = false; this.buildHud(); };
+    this.root.classList.add('benching'); this.hud.hidden = true; this.hotcap.classList.remove('on');
+    try { openArchive({ root: this.root, focus, onClose: back }); setTimeout(() => { if (archiveOpen()) this.stage.paused = true; }, 600); } catch (e) { console.warn('archive', e); back(); }
+  }
+  /** a species' room in the Archive; without one, the last inhabitant met */
+  private fileCell(key?: string): string | undefined { if (key) return roomOfSpecies(key); const l = creatureCells().filter((c) => creatureFile(c.id)?.met); return l.find((c) => creatureFile(c.id)!.shots < 3)?.id ?? l[0]?.id ?? newest(); }
   /** a tap on a part of the unit: the lights come on and the creator starts at that part */
   private subjectTap(e: PointerEvent) {
     if (this.view !== 'subject' || this.moving || this.root.classList.contains('lit')) return;

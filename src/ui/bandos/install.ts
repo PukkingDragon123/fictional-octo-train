@@ -45,9 +45,6 @@ export function playInstall(o: InstallOpts) {
   queue.push(o);
   if (!playing) next();
 }
-/** the skill tree buys through the research system: let it hand over its socket and callback for the next unlock */
-let pending: { from: HTMLElement | null; icon: IconKind; onDone?: () => void } | null = null;
-export function installFor(from: HTMLElement | null, icon: IconKind, onDone?: () => void) { pending = { from, icon, onDone }; }
 
 function next() {
   const o = queue.shift();
@@ -149,17 +146,11 @@ function run(o: InstallOpts) {
   raf = requestAnimationFrame(frame);
 }
 
-// round 27: the lattice's hopper takes a node's stores before it lights: the next install waits until it has
-let held = false, queued: (() => void) | null = null, cap = 0;
-/** hold the next install until releaseInstall() (the node has landed), or a safety cap in ms */
-export function deferInstall(ms: number) { held = true; clearTimeout(cap); cap = window.setTimeout(releaseInstall, ms); }
-export function releaseInstall() { clearTimeout(cap); held = false; const q = queued; queued = null; q?.(); }
-// any research unlock plays it: the skill tree hands over its socket and icon first (installFor)
+// a design that comes any other way than through the Archive plays it (in there, the room opening is the event)
 bus.on('researchUnlocked', (key: string) => {
   const n = researchNode(key);
   if (!n) return;
   if (G.local && (G.local.body?.dead || document.body.classList.contains('noclip-cine'))) return;
-  const p = pending; pending = null;
-  const go = () => playInstall({ title: n.title.charAt(0) + n.title.slice(1).toLowerCase(), icon: p?.icon ?? 'gear', gives: n.desc, from: p?.from ?? null, onDone: p?.onDone, key });
-  if (held) queued = go; else go();
+  if (document.body.classList.contains('arc-up')) return;
+  playInstall({ title: n.title.charAt(0) + n.title.slice(1).toLowerCase(), icon: 'gear', gives: n.desc, key });
 });

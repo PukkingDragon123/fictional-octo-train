@@ -95,7 +95,7 @@ export const TOPICS: Topic[] = [
     return [{ text: a }];
   }, reward: 'rp' },
   { id: 'room', label: 'Anything for the room?', open: () => runs() >= 1, once: true, say: () => [
-    { text: 'Not from me. The lattice has a decor deck now.', emote: 'point' }, { text: 'Research a piece and it turns up in its room.' }] },
+    { text: 'Not from me. The archive has rooms for decor now.', emote: 'point' }, { text: 'Research a piece and it turns up in its room.' }] },
   { id: 'bye', label: 'That is all', say: () => [{ text: 'Good. Back to work, operator.', emote: 'wave' }] },
 ];
 /** conversations had (progress for new topics) */

@@ -81,6 +81,8 @@ export const isOpen = (id: string): boolean => {
   return load().open.includes(id);
 };
 /** an inhabitant met (seen or scanned in any run) */
+/** the cell opened last */
+export const newest = (): string => { const o = load().open; return o[o.length - 1] ?? START; };
 export const isMet = (c: CreatureCell): boolean => [c.species, ...c.also].some(isDiscovered) || (c.species === 'wild' && Object.keys(file().seen).some((k) => k.startsWith('wild_')));
 export const isReachable = (id: string): boolean => { const c = cell(id); return !!c && (isOpen(id) || c.links.some(isOpen)); };
 export function cellState(id: string): CellState {

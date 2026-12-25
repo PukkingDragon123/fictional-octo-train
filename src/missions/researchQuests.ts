@@ -142,12 +142,4 @@ q({
   reward: { rp: 5 },
 });
 
-q({
-  key: 'rd_licence', title: 'Survey Licence', giver: RD, category: 'permit', requires: ['first_haul'],
-  desc: 'Scanning past ten metres is a licensed function. Pay the licence fee and R&D uploads the SCANNER BEAM firmware to your suit: scans reach eighteen metres and finish faster.',
-  when: () => !hasUnlock('tool_beam'),
-  objectives: [{ id: 'auth', text: 'Authorise the transfer', check: () => true }],
-  cost: { scrip: 600 },
-  reward: { rp: 1, unlock: ['tool_beam'] },
-});
-
+// (round 41: the $600 Survey Licence is gone: Keen Eye in the Archive is the one way to the scanner beam)

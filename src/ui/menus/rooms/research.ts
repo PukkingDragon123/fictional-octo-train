@@ -5,11 +5,9 @@
 // the dissection table), screens that glow and cast, and everything a night
 // shift leaves: pipes, conduit, cable runs, grime, labels.
 //   back wall      THE MAIN COMPUTER: R-NET 7, an enamel housing over its console
-//                  (keys, a tape reader, pilot lamps) that carries the RESEARCH
-//                  LATTICE (research/lattice.ts): the research tree as a steel rig
-//                  of sockets, each with a small turning 3D model of what it
-//                  unlocks, conduits between them, and a reader gantry with a
-//                  RESEARCH lever. Press it and the camera goes up to the rig.
+//                  (keys, a tape reader, pilot lamps) that carries THE ARCHIVE in
+//                  miniature (lab/archiveModel.ts): every room of it behind glass,
+//                  lit as it stands. Press it and the camera goes up and in.
 //   back left      the SAMPLE FRIDGE: a glass door, racks of the samples banked
 //                  (jars, vials, swab tubes, slide boxes) filling as you collect
 //   left wall      the MICROSCOPE BENCH (gooseneck lamp, slide boxes); the FUME
@@ -37,8 +35,7 @@ import {
   FacetBuilder, at, cbox, prism, lathe, extrude, hull, tube, bolt, C, LedBank, blink, busy, plate, paper, slab, glowCard, Wobble, crtSet, uiSound, gameSound,
 } from '../monitor/props';
 import { codexStats, bank, TOOLS, TOOL_KEYS, toolLevel, req } from '../../../game/codex';
-import { TreeLattice } from '../research/lattice';
-import { setTreeHost } from '../research/tree';
+import { ArchiveModel } from '../lab/archiveModel';
 import { onFile } from '../../../game/meridian';
 import { bus } from '../../../core/events';
 import { menuEvent } from '../../../game/achievements';
@@ -51,8 +48,6 @@ import { built, can, station, onLab, STATIONS, roomStation, type StationKey } fr
 import { facOpen, onFac, type FacKey } from '../../../game/labUnlocks';
 import { buildSite, buildDressing, startRise, stepRise, type Rise } from '../lab/site';
 import { FabBay } from '../fab/bay';
-import { DebriefTray } from '../lab/debrief';
-import type { Payout } from '../../../game/archive/payday';
 import { CloneStation } from '../../../game/clone/station';
 /** is o inside g (or g itself) */
 const isUnder = (o: THREE.Object3D, g: THREE.Object3D) => { for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === g) return true; return false; };
@@ -69,8 +64,8 @@ const BEAR_NOTES = [
 ];
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const WALL = { x: 0.15, y: 1.86, w: 3.3, h: 1.3 };
-/** the research lattice's rig on the main computer's housing */
-const LAT = { x: 0.15, y: 1.83, w: 3.5, h: 1.5 };
+/** the Archive in miniature, on the main computer's housing (lab/archiveModel.ts) */
+const LAT = { x: 0.15, y: 1.86, w: 3.36, h: 1.36 };
 const FRIDGE = new THREE.Vector3(-W + 0.62, 0, BACK + 0.36);
 const HOOD = new THREE.Vector3(-W + 0.46, 0, 0.55);
 const SCOPE = new THREE.Vector3(-W + 0.4, 0.92, -1.15);
@@ -109,9 +104,6 @@ const POSES: Record<string, Pose> = {
   // the delivery dock's lift along the left wall (title.ts mounts it once the dock is open)
   dock: P([-0.2, 1.75, 1.55], [-2.05, 0.45, -0.25], 58),
   inward: P([-2.25, 1.7, 2.3], [-0.6, 1.35, -1.6], 64),
-  // round 32: down at the dissection table, the contract's pay on its tray (lab/debrief.ts), Dr. Calder across it
-  // (round 32b: back a little and higher: the whole tray, its counters and a margin of the table round it in the frame)
-  debrief: P([0.37, 1.68, 0.4], [0.355, 0.99, -0.42], 46),
 };
 
 interface Readout { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; draw: (c: CanvasRenderingContext2D, t: number) => void; every: number; acc: number }
@@ -131,7 +123,7 @@ export class ResearchLab implements StageRoom {
   /** round 29: where Dr. Calder stands for each camera (clear of the doors, the dock, the frame's edges) */
   private static MARKS: Record<string, THREE.Vector3> = {
     room: new THREE.Vector3(1.35, 0, 0.95), door: new THREE.Vector3(-0.95, 0, 2.75), sealed: new THREE.Vector3(1.2, 0, 0.6),
-    dock: new THREE.Vector3(-1.0, 0, -0.6), inward: new THREE.Vector3(1.35, 0, 0.95), debrief: new THREE.Vector3(1.3, 0, -1.55),
+    dock: new THREE.Vector3(-1.0, 0, -0.6), inward: new THREE.Vector3(1.35, 0, 0.95),
   };
   /** the room wants a panel (title.ts opens research/panel.ts) */
   onPanel?: (w: 'tree' | 'codex' | 'fridge' | 'req' | 'file' | 'entry', key?: string) => void;
@@ -165,8 +157,8 @@ export class ResearchLab implements StageRoom {
   private wallGlow = new THREE.PointLight(0xd8ecff, 4.5, 5.5, 1.6);
   private fridgeGlow = new THREE.PointLight(0x9adcff, 0.9, 1.6, 2);
   private screenGlow = new THREE.PointLight(0x7aff9a, 0.9, 2.6, 1.8);
-  /** the research tree's rig on the main computer (research/lattice.ts) */
-  lattice!: TreeLattice;
+  /** the Archive in miniature on the main computer */
+  model!: ArchiveModel;
   /** the talent bench by the door: tin cans of marbles and the balance (rooms/talentBench.ts) */
   talent!: TalentBench;
   /** round 20: the fab bay on the front wall: the filament maker and the printer (../fab/bay.ts) */
@@ -221,9 +213,6 @@ export class ResearchLab implements StageRoom {
     this.clone = new CloneStation(this.mats, this.hots, { x: CLONE_AT.x, z: CLONE_AT.z, ry: -Math.PI / 2, ceiling: H });
     this.clone.say = (t) => (window as unknown as { __deco?: { guide?: { now?: (t: string) => void } } }).__deco?.guide?.now?.(t);
     S.add(this.clone.group);
-    // round 32: the debrief tray on the dissection table (a field contract paid)
-    this.debrief = new DebriefTray(this.mats, this.hots);
-    S.add(this.debrief.group);
     this.stationG = { lattice: [cw], fridge: [fr, hood, scope], talent: [this.talent.group], req: [peg], filament: [this.fab.filamentGroup], printer: [this.fab.printerGroup], clone: [this.clone.group] };
     // round 18: the guided tour's look at the bench, from wherever it stands (into the room from it, a little above)
     { const tb = new THREE.Box3().setFromObject(this.talent.group), c = tb.getCenter(new THREE.Vector3());
@@ -238,7 +227,7 @@ export class ResearchLab implements StageRoom {
     this.feedCam.position.set(W - 0.35, H - 0.3, FRONT - 0.4); this.feedCam.lookAt(-0.6, 0.9, -1.4);
     this.cam.position.copy(this.camP); this.cam.lookAt(this.camL);
     this.allActions = [
-      { key: 'tree', label: 'Research tree', run: () => this.focus('codex', () => this.onPanel?.('tree')) },
+      { key: 'tree', label: 'The Archive', run: () => this.focus('codex', () => this.onPanel?.('tree')) },
       { key: 'talent', label: 'Talent bench', run: () => { void this.talent.open(); } },
       { key: 'process', label: 'Process a sample', run: () => this.focus('fridge', () => this.onPanel?.('fridge')) },
       { key: 'req', label: 'Requisition', run: () => this.focus('req', () => this.onPanel?.('req')) },
@@ -344,9 +333,9 @@ export class ResearchLab implements StageRoom {
   }
 
   /** re-read the Meridian file: the wall, the fridge, the pegboard, the readouts */
-  refresh() { this.dirty = false; this.lattice.refresh(); this.fillFridge(); this.hangTools(); for (const r of this.readouts) r.acc = r.every; }
+  refresh() { this.dirty = false; this.model.refresh(); this.fillFridge(); this.hangTools(); for (const r of this.readouts) r.acc = r.every; }
   /** the main computer flashes the news (after a bench run) */
-  flashEntry(_key: string) { this.lattice.flash('SAMPLE FILED · CODEX UPDATED'); }
+  flashEntry(_key: string) { this.model.flash(); }
 
   // ================================================================== the shell
   private shell(): THREE.Group {
@@ -459,11 +448,10 @@ export class ResearchLab implements StageRoom {
     b.add('sponge', cbox(0.04, 0.5, 0.004, 0.001), 0xe2d8b4, at(x + 0.95, cy - 0.12, cz + 0.06));
     g.add(b.build(this.mats));
     for (let k = 0; k < 14; k++) this.leds.add([x - 0.95 + k * 0.08, cy + 0.165, cz - 0.24], [0xffb030, 0x40ff60, 0xff3a2a][k % 3], { size: 0.012, pattern: busy(k + 40, 2 + (k % 4)) });
-    // the research lattice on the housing: its glass, sockets, conduits, reader and the console's branch keys
-    this.lattice = new TreeLattice(this.mats, this.hots, { x: LAT.x, y: LAT.y, w: LAT.w, h: LAT.h, z: BACK + 0.336, railY: H - 0.05, keys: { x: x - 1.1, y: cy + 0.09, z: cz, tilt: Math.atan2(0.14, 0.54) } });
-    g.add(this.lattice.group);
-    setTreeHost(this.lattice);
-    this.hots.push({ key: 'codex', objs: [this.lattice.board], glow: [], label: 'The research lattice', sub: 'the research tree · designs, recipes, chips, limbs', press: () => { uiSound('tick', 0.6); this.focus('codex', () => this.onPanel?.('tree')); } });
+    // the Archive itself, small, behind glass: pressed, the camera goes up to it and in
+    this.model = new ArchiveModel(this.mats, { x: LAT.x, y: LAT.y, w: LAT.w, h: LAT.h, z: BACK + 0.336 });
+    g.add(this.model.group);
+    this.hots.push({ key: 'codex', objs: [this.model.board], glow: [], label: 'The Archive', press: () => { uiSound('tick', 0.6); this.focus('codex', () => this.onPanel?.('tree')); } });
     return g;
   }
   // ================================================================== the sample fridge
@@ -661,7 +649,7 @@ export class ResearchLab implements StageRoom {
     b.add('metal', prism(0.016, 1.02, 6), C.steel, at(x + 0.78, 0.51, z + 0.3));
     for (let i = 0; i < 6; i++) b.add('chrome', cbox(0.16, 0.008, 0.012, 0.003), 0xffffff, at(x + 0.75, 1.035, z + 0.18 + i * 0.045, 0, 0.2 * (i - 2)));
     g.add(b.build(this.mats));
-    // (the towel on its own: it goes with the tray's props while the debrief tray stands on the table)
+    // (the towel on its own: the dissection bench clears the tray's props)
     { const tb = new FacetBuilder(); tb.add('sponge', cbox(0.3, 0.02, 0.24, 0.01), 0x6a9ab8, at(x + 0.15, y + 0.035, z + 0.55, 0, 0.2)); const towel = tb.build(this.mats); g.add(towel); this.trayProps.push(towel); }
     // the specimen on the tray: a pale pinned thing, its flap
     const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), new THREE.MeshStandardMaterial({ color: 0xd89a90, roughness: 0.55, flatShading: true }));
@@ -1044,23 +1032,12 @@ export class ResearchLab implements StageRoom {
 
   // ================================================================== camera
   /** fly to a pose, then run cb */
-  private focus(k: string, cb?: () => void) { this.pose = k; if (cb) setTimeout(cb, 520); }
+  focus(k: string, cb?: () => void) { this.pose = k; if (cb) setTimeout(cb, 520); }
   /** back to the room view (a panel closed) */
   /** round 29: the hub's sections (title.ts): the room, the door wall; the camera moves between them */
-  section(k: 'room' | 'door' | 'sealed') { if (this.bench || this.fab.active || this.debrief.active) return; this.pose = k; }
-  /** round 32: a field contract's pay on the dissection table (lab/debrief.ts): the camera comes down to the tray */
-  debrief: DebriefTray;
-  async playDebrief(p: Payout, say?: (line: string) => void) {
-    if (this.lattice.active) this.lattice.close();
-    this.talent.close(true); this.fab.close();
-    this.pokes.hideNote();
-    this.pose = 'debrief';
-    this.setTrayProps(false);
-    // (round 32b: the surgical lamp at half: with the tray's own lamp the steel and the notes were blown out)
-    const lamp = this.surgOn;
-    this.surgOn = 0.45;
-    try { await this.debrief.play(p, say); } finally { this.setTrayProps(true); this.surgOn = lamp; this.pose = 'room'; }
-  }
+  section(k: 'room' | 'door' | 'sealed') { if (this.bench || this.fab.active) return; this.pose = k; }
+  /** the dissection table's own props, out of the way of what a film puts there */
+  setTrayProps(on: boolean) { for (const o of this.trayProps) o.visible = on; }
   get sectionNow() { return this.pose; }
   /** round 29: the way in: the camera starts at a pose and moves from it to the room's */
   enterFrom(k: string) { const g = POSES[k]; if (!g) return; this.camP.copy(g.pos); this.camL.copy(g.look); this.camF = g.fov; }
@@ -1069,22 +1046,17 @@ export class ResearchLab implements StageRoom {
   /** the dissection table's top, at its centre (it runs along z) */
   get tableTop() { return new THREE.Vector3(TABLE.x, TABLE.y + 0.07, TABLE.z); }
   /** the specimen and its pins (put away while a unit lies on the table) */
-  setTrayProps(on: boolean) { for (const o of this.trayProps) o.visible = on; }
   /** round 29: the way in: from inside the airlock chamber, straight through its door, then round to the room */
   arriveIn(ms = 1600) { this.enterFrom('arrive'); this.pose = 'inward'; setTimeout(() => { if (this.pose === 'inward') this.pose = 'room'; }, ms); }
   /** round 29: the door wall's props (lab/doors.ts, built facing +z) stand on the front wall, facing in */
   mountDoors(g: THREE.Object3D, hots: Hot[]) { g.rotation.y = Math.PI; g.position.set(0, 0, FRONT - 0.01); this.scene.add(g); this.hots.push(...hots); }
   unfocus() { if (this.fab.active) return; if (!this.bench) this.pose = 'room'; this.pokes.hideNote(); }
   /** the stage switched away: come back to the room view next time */
-  leave() { if (this.lattice.active) this.lattice.close(); this.talent.close(true); this.fab.close(); this.unfocus(); }
+  leave() { this.talent.close(true); this.fab.close(); this.unfocus(); }
   pointer(nx: number, ny: number) { this.ptr.set(nx, ny); this.bench?.pointer(nx, ny); }
   /** dev / screenshots: skip the camera flight (software GL runs a few frames a second) */
-  settle() { this.debrief.settle(); this.talent.settle(); const g = this.lattice.camGoal() ?? this.talent.camGoal() ?? this.fab.camGoal() ?? POSES[this.pose] ?? POSES.room; this.camP.copy(g.pos); this.camL.copy(g.look); this.camF = g.fov; this.lattice.settle(); }
+  settle() { this.talent.settle(); const g = this.talent.camGoal() ?? this.fab.camGoal() ?? POSES[this.pose] ?? POSES.room; this.camP.copy(g.pos); this.camL.copy(g.look); this.camF = g.fov; }
   setBuild(on: boolean) { this.buildT = on ? 1 : 0; }
-  /** round 25: the lattice's action feed draws its own scene into the bay monitor before the room renders */
-  preRender(r: THREE.WebGLRenderer, t: number, low: boolean) { this.lattice.preRender(r, t, low); }
-  /** round 25: the lattice's 3D mode puts the feed's scene on the whole screen */
-  view() { return this.lattice.fullView(); }
 
   frame(aspect: number, portrait: boolean) {
     const c = this.cam;
@@ -1122,8 +1094,7 @@ export class ResearchLab implements StageRoom {
     this.alarmT = Math.max(0, this.alarmT - dt);
     if (this.alarmLed) this.alarmLed.level = this.alarmT > 0 ? (Math.sin(t * 20) > 0 ? 1 : 0) : 0.05;
     this.wallGlow.color.setHex(this.alarmT > 0 && Math.sin(t * 20) > 0 ? 0xff4a3a : 0xffc890);
-    // (round 25: the wall glow sits just over the main computer's console: halved while the lattice is up, so the desk is not a glare)
-    this.wallGlow.intensity = damp(this.wallGlow.intensity, this.lattice.active ? 2.0 : 4.5, 3, dt);
+    this.wallGlow.intensity = 3.4;
     this.leds.update(t);
     if (full) this.dress.update(t);
     this.vault.update(t, dt);
@@ -1146,34 +1117,25 @@ export class ResearchLab implements StageRoom {
     this.fridgeDoor.rotation.y = -this.doorA * 1.2;
     for (const r of this.readouts) { r.acc += dt; if (r.acc >= r.every && !(this.bench && r === this.readouts[0] && this.bench.usesScreen)) { r.acc = 0; r.draw(r.ctx, t); r.tex.needsUpdate = true; } }
     if (this.bench?.usesScreen && this.readouts[0]) this.readouts[0].tex.needsUpdate = true;
-    this.lattice.update(dt, t, full);
-    this.talent.update(dt, t, full, this.cam, !!this.lattice.active);
+    this.model.update(dt, t);
+    this.talent.update(dt, t, full, this.cam, false);
     if (built('clone') || this.rises.some((r) => r.k === 'clone')) this.clone.update(dt, t);
-    this.debrief.update(dt);
     this.fab.aside(this.pose === 'fab' || this.fab.active);
-    this.fab.update(dt, t, this.cam, { filament: built('filament') && !this.rises.some((r) => r.k === 'filament'), printer: built('printer') && !this.rises.some((r) => r.k === 'printer') }, !!this.lattice.active || this.talent.active);
+    this.fab.update(dt, t, this.cam, { filament: built('filament') && !this.rises.some((r) => r.k === 'filament'), printer: built('printer') && !this.rises.some((r) => r.k === 'printer') }, this.talent.active);
     if (full && Math.random() < dt * 0.8) this.puffs.emit(this.v.set(HOOD.x + 0.1, 1.95, HOOD.z + (Math.random() - 0.5) * 0.8), new THREE.Vector3(0, 0.25, 0), { life: 2.2, s0: 0.01, s1: 0.03, color: 0xd8f0e8, rise: 0.3 });
     if (full) this.puffs.update(dt, this.cam, () => 0.6);
     if (full) this.pokes.update(dt, t, this.cam);
     if (!full) return;
     // ---- camera: the benches drive it while a sample is worked (the close-ups get a gentler exposure)
-    // (round 25: a touch lower while the lattice is up: its glass, plinths and the console under it, not a glare)
-    // (round 32b: and down at the debrief tray: bright, but the steel, the coins and the notes without a glare)
-    this.grade.exposure = damp(this.grade.exposure ?? 1.75, (this.bench && !this.bench.done) || this.talent.inspecting ? 1.3 : this.debrief.active ? 1.22 : this.lattice.active ? 1.5 : 1.75, 4, dt);
-    // (and no lamp shafts or air glow over the tray: from down there the ceiling lamps behind the camera threw a haze on it)
-    this.grade.shaftK = damp(this.grade.shaftK ?? 0.42, this.debrief.active ? 0 : 0.42, 4, dt);
-    this.grade.scatter = damp(this.grade.scatter ?? 0.4, this.debrief.active ? 0.12 : 0.4, 4, dt);
+    this.grade.exposure = damp(this.grade.exposure ?? 1.75, (this.bench && !this.bench.done) || this.talent.inspecting ? 1.3 : 1.75, 4, dt);
     if (this.bench) { this.bench.update(dt, t); return; }
     this.ptrS.x = damp(this.ptrS.x, this.ptr.x, 3, dt); this.ptrS.y = damp(this.ptrS.y, this.ptr.y, 3, dt);
     this.build = damp(this.build, this.buildT, 3, dt);
-    const lg = this.lattice.camGoal();
-    // the room's own props go quiet while the lattice is up (its sockets, lever and keys take the pointer)
-    for (const h of this.hots) if (!h.key.startsWith('lt:') && !h.key.startsWith('tb:') && !h.key.startsWith('fm:') && !h.key.startsWith('pr:') && !h.key.startsWith('db:')) h.off = !!lg || this.talent.active || this.fab.active || this.debrief.active;
-    const goal = this.build > 0.5 ? POSES.build : lg ?? this.talent.camGoal() ?? this.fab.camGoal() ?? POSES[this.pose] ?? POSES.room;
-    const k = 1 - Math.exp(-dt * (lg ? 3.6 : 4.5));
+    for (const h of this.hots) if (!h.key.startsWith('tb:') && !h.key.startsWith('fm:') && !h.key.startsWith('pr:')) h.off = this.talent.active || this.fab.active;
+    const goal = this.build > 0.5 ? POSES.build : this.talent.camGoal() ?? this.fab.camGoal() ?? POSES[this.pose] ?? POSES.room;
+    const k = 1 - Math.exp(-dt * 4.5);
     this.camP.lerp(goal.pos, k); this.camL.lerp(goal.look, k); this.camF += (goal.fov - this.camF) * k;
-    // (round 25: the lattice's overview sways with the pointer so its plinths show their depth; the close-up holds)
-    const par = lg ? (this.lattice.inspecting ? 0.1 : 0.45) : this.talent.active || this.fab.active ? 0.06 : this.pose === 'room' ? 1 : this.pose === 'obs' ? 0.45 : 0.25;
+    const par = this.talent.active || this.fab.active ? 0.06 : this.pose === 'room' ? 1 : this.pose === 'obs' ? 0.45 : 0.25;
     this.cam.position.set(this.camP.x - this.ptrS.x * 0.18 * par + Math.sin(t * 0.27) * 0.01, this.camP.y + this.ptrS.y * 0.06 * par + Math.sin(t * 0.39) * 0.006, this.camP.z);
     this.cam.lookAt(this.v.set(this.camL.x + this.ptrS.x * 0.3 * par, this.camL.y - this.ptrS.y * 0.12 * par, this.camL.z));
     const fc = this.filmCam;
