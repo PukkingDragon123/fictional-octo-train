@@ -71,7 +71,6 @@ export interface QView {
 
 const HOUR = () => G.clock?.hours ?? 0;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
-export const SCRIP = ' CREDITS';
 
 // ---------------------------------------------------------------- replication
 defOp('quest', (a: { k: string; r: QRec | null }) => { (G.missions?.quests as QuestRuntime | undefined)?.apply(a.k, a.r); });
@@ -176,7 +175,7 @@ export class QuestRuntime {
     const debt = G.debt;
     if (c.scrip) {
       if (!debt?.on) return { ok: false, note: 'NO ACCOUNT' };
-      if (debt.cleared && debt.surplus < c.scrip) return { ok: false, note: `NEED ${fmt(c.scrip)}${SCRIP} SURPLUS` };
+      if (debt.surplus < c.scrip) return { ok: false, note: `NEED $${fmt(c.scrip)}` };
     }
     const p = G.local;
     for (const [key, n] of c.items || []) {
@@ -460,7 +459,7 @@ export function rewardText(d: QuestDef): string {
   const w = d.reward; if (!w) return '';
   const out: string[] = [];
   if (w.rp) out.push(`+${w.rp} RP`);
-  if (w.scrip) out.push(`+${fmt(w.scrip)}${SCRIP}`);
+  if (w.scrip) out.push(`+$${fmt(w.scrip)}`);
   for (const u of w.unlock || []) out.push('↑' + (researchNode(u)?.title || u).toUpperCase());
   for (const [k, n] of w.items || []) out.push(`${n > 1 ? n + '× ' : ''}${itemLabel(k).toUpperCase()}`);
   return out.join('  ');
@@ -468,7 +467,7 @@ export function rewardText(d: QuestDef): string {
 export function costText(d: QuestDef): string {
   const c = d.cost; if (!c) return '';
   const out: string[] = [];
-  if (c.scrip) out.push(`PAY ${fmt(c.scrip)}${SCRIP}`);
+  if (c.scrip) out.push(`PAY $${fmt(c.scrip)}`);
   for (const [k, n] of c.items || []) out.push(`HAND IN ${n > 1 ? n + '× ' : ''}${itemLabel(k).toUpperCase()}`);
   return out.join(' + ') + (c.payOnAccept ? ' (ON ACCEPT)' : '');
 }

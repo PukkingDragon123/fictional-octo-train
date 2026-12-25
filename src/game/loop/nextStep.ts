@@ -37,7 +37,7 @@ const CSS = `
 export function nextStep(): { stage: 'lab' | 'next'; title: string; line: string; go: 'lab' | 'new' } {
   const runs = file().runs;
   const o = outlook();
-  if (!runs) return { stage: 'next', title: 'NEXT STEP · YOUR FIRST UNIT', line: 'NEW UNIT: wake in Level 0, pay its debt', go: 'new' };
+  if (!runs) return { stage: 'next', title: 'NEXT STEP · YOUR FIRST UNIT', line: 'NEW UNIT: wake in Level 0', go: 'new' };
   if (o.openCount > 0) return { stage: 'lab', title: `NEXT STEP · THE LAB · ${o.rp} RP BANKED`, line: `${o.openCount} upgrade${o.openCount > 1 ? 's' : ''} ready: CONTROL ROOM (2)`, go: 'lab' };
   const last = lastRun();
   const more = o.next ? `${o.next.need} RP more unlocks ${o.next.title}` : 'another run, another file';

@@ -727,7 +727,9 @@ export type IconKind = 'gear' | 'wrench' | 'play' | 'tape' | 'clipboard' | 'door
   // the zoo and the museum: a brass laurel medal (prestige), a glass display case, an exhibit enclosure
   | 'laurel' | 'vitrine' | 'cage'
   // round 36: the apiary's key (src/ui/menus/labIcons.ts): a box hive, green and yellow, a bee at the door
-  | 'hive';
+  | 'hive'
+  // round 40 (the survey map's bases, src/ui/map/campIcon.ts): a pitched tent, a lamp lit inside, a pennant
+  | 'camp';
 /** icon models built outside this file (registered before their first sheet is drawn) */
 export interface IconExtra { build(m: Mold, g: THREE.Group, u: number): void; glow?: [number, number, number]; free?: boolean }
 export const ICON_EXTRA = new Map<IconKind, IconExtra>();

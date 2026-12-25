@@ -21,6 +21,7 @@
 // a flourish, a botched one in a mishap; the change takes either way.
 // Mini-games can be switched off ("just apply"); Esc / B / SKIP always just applies.
 // Everyone wears the issue suit (prisonerOutfitFor is the one outfit path).
+import { randomName } from '../../entities/names';
 import { wornCos, setWornCos } from '../../game/meridian';
 import { COSMETIC, wornIn, setWorn, type CosSlot } from '../../game/cosmetics';
 import { CYBER_PARTS, cyberDef, SLOT_KIND, slotConflicts, type CyberSlot } from '../../survival/cyberParts';
@@ -54,16 +55,7 @@ export interface IntakeResult {
 }
 
 // ---------------------------------------------------------------- names
-const FIRST = ['Robin', 'Sam', 'Alex', 'Jordan', 'Casey', 'Morgan', 'Riley', 'Quinn', 'Avery', 'Jamie', 'Dana', 'Lee', 'Noor', 'Emil', 'Ines', 'Tomas', 'Aiko', 'Ola', 'Mara', 'Felix', 'Rosa', 'Ivan', 'June', 'Theo',
-  'Wren', 'Hollis', 'Marisol', 'Desmond', 'Priya', 'Kofi', 'Elena', 'Sven', 'Yusuf', 'Margot', 'Dale', 'Bea', 'Otis', 'Lena', 'Rafael', 'Hana', 'Cyril', 'Nell', 'Arturo', 'Signe', 'Cormac', 'Zofia', 'Ade', 'Pim'];
-const LAST = ['Okonkwo', 'Varga', 'Lindqvist', 'Moreau', 'Halloran', 'Petrov', 'Nakamura', 'Silva', 'Brennan', 'Kowalski', 'Adeyemi', 'Haugen', 'Duarte', 'Novak', 'Reyes', 'Ferreira', 'Lund', 'Castell',
-  'Ashdown', 'Pell', 'Marchetti', 'Osei', 'Whitlock', 'Szabo', 'Quintero', 'Abernathy', 'Kaur', 'Doyle', 'Vance', 'Tanaka', 'Mbeki', 'Sorensen', 'Greaves', 'Ibarra', 'Holm', 'Fairweather', 'Okafor', 'Rusk'];
-const pickR = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-export function randomName() {
-  const r = Math.random();
-  if (r < 0.14) return `${pickR(FIRST)} ${String.fromCharCode(65 + Math.floor(Math.random() * 26))}. ${pickR(LAST)}`;
-  return `${pickR(FIRST)} ${pickR(LAST)}`;
-}
+export { randomName };
 
 // ---------------------------------------------------------------- what the prisoner wears
 const START_CLOTHES = ['tshirt', 'jeans', 'sneakers', 'socks'];

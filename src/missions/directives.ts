@@ -1,11 +1,9 @@
 // The story's quests, on Dr. Calder's quest board (J; src/missions/questRuntime.ts).
 //
-// MAIN (the Remittance contract, uploaded by Dr. Iris Calder, the operator's
-// guide, accepted automatically): First Haul (get hold of a piece of
-// furniture, carry it whole to a press, feed it in) → Field Work (find
-// data, scan an inhabitant with the suit scanner) alongside four installments, each
-// due by a deadline → Discharge (clear the balance) → Passage (reach the
-// depot, buy a ticket, board). See src/game/debt.
+// MAIN (Dr. Iris Calder's, the operator's guide, accepted automatically): First Haul (get hold of a piece of
+// furniture, carry it whole to a press, feed it in) → Field Work (find data, scan an inhabitant with the suit
+// scanner) and Passage (reach the depot, buy a ticket, board: the way home alive). Round 40: there is no debt; what
+// the player works toward is the Archive (src/game/archive), whose quest cells are the one list of goals.
 //
 // SIDE (the way out they don't want you to find, on the radio, never from
 // Calder): the old Continuity chain — a dead circuit's telemetry, the numbers
@@ -14,7 +12,7 @@
 // quest has to be accepted; the rest of the thread follows by itself.
 //
 // Research missions for Meridian R&D live in ./researchQuests.ts. Free
-// survival (directives off) runs no contract: no debt, no band.
+// survival (directives off) runs none of these, and no band.
 import { G } from '../game/G';
 import { zoneSpec } from '../world/worldGraph';
 import { defQuest } from '../game/quests';
@@ -50,7 +48,6 @@ const nearestPress = (): QWhere | null => {
 };
 const debt = () => G.debt as any;
 const CALDER = 'DR. CALDER';
-const INST = 4;
 
 // ================================================================ main: the contract
 q({
@@ -58,7 +55,7 @@ q({
   requires: ['flag:contract:intake'],
   // round 19: on a first run, Dr. Calder's own first mission comes first (src/game/tutorial/firstRun.ts)
   when: (m) => !m.flags.has('fr:on') || m.flags.has('fr:done'),
-  desc: 'The unit owes, and the Institute collects in furniture. Get hold of a piece, carry it whole to a press and feed it in: next to the striped plate, E (or FEED) lays it on and throws the lever. Things down here are built to last: carrying is quicker than breaking.',
+  desc: 'The Institute buys furniture, and pays at once. Get hold of a piece, carry it whole to a press and feed it in: next to the striped plate, E (or FEED) lays it on and throws the lever. Things down here are built to last: carrying is quicker than breaking.',
   intro: 'Your first job, unit. Pick up a piece of furniture. Carry it to the press. Feed it in. Slowly. The body is new to you.',
   objectives: [
     { id: 'walk', text: 'Walk the unit about (WASD, or the stick)', check: has('tut:walk'), optional: true },
@@ -69,12 +66,12 @@ q({
     { id: 'light', text: 'Switch on the suit lamp (F)', check: (m) => m.flags.has('got:light') || m.flags.has('tut:light'), optional: true },
   ],
   reward: { rp: 3 },
-  outro: 'That is the job. Again, and again. The first installment is due before you know it. I pay research credit for good work. You spend it in the lab, between runs.',
+  outro: 'That is the job. Again, and again. What the press pays is yours to keep. What the unit carries is not, until it is sold. I pay research points for good work. You spend them in the archive, between runs.',
 });
 
 q({
   key: 'field_work', main: true, auto: true, voice: 'handler', requires: ['first_haul'], title: 'Field Work', giver: CALDER, category: 'contract',
-  desc: 'The press pays the debt. Data pays me. Terminals and lore drives remember what happened here: read one. The inhabitants are organisms, not ghosts: face one and hold N, the visor scanner sweeps it. Keep the unit calm while you do it, the link does not like fear.',
+  desc: 'The press pays you. Data pays me. Terminals and lore drives remember what happened here: read one. The inhabitants are organisms, not ghosts: face one and hold N, the visor scanner sweeps it. Keep the unit calm while you do it, the link does not like fear.',
   intro: 'Something else, while you work. I need data. Read a terminal or a drive. And scan an inhabitant: face it and hold N. From a distance, please.',
   objectives: [
     { id: 'data', text: 'Find data: read a terminal, a drive or a journal', check: count('read:', 1) },
@@ -85,46 +82,14 @@ q({
   outro: 'Logged and filed. That one goes in my paper. You will be in the acknowledgements, unit. As a number.',
 } as QuestX);
 
-for (let n = 1; n <= INST; n++) {
-  q({
-    key: 'installment_' + n, main: true, auto: true, voice: 'handler', requires: [n === 1 ? 'first_haul' : 'installment_' + (n - 1)],
-    title: `Installment ${n} of ${INST + 1}`, giver: 'REMITTANCE LEDGER', category: 'contract',
-    get desc() {
-      const d = debt();
-      if (!d?.on) return 'The ledger is waiting for your first deposit.';
-      return `Balance ${fmt(d.remaining)} credits. Installment ${n} must be on the ledger by day ${d.dueDay}. Miss it and the band will remind you, and the Programme adds a penalty.`;
-    },
-    intro: n === 1 ? 'First installment. I would rather not have to remind you.' : n === INST ? 'One more installment after this and the unit is square. Do not get comfortable.' : undefined,
-    objectives: [
-      {
-        id: 'pay',
-        get text() { const d = debt(); return d?.on && d.installment === n && !d.cleared ? `Remit ${fmt(d.due)} more credits by day ${d.dueDay}` : `Pay installment ${n}`; },
-        check: has('contract:installment:' + n),
-        where: nearestPress,
-      },
-    ],
-    reward: { rp: 2 },
-  } as QuestX);
-}
-
 q({
-  key: 'clear_debt', main: true, auto: true, voice: 'handler', requires: ['installment_' + INST], title: 'Discharge', giver: 'REMITTANCE LEDGER', category: 'contract',
-  get desc() { const d = debt(); return `The last installment is the rest of it: ${fmt(d?.remaining ?? 0)} credits. Clear the balance and the contract is discharged.`; },
-  intro: 'Last one. Clear it and we can talk about leaving.',
-  objectives: [
-    { id: 'clear', get text() { const d = debt(); return d?.on && !d.cleared ? `Clear the balance (${fmt(d.remaining)} credits)` : 'Clear the balance'; }, check: has('contract:debt_cleared') },
-  ],
-  reward: { rp: 5 },
-} as QuestX);
-
-q({
-  key: 'transport', main: true, auto: true, voice: 'handler', requires: ['clear_debt'], title: 'Passage', giver: CALDER, category: 'contract',
+  key: 'transport', main: true, auto: true, voice: 'handler', requires: ['first_haul'], title: 'Passage', giver: CALDER, category: 'contract',
   get desc() {
     const d = debt();
     const where = zoneSpec('depot') ? 'the depot\'s kiosk' : 'the passage kiosk beside the Lobby press';
-    return `Discharged units may buy passage out at ${where}. Surplus credits pays for it: ${fmt(d?.surplus ?? 0)} on account. The cheap ride goes somewhere. The dear one goes home.`;
+    return `Passage out is sold at ${where}. $${fmt(d?.surplus ?? 0)} on account. Whatever the unit still carries when it leaves is sold at home, for more than the press pays.`;
   },
-  intro: 'There is a depot. Things leave from it. Keep depositing: every credit over zero goes toward your ticket.',
+  intro: 'There is a depot. Things leave from it. A ticket home costs less than you would think.',
   objectives: [
     { id: 'depot', get text() { return zoneSpec('depot') ? 'Reach the depot' : 'Find the passage kiosk'; }, check: (m) => !zoneSpec('depot') || m.flags.has('visit:depot') },
     { id: 'ticket', text: 'Buy passage at the kiosk', check: has('contract:ticket') },

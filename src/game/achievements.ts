@@ -26,7 +26,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   A('sole', 'Sole Proprietor', 'Fed your own shoe to the Remittance Press. It was valued at almost nothing.', 'The press takes everything. Even footwear.', { cos: 'suit_sole', rp: 3 }),
   A('custody', 'Chain of Custody', 'Banked your first sample. It arrived at the lab smelling of the press.', 'Get a sample back to the lab.', { cos: 'suit_formalin', rp: 3 }),
   A('do_not_tap', 'Please Do Not Tap', 'Tapped the specimen jar until it tapped back. The sign was right there.', 'There is a sign on the jar in the research lab. Ignore it, repeatedly.', { cos: 'suit_glass' }),
-  A('compound', 'Compound Interest', 'Died owing more than you started with. The Institute thanks you for your contribution.', 'Miss enough payments that the debt grows.', { cos: 'suit_red_ink', rp: 5 }),
+  A('compound', 'Compound Interest', 'Twelve hours down there and not one dollar. The Institute thanks you for your contribution.', 'Last twelve hours in a run without earning anything.', { cos: 'suit_red_ink', rp: 5 }),
   A('loyalty', 'Brand Loyalty', 'Killed by the same thing three runs in a row. It knows your schedule.', 'Keep going back to the same monster.', { cos: 'suit_loyal', rp: 6 }),
   A('humbled', 'Humbled', 'Killed by something rated harmless. The paperwork will be embarrassing.', 'Die to something the scanner calls harmless.', { rp: 6 }),
   A('flattened', 'Flattened Hierarchy', 'Compacted by the Remittance Press. You are now very easy to file.', 'Stand where the press comes down.', { cos: 'suit_flat', rp: 3 }),
@@ -141,8 +141,7 @@ export function wireAchievements(localId: () => string | undefined) {
     if ((r?.metres ?? 99) < 20) earn('quiet_quit');
     if ((r?.hours ?? 0) >= 48 && (r?.kills ?? 1) === 0) earn('hr_compliant');
     if ((r?.valuables ?? 0) >= 5) earn('wage_slave');
-    const d: any = G.debt;
-    if (d?.s && d.s.principal > 0 && d.s.owed > d.s.principal) earn('compound');
+    if ((r?.earned ?? 0) <= 0 && (r?.hours ?? 0) >= 12) earn('compound');
     // the file has just remembered this cause (noteRunEnd runs on the same event, first)
     const ks = file().killers.slice(-3);
     if (ks.length === 3 && r?.cause?.who && ks.every((x) => x === ks[0]) && (k === 'creature' || k === 'harmless' || k === 'wounds')) earn('loyalty');

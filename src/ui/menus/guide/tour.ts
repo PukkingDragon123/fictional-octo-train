@@ -65,7 +65,7 @@ function stopsNow(): Stop[] {
   }
   return out;
 }
-const LOOP: [PixKind, string][] = [['plug', 'Go in'], ['crate', 'Loot'], ['press', 'Press'], ['coin', 'Pay the debt'], ['tree', 'Research']];
+const LOOP: [PixKind, string][] = [['plug', 'Go in'], ['crate', 'Loot'], ['press', 'Press'], ['coin', 'Get paid'], ['tree', 'Archive']];
 const KEY = 'noclip.tour.v1';
 
 /** seen already (or switched off for scripted runs and shots: ?notour) */

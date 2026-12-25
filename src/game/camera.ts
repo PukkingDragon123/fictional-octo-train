@@ -6,6 +6,7 @@ import { clamp, clamp01, damp, lerp } from '../core/math';
 import { PixelRenderer } from '../gfx/renderer';
 import { itemDef } from '../items/item';
 import { PhotoMode } from './photo';
+import { Viewfinder } from '../photo/finder';
 import { CamDirector } from './camDirector';
 import { punch as juicePunch, kick as juiceKick } from '../gfx/juice';
 
@@ -49,6 +50,8 @@ export class CameraController {
   readonly g: Game;
   readonly pr: PixelRenderer;
   readonly photo: PhotoMode;
+  /** the instant camera in the unit's own hands (round 40): P */
+  readonly finder: Viewfinder;
   /** the direction layer (round 31): framing offsets, shots, letterbox, desaturation, the beat's slow-down */
   readonly dir = new CamDirector();
   // ---- settings (Options -> PICTURE, GfxSettings in src/ui/menus/common.ts)
@@ -95,6 +98,7 @@ export class CameraController {
     this.yawGoal = this.pr.yawTarget;
     this.pxBase = this.pr.pxSizeTarget;
     this.photo = new PhotoMode(g, this);
+    this.finder = new Viewfinder(g, this);
     try { this.comfort = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* ignore */ }
     window.addEventListener('mousemove', () => { this.mouseMovedAt = performance.now(); }, { passive: true });
     // middle-button drags must not start the browser's autoscroll
@@ -223,7 +227,7 @@ export class CameraController {
         this.pr.yawTarget = this.yawGoal;
       }
     }
-    if (inp.keyHit('KeyP') && !this.g.ui?.blocksMovement?.() && !document.querySelector('.t-pause')) this.photo.enter();
+    if (inp.keyHit('KeyP') && !this.g.ui?.blocksMovement?.() && !document.querySelector('.t-pause')) { if (inp.keys.has('ShiftLeft') || inp.keys.has('ShiftRight')) this.photo.enter(); else this.finder.raise(); }
   }
 
   // ================================================================ events -> camera motion
@@ -276,6 +280,7 @@ export class CameraController {
     const g = this.g, pr = this.pr;
     this.t += dt;
     if (this.photo.active) { this.photo.update(dt); this.applyRig(dt, 1, true); pr.camOffset.set(0, 0, 0); pr.updateCamera(dt); return; }
+    this.finder.update(dt);
     const p = g.local;
     if (!p) { pr.updateCamera(dt); return; }
     const b = p.body;

@@ -8,6 +8,8 @@
 //         room, and the two keys: To the lab (spend them), New unit now.
 // The books are the death report's own (./stats.ts RunTracker.report(out)).
 //   wireRunEnd(g, p, tracker)   once per session; listens for bus 'runEnded' { how }
+import { MENU_GOTO_KEY } from './menuGoto';
+import { goBackIn, leaveWorld, leftWorld } from '../../game/body/world';
 import { bus } from '../../core/events';
 import type { Game } from '../../game/game';
 import type { Player } from '../../entities/player';
@@ -24,8 +26,6 @@ import { sfx } from '../menus/sfx';
 import type { RunTracker, RunReport } from './stats';
 
 const esc = (s: string) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
-/** where the menu lands after a run (src/game/loop/nextStep.ts reads it) */
-export const MENU_GOTO_KEY = 'noclip.menu.goto';
 
 /** back to the Institute, straight into the control room (the research tree) */
 export function goToLab() {
@@ -40,14 +40,14 @@ export function goToLab() {
 /** what the lab total buys now (or what is next), for the reports */
 export function unlockHtml(): string {
   const o = outlook();
-  const head = `<div class="ul-h">IN THE LAB <b>${o.rp} RP</b></div>`;
+  const head = `<div class="ul-h">THE ARCHIVE <b>${o.rp} RP</b></div>`;
   if (o.open.length) {
     const rows = o.open.map((p) => `<div class="ul-r"><span>${esc(p.title)}</span><i>${p.cost} RP</i></div>`).join('');
-    const more = o.openCount > o.open.length ? `<div class="ul-m">+${o.openCount - o.open.length} more ready to research</div>` : '';
+    const more = o.openCount > o.open.length ? `<div class="ul-m">+${o.openCount - o.open.length} more ready to open</div>` : '';
     return head + `<div class="ul-k">READY TO UNLOCK</div>` + rows + more;
   }
   if (o.next) return head + `<div class="ul-k">NEXT UNLOCK</div><div class="ul-r"><span>${esc(o.next.title)}</span><i>${o.next.need} RP to go</i></div>`;
-  return head + `<div class="ul-m">the research tree is complete</div>`;
+  return head + `<div class="ul-m">the archive is complete</div>`;
 }
 
 const CSS = `
@@ -103,6 +103,8 @@ export function wireRunEnd(g: Game, p: Player, tracker: RunTracker) {
       grantResearch(r.rp, 'run report');
       flushStats();
     } catch (err) { console.warn('run summary', err); return; }
+    // round 40: a world that still holds a body or a base stays open for the next unit
+    void leaveWorld('home');
     // the ending plays first; the summary rises over it
     setTimeout(() => showSummary(g, p, r), 9000);
   });
@@ -137,7 +139,8 @@ function showSummary(g: Game, p: Player, r: RunReport) {
     keys.appendChild(b); btns.push(b);
   };
   mk('To the lab', `${researchPoints()} RP`, () => goToLab());
-  mk('New unit', '', () => {
+  if (leftWorld()) mk('Go back in', '', () => goBackIn());
+  else mk('New unit', '', () => {
     const cfg = { mode: 'new' as const, name: p.name, app: p.app, occupation: p.occupation, traits: [...((p.body as unknown as { traits?: Set<string> }).traits ?? [])], sandbox: { ...(g.sandbox as Record<string, number>) }, seed: Math.floor(Math.random() * 1e9), directives: !!g.missions?.enabled };
     import('../../game/launch').then((m) => m.setLaunch(cfg)).catch(() => location.reload());
   });

@@ -33,7 +33,8 @@ import { unlockHtml, goToLab, wireRunEnd } from './summary';
 import { Tape } from './recorder';
 import { sceneFor, STAFF, type Line, type Who, type Scene } from './lines';
 import type { ObsRoom } from './room';
-import { heldCheckpoint, reenterCheckpoint } from '../../game/checkpoint';
+import { goBackIn } from '../../game/body/world';
+import { bodyKept } from '../../game/body/view';
 
 const HOLD_MS = 2700;
 
@@ -157,7 +158,7 @@ class DeathCinematic {
   }
 
   private fallbackReport(): RunReport {
-    return { name: this.p.name, file: '4000-A', hours: 0, cause: { key: 'unknown', text: 'Undetermined' }, newCause: false, debtOn: false, owed: 0, paid: 0, remaining: 0, cleared: false, valuables: 0, scrip: 0, rooms: 0, kills: 0, metres: 0, lines: [], rp: 0, deaths: 0, zone: '' };
+    return { name: this.p.name, file: '4000-A', hours: 0, cause: { key: 'unknown', text: 'Undetermined' }, newCause: false, earned: 0, valuables: 0, scrip: 0, rooms: 0, kills: 0, metres: 0, lines: [], rp: 0, deaths: 0, zone: '' };
   }
 
   private async buildRoom(): Promise<ObsRoom | null> {
@@ -422,7 +423,7 @@ class DeathCinematic {
       const l = r.lines.find((x) => x.key === k)!;
       if (f >= 1) return l.value;
       if (k === 'days') { const h = r.hours * f, d = Math.floor(h / 24), hh = Math.floor(h % 24), mm = Math.floor((h % 1) * 60); return d ? `${d}d ${String(hh).padStart(2, '0')}h` : `${hh}h ${String(mm).padStart(2, '0')}m`; }
-      if (k === 'debt') return `${Math.round(r.paid * f).toLocaleString('en-US')} / ${Math.round(r.owed).toLocaleString('en-US')}`;
+      if (k === 'earned') return '$' + Math.round(r.earned * f).toLocaleString('en-US');
       if (k === 'dist') { const m = r.metres * f; return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`; }
       if (k === 'novel') return f > 0.5 ? 'logged' : '';
       return String(Math.round(l.num * f));
@@ -501,13 +502,10 @@ class DeathCinematic {
       b.addEventListener('click', (e) => { e.stopPropagation(); sfx('confirm'); act(); });
       k.append(b); this.keys.push(b);
     };
-    // the loop's next step first: the lab, where the research is spent
+    // round 40: the world is still there, and so is the body: a new unit goes straight back in for it
     if (coop) mk('Continue', '', () => this.close());
+    else mk('Go back in', '', () => this.goBack());
     mk('To the lab', `${researchPoints()} RP`, () => this.toLab());
-    // round 15: a checkpoint held on this world -> a new file on the OLD world, put back at the relay (src/game/checkpoint.ts)
-    const cp = !coop ? heldCheckpoint() : null;
-    if (cp) mk('Checkpoint', cp.label, () => this.fadeOut(() => reenterCheckpoint(cp)));
-    if (!coop) mk('New unit', '', () => this.nextSubject());
     this.root.append(k);
     this.keysEl = k;
     // round 16: the keys are 3D push keys on an olive console (src/ui/machine), the first one safety yellow
@@ -592,15 +590,9 @@ class DeathCinematic {
   }
 
   // ---------------------------------------------------------------- leaving
-  private nextSubject() {
-    const p = this.p, g = this.g;
-    const cfg = {
-      mode: 'new' as const, name: p.name, app: p.app, occupation: p.occupation, traits: [...(p.body as any).traits ?? []],
-      sandbox: { ...(g.sandbox as any) }, seed: Math.floor(Math.random() * 1e9), directives: !!g.missions?.enabled,
-    };
-    this.fadeOut(() => import('../../game/launch').then((m) => m.setLaunch(cfg)).catch(() => location.reload()));
-  }
-  private toLab() { this.fadeOut(() => goToLab()); }
+  /** a new unit into the same world (the save with the body in it has to be down first) */
+  private goBack() { this.fadeOut(() => void bodyKept().then((id) => goBackIn(id ?? undefined))); }
+  private toLab() { this.fadeOut(() => void bodyKept().then(() => goToLab())); }
   private fadeOut(then: () => void) {
     this.root.classList.add('dz-out');
     this.toneOff?.(); this.toneOff = null;

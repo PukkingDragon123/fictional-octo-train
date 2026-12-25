@@ -11,7 +11,7 @@
 //    / a saw and electrical skill, checked every few seconds. Success takes the
 //    band off ('band:removed'); a second failed check detonates it.
 //  - Shock ('bandShock'): pain, a burn, a stun and the 'shocked' animation
-//    (missed installments, tamper alarms).
+//    (tamper alarms).
 //  - Detonation ('bandDetonate'): a wrist blast through G.gore, then the
 //    forearm comes off (limb loss) or the survivor dies (sandbox.bandLethal).
 // Every peer sees shocks and blasts: they travel as 'band' ops (logged, so a
@@ -451,10 +451,8 @@ function bandText(p: Player) {
   const d = G.debt;
   const lines = [`UNIT ${debtorNo(p)} :: ${p.name.toUpperCase()}`, 'REMITTANCE PROGRAMME — MERIDIAN INSTITUTE OF LIMINALITY', ''];
   if (d?.on) {
-    lines.push(`BALANCE OWED   ${Math.round(d.remaining).toLocaleString('en-GB')} CREDITS`);
-    lines.push(`PAID TO DATE   ${Math.round(d.paid).toLocaleString('en-GB')} CREDITS`);
-    if (!d.cleared) lines.push(`INSTALLMENT ${d.installment}/${d.count}  ${Math.round(d.due).toLocaleString('en-GB')} DUE BY DAY ${d.dueDay} (${Math.floor(d.hoursLeft)}H ${Math.floor((d.hoursLeft % 1) * 60)}M)`);
-    else lines.push(`CONTRACT DISCHARGED. SURPLUS ${Math.round(d.surplus).toLocaleString('en-GB')} CREDITS`);
+    lines.push(`ON ACCOUNT     $${Math.round(d.surplus).toLocaleString('en-GB')}`);
+    lines.push(`PAID OUT HERE  $${Math.round(d.s.total).toLocaleString('en-GB')}`);
   } else lines.push('NO CONTRACT ON FILE.');
   lines.push('', 'TAMPERING, ABSCONDING AND APPROACHING THE SEAM', 'WILL RESULT IN CORRECTIVE DISCHARGE.', '', `HEART ${Math.round(70 + p.body.panic * 0.6)} BPM`);
   void itemDef;

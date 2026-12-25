@@ -526,7 +526,7 @@ export class FirstRun implements GameSystem {
     await this.sleep(0.8);
     await this.say(pick(['...and I can hear you. Properly. Oh, that\'s so much better.', 'Testing. Testing. There you are. Loud and clear.']));
     await installApp('map');
-    await this.say('Map. You earned it. Now the real job: the press, the debt, all of it. Tasks will tell you.');
+    await this.say('Map. You earned it. Now the real job: the press, the camera, the way home. Tasks will tell you.');
     this.calder.gesture('wave');
     await this.say('I\'ll be in your ear. Don\'t die. I mean it.');
   }

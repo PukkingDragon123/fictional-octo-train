@@ -435,11 +435,10 @@ export class Tutorial implements GameSystem {
         ], 10, undefined, () => this.lightAt(hp.x, hp.z, 0xffd9a0));
         this.hlFn = null; this.hlEl.classList.remove('on'); this.holo.point(null);
         await this.sleep(2.2);
-        const d = this.debt();
-        await this.say('Hear that? The number went down. That is the whole job, {n}. Furniture to the press, until the ledger goes quiet.', { expr: 'smile' });
-        if (d && d.remaining > 0) await this.say(`It still owes ${fmt(d.remaining)} credits. The ledger wants an installment every few days. Miss one, and the band bites. I do not enjoy that part. Much.`);
+        await this.say('Hear that? The number went up. That is the whole job, {n}. Things to the press, money back.', { expr: 'smile' });
+        await this.say('What it pays is yours to keep. What the unit carries is not. If it falls, that stays with it until another unit goes back for it.');
         const a3 = await this.ask(['And if I don\'t?', 'How long will it take?', 'Understood.']);
-        if (a3 === 0) { this.holo.jolt(0.4); await this.say('Then the band does what bands do, and the Institute sends a new unit, and I have this conversation again.', { expr: 'think' }); await this.say('I am very tired of this conversation, {n}. Do not make me have it.'); }
+        if (a3 === 0) { this.holo.jolt(0.4); await this.say('Then the unit starves in a yellow room, and the Institute sends a new unit, and I have this conversation again.', { expr: 'think' }); await this.say('I am very tired of this conversation, {n}. Do not make me have it.'); }
         else if (a3 === 1) { await this.say('That depends on how many chairs there are in hell. Quite a lot, it turns out.', { gesture: 'shrug' }); }
         else if (a3 === 2) { await this.say('Understood is my second favourite word.'); }
         else { await this.say('Nothing to say? That is allowed. It is noted, but it is allowed.'); }
@@ -502,7 +501,7 @@ export class Tutorial implements GameSystem {
     else if (a4 === 1) { await this.say('Always. It is in my contract, and in yours. Mine pays better.', { expr: 'smile' }); }
     else if (a4 === 2) { await this.say('Oh. Nobody says that.', { expr: 'surprised' }); await this.say('...Do not make it weird, {n}. Go to work.', { gesture: 'shrug' }); }
     else { await this.say('Right. Off you go then.'); }
-    await this.say('So. Wake, work, press. Clear the debt and buy its way out. What it filed comes back to the lab, and then there is a next unit.', { gesture: 'talk' });
+    await this.say('So. Wake, work, press. Then buy its way out, alive. What it filed comes back to the lab, and then there is a next unit.', { gesture: 'talk' });
     await this.say('I will name the next step as you go. Stand up straight, {n}. Somebody is always watching.', { gesture: 'wave' });
     this.holo.dissolve();
     this.camRelease();
@@ -773,7 +772,6 @@ export class Tutorial implements GameSystem {
     return best;
   }
   private scans(): number { let n = 0; for (const f of (G.missions?.flags ?? new Set<string>()) as Set<string>) if (f.startsWith('scan:')) n++; return n; }
-  private debt(): { remaining: number } | null { try { return (G as unknown as { debt?: { state?: () => { remaining: number } } }).debt?.state?.() ?? null; } catch { return null; } }
   private light() { const t = this.targetAt(); if (t) this.lightAt(t.x, t.z, 0xffe2b0, t.y); }
   private lightAt(x: number, z: number, col: number, y = G.local?.y ?? 0) {
     const k = 0.9 + 0.25 * Math.sin(G.time * 3.2);

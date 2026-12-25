@@ -24,6 +24,7 @@ import { rect, dprK } from '../hiPixel';
 import type { Zone } from '../../world/zone';
 import type { QuestRuntime } from '../../missions/questRuntime';
 import { isLoading } from '../loading';
+import { drawKeepsakes } from './keepsakes';
 import { zoneSpec } from '../../world/worldGraph';
 import { objDef } from '../../world/objects';
 import { iconChip, floatName, type IconChip } from '../iconChip';
@@ -508,6 +509,8 @@ export class SurveyMap {
         marks.push({ x: bx, y: by - 8, r: 10, name: '#' + (n + 1), key });
       });
     }
+    // the units that fell and the places they made, whatever has been researched, on this level or past which door
+    drawKeepsakes({ c, z, p, t: this.t, X, Y, s, cw, ch, icon: plotIcon, hot: isHot, marks });
     // the unit: a cream arrow, a sonar ring going out from it every so often
     const ring = (this.t % 1.8) / 1.8;
     c.strokeStyle = `rgba(255,242,204,${0.55 * (1 - ring)})`; c.lineWidth = 1.5;

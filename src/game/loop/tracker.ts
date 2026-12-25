@@ -53,8 +53,7 @@ export function installLoopTracker(): LoopTracker | null {
   return installed;
 }
 
-interface DebtSt { owed: number; paid: number; due: number; dueDay: number; cleared: boolean; surplus: number; n: number; count: number; remaining: number; dueH: number; on: boolean }
-const debtSt = () => (G as unknown as { debt?: { state?: () => DebtSt } }).debt?.state?.();
+const buying = () => !!(G as unknown as { debt?: { on?: boolean } }).debt?.on;
 
 /** the one thing the unit should do next, in plain words */
 export function readLoop(): { stage: LoopStage; step: string; detail: string } {
@@ -63,16 +62,13 @@ export function readLoop(): { stage: LoopStage; step: string; detail: string } {
   const flags = m?.flags ?? new Set<string>();
   if (!m || m.enabled === false) return { stage: 'work', step: 'survive, find data, scan', detail: '' };
   if (p?.body?.dead) return { stage: 'lab', step: 'run over: to the lab', detail: '' };
-  const d = debtSt();
   const push = (G as unknown as { destruct?: { push?: { carryInfo?: () => { nearPress: boolean; tier: number; name: string } | null } } }).destruct?.push;
   const ci = push?.carryInfo?.() ?? null;
-  if (d?.on && d.cleared) {
-    if (flags.has('contract:transport')) return { stage: 'out', step: 'aboard: the run is over', detail: '' };
-    return { stage: 'out', step: flags.has('contract:ticket') ? 'board before it leaves' : 'buy passage at the kiosk', detail: `${fmt(d.surplus)} surplus` };
-  }
+  if (flags.has('contract:transport')) return { stage: 'out', step: 'aboard: the run is over', detail: '' };
+  if (flags.has('contract:ticket')) return { stage: 'out', step: 'board before it leaves', detail: '' };
   if (ci) return { stage: 'press', step: ci.nearPress ? 'feed the press' : 'carry it to the press', detail: ci.name.toLowerCase() };
-  if (!flags.has('contract:first_deposit') || !d?.on) return { stage: 'work', step: 'get a grip on furniture', detail: '' };
-  return { stage: 'work', step: d.due > 0 ? 'furniture to the press' : 'keep feeding the press', detail: `${fmt(d.due)} due by day ${d.dueDay}` };
+  if (!flags.has('contract:first_deposit') || !buying()) return { stage: 'work', step: 'get a grip on furniture', detail: '' };
+  return { stage: 'work', step: 'keep feeding the press', detail: '' };
 }
 
 export class LoopTracker {
@@ -91,7 +87,7 @@ export class LoopTracker {
     on('deposited', (d: { by?: string; value?: number }) => {
       if (!d || (d.by && d.by !== G.local?.id) || !(Number(d.value) > 0)) return;
       const v = Math.round(Number(d.value));
-      this.pop('+' + fmt(v), 'CREDITS TO THE LEDGER', '#ffd890', 'rgba(255, 200, 90, .6)');
+      this.pop('+$' + fmt(v), 'SOLD', '#ffd890', 'rgba(255, 200, 90, .6)');
       this.stuckT = 0;
       setTimeout(() => G.audio?.ui?.('watchTick', 0.35), 120);
       this.nextStepLine('deposit');
@@ -99,7 +95,7 @@ export class LoopTracker {
     on('research', (e: { n: number; reason?: string }) => {
       if (!(e?.n > 0)) return;
       const why = String(e.reason || '');
-      this.pop('+' + e.n + ' RP', /^scan/.test(why) ? 'SCAN FILED' : /^quest/.test(why) ? 'JOB PAID' : 'RESEARCH CREDIT', '#8fe8ff', 'rgba(110, 220, 255, .6)');
+      this.pop('+' + e.n + ' RP', /^scan/.test(why) ? 'SCAN FILED' : /^photo/.test(why) ? 'PHOTOGRAPH FILED' : /^quest/.test(why) ? 'JOB PAID' : 'RESEARCH CREDIT', '#8fe8ff', 'rgba(110, 220, 255, .6)');
       G.audio?.ui?.('questChime', 0.3);
     });
     on('debtChanged', () => { this.tickT = 0; });
@@ -145,20 +141,10 @@ export class LoopTracker {
     const h = G.handler as unknown as { say?: (t: string, o?: { key?: string; cd?: number }) => void; busy?: boolean } | null;
     if (!h?.say || h.busy) return;
     const r = readLoop();
-    const d = debtSt();
-    if (why === 'deposit') {
-      // after the ledger has booked it (and only when it did not just close an installment: the ledger says that itself)
-      const n0 = d?.n ?? -1;
-      setTimeout(() => {
-        const d2 = debtSt();
-        if (!d2?.on || d2.cleared || d2.due <= 0 || d2.n !== n0 || TUT.running || h.busy) return;
-        h.say(`Logged. ${fmt(d2.due)} more to the installment, by day ${d2.dueDay}. Next piece, please.`, { key: 'loop:dep', cd: 70 });
-      }, 2600);
-      return;
-    }
+    if (why === 'deposit') return;
     let text = '';
     switch (r.stage) {
-      case 'work': text = r.step === 'get a grip on furniture' ? 'Next step, {n}: a piece of furniture. Get a grip on it and carry it whole to the press.' : d?.on && d.due > 0 ? `Next step: the press. ${fmt(d.due)} credits by day ${d.dueDay}. Data and scans for the lab, when you can.` : 'Next step: more for the press. Or data. Or a scan. Anything but standing still.'; break;
+      case 'work': text = r.step === 'get a grip on furniture' ? 'Next step, {n}: a piece of furniture. Get a grip on it and carry it whole to the press.'  : 'Next step: more for the press. Or data. Or a scan. Anything but standing still.'; break;
       case 'press': text = 'Next step: the press. Set it on the plate and feed it in.'; break;
       case 'out': text = 'Next step: passage. The kiosk sells the ride out. After that, the lab, and the next unit.'; break;
       default: return;

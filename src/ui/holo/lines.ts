@@ -4,7 +4,7 @@
 export const BOOT_LINES = [
   'Bailiff unit seated. Vascular lock confirmed.',
   'Welcome to the Remittance Programme, debtor {id}.',
-  'Your liability is {owed} credits. Removal of this unit will be treated as default.',
+  'This unit is on loan. Removal will be treated as theft.',
 ];
 
 /** state lines by moodle key, worst level first is chosen by the caller */
@@ -33,12 +33,9 @@ export const CREATURE = [
 ];
 
 export const DEPOSIT = [
-  'Remittance accepted. {value} credits on the ledger.', 'Deposit verified. {value} credits. Balance outstanding: {owed}.',
+  'Accepted. {value} dollars on account.', 'Deposit verified. {value} dollars.',
   'Credited. {value}. The Institute thanks your furniture.', 'Accepted. Keep breaking things, debtor.',
 ];
-export const CLEARED = ['Debt cleared. Transport purchase authorised.', 'Account settled. You may now purchase your way out.'];
-export const DUE_SOON = ['Installment due in {h} hours.', 'Reminder. {due} credits due in {h} hours.', 'Next installment approaching. {h} hours.'];
-export const OVERDUE = ['Installment overdue. Corrective measures authorised.', 'Payment missed. Interest compounding.'];
 
 export const WARN: Record<string, string[]> = {
   escape: ['Boundary violation. Return to the remittance area.', 'You are leaving coverage. Turn back.'],

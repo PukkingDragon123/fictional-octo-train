@@ -79,8 +79,8 @@ export class Game {
   role: 'solo' | 'host' | 'client' = 'solo';
   /** gore: 0 off, 1 normal, 2 heavy (dismemberment, gibs, arterial spray); limbLoss: 1 = survivors can lose limbs */
   sandbox = { dayLength: 60, creatures: 1, loot: 1, startHour: 8.5, collapseSpeed: 1, waterShutoffDays: 14, powerShutoffDays: 10, gore: 2, limbLoss: 1,
-    /** debt contract (src/game/debt): starting debt in credits, installment interval in in-game days, band detonation 0 maims / 1 kills, final deadline 1 = lethal */
-    debt: 25000, debtDays: 2, bandLethal: 0, finalLethal: 0,
+    /** the band's detonation (src/game/debt/band.ts): 0 maims, 1 kills */
+    bandLethal: 0,
     /** co-op: survivors' blows hurt each other (src/game/combat.ts) */
     friendlyFire: 0 };
   // lights
@@ -392,7 +392,9 @@ export class Game {
       const mv = inp.moveAxis();
       ix = mv.x; iy = mv.y; mag = mv.mag; analog = mv.analog;
     }
-    const yaw = this.pr.yaw;
+    // the instant camera is up (src/photo/finder.ts): the steps follow the eyes, and no running with it
+    const vf = this.camera.finder.up ? this.camera.finder : null;
+    const yaw = vf ? Math.atan2(-Math.cos(vf.yaw), -Math.sin(vf.yaw)) : this.pr.yaw;
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
     const rtX = Math.cos(yaw), rtZ = -Math.sin(yaw);
     let mx = fwdX * iy + rtX * ix, mz = fwdZ * iy + rtZ * ix;
@@ -407,12 +409,12 @@ export class Game {
     // run: Shift, the touch run latch, or the stick pushed to its rim; a latched run also speeds up tap-to-walk
     const autoWalk = !!(cur && cur.started && cur.name === 'Walk');
     const wantRun = inp.down('run') || inp.runLatch || (analog && mag >= 0.92);
-    p.running = (moving || (autoWalk && inp.runLatch)) && wantRun && mods.canRun && p.stance === 'stand' && !p.aiming && M.canRun(p);
+    p.running = (moving || (autoWalk && inp.runLatch)) && wantRun && mods.canRun && p.stance === 'stand' && !p.aiming && !vf && M.canRun(p);
     let speed = p.running ? 4.15 : p.stance === 'sneak' ? 1.15 : p.stance === 'swim' ? 1.05 * (p.body.perks.has('swimmer') ? 1.5 : 1) * (DIVE.swimMul?.(p) ?? 1) : p.stance === 'crawl' ? M.crawlSpeed(p, mods.limp) : 2.0;
     speed *= mods.move * (f?.slow ?? 1) * (p.packSlow?.() ?? 1) * M.speedMul(p);
     // a small stick deflection creeps
     if (analog && !p.running) speed *= 0.4 + 0.6 * clamp((mag - 0.15) / 0.65, 0, 1);
-    if (p.aiming) speed *= 0.55;
+    if (p.aiming || vf) speed *= 0.55;
     const tvx = mx * speed, tvz = mz * speed;
     // momentum, turning arcs, trips, slams, knockback (src/entities/motion.ts)
     M.integrate(z, p, tvx, tvz, dt);
@@ -427,11 +429,13 @@ export class Game {
       const wp = this.pr.screenToWorld(inp.mouseX, inp.mouseY, 0.9);
       if (wp) { p.aimX = wp.x; p.aimZ = wp.z; }
     }
+    if (vf) p.aiming = false;
     if (mlock) p.targetFacing = M.dir;
+    else if (vf) p.targetFacing = vf.yaw;
     else if (p.aiming) p.targetFacing = Math.atan2(p.aimZ - p.z, p.aimX - p.x);
     else if (moving) p.targetFacing = M.faceDir(p, mx, mz);
     else if (cur?.face && cur.started) p.targetFacing = Math.atan2(cur.face.z - p.z, cur.face.x - p.x);
-    p.turn(dt, p.aiming ? 22 : M.turnRate(p));
+    p.turn(dt, p.aiming || vf ? 22 : M.turnRate(p));
     // flashlight
     if (!locked && inp.hit('flashlight')) this.toggleFlashlight(p); // round 14: a light held in hand, else the suit lamp
     // exertion for body sim

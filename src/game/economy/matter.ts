@@ -5,7 +5,7 @@
 // machine destroys and creates equally). The bank, the tokens and the press dial
 // live in the Meridian file (src/game/meridian.ts), so they carry across runs and
 // the lab's terminal reads the same numbers. See src/game/economy/index.ts.
-import { dollars, addDollars, spendDollars, migrateMoney, INSTALLMENT_DOLLARS } from './money';
+import { dollars, addDollars, spendDollars, migrateMoney } from './money';
 import { file, saveFile } from '../meridian';
 import { bus } from '../../core/events';
 import { itemDef, hasItemDef, type Item, type ItemDef } from '../../items/item';
@@ -108,7 +108,7 @@ export interface PressFile {
   m: Matter;
   /** retired Meridian clearance tokens (round 17: converted to dollars once, src/game/economy/money.ts) */
   tok: number;
-  /** credits remitted toward the operator's next dollar */
+  /** (retired) */
   rem: number;
   /** the dial on the press */
   mode: PressMode;
@@ -144,11 +144,12 @@ export function bankMatter(m: Matter) {
   p.fed += matterKg(m);
   changed();
 }
-export const canAfford = (m: Matter) => Object.entries(m).every(([k, v]) => banked(k as Mat) + 1e-6 >= (v || 0));
-/** take matter out (and pay the dollars) to create something; false when the bank or the purse is short */
+/** round 40: matter is a quiet by-product (the seam keeps it), never a price: only dollars are asked */
+export const canAfford = (_m: Matter) => true;
+/** pay the dollars to create something (the matter it is made of leaves the seam's reservoir); false when short */
 export function drawMatter(m: Matter, cost: number): boolean {
   const p = press();
-  if (!canAfford(m) || dollars() < cost) return false;
+  if (dollars() < cost) return false;
   if (cost > 0 && !spendDollars(cost, 'create')) return false;
   for (const k in m) (p.m as any)[k] = Math.max(0, Math.round((((p.m as any)[k] ?? 0) - ((m as any)[k] || 0)) * 1000) / 1000);
   p.made += matterKg(m);
@@ -156,20 +157,6 @@ export function drawMatter(m: Matter, cost: number): boolean {
   return true;
 }
 
-/** credits remitted per dollar paid to the operator (the Stamp upgrade lowers it; the old name stays for callers) */
-export let SCRIP_PER_TOKEN = 25;
-export function setScripPerToken(v: number) { SCRIP_PER_TOKEN = v; }
-/** credits were remitted to the debt: the Institute pays its operator a dollar for every SCRIP_PER_TOKEN, and a bonus for each installment met */
-export function issueTokens(credits: number, installments = 0): number {
-  const p = press();
-  p.rem += Math.max(0, credits);
-  let n = Math.floor(p.rem / SCRIP_PER_TOKEN);
-  p.rem -= n * SCRIP_PER_TOKEN;
-  n += Math.max(0, installments) * INSTALLMENT_DOLLARS;
-  if (n > 0) { p.earned += n; addDollars(n, 'remit'); }
-  changed();
-  return n;
-}
 /** dollars straight to the operator (the old token grant) */
 export function addTokens(n: number) { if (n > 0) addDollars(n, 'grant'); changed(); }
 /** round 17: tokens held on an old profile become dollars, once */

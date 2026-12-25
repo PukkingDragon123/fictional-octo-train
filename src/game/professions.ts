@@ -24,7 +24,7 @@
 // 'forage' (finds), 'craftYield', 'discover' (finds in the codex).
 import { bus } from '../core/events';
 import { stat, addStat } from './profile';
-import { hasUnlock, gateNode, researchNode, setResearchMul } from './research';
+import { hasUnlock, researchNode, setResearchMul } from './research';
 import { treeCategory, treeOffer } from './treeData';
 import { talentSource } from '../survival/talents';
 import { facilityMul, facilityAdd } from './facilityFx';
@@ -105,25 +105,13 @@ export function profRank(key: string): number {
   for (let i = 1; i <= d.cost.length; i++) if (hasUnlock(rankKey(key, i))) r = i; else break;
   return r;
 }
-/** register a node on a trade's branch (a research node by the same key, gated by the trade's level) */
+/** register a node on a trade's branch (a research node by the same key; round 40: a trade's level gates nothing) */
 export function profNode(d: ProfNodeDef) {
   NODES.set(d.key, d);
-  const p = profDef(d.prof)!;
   treeOffer({ key: d.key, category: profBranch(d.prof), lane: d.lane, title: d.title, desc: d.desc, cost: d.cost, requires: d.requires, item: d.item, alt: d.alt, gives: d.gives, ranks: d.cost.length });
-  d.level.forEach((lv, i) => {
-    if (lv <= 0) return;
-    gateNode(rankKey(d.key, i + 1), () => profLevel(d.prof) >= lv, () => `${p.name} level ${lv}`);
-  });
 }
-/** the trade level a node's next rank waits on (the lattice shows it), or null when it waits on nothing */
-export function profGate(key: string): { prof: ProfDef; level: number; have: number } | null {
-  const base = key.replace(/~\d+$/, ''), d = NODES.get(base);
-  if (!d) return null;
-  const r = profRank(base);
-  if (r >= d.cost.length) return null;
-  const need = d.level[r] ?? 0, have = profLevel(d.prof);
-  return need > have ? { prof: profDef(d.prof)!, level: need, have } : null;
-}
+/** round 40: trades level quietly in the background, no node waits on one */
+export function profGate(_key: string): { prof: ProfDef; level: number; have: number } | null { return null; }
 export const profNodeDef = (key: string) => NODES.get(key.replace(/~\d+$/, ''));
 
 // ---- what the owned nodes add up to (cached; research purchases and the XP move it)

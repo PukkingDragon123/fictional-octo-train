@@ -1,6 +1,7 @@
 // Save games in IndexedDB. A save is small: world seed + sandbox + the op
 // log (every change ever made to the world, replayed on load) + the local
 // survivor + creatures + missions + clock.
+import type { Vacant } from './body/world';
 import { G } from './G';
 import { opLog } from './ops';
 import { serializeContainer, deserializeContainer } from '../items/factory';
@@ -36,12 +37,14 @@ export interface SaveData {
   checkpoint?: CheckpointInfo;
   /** round 15: how many times a unit has re-entered this world from a checkpoint */
   reentries?: number;
+  /** round 40: nobody is in it: the unit died or went home, and the next one goes in (src/game/body/world.ts) */
+  vacant?: Vacant;
   /** round 26: the facility the operator is restoring (src/game/facility.ts) */
   facility?: any;
 }
-/** a held checkpoint: the snapshot lives in the 'saves' store under `id` (no meta row, so it is not a slot of its own) */
+/** the last checkpoint held: a place to wake, not a way back in time (round 40) */
 export interface CheckpointInfo { id: string; label: string; zone: string; zoneName: string; at: number; x: number; y: number; day: number }
-export interface SaveMeta { id: string; name: string; savedAt: number; hours: number; zone: string; character: string; version: number; cp?: CheckpointInfo }
+export interface SaveMeta { id: string; name: string; savedAt: number; hours: number; zone: string; character: string; version: number; cp?: CheckpointInfo; vacant?: { how: 'died' | 'home'; bodies: number; bases: number } }
 
 // ---------------------------------------------------------------- IndexedDB
 function db(): Promise<IDBDatabase> {
@@ -74,18 +77,9 @@ export async function deleteSave(id: string) {
 }
 export async function writeSave(d: SaveData) {
   await tx('saves', 'readwrite', (s) => s.put(d));
-  const meta: SaveMeta = { id: d.id, name: d.name, savedAt: d.savedAt, hours: d.hours, zone: d.player.zoneKey, character: d.player.name, version: d.version, ...(d.checkpoint ? { cp: d.checkpoint } : {}) };
+  const meta: SaveMeta = { id: d.id, name: d.name, savedAt: d.savedAt, hours: d.hours, zone: d.player.zoneKey, character: d.player.name, version: d.version, ...(d.checkpoint ? { cp: d.checkpoint } : {}), ...(d.vacant ? { vacant: { how: d.vacant.how, bodies: d.vacant.bodies, bases: d.vacant.bases } } : {}) };
   await tx('meta', 'readwrite', (s) => s.put(meta));
 }
-/** a checkpoint snapshot: the 'saves' store only (read it back with readSave(info.id)) */
-export async function writeCheckpoint(d: SaveData) { await tx('saves', 'readwrite', (s) => s.put(d)); }
-/** a new file on the old world, from a checkpoint snapshot: a new id, the same seed, op log and lineage */
-export function reentryFrom(cp: SaveData): SaveData {
-  const n = (cp.reentries || 0) + 1;
-  const base = String(cp.player?.name || 'Unit');
-  return { ...cp, id: 'w' + Date.now().toString(36), name: `${base} — re-entry ${n}`, savedAt: Date.now(), lineage: cp.lineage || cp.id, reentries: n };
-}
-
 // ---------------------------------------------------------------- body & player
 const BODY_SKIP = new Set(['rng', 'onMoodle', 'onXp', 'lastLevels']);
 export function serializeBody(b: Body): any {
@@ -162,8 +156,11 @@ export function snapshotGame(name?: string): SaveData {
     playMinutes: (G.playMinutes || 0) + (performance.now() - (G.sessionStart || 0)) / 60000,
   };
 }
+let vacated = false;
+/** the world has been left for the next unit (src/game/body/world.ts): this session writes no more over it */
+export function vacate(on = true) { vacated = on; }
 export async function saveGame(name?: string): Promise<boolean> {
-  if (G.role === 'client' || !G.local || G.local.body.dead) return false;
+  if (vacated || G.role === 'client' || !G.local || G.local.body.dead) return false;
   try {
     const d = snapshotGame(name);
     G.saveId = d.id;
@@ -199,5 +196,5 @@ export function restoreAfterLoad(s: SaveData) {
   if (s.vehicles) { for (const v of s.vehicles) G.getZone(v.zone); (G as any).vehicles?.load?.(s.vehicles); }
   if (s.debt?.ledger) G.debt?.load?.(s.debt.ledger);
   if (s.facility) { try { loadFacility(s.facility); } catch (e) { console.warn('facility', e); } }
-  if (s.debt?.band && G.band) for (const [id, st] of s.debt.band) if (!G.band.st.has(id)) G.band.st.set(id, st);
+  if (s.debt?.band && G.band && !s.vacant) for (const [id, st] of s.debt.band) if (!G.band.st.has(id)) G.band.st.set(id, st);
 }

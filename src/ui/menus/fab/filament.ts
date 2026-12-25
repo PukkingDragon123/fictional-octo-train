@@ -518,7 +518,7 @@ export class FilamentMaker {
     window.setTimeout(() => this.ctx.sound('metal_clank', 0.35, 0.8), 760);
     window.setTimeout(() => this.ctx.sound('cube_beep', 0.4), 900);
     this.step = 'done';
-    this.sayOnce('spool', this.ctx.lab ? 'One kilo on a spool. The printer draws a print\'s matter off it, kilo for kilo.' : 'A spool. The printer eats these.');
+    this.sayOnce('spool', this.ctx.lab ? 'A spool. Hang it on the printer.' : 'A spool. The printer eats these.');
     window.setTimeout(() => { if (this.step === 'done') { this.step = 'load'; this.shown = -1; this.turns = 0; this.temp *= 0.6; this.meltT = 0; this.coolT = 0; this.bathHeat = 0; this.showStrand(0); } }, 1400);
   }
   private rackSlot(i: number): THREE.Vector3 {

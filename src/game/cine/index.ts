@@ -7,6 +7,7 @@ import { G } from '../G';
 import { installTravelCine, type Entrance } from './travel';
 import { installMoments, reentryShot, revealLevel, facilityFound, checkpointShot } from './moments';
 import { cineEnabled, cineRunning } from './engine';
+import { wakeSpot } from '../body/world';
 import { isLoading } from '../../ui/loading';
 import type { FacInfo } from '../../world/gen/facilities';
 
@@ -24,8 +25,8 @@ export function installCine(g: Game, o: { reentry?: boolean } = {}) {
       if (t < 0.4 || (isLoading() && t < 15)) return;
       queueMicrotask(() => { const i = g.systems.indexOf(sys); if (i >= 0) g.systems.splice(i, 1); });
       t = -1e9;
-      const cp = (G as unknown as { checkpoint?: { label?: string } }).checkpoint;
-      reentryShot(cp?.label || 'the relay');
+      const w = wakeSpot(), cp = (G as unknown as { checkpoint?: { label?: string } }).checkpoint;
+      reentryShot(w.why === 'bed' ? 'Your bed' : w.why === 'checkpoint' ? cp?.label || 'The relay' : '');
     } };
     g.addSystem(sys);
   }

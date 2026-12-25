@@ -15,7 +15,7 @@ import { crtScreen, type Crt } from '../../ui/crt/crt';
 import { itemIcon } from '../../ui/icons';
 import { G } from '../G';
 import { creditAmount } from '../../ui/creditIcon';
-import { MATS, fmtKg, type Matter } from './matter';
+import { type Matter } from './matter';
 import type { Pattern } from './registry';
 
 export interface CreateHost {
@@ -90,7 +90,6 @@ export class CreateScreen {
     // round 21: the purse and the prices are credits: the coin and the number
     { const pn = h('span', 'pc-num'); pn.append(creditAmount(H.dollars, 16)); top.append(pn); }
     if (H.spools) { const sp = h('span', 'pc-spools'); for (const q of H.spools) sp.append(spoolGlyph(q.color, q.kg)); if (!H.spools.length) sp.append(h('span', 'pc-num', '<i>0</i>')); top.append(sp); }
-    else top.append(h('span', 'pc-num', `<i>KG</i>${esc(fmtKg(H.bankKg).toUpperCase())}`));
     if (H.batch > 1) top.append(h('span', 'pc-num', `<i>×</i>${H.batch}`));
     const plate = h('button', 'pc-plate' + (H.calib === 2 ? ' true' : H.calib === 1 ? ' close' : ''), '<b></b><b></b><b></b>') as HTMLButtonElement;
     plate.type = 'button';
@@ -144,13 +143,11 @@ export class CreateScreen {
     // the price alone (red when it cannot be paid); a locked one, its research price. The kilos of matter it
     // draws show with its name under the pointer (red where the bank is short)
     const cost = H.cost(q);
-    const kg = MATS.reduce((a, mm) => a + (cost[mm.key] ?? 0), 0);
-    const shortMat = MATS.some((mm) => (cost[mm.key] ?? 0) > H.banked(mm.key) + 1e-6);
     const price = locked ? `<b class="pc-rp">${q.rp}<small>RP</small></b>` : '';
     const pe = h('span', 'pc-price', price);
     if (!locked) { const a = creditAmount(q.tok, 16); if (why === 'dollars' || why === 'matter') a.classList.add('no'); pe.append(a); }
     t.append(pe);
-    t.append(h('span', 'crt-ic-l', `${n > 1 ? `<i>×${n}</i>` : ''}<em>${esc(iname(q.item))}${locked ? '' : ` · <s class="${shortMat ? 'no' : ''}">${esc(fmtKg(kg).toUpperCase())}</s>`}</em>`));
+    t.append(h('span', 'crt-ic-l', `${n > 1 ? `<i>×${n}</i>` : ''}<em>${esc(iname(q.item))}</em>`));
     const gauge = h('span', 'pc-hold', '<i></i>');
     t.append(gauge);
     const hot = (on: boolean) => { t.classList.toggle('hot', on); sp?.hot(on); };

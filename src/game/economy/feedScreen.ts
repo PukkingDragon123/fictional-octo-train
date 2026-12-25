@@ -52,7 +52,7 @@ const kgOf = (it: Item) => { const m = matterKg(itemMatter(it)); return m > 0 ? 
 const reduce = () => document.documentElement.classList.contains('reduce-flash') || document.body.classList.contains('reduce-flash');
 const audio = (key: string, vol: number) => { try { G?.audio?.ui?.(key, vol); } catch { /* no audio */ } };
 /** the credit glyph: a pixel cent sign (7 x 9), in the text's colour */
-export const CR = '<svg class="pf-cr" viewBox="0 0 7 9" shape-rendering="crispEdges" aria-label="credits"><path fill="currentColor" d="M3 0h1v1h2v1H4v5h2v1H4v1H3V8H1V7H0V2h1V1h2zm0 2H1v5h2z"/></svg>';
+export const CR = '<svg class="pf-cr" viewBox="0 0 7 9" shape-rendering="crispEdges" aria-label="dollars"><path fill="currentColor" d="M3 0h1v1h2v1H4v5h2v1H4v1H3V8H1V7H0V2h1V1h2zm0 2H1v5h2z"/></svg>';
 /** a still of an item as a canvas (the machine kit), or its plain icon */
 function still(key: string, size: number): HTMLElement {
   const cv = mxItemStill(key, size);
@@ -342,7 +342,7 @@ export class FeedScreen {
       keep.add(k + '|' + size);
       const t = h('button', 'pf-t crt-ic' + (k === this.selKey ? ' sel hot' : '') + (full ? ' off' : '')) as HTMLButtonElement;
       t.type = 'button'; t.dataset.k = k;
-      t.setAttribute('aria-label', `${nameOf(it)}, ${fmt(v)} credits`);
+      t.setAttribute('aria-label', `${nameOf(it)}, $${fmt(v)}`);
       const w = h('span', 'crt-ic-m');
       const sp = this.spin(it.key, size, k);
       if (sp) { w.append(sp.cv); sp.hot(k === this.selKey); } else w.append(still(it.key, size));
@@ -397,7 +397,7 @@ export class FeedScreen {
     const gauge = h('div', 'pf-gauge');
     const segs = h('span', 'pf-segs');
     for (let i = 0; i < H.slots; i++) segs.append(h('i', i < H.queue.length ? 'on' : ''));
-    gauge.append(segs, h('span', 'pf-kg', H.queue.length ? fmtKg(kg).toUpperCase() : ''));
+    gauge.append(segs, h('span', 'pf-kg', ''));
     hop.append(gauge);
     const ctr = h('div', 'pf-ctr');
     { const cb = h('span', 'pf-crbig'); cb.append(creditIcon(26)); ctr.append(cb, this.counter.cv); }

@@ -1,5 +1,5 @@
 // Research points (RP): the persistent meta currency. Missions, scans and quests
-// grant them; the lab's research tree (the Control Room, between runs) spends them.
+// grant them; the Archive (src/game/archive, between runs) spends them, a cell at a time.
 // Both live in the browser profile, so they carry across runs.
 import { bus } from '../core/events';
 import { addStat, stat, isUnlocked, unlock } from './profile';
@@ -32,56 +32,43 @@ export interface ResearchNode {
   cost: number;
   requires?: string[];
   icon?: string;
-  /** shown but not buyable until this returns true (e.g. a quest flag) */
-  gate?: () => boolean;
-  gateHint?: string;
 }
 
 const NODES = new Map<string, ResearchNode>();
-/** round 17: gates registered by key before or after the node exists (requirement quests, src/game/reqQuests.ts) */
-const GATES = new Map<string, { ok: () => boolean; hint: () => string }>();
-function applyGate(n: ResearchNode, g: { ok: () => boolean; hint: () => string }) {
-  if (n.gate) return;
-  n.gate = g.ok;
-  // a live hint (a quest's progress reads fresh every time a tree paints it)
-  Object.defineProperty(n, 'gateHint', { get: g.hint, configurable: true, enumerable: true });
-}
-export function defNode(n: ResearchNode) { const g = GATES.get(n.key); if (g) applyGate(n, g); NODES.set(n.key, n); return n; }
-/** lock a node (shown, not buyable) until ok() holds; hint() says what it wants (read each time it is shown) */
-export function gateNode(key: string, ok: () => boolean, hint: () => string) {
-  const g = { ok, hint };
-  GATES.set(key, g);
-  const n = NODES.get(key);
-  if (n) applyGate(n, g);
-}
+export function defNode(n: ResearchNode) { NODES.set(n.key, n); return n; }
 export function researchNodes(branch?: string): ResearchNode[] { return [...NODES.values()].filter((n) => !branch || n.branch === branch); }
 export function researchNode(key: string) { return NODES.get(key); }
 
-/** owned research (persistent); free nodes (cost 0, no requires, no gate) count as owned */
+/** owned research (persistent); free nodes (cost 0, no requires) count as owned */
 export function hasUnlock(key: string): boolean {
   if (isUnlocked('rp:' + key)) return true;
   const n = NODES.get(key);
-  return !!n && n.cost <= 0 && !n.requires?.length && !n.gate;
+  return !!n && n.cost <= 0 && !n.requires?.length;
 }
 
-/** round 27: what a node costs besides its RP (materials and valuables: src/game/nodeCost.ts registers it) */
-let extra: { ok: (key: string) => boolean; pay: (key: string) => boolean } = { ok: () => true, pay: () => true };
-export function setNodeExtra(x: typeof extra) { extra = x; }
-/** the RP, the requirements and the gate allow it (the materials aside) */
-export function canResearch(key: string): boolean {
+/** round 40: nodes are bought by the cell: a room of the Archive opens a bundle of them for research points and nothing
+ *  else (src/game/archive/state.ts registers itself here; price null: the node comes with a quest or a creature) */
+export interface ArchiveSide { price: (key: string) => number | null; within: (key: string) => boolean; same: (key: string) => string | null; buy: (key: string) => boolean }
+let archive: ArchiveSide | null = null;
+export function setArchive(a: ArchiveSide) { archive = a; }
+/** what opening a node's cell costs (its own price for a node no cell holds) */
+export const nodePrice = (key: string): number => archive?.price(key) ?? NODES.get(key)?.cost ?? 0;
+/** the cell a node sits in (null: none) */
+export const nodeCell = (key: string): string | null => archive?.same(key) ?? null;
+/** its cell can be reached (a linked room is open) */
+export function nodeWithin(key: string): boolean {
+  if (nodeCell(key)) return archive!.within(key);
   const n = NODES.get(key);
-  if (!n || hasUnlock(key)) return false;
-  if (n.requires?.some((r) => !hasUnlock(r))) return false;
-  if (n.gate && !n.gate()) return false;
-  return researchPoints() >= n.cost;
+  return !!n && !n.requires?.some((r) => !hasUnlock(r));
 }
-export function canBuy(key: string): boolean { return canResearch(key) && extra.ok(key); }
+export function canBuy(key: string): boolean {
+  return !!NODES.get(key) && !hasUnlock(key) && nodeWithin(key) && researchPoints() >= nodePrice(key);
+}
 
 export function buyNode(key: string): boolean {
   if (!canBuy(key)) return false;
-  const n = NODES.get(key)!;
-  if (!spendResearch(n.cost, 'node:' + key)) return false;
-  if (!extra.pay(key)) { addStat('rp', n.cost); return false; }
+  if (nodeCell(key)) return archive!.buy(key);
+  if (!spendResearch(nodePrice(key), 'node:' + key)) return false;
   unlock('rp:' + key);
   bus.emit('researchUnlocked', key);
   return true;

@@ -9,9 +9,8 @@ import { loaderText, loaderStage } from '../ui/loading';
 interface Char { name: string; app: Appearance; occupation: string; traits: string[] }
 export type LaunchConfig =
   | ({ mode: 'new'; sandbox: Record<string, number>; seed: number; directives: boolean } & Char)
-  | { mode: 'load'; id: string }
-  /** round 15: a new file on the old world, from a held checkpoint (src/game/checkpoint.ts) */
-  | { mode: 'reenter'; cp: string }
+  /** a world with nobody in it (src/game/body/world.ts) gets the unit given, else the next one */
+  | { mode: 'load'; id: string; unit?: Char }
   | ({ mode: 'host'; server: string; roomName: string; public: boolean; pass: string; saveId?: string; sandbox: Record<string, number>; seed: number; directives: boolean } & Char)
   | ({ mode: 'join'; server: string; room: string; pass: string } & Char);
 
@@ -22,6 +21,10 @@ export function setLaunch(cfg: LaunchConfig) {
   const json = JSON.stringify(cfg);
   try { sessionStorage.setItem(KEY, json); } catch { /* blocked: window.name below still works */ }
   window.name = NAME_PREFIX + json;
+  // a scripted start in the address (?quick, ?seed) would win over what was just asked for
+  const u = new URL(location.href);
+  for (const k of ['quick', 'intro', 'prologue', 'tutorial', 'seed']) u.searchParams.delete(k);
+  if (u.href !== location.href) { try { history.replaceState(null, '', u.href); } catch { /* a sandboxed page: no address to change */ } }
   location.reload();
 }
 export function takeLaunch(): LaunchConfig | null {
@@ -43,7 +46,7 @@ function bootText(html: string, back = false) {
 
 export async function launch(cfg: LaunchConfig) {
   try {
-    const [{ startSession }, { readSave, writeSave, reentryFrom }] = await Promise.all([import('./session'), import('./save')]);
+    const [{ startSession }, { readSave }] = await Promise.all([import('./session'), import('./save')]);
     switch (cfg.mode) {
       case 'new':
         loaderStage(0.7, 'Building the backrooms');
@@ -54,16 +57,13 @@ export async function launch(cfg: LaunchConfig) {
         bootText('<span class="boot-text">reading the tape…</span>');
         const s = await readSave(cfg.id);
         if (!s) { bootText('That save could not be read.', true); return; }
+        if (s.vacant) {
+          const { nextUnit } = await import('./body/world');
+          const u = cfg.unit ?? nextUnit(s.vacant);
+          startSession({ mode: 'solo', ...u, save: s, directives: s.missions?.enabled ?? true, reentry: true });
+          break;
+        }
         startSession({ mode: 'solo', name: s.player.name, save: s, directives: s.missions?.enabled ?? true });
-        break;
-      }
-      case 'reenter': {
-        bootText('<span class="boot-text">the relay is holding the line…</span>');
-        const cp = await readSave(cfg.cp);
-        if (!cp) { bootText('That checkpoint could not be read.', true); return; }
-        const s = reentryFrom(cp);
-        try { await writeSave(s); } catch (e) { console.warn('re-entry file', e); }
-        startSession({ mode: 'solo', name: s.player.name, save: s, directives: s.missions?.enabled ?? true, reentry: true });
         break;
       }
       case 'host': {
@@ -71,7 +71,8 @@ export async function launch(cfg: LaunchConfig) {
         const { Net } = await import('../net/net');
         const net = await Net.host(cfg.server, cfg.roomName || cfg.name, { public: cfg.public, pass: cfg.pass });
         const s = cfg.saveId ? await readSave(cfg.saveId) : null;
-        if (s) startSession({ mode: 'host', name: s.player.name, save: s, net, directives: s.missions?.enabled ?? true });
+        if (s?.vacant) { const { nextUnit } = await import('./body/world'); startSession({ mode: 'host', ...nextUnit(s.vacant), save: s, net, directives: s.missions?.enabled ?? true, reentry: true }); }
+        else if (s) startSession({ mode: 'host', name: s.player.name, save: s, net, directives: s.missions?.enabled ?? true });
         else startSession({ mode: 'host', net, name: cfg.name, app: cfg.app, occupation: cfg.occupation, traits: cfg.traits, seed: cfg.seed, sandbox: cfg.sandbox, directives: cfg.directives });
         setTimeout(() => (window as any).__game?.ui?.toast?.('ROOM ' + net.room, 'friends join with this code · Esc → Co-op for details', 8), 1500);
         // round 34: the room is a Steam lobby too (friends see Join game), and the gate's switchboard lists it

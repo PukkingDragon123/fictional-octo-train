@@ -38,7 +38,6 @@ export class RehabEffects {
       if (b.has('hoarder')) { b.stress = clamp(b.stress + 7, 0, 100); b.unhappy = clamp(b.unhappy + 5, 0, 100); this.think(p, ['That was MINE.', 'I could have kept that.', 'Goodbye, little thing.'], true); }
       if (b.has('born_in_debt')) { b.panic = Math.max(0, b.panic - 22); b.stress = Math.max(0, b.stress - 9); this.think(p, ['Paid. Breathe.', 'A little less owed.', 'That feels better than food.']); }
     });
-    bus.on('debtChanged', (st: any) => { if (st && typeof st === 'object') this.debt = { due: Number(st.due) || 0, dueDay: Number(st.dueDay) || 0, dueH: Number(st.dueH) || 0, cleared: !!st.cleared }; });
     // Fence: the host pays a fence's deposits 15% on top (the ledger is host-only, so this runs once)
     bus.on('deposited', (d: any) => {
       if (G.role === 'client' || !(d?.value > 0) || !d.by) return;
@@ -155,16 +154,13 @@ export class RehabEffects {
       if (load > 0) { b.fatigue = clamp(b.fatigue + 2.5 * dh, 0, 100); b.unhappy = clamp(b.unhappy + 0.8 * dh, 0, 100); }
     }
     if (b.perks.has('ex_officer')) b.unhappy = clamp(b.unhappy + 0.35 * dh, 0, 100);
-    // ---- Born in Debt: the deadline is a weight
-    if (T('born_in_debt') && this.debt && !this.debt.cleared && this.debt.due > 0 && this.debt.dueH > 0) {
-      const left = this.debt.dueH - hours;
-      if (left > 0 && left < 24) b.stress = clamp(b.stress + 2.2 * dh, 0, 100);
-    }
+    // ---- Born in Debt: an empty purse is a weight
+    if (T('born_in_debt') && (G.debt?.surplus ?? 999) < 100) b.stress = clamp(b.stress + 1.6 * dh, 0, 100);
     this.lastPanic = b.panic;
   }
 }
 
-/** credits multiplier for a depositor's programme (the debt contract may call this when it credits a deposit) */
+/** the pay multiplier for a depositor's programme */
 export function scripRate(p: Player | null | undefined): number {
   return p?.body?.perks?.has('fence') || p?.occupation === 'fence' ? 1.15 : 1;
 }

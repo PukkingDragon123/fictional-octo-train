@@ -14,7 +14,7 @@
 //   storage   a little more carried                                     carry    +0.5 kg
 //   income    the press credits a little more                           sell     +2%
 //   prestige  (round 27: the wing's exhibits) the press credits more     sell     +1%
-//   freight / courier   round 27: the freight line's capacity and speed (read by src/game/economy/freight.ts)
+//   freight   round 40: the Institute's haulage: valuables pay more      sell     +3%, a quarter with all four
 //   decor     round 30: the lab's researched furniture and collection     rp       +1%, never past +8% in all
 // Every stat is capped, so a wing of nothing but bunks cannot zero the need to sleep.
 //   facilityMul(stat) / facilityAdd(stat)    the multiplier (1) / the additive bonus (0)
@@ -38,7 +38,7 @@ const MUL: Record<string, [FacilityStat, number, number][]> = {
   stress: [['morale', -0.02, 0.6]],
   boredom: [['morale', -0.02, 0.6]],
   panic: [['sanity', -0.02, 0.6]],
-  sell: [['income', 0.02, 1.4], ['prestige', 0.01, 1.3]],
+  sell: [['income', 0.02, 1.4], ['prestige', 0.01, 1.3], ['freight', 0.03125, 1.25]],
 };
 const ADD: Record<string, [FacilityStat, number, number]> = { carry: ['storage', 0.5, 10] };
 

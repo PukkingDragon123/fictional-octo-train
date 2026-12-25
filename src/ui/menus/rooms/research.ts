@@ -52,8 +52,7 @@ import { facOpen, onFac, type FacKey } from '../../../game/labUnlocks';
 import { buildSite, buildDressing, startRise, stepRise, type Rise } from '../lab/site';
 import { FabBay } from '../fab/bay';
 import { DebriefTray } from '../lab/debrief';
-import { currentTier, type Payout } from '../../../game/contracts';
-import { K_BRANCH } from '../research/contractDeck';
+import type { Payout } from '../../../game/archive/payday';
 import { CloneStation } from '../../../game/clone/station';
 /** is o inside g (or g itself) */
 const isUnder = (o: THREE.Object3D, g: THREE.Object3D) => { for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === g) return true; return false; };
@@ -240,13 +239,9 @@ export class ResearchLab implements StageRoom {
     this.cam.position.copy(this.camP); this.cam.lookAt(this.camL);
     this.allActions = [
       { key: 'tree', label: 'Research tree', run: () => this.focus('codex', () => this.onPanel?.('tree')) },
-      // round 32: the field contracts' deck on the same rig (src/game/contracts.ts), once the tree offers a choice
-      { key: 'contracts', label: 'Contracts', run: () => this.focus('codex', () => this.onPanel?.('tree', K_BRANCH)) },
       { key: 'talent', label: 'Talent bench', run: () => { void this.talent.open(); } },
       { key: 'process', label: 'Process a sample', run: () => this.focus('fridge', () => this.onPanel?.('fridge')) },
       { key: 'req', label: 'Requisition', run: () => this.focus('req', () => this.onPanel?.('req')) },
-      // the Remittance Press's terminal, reached from outside the run: bank, dial, create (src/game/economy/terminal.ts)
-      { key: 'press', label: 'Press terminal', run: () => { void import('../../../game/economy/terminal').then((m) => m.openPressTerminal({ from: 'lab' })); } },
       // round 20: round to the fab bay (the filament maker and the printer, or their build sites)
       { key: 'fab', label: 'Fab bay', run: () => { uiSound('servo', 0.4); this.focus('fab'); } },
       { key: 'file', label: 'Meridian file', run: () => this.onPanel?.('file') },
@@ -274,9 +269,9 @@ export class ResearchLab implements StageRoom {
   /** a build site was pressed (the title room shows the fund tag) */
   onSite?: (k: StationKey, at: THREE.Vector3) => void;
   /** round 28: each word belongs to a room of the facility (src/game/labUnlocks.ts); the small lab has the lattice only */
-  private static FAC: Record<string, FacKey> = { talent: 'talents', process: 'samples', req: 'stores', press: 'press', fab: 'fab', file: 'archive' };
+  private static FAC: Record<string, FacKey> = { talent: 'talents', process: 'samples', req: 'stores', fab: 'fab', file: 'archive' };
   /** the room's words: only the rooms that are open */
-  get actions() { return this.allActions.filter((a) => { if (a.key === 'contracts') return currentTier() >= 2; const f = ResearchLab.FAC[a.key]; return !f || facOpen(f); }); }
+  get actions() { return this.allActions.filter((a) => { const f = ResearchLab.FAC[a.key]; return !f || facOpen(f); }); }
   set actions(v) { this.allActions = v; }
   /** where a station stands (its footprint on the floor), measured from its own model */
   private siteOf(groups: THREE.Object3D[]): { x: number; z: number; w: number; d: number } {
@@ -310,7 +305,7 @@ export class ResearchLab implements StageRoom {
       this.scene.add(g);
       const def = station(k);
       const hot: Hot = { key: 'site:' + k, objs: [g], label: def.name, press: () => this.onSite?.(k, new THREE.Vector3(f.x, 1.0, f.z)) };
-      Object.defineProperty(hot, 'sub', { get: () => { const w = can(k); return w === '' ? `${def.cost} credits · build it` : w.startsWith('$') ? `${w.slice(1)} credits · not enough` : w; } });
+      Object.defineProperty(hot, 'sub', { get: () => { const w = can(k); return w === '' ? `$${def.cost} · build it` : w.startsWith('$') ? `${w} · not enough` : w; } });
       this.hots.push(hot);
       this.sites.set(k, { g, hot });
     });
@@ -1052,7 +1047,7 @@ export class ResearchLab implements StageRoom {
   private focus(k: string, cb?: () => void) { this.pose = k; if (cb) setTimeout(cb, 520); }
   /** back to the room view (a panel closed) */
   /** round 29: the hub's sections (title.ts): the room, the door wall; the camera moves between them */
-  section(k: 'room' | 'door' | 'sealed' | 'dock') { if (this.bench || this.fab.active || this.debrief.active) return; this.pose = k; }
+  section(k: 'room' | 'door' | 'sealed') { if (this.bench || this.fab.active || this.debrief.active) return; this.pose = k; }
   /** round 32: a field contract's pay on the dissection table (lab/debrief.ts): the camera comes down to the tray */
   debrief: DebriefTray;
   async playDebrief(p: Payout, say?: (line: string) => void) {

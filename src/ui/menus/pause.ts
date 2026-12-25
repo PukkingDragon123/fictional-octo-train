@@ -33,7 +33,7 @@ import './noir.css';
 import './pause.css';
 
 type Page = 'main' | 'options' | 'controls' | 'coop';
-const NAMES: Record<Page, [string, string]> = { main: ['Status', 'the debtor\'s file'], options: ['Settings', 'Q / E change page'], controls: ['Controls', 'keys · touch · menus'], coop: ['Crew', 'who else is in here'] };
+const NAMES: Record<Page, [string, string]> = { main: ['Status', 'the unit\'s file'], options: ['Settings', 'Q / E change page'], controls: ['Controls', 'keys · touch · menus'], coop: ['Crew', 'who else is in here'] };
 
 export class PauseMenu {
   el: HTMLDivElement | null = null;
@@ -158,13 +158,13 @@ export class PauseMenu {
       col.append(foot);
       mxFrame(col, (w, hh) => { const s = panelSpec(w, hh, { seed: 23, lamps: ['green', 'amber'], glands: 2, hazard: true, top: 40, bot: 18 }); return s; }, { pad: 16 });
       // the little things round the console: a spanner on its peg, the specimen jar in the gap (it watches the
-      // pointer), a beacon on the terminal's hood that turns when something is wrong (debt overdue, the unit down)
+      // pointer), a beacon on the terminal's hood that turns when something is wrong (the unit down)
       if (!pt) {
         mxMount(col, 'wrench', { right: -24, top: 64, z: 3 });
         const jar = mxMount(right, 'jar', { left: -142, bottom: 4, z: 3 }, { title: 'Specimen 07', s: 1.4 });
         jar?.el.classList.add('ps2-jar');
-        const d = G.debt as any, p = G.local;
-        const bad = !!p && (p.body.downed || p.body.dead || (!!d?.on && !d.cleared && (d.hoursLeft ?? 99) < 12));
+        const p = G.local;
+        const bad = !!p && (p.body.downed || p.body.dead);
         mxMount(t.el, 'beacon', { right: 66, top: 3, z: 6 }, { col: bad ? 'red' : 'amber', alert: bad });
       }
     }
@@ -210,25 +210,18 @@ export function statusPage(solo: boolean): HTMLElement[] {
   out.push(ekg);
   if (p) {
     const st = h('div', 'ps-grid');
-    const d = G.debt as any;
     // round 21: each row's name is a little model (the name on hover); credits are the spinning coin
     type V = string | (string | HTMLElement)[];
     const rows: [string, IconKind, V, boolean?][] = [
-      ['Debtor', 'dossier', p.name],
+      ['Unit', 'dossier', p.name],
       ['Programme', 'clipboard', occupationByKey(p.occupation).name],
       // the talent marbles weighed on the bench (survival/talents.ts)
       ['Talent', 'scale', talentLine(p.body)],
       ['Location', 'map', z?.name || p.zoneKey],
       ['Condition', 'crt', p.body.dead ? 'DELETED' : p.body.downed ? 'DOWN' : 'ALIVE', p.body.downed],
     ];
-    if (d?.on) {
-      // numbers, not sentences
-      rows.push(['Debt', 'credit', [creditAmount(-(d.remaining ?? 0), 16), ' · ', creditAmount(d.paid ?? 0, 16), ' paid']]);
-      const rp = ` · ${researchPoints()} RP`;
-      rows.push(['Purse', 'ledger', d.cleared ? [creditAmount(d.surplus ?? 0, 16), ' · ', creditAmount(dollars(), 16), rp] : [creditAmount(dollars(), 16), rp]]);
-      if (!d.cleared) rows.push(['Installment', 'phone', [`${d.installment ?? '?'}/${d.count ?? '?'} · `, creditAmount(d.due ?? 0, 16), ` · ${Math.floor(d.hoursLeft ?? 0)} h`], (d.hoursLeft ?? 99) < 12]);
-      else rows.push(['Debt', 'credit', 'CLEARED']);
-    }
+    // numbers, not sentences: the two there are
+    rows.push(['Money', 'credit', [creditAmount(dollars(), 16), ` · ${researchPoints()} RP`]]);
     const lost = (p.body as any).severed?.length ? lossSummary((p.body as any).severed) : '';
     if (lost) rows.push(['Lost', 'skull', lost, true]);
     for (const [k, ic, v, warn] of rows) {

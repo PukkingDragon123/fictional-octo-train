@@ -13,7 +13,7 @@ import { G } from '../../game/G';
 import { sfx } from '../menus/sfx';
 import { mxOk } from '../machine/core';
 import { mxIconAnim, type IconKind } from '../machine/decor';
-import { BRANCHES as ALL_BRANCHES, treeNodes, treeNode, treeLanes, rankOf, nodeState, stage, confirmPlan, clearPlan, researchFor, syncTree, type TreeNode } from '../../game/unitTree';
+import { BRANCHES as ALL_BRANCHES, treeNodes, treeNode, treeLanes, rankOf, priceOf, nodeState, stage, confirmPlan, clearPlan, researchFor, syncTree, type TreeNode } from '../../game/unitTree';
 import { researchPoints } from '../../game/research';
 import type { QuestRuntime } from '../../missions/questRuntime';
 import type { WinApi } from './bandos';
@@ -60,7 +60,6 @@ function questReq(n: TreeNode, rank: number): string | null {
     const done = v?.status === 'done';
     return done ? null : `QUEST · ${v?.title ?? qk}`;
   }
-  if (rn.gate && !rn.gate()) return rn.gateHint ? rn.gateHint : 'QUEST · not yet earned';
   return null;
 }
 
@@ -134,7 +133,7 @@ export function buildSkillTree(host: HTMLElement, o: { lab: boolean; onClose?: (
     for (const ne of nodes) {
       const n = ne.n, st = stateOf(n), r = rankOf(n);
       ne.b.className = 'st-node s-' + st + (r > 0 ? ' own' : '') + (n.key === sel ? ' sel' : '');
-      (ne.b.querySelector('.st-pips') as HTMLElement).innerHTML = (n.ranks > 1 ? `<b class="${r ? 'on' : ''}">${r}/${n.ranks}</b>` : '') + (r < n.ranks ? `<em>${n.costs[r]} RP</em>` : ''); // a number, never a row of pips
+      (ne.b.querySelector('.st-pips') as HTMLElement).innerHTML = (n.ranks > 1 ? `<b class="${r ? 'on' : ''}">${r}/${n.ranks}</b>` : '') + (r < n.ranks ? `<em>${priceOf(n, r)} RP</em>` : ''); // a number, never a row of pips
       const q = r < n.ranks ? questReq(n, r) : null;
       const qe = ne.b.querySelector('.st-q') as HTMLElement;
       qe.textContent = q ?? ''; qe.classList.toggle('on', !!q);
@@ -153,7 +152,7 @@ export function buildSkillTree(host: HTMLElement, o: { lab: boolean; onClose?: (
     if (n.req.length) out.push(el('p', 'st-dim', 'Needs: ' + n.req.map((k) => esc(treeNode(k)?.title ?? k)).join(', ')));
     const q = r < n.ranks ? questReq(n, r) : null;
     if (q) out.push(el('p', 'st-quest', esc(q)));
-    if (r < n.ranks) out.push(el('p', 'st-cost', `${n.costs[r]} RP`));
+    if (r < n.ranks) out.push(el('p', 'st-cost', `${priceOf(n, r)} RP`));
     if (o.lab && r < n.ranks) {
       const b = el('button', 'st-go' + (st === 'open' ? '' : ' off'), st === 'open' ? 'RESEARCH' : st === 'poor' ? 'NOT ENOUGH RP' : 'LOCKED') as HTMLButtonElement;
       b.type = 'button';

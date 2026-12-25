@@ -22,6 +22,7 @@ import { randomLooks } from '../../entities/humanLooks';
 import { AudioEngine } from '../../audio/audio';
 import { listSaves, deleteSave, SaveMeta } from '../../game/save';
 import { setLaunch } from '../../game/launch';
+import { MENU_GOTO_KEY } from '../death/menuGoto';
 import { loadout as talentLoadout } from '../../game/talentFile';
 import { talentTraits } from '../../survival/talents';
 import { defaultServerUrl } from '../../net/net';
@@ -68,14 +69,14 @@ import { mxFrame, mxSkinKey, panelSpec, type MxFrame } from '../machine/kit';
 import { mxIconAnim, mxMount, type MxDecor, type IconKind } from '../machine/decor';
 import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
-import { DeliveryDock } from './lab/dock';
 import { pixSprite } from '../floatIcon';
 import { LabDoors } from './lab/doors';
 import { FrontEnd } from './front/front';
 import type { Reel } from '../../game/opening/reel';
 import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, type FacKey } from '../../game/labUnlocks';
 import { deferInstall, releaseInstall } from '../bandos/install';
-import { settle, pendingDebrief, debriefShown, active as activeContract, progress as contractProgress } from '../../game/contracts';
+import { settle, pendingDebrief, debriefShown, payWaiting } from '../../game/archive/payday';
+import { tracked } from '../../game/archive';
 import { installQuestTracker, trackerTick } from '../questTracker';
 
 // round 18: the keys' icons are detailed 2D pixel art (deco/pixIcons.ts), bigger, the hot frame lit under the pointer
@@ -115,9 +116,12 @@ export function showTitle() {
   Promise.race([t.ready, new Promise((r) => setTimeout(r, 15000))]).then(gone, gone);
   // round 29: the main menu (the reel behind the floating words) once the rooms are up; ?opening (the Options replay,
   // the tests) plays the opening film first and comes in to the lab after it; ?hub goes straight in
+  let cameHome = false;
+  try { cameHome = !!sessionStorage.getItem(MENU_GOTO_KEY); sessionStorage.removeItem(MENU_GOTO_KEY); } catch { /* blocked: the menu opens */ }
   void import('../../game/opening').then((O) => t.ready.then(async () => {
     if (O.openingForced()) { await t.runOpening(); t.arrive('new'); }
-    else if (/[?&]hub\b/.test(location.search)) t.arrive('continue');
+    // ("To the lab" on a run's report comes straight in as well: src/ui/death/summary.ts goToLab)
+    else if (/[?&]hub\b/.test(location.search) || cameHome) t.arrive('continue');
     else void t.showMenu();
   }));
 }
@@ -137,7 +141,7 @@ const HOME: View = 'research';
 /** round 28: the full rooms and the facility room each one is (src/game/labUnlocks.ts) */
 const FAC_OF_VIEW: Record<View, FacKey> = { subject: 'unit', research: 'lab', archive: 'archive', monitor: 'monitors', gate: 'gate', apiary: 'apiary' };
 /** the facility rooms whose screen is a station in the lab (the lab's own word for it) */
-const VIA_LAB: Partial<Record<FacKey, string>> = { samples: 'process', stores: 'req', fab: 'fab', talents: 'talent', press: 'press' };
+const VIA_LAB: Partial<Record<FacKey, string>> = { samples: 'process', stores: 'req', fab: 'fab', talents: 'talent' };
 type Acting = { actions: { key: string; label: string; run: () => void }[]; pointer(nx: number, ny: number): void };
 
 /** the room's camera hooks */
@@ -294,16 +298,15 @@ class TitleRoom {
     // the sealed door: Dr. Calder says what opens the next room (a quest, or the lattice)
     doors.onSealed = () => {
       if (doors.busy || this.moving) return;
-      const n = nextSealed(), c = activeContract();
+      const n = nextSealed(), c = tracked();
       sfx('error', 0.35); gameSound('metal_clank', 0.4);
-      if (n?.quest) calderNow(c ? `Sealed. Close ${c.title} and I can get it opened.` : 'Sealed. Take a contract and close it, and I can get it opened.');
-      else if (n?.node) calderNow('Sealed. That one opens from the facility deck on the lattice. It costs stores.');
+      if (n?.cell) calderNow(c ? `Sealed. ${c.title} comes first, then I can get one more opened.` : 'Sealed. The archive decides what opens next.');
       else calderNow('Sealed. Not yet.');
     };
     this.wkeys.dataset.decoHide = '';
     onFac(() => { void this.playReveals(); if (this.view === 'monitor') this.buildFeedButtons(); });
     // keep trying while something is in the way (a panel, the lattice, the creator, the menu)
-    setInterval(() => { if (pendingDebrief() || contractProgress().achieved) void this.debrief(); else if (pendingReveal().length) void this.playReveals(); }, 2000);
+    setInterval(() => { if (payWaiting()) void this.debrief(); else if (pendingReveal().length) void this.playReveals(); }, 2000);
     installQuestTracker();
     setInterval(() => { try { trackerTick(); } catch { /* not up yet */ } }, 250);
   }
@@ -314,13 +317,12 @@ class TitleRoom {
     if (full) { await this.go(full); return; }
     sfx('click', 0.6);
     const act = VIA_LAB[k];
-    if (act === 'press') { void import('../../game/economy/terminal').then((m) => m.openPressTerminal({ from: 'lab' })); return; }
     if (this.view !== HOME) await this.go(HOME);
     if (act) { this.section('room'); this.research?.actions.find((a) => a.key === act)?.run(); return; }
-    this.section(k === 'dock' && this.dock ? 'dock' : 'door');
+    this.section('door');
   }
   /** the control room's sections: the camera turns between the room and the door wall */
-  section(k: 'room' | 'door' | 'sealed' | 'dock') {
+  section(k: 'room' | 'door' | 'sealed') {
     const lab = this.research;
     if (!lab || this.view !== HOME) return;
     if (lab.sectionNow === k) return;
@@ -337,7 +339,9 @@ class TitleRoom {
     sfx('confirm');
     await d.openExit();
     const last = this.saves[0];
-    if (last && this.goal === 'continue') { this.play(last); return; }
+    // round 40: the last file, a unit still walking or a world with something left in it; else a fresh world
+    const v = last?.vacant, spent = !!v && v.how === 'home' && !v.bodies && !v.bases;
+    if (last && this.goal === 'continue' && !spent) { this.play(last); return; }
     setTimeout(() => d.closeExit(), 2500);
     await this.newGame(true);
   }
@@ -345,7 +349,7 @@ class TitleRoom {
   private revealing = false;
   // ================================================================== round 32: the debrief (lab/debrief.ts)
   private debriefing = false;
-  /** a field contract done: the lab pays it (src/game/contracts.ts settle) and the tray on the dissection table shows
+  /** a quest cell done: the lab pays it (src/game/archive/payday.ts settle) and the tray on the dissection table shows
    *  the pay; the rooms it opened play in after. Resolves true when a tray was shown */
   async debrief(): Promise<boolean> {
     const lab = this.research;
@@ -494,17 +498,8 @@ class TitleRoom {
   /** the control room and the archive are built (they come after the title is up) */
   private labRes: () => void = () => {};
   readonly labReady = new Promise<void>((r) => { this.labRes = r; });
-  /** round 27: the facility upgrades standing in the rooms (lab/upgrades.ts) and the delivery dock (lab/dock.ts) */
+  /** round 27: the facility upgrades standing in the rooms (lab/upgrades.ts) */
   private hub: HubUpgrades[] = [];
-  dock: DeliveryDock | null = null;
-  /** round 29: the delivery dock (once it is open) stands in the lab by the door wall; a press on it turns the camera to it */
-  private mountDock() {
-    const lab = this.research;
-    if (this.dock || !lab || !facOpen('dock')) return;
-    this.dock = new DeliveryDock(facetMats(this.stage.low), lab.hots, { x: -2.05, z: -0.2, ry: -Math.PI / 2 }); // by the left wall's benches, in the room's shot
-    lab.scene.add(this.dock.group);
-    this.dock.onPress = () => { if (this.view === HOME) this.section('door'); };
-  }
   private buildRoomsNow(mon: MonitorRoom, lab: ResearchLab, arc: CodexArchive) {
     this.monitor = mon; this.research = lab; this.archive = arc;
     this.stage.add(mon); this.stage.add(lab); this.stage.add(arc);
@@ -516,8 +511,6 @@ class TitleRoom {
         new HubUpgrades({ room: 'monitor', floor: { x0: -2.6, x1: 2.6, z0: -2.0, z1: 2.7 }, ceil: 2.75, troughs: [[-1.4, -0.4], [1.4, -0.4]] }, mon.scene, mats),
         new HubUpgrades({ room: 'subject', floor: { x0: -3.3, x1: 3.3, z0: -2.3, z1: 4.0 }, ceil: 3.6, troughs: [[-1.5, -1.2], [1.5, -1.2]] }, this.room.scene, mats),
       ];
-      // round 28: the delivery dock stands in the wing's dock room (once it is open)
-      this.mountDock();
     } catch (e) { console.warn('hub upgrades', e); }
     this.stage.show(this.view === 'subject' ? 'wing' : this.view);
     mon.setFeedTexture('subject', this.subject.tex, false);
@@ -712,8 +705,8 @@ class TitleRoom {
     const last = this.saves[0];
     const pt = this.portrait();
     const items: Item[] = [];
-    if (last) items.push({ key: 'continue', label: 'Go out', sub: `back in as ${last.character} · day ${Math.floor(last.hours / 24) + 1}`, act: () => this.play(last), size: 'lg' });
-    items.push({ key: 'new', label: 'New unit', sub: 'to unit room 4 · the link rig · pay the debt', act: () => this.newGame(true), size: 'lg' });
+    if (last) items.push({ key: 'continue', label: 'Go out', sub: last.vacant ? `a new unit · day ${Math.floor(last.hours / 24) + 1}` : `back in as ${last.character} · day ${Math.floor(last.hours / 24) + 1}`, act: () => this.play(last), size: 'lg' });
+    items.push({ key: 'new', label: 'New unit', sub: 'to unit room 4 · the link rig', act: () => this.newGame(true), size: 'lg' });
     items.push({ key: 'free', label: 'Release', sub: 'free survival · no contract · no band', act: () => this.newGame(false), size: pt ? 'md' : 'lg' });
     items.push({ key: 'coop', label: 'Co-op', sub: 'call another cell · host or dial in', act: () => this.coop(), size: pt ? 'sm' : 'md' });
     if (this.saves.length) items.push({ key: 'load', label: 'Case files', sub: `${this.saves.length} unit${this.saves.length === 1 ? '' : 's'} on file`, act: () => this.loads(), size: pt ? 'sm' : 'md' });
@@ -909,8 +902,6 @@ class TitleRoom {
     this.subject.tick(dt);
     for (const u of this.hub) u.update(dt);
     this.doors?.update(dt);
-    if (this.dock) { this.dock.update(dt, performance.now() / 1000); if (this.view === HOME && this.research?.sectionNow === 'door' && !this.moving && this.dock.waiting && !this.dock.busy) this.dock.arrive(); }
-    else if (facOpen('dock')) this.mountDock();
     this.placeFeedButtons();
     if (this.hotT > 0) { this.hotT -= dt; if (this.hotT <= 0 && !this.stage.hovered && !(document.activeElement as HTMLElement)?.classList?.contains('mr-feed')) this.hotcap.classList.remove('on'); }
     this.tcT -= dt;
@@ -1086,7 +1077,6 @@ class TitleRoom {
         home.push({ kind: 'lattice', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
       } else {
         home.push({ kind: 'door', label: 'Airlock', run: () => this.section('door'), tone: 'dark', id: 'sec:door', cls: 'nav' });
-        if (lab?.sectionNow === 'dock') home.push({ kind: 'lattice', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
       }
     } else home.push({ kind: 'lattice', label: 'Lab', run: () => void this.go(HOME), tone: 'dark', hint: 'Esc', id: 'fac:lab', cls: 'nav' });
     // the rooms either side (the lab itself is the home key)
@@ -1294,11 +1284,9 @@ class TitleRoom {
       if (!this.saves.length) list.append(h('p', 'ct-dim', 'No units on file.'));
       this.saves.forEach((s, i) => {
         const d = new Date(s.savedAt);
-        const f = h('div', 'tt3-case', `<span class="n">${String(i + 1).padStart(3, '0')}</span><span class="t"><b>${esc(s.character)}</b><small>day ${Math.floor(s.hours / 24) + 1} · ${esc(s.zone)} · ${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0, 5)}</small></span>`);
+        const f = h('div', 'tt3-case', `<span class="n">${String(i + 1).padStart(3, '0')}</span><span class="t"><b>${esc(s.character)}</b><small>${s.vacant ? (s.vacant.how === 'died' ? 'lost here · ' : 'home · ') : ''}day ${Math.floor(s.hours / 24) + 1} · ${esc(s.zone)} · ${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0, 5)}</small></span>`);
         const acts = h('span', 'a');
-        acts.append(crtAct('Resume', () => { sfx('confirm'); f.classList.add('go'); setTimeout(() => setLaunch({ mode: 'load', id: s.id }), 450); }, { icon: 'play' }));
-        // round 15: the last checkpoint held on this world -> a new file on the old world (src/game/checkpoint.ts)
-        if (s.cp) { const cp = s.cp; acts.append(crtAct('Re-enter', () => { sfx('confirm'); f.classList.add('go'); setTimeout(() => setLaunch({ mode: 'reenter', cp: cp.id }), 450); }, { icon: 'tape' })); }
+        acts.append(crtAct(s.vacant ? 'Go in' : 'Resume', () => { sfx('confirm'); f.classList.add('go'); setTimeout(() => setLaunch({ mode: 'load', id: s.id }), 450); }, { icon: 'play' }));
         acts.append(crtAct('Delete', async () => {
           const ok = await confirmDialog({ title: 'Delete case file', body: `Delete ${s.character}'s file? This world and everything in it will be gone for good.`, ok: 'Delete', cancel: 'Keep', danger: true });
           if (!ok) return;

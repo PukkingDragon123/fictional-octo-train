@@ -26,8 +26,8 @@ export interface EmoteInfo {
   code: string;
 }
 
-// round 17: prices are in dollars (the old figures x10: the researcher's purse, src/game/economy/money.ts)
-const L = (id: string, anim: string, name: string, rarity: Rarity, price: number, blurb: string, o: Partial<EmoteInfo> = {}): Omit<EmoteInfo, 'code'> => ({ id, anim, name, rarity, price: price * 10, blurb, ...o });
+// round 17: prices are in dollars (the old figures x100, round 40: a watch sells for hundreds)
+const L = (id: string, anim: string, name: string, rarity: Rarity, price: number, blurb: string, o: Partial<EmoteInfo> = {}): Omit<EmoteInfo, 'code'> => ({ id, anim, name, rarity, price: price * 100, blurb, ...o });
 const RAW = [
   L('wave', 'wave', 'Wave', 'basic', 0, 'Standard issue. Hello, I am still alive.'),
   L('point', 'point', 'Point', 'basic', 0, 'That way. Or that thing. Usually that thing.'),
@@ -114,5 +114,5 @@ export function buyEmote(id: string): 'ok' | 'poor' | 'owned' | 'none' {
 }
 export const balance = () => dollars();
 /** how prices read in the jukebox */
-export const CURRENCY = { name: 'DOLLARS', fmt: (n: number) => '$' + n };
+export const CURRENCY = { name: 'DOLLARS', fmt: (n: number) => '$' + n.toLocaleString('en-GB') };
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __emotes: unknown }).__emotes = { EMOTES_ALL, owns, buyEmote, wheelSlots, setSlot, reset: () => { state = null; try { localStorage.removeItem(KEY); } catch { /* */ } } };

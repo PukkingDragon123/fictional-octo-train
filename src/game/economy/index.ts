@@ -43,8 +43,11 @@ import type { TileObject, Zone } from '../../world/zone';
 import type { MenuOption } from '../../ui/ui';
 import type { WorldItem } from '../../items/worldItems';
 import {
-  itemMatter, objMatter, scaleMatter, matterKg, bankMatter, issueTokens, remitShare, setScripPerToken, takeDispatch, fmtKg, migratePressTokens, type Matter,
+  itemMatter, objMatter, matterKg, bankMatter, takeDispatch, fmtKg, migratePressTokens, type Matter,
 } from './matter';
+import { defOp, op } from '../ops';
+import { itemDef } from '../../items/item';
+import { itemValue } from '../debt/values';
 import { wireHomestead, penStep, homesteadUpdate } from './homestead';
 import { seedEconomyLoot } from '../../content/items/ze_economy';
 import { seedFarmLoot } from '../../content/items/zf_farm';
@@ -61,41 +64,31 @@ export * from './fab';
 export const pressCold = () => hasUnlock('pr_cold');
 
 /**
- * Host: settle a load the press just took. The dial splits it: the remitted
- * share of its credits VALUE goes to the debt (and pays the operator dollars), the kept
- * share of its MATTER goes to the bank. Returns the credits paid.
+ * Host: settle a load the press just took: its whole value is paid to the unit that fed it, in dollars, and its matter
+ * goes to the seam's reservoir (the filament maker spins it; nobody is ever asked for it). Returns the dollars paid.
  */
 export function settleLoad(value: number, items: WorldItem[], objs: TileObject[], by: string): { credit: number; kg: number } {
   const m: Matter = {};
   for (const wi of items) itemMatter(wi.item, m);
   for (const o of objs) objMatter(o, m);
-  const contract = !!G.debt?.on;
-  const share = contract ? remitShare() : 0;
-  let credit = Math.round(value * share);
-  if (credit > 0 && G.debt) {
-    const n0 = G.debt.s.n;
-    credit = G.debt.credit(credit, 'deposit', by) || credit;
-    const tok = issueTokens(credit, Math.max(0, G.debt.s.n - n0));
-    if (tok > 0 && by === G.local?.id) noteTokens(tok);
-  }
-  const keep = 1 - share;
-  const kept = keep > 0 ? scaleMatter(m, keep) : {};
-  const kg = matterKg(kept);
-  if (kg > 0) bankMatter(kept);
-  if (kg > 0 && by === G.local?.id) noteKept(kg);
-  return { credit, kg };
+  const credit = value > 0 ? G.debt?.credit(Math.round(value), 'deposit', by) || 0 : 0;
+  const kg = matterKg(m);
+  if (kg > 0) bankMatter(m);
+  return { credit, kg: 0 };
 }
-
-let saidTok = false, saidKeep = false;
-function noteTokens(n: number) {
-  if (saidTok) return;
-  saidTok = true;
-  setTimeout(() => selfThought(`The Institute paid my operator $${n} for that. Dollars: the lab's builds and the jukebox take them.`), 2600);
-}
-function noteKept(kg: number) {
-  if (saidKeep) return;
-  saidKeep = true;
-  setTimeout(() => selfThought(`${fmtKg(kg)} kept in the seam. The crown counts it in tenths of a kilo.`), 2400);
+/** the camp's relay (pr_relay): valuables sold from a claim beacon, without the press */
+defOp('relaySell', (a: { by: string; v: number; keys: string[] }) => {
+  if (G.role !== 'client') G.debt?.credit(a.v, 'deposit', a.by);
+  bus.emit('deposited', { hopper: 0, value: a.v, credit: a.v, keys: a.keys, by: a.by });
+});
+function relaySell(p: Player) {
+  const vals = p.allItems().filter((it) => !p.isWorn(it) && (itemDef(it.key).tags || []).includes('valuable'));
+  if (!vals.length) return;
+  const v = vals.reduce((s, it) => s + itemValue(it), 0);
+  for (const it of vals) p.removeItem(it);
+  bus.emit('inventoryChanged', p);
+  G.audio?.at?.('hopper_tally', p.x, p.z, 0.8);
+  op('relaySell', { by: p.id, v, keys: vals.map((i) => i.key) });
 }
 
 export class EconomySystem implements GameSystem {
@@ -113,15 +106,14 @@ export function installEconomy(g: Game) {
   wireFabCamp();
   try { seedEconomyLoot(); seedFarmLoot(); } catch (e) { console.warn('economy loot', e); }
   g.addSystem(new EconomySystem());
-  setScripPerToken(hasUnlock('pr_stamp') ? 15 : 25);
   migratePressTokens();
   if (wired) return;
   wired = true;
-  bus.on('researchUnlocked', () => setScripPerToken(hasUnlock('pr_stamp') ? 15 : 25));
   // the Seam Relay: a claim beacon is a press terminal
   bus.on('objectMenu', (p: Player, o: TileObject, out: MenuOption[]) => {
     if (o.key !== 'bld_beacon' || !hasUnlock('pr_relay')) return;
-    out.push({ label: 'Seam relay: press terminal', action: () => { void import('./terminal').then((m) => m.openPressTerminal({ from: 'relay', o, p })); } });
+    const n = p.allItems().filter((it) => !p.isWorn(it) && (itemDef(it.key).tags || []).includes('valuable')).length;
+    out.push({ label: 'Sell what I carry', disabled: n ? false : 'nothing worth anything on you', action: () => relaySell(p) });
   });
 }
 

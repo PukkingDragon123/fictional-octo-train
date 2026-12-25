@@ -31,8 +31,8 @@ export const UNLOCK_RULES: Rule[] = [
   { id: 'job:returnee', flags: ['contract:transport', 'escaped'], stat: ['transports_bought', 1] },
   { id: 'job:fence', stat: ['scrip_deposited', 2000] },
   { id: 'job:mover', stat: ['furniture_smashed', 30] },
-  { id: 'job:ex_officer', flags: ['contract:debt_cleared'] },
-  { id: 'trait:lifer', stat: ['installments_paid', 3] },
+  { id: 'job:ex_officer', stat: ['scrip_deposited', 10000] },
+  { id: 'trait:lifer', stat: ['loads_sold', 30] },
   { id: 'job:investigator', flags: ['scanner_mk2'], count: ['scan:', 5] },
   { id: 'job:radio_host', count: ['sig:', 3] },
   { id: 'job:explorer', count: ['visit:', 8] },
@@ -50,7 +50,7 @@ export const UNLOCK_RULES: Rule[] = [
   { id: 'trait:iron_nerves', stat: ['panic_attacks', 5] },
   { id: 'trait:been_here_before', stat: ['deaths', 1] },
   { id: 'trait:creature_whisperer', count: ['tamed:', 1] },
-  { id: 'trait:unbothered', flags: ['contract:debt_cleared', 'escaped'] },
+  { id: 'trait:unbothered', flags: ['contract:transport', 'escaped'] },
   { id: 'job:chop_doc', stat: ['cyber_fitted', 3] },
 ];
 

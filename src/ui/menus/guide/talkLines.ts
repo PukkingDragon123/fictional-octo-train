@@ -2,7 +2,8 @@
 // her 8-bit voice (public/voice/calder/, generated from TALK_LINES by release/video/reels/tools/voice_talk.py);
 // the few lines built from the file (a cause of death, a research node) are said in her chip voice.
 import { file, deathCount, isDiscovered, bump, counter } from '../../../game/meridian';
-import { researchPoints, researchNodes, hasUnlock } from '../../../game/research';
+import { researchPoints } from '../../../game/research';
+import { nextUpgrades } from '../../../game/archive';
 
 export interface Answer { text: string; emote?: string }
 export interface Topic {
@@ -53,11 +54,11 @@ export const ODD: [string, string][] = [
 const known = () => Object.keys(INHABITANTS).filter((k) => { try { return isDiscovered(k); } catch { return false; } });
 
 export const TOPICS: Topic[] = [
-  { id: 'debt', label: 'The debt', say: () => [
-    { text: 'Every unit arrives owing. The suit, the band, the intake, the food.' },
-    { text: 'You pay it off with what you find down there. The press takes everything of value.', emote: 'shrug' }], then: ['debt_paid', 'debt_who'] },
-  { id: 'debt_paid', label: 'Can it be paid off?', say: () => [{ text: 'It can. A few units have.' }, { text: 'Clear the contract, and passage out is sold at the depot. One ticket, one ride.' }] },
-  { id: 'debt_who', label: 'Who holds the paper?', say: () => [{ text: 'The Institute holds the paper. I only keep the files.' }, { text: 'Please do not ask accounting. Accounting asks back.', emote: 'facepalm' }] },
+  { id: 'debt', label: 'The money', say: () => [
+    { text: 'The press pays for what the unit finds. At once, in dollars, and it is yours.' },
+    { text: 'What it is still carrying is not. Not until it is sold, or home.', emote: 'shrug' }], then: ['debt_paid', 'debt_who'] },
+  { id: 'debt_paid', label: 'How does it get home?', say: () => [{ text: 'Passage out is sold at the depot. One ticket, one ride.' }, { text: 'Whatever is still in its pockets when it steps off, we buy. For more than the press would.' }] },
+  { id: 'debt_who', label: 'And if it does not?', say: () => [{ text: 'Then it lies where it fell, with everything on it, and the next one can go and fetch it.' }, { text: 'I would not leave it long. Things get curious.', emote: 'facepalm' }] },
   { id: 'last', label: 'The last unit', open: () => deathCount() > 0, say: () => {
     const k = file().killers;
     const cause = k[k.length - 1];
@@ -77,7 +78,7 @@ export const TOPICS: Topic[] = [
   } },
   { id: 'research', label: 'What should I research?', open: () => runs() > 0 || researchPoints() > 0, say: () => {
     const rp = researchPoints();
-    const next = researchNodes().filter((n) => !hasUnlock(n.key) && !n.requires?.some((r) => !hasUnlock(r)) && (!n.gate || n.gate())).sort((a, b) => a.cost - b.cost)[0];
+    const u = nextUpgrades()[0], next = u?.kind === 'upgrade' ? { title: u.title, cost: u.rp } : null;
     return [
       next ? { text: rp >= next.cost ? `You have ${rp} points. I would put them into ${next.title}.` : `Save up for ${next.title}. It costs ${next.cost}.` } : { text: 'You have bought everything on the tree. I am impressed, and a little worried.' },
       { text: 'Every node on that tree is a lesson somebody paid for.' }];

@@ -10,6 +10,7 @@
 //               go to its sign, a push in, who built it and what is left in it.
 //   checkpoint  keying in at a relay booth or a press (src/game/checkpoint.ts)
 //   reentry     a new unit put back at the last relay (a new file on the old world)
+import { bodies } from '../body/fallen';
 import { G } from '../G';
 import { bus } from '../../core/events';
 import type { Player } from '../../entities/player';
@@ -205,9 +206,9 @@ export function reentryShot(label: string): Cine | null {
     c.fade(0, 1.2);
     c.tween(2.4, (k) => { const e = ease(k); c.cam.pitch = lerp(52, 2, e); c.cam.fov = lerp(70, 62, e); c.cam.roll = lerp(4, 0, e); });
     yield c.sleep(1.0);
-    c.say(`Relay re-entry. ${label}. Same world, new file.`, 'RELAY', 2.6);
+    c.say(label ? `${label}. Same place, new unit.` : 'Same place, new unit.', 'RELAY', 2.4);
     yield c.sleep(1.4);
-    c.say("The last unit didn't make it. You know where it went wrong. Don't do it again.");
+    c.say(bodies().length ? 'The last one is still down here, with everything it carried. It is on your map.' : 'Everything is where it was left.');
     yield c.sleep(2.2);
   })());
 }

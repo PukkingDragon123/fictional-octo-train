@@ -8,6 +8,7 @@ import { clamp, angleDiff } from '../core/math';
 import { bus } from '../core/events';
 import { noise } from '../actions/world';
 import { lineOfSight, moveCircle } from '../world/collision';
+import { perkMul } from './archive/state';
 import { serializeItem } from '../items/factory';
 import { Rng } from '../core/rng';
 import { applyHitToPlayer, type HitInfo } from '../creatures/manager';
@@ -206,6 +207,8 @@ export class CombatSystem implements GameSystem {
 
   /** a hit from the local survivor on a creature (host applies, a client asks the host); local flinch at once */
   dealCreature(p: Player, c: Creature, o: { dmg: number; kind: string; knock: number; crit?: boolean; part?: HitPart } & HitExtra) {
+    // a finished file (three photographs): its weakness is known
+    if (p.isLocal) o = { ...o, dmg: o.dmg * perkMul(c.sp.key, 'dmg') };
     const ex: HitExtra = { po: o.po ? Math.round(o.po) : undefined, dn: o.dn, st: o.st, ia: o.ia };
     if (G.role !== 'client') hostHit(p.id, c.id, o.dmg, p.x, p.z, o.knock, o.kind, !!o.crit, ex);
     else op('creatureHit', { id: c.id, dmg: o.dmg, fx: p.x, fz: p.z, knock: o.knock, by: p.id, k: o.kind, cr: o.crit ? 1 : undefined, ...ex });

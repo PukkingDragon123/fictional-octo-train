@@ -156,7 +156,7 @@ export class TouchControls implements GameSystem {
     this.btn(tl, 'menu', 'menu', { label: 'MENU', s: 0.85, tap: () => { const band = (this.g as any).bandos as { toggle?: () => void } | undefined; if (band?.toggle) band.toggle(); else this.g.input.tap('pause'); } });
     const fsOk = !!(document.fullscreenEnabled || (document as any).webkitFullscreenEnabled);
     if (fsOk) this.btn(tl, 'fs', 'fullscreen', { label: 'FULL', s: 0.85, on: 'up', tap: () => toggleFullscreen() });
-    this.btn(tl, 'photo', 'photo', { label: 'PHOTO', s: 0.85, tap: () => (this.g as any).camera?.photo?.toggle?.() });
+    this.btn(tl, 'photo', 'photo', { label: 'PHOTO', s: 0.85, tap: () => (this.g as any).camera?.finder?.toggle?.() });
     // round 17: no BUILD button: build mode is the Surveyor's Build Kit in hand (src/build/build.ts); its plates replace STRIKE (./actpad.ts)
     this.btn(tl, 'emote', 'emote', { label: 'EMOTE', s: 0.85, tap: () => this.sys('social', 'toggleWheel', 'emote') });
     const tr = this.group('tr', 'nc-group nc-row nc-tr');

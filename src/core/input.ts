@@ -46,7 +46,7 @@ export const BINDINGS_VERSION = 19;
 
 /** keys other screens read directly (not rebindable): binding an action to one is a conflict */
 export const RESERVED_KEYS: Record<string, string> = {
-  KeyJ: 'task board', KeyM: 'survey map', KeyO: 'inspect yourself', KeyP: 'photo mode', KeyL: 'resync the link', KeyU: 'second thing in reach',
+  KeyJ: 'task board', KeyM: 'survey map', KeyO: 'inspect yourself', KeyP: 'camera', KeyL: 'resync the link', KeyU: 'second thing in reach',
   Tab: 'wrist terminal', PageUp: 'camera pitch', PageDown: 'camera pitch', Delete: 'build: take down', BracketLeft: 'build: piece', BracketRight: 'build: piece',
   Backspace: 'back', F11: 'fullscreen', MetaLeft: 'system', MetaRight: 'system', AltLeft: 'orbit', AltRight: 'orbit',
 };

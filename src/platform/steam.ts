@@ -147,7 +147,7 @@ export function wireSteam() {
   on('tamed', (p: unknown) => { if (isLocal(p)) { unlockSteam('ACH_TAME'); tiers(bumpN('tame'), [[5, 'ACH_TAME_5']]); } });
   on('stitched', (e: { by?: string }) => { if (isLocal(e?.by ?? null)) unlockSteam('ACH_SURGEON'); });
   on('pressJackpot', (e: { by?: string }) => { if (isLocal(e?.by ?? null)) unlockSteam('ACH_JACKPOT'); });
-  on('debtChanged', (s: { cleared?: boolean }) => { if (s?.cleared && G?.local) unlockSteam('ACH_PAID'); });
+  on('runEnded', () => { if (G?.local && !G.local.body?.dead) unlockSteam('ACH_PAID'); });
   on('runEnded', () => unlockSteam('ACH_WAY_OUT'));
   on('facilityFound', () => unlockSteam('ACH_FACILITY'));
   on('achievement', (a: { key?: string }) => { const s = a?.key && FROM_COMMENDATION[a.key]; if (s) unlockSteam(s, true); });
@@ -182,14 +182,18 @@ export function wireSteam() {
   // ---- the press and the money
   on('pressPulled', (e: { by?: string }) => { if (isLocal(e?.by ?? null)) tiers(bumpN('press'), [[1, 'ACH_PRESS'], [50, 'ACH_PRESS_50']]); });
   on('money', (e: { cur?: string; n?: number }) => { if (e?.cur === 'dollars' && (e.n ?? 0) > 0) tiers(bumpN('dollars', Math.round(e.n!)), [[1000, 'ACH_DOLLARS_1K'], [10000, 'ACH_DOLLARS_10K']]); });
-  on('freighted', (e: { n?: number; by?: string }) => { if (isLocal(e?.by || null)) tiers(bumpN('freight', Math.max(1, e?.n ?? 1)), [[1, 'ACH_FREIGHT'], [25, 'ACH_FREIGHT_25']]); });
+  on('soldHome', (e: { n?: number }) => tiers(bumpN('freight', Math.max(1, e?.n ?? 1)), [[1, 'ACH_FREIGHT'], [25, 'ACH_FREIGHT_25']]));
   // ---- the facility
   on('facOpened', () => later(facilityCheck()));
-  on('contract', (e: { key?: string; achieved?: boolean }) => {
-    if (!e?.achieved) return;
+  // round 40: the field contracts are the Archive's quest cells
+  on('archive', (e: { id?: string; step?: string }) => {
+    if (e?.step !== 'claimed') return;
     unlockSteam('ACH_CONTRACT');
-    if (/_hard$/.test(e.key ?? '')) unlockSteam('ACH_CONTRACT_HARD');
-    later(import('../game/contracts').then((C) => { if (C.currentTier() >= 5) unlockSteam('ACH_TIER_5'); }));
+    later(import('../game/archive').then((A) => {
+      const c = A.cell(e.id ?? '');
+      if (c?.kind === 'quest' && c.reward.rp >= 20) unlockSteam('ACH_CONTRACT_HARD');
+      if (A.questCells().filter((q) => A.isOpen(q.id)).length >= 15) unlockSteam('ACH_TIER_5');
+    }));
   });
   on('printed', () => unlockSteam('ACH_PRINT'));
   // ---- crafting

@@ -7,6 +7,7 @@ import { species as getSpecies, allSpecies } from './registry';
 import { bus } from '../core/events';
 import { Zone, TF } from '../world/zone';
 import { moveCircle, lineOfSight, wallsBetween } from '../world/collision';
+import { perkMul } from '../game/archive/state';
 import { findPath } from '../world/path';
 import { Player } from '../entities/player';
 import { clamp, dampAngle, wrapAngle, angleDiff } from '../core/math';
@@ -228,6 +229,8 @@ export class CreatureSystem implements GameSystem {
     let range = sp.sight * clamp(light * 1.4, 0.18, 1);
     if (p.stance === 'sneak') range *= 0.55 * (1 - p.body.skill('sneaking') * 0.04);
     if (p.running) range *= 1.15;
+    // a finished file (three photographs, src/game/archive): it notices this unit later
+    if (p.isLocal) range *= perkMul(sp.key, 'notice');
     if (d > range) return 0;
     const ang = Math.abs(angleDiff(c.facing, Math.atan2(dz, dx)));
     const inCone = ang < sp.fov || d < 2.2;

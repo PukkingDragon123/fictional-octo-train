@@ -35,15 +35,15 @@ const linenPress = (): QWhere | null => {
 };
 
 // ================================================================ the clearance: the Institute has to let the unit in
-// A long way in: the first installment on the ledger, five inhabitants on file, three data records read.
+// A long way in: a thousand dollars through the press, five inhabitants on file, three data records read.
 // Then the Clearance Office issues the card, and the card has to be swiped at the reader beside the door
 // (stairwell landing 3, or the lift in the car park). Readers show the state with their lamp and padlock.
 const clearance: QuestX = {
   key: 'ht_clearance', title: 'Clearance: Halcyon 3', giver: 'MERIDIAN CLEARANCE OFFICE', category: 'side', voice: 'radio',
   requires: ['first_haul'],
-  desc: 'The third floor of the Halcyon is Institute property. Units go up there on the Institute\'s say-so only: a paid installment, a field record, data on file. Earn it and the Clearance Office issues the card; the readers do the rest.',
+  desc: 'The third floor of the Halcyon is Institute property. Units go up there on the Institute\'s say-so only: money through the press, a field record, data on file. Earn it and the Clearance Office issues the card; the readers do the rest.',
   objectives: [
-    { id: 'pay', text: 'Put the first installment on the ledger', check: has('contract:installment:1') },
+    { id: 'pay', text: 'Sell $1,000 to the press', check: () => (G.debt?.s?.total ?? 0) / 1000 },
     { id: 'scan', text: 'Five inhabitants on file (scanner)', check: (m) => count('scan:', 5)(m) },
     { id: 'data', text: 'Three data records read', check: (m) => count('read:', 3)(m) },
   ],
@@ -68,7 +68,7 @@ const quest: QuestX = {
   begin: () => ({ dep: T('ht_dep'), furn: T('ht_furn') }),
   objectives: [
     { id: 'linen', text: 'Find the press in the linen room', check: (m) => m.flags.has('room:hotel:linen') },
-    { id: 'press', text: `Press ${GOAL} credits of the Halcyon`, check: () => (T('ht_dep') - B('ht_checkout', 'dep')) / GOAL },
+    { id: 'press', text: `Press $${GOAL} of the Halcyon`, check: () => (T('ht_dep') - B('ht_checkout', 'dep')) / GOAL },
     { id: 'piece', text: 'Press a trolley or a luggage cart whole', check: () => T('ht_furn') - B('ht_checkout', 'furn') >= 1 },
     { id: 'scan', text: 'Scan the Unclaimed', check: (m) => m.flags.has('scan:unclaimed') },
   ],

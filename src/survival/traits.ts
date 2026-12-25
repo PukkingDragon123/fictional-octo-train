@@ -97,8 +97,8 @@ export const OCCUPATIONS: Occupation[] = [
   // ---- Remittance Programme jobs (earned through the debt contract)
   { key: 'fence', name: 'Fence', desc: 'Moved other people\'s things for twenty years. Knows what anything is worth to the Hopper, and hates walking around with empty pockets.', points: -2,
     skills: { nimble: 1, sneaking: 1 }, items: ['notebook', 'marker'], perks: ['fence'],
-    good: 'Valuables you feed the Hopper pay 15% more credits. Nimble and Sneaking 1.', bad: 'Costs 2 points. Empty pockets make you blue: low mood builds while you carry nothing of value.',
-    unlock: { hint: 'Deposit 2,000 credits in total (across your runs).' } },
+    good: 'Valuables you feed the Hopper pay 15% more. Nimble and Sneaking 1.', bad: 'Costs 2 points. Empty pockets make you blue: low mood builds while you carry nothing of value.',
+    unlock: { hint: 'Sell $2,000 of goods in total (across your runs).' } },
   { key: 'mover', name: 'Furniture Mover', desc: 'Twelve years of sofas up stairwells. Strong, steady, and the back never really recovered.', points: -2,
     skills: { strength: 2, fitness: 1 }, items: ['gloves_work', 'tape_measure'], perks: ['mover'],
     good: 'Strength 2, Fitness 1: drags, lifts and smashes like it is moving day. Work gloves.', bad: 'Costs 2 points. Bad back: a heavy load makes you tired and grumpy fast.',
@@ -167,7 +167,7 @@ export const TRAITS: Trait[] = [
     good: 'Everybody pays the snitch: hunger builds 20% slower.', bad: 'Sleeps with one eye open: sleep restores 20% less.', excl: ['heavy_sleeper'] },
   { key: 'lifer', name: 'Lifer', cost: -3, desc: 'Has been inside so long the inside is home.',
     good: 'Routine is home: boredom barely builds and cramped rooms feel safe.', bad: 'Freedom terrifies you: open spaces and the outdoors pile on stress.', excl: ['claustrophobic', 'agoraphobic'],
-    unlock: { hint: 'Pay three installments (across your runs).' } },
+    unlock: { hint: 'Sell to the press thirty times (across your runs).' } },
   { key: 'wrecking_ball', name: 'Wrecking Ball', cost: -2, desc: 'Breaks things. Feels better. Breaks more things.',
     good: 'Smashing furniture is therapy: every piece you break melts stress, boredom and low mood.', bad: 'Restless hands: boredom builds 40% faster.' },
   { key: 'sweet_on_sarge', name: 'Sweet on the Doctor', cost: -1, desc: 'She is a projection. She is also the only one who talks to you.',
@@ -178,7 +178,7 @@ export const TRAITS: Trait[] = [
   { key: 'fresh_fish', name: 'Fresh Fish', cost: 3, desc: 'First time inside. Has no idea how bad this is.',
     good: 'Too green to know better: panic builds 30% slower for your first two days.', bad: 'Not used to the rations: hunger and thirst build 25% faster.' },
   { key: 'born_in_debt', name: 'Born in Debt', cost: 2, desc: 'Inherited the debt from a parent, who inherited it from theirs.',
-    good: 'Feeding the Hopper is pure relief: each deposit drops panic and stress.', bad: 'Deadline dread: stress climbs while an installment is due within a day.' },
+    good: 'Feeding the Hopper is pure relief: each deposit drops panic and stress.', bad: 'An empty purse is dread: stress climbs while you have less than $100.' },
   { key: 'band_picker', name: 'Picks at the Band', cost: 2, desc: 'Cannot leave the BAILIFF band alone. Picks at the bolt, the seam, the skin.',
     good: 'Fidgeting soothes: stress fades 20% faster.', bad: 'The skin under the band rubs raw: now and then the wrist opens up and bleeds.' },
   { key: 'weak', name: 'Weak', cost: 6, desc: '-4 Strength.' },
@@ -234,7 +234,7 @@ const JOB_LINES: Record<string, [string, string]> = {
   developer: ['Lucidity drains slower; the SEER-9 works better. Electrical 1. A handheld game.', 'Costs 2 points. Soft hands: no physical skills.'],
   mechanic: ['Engines, batteries, hotwiring. Mechanics 3, Electrical 1. A wrench.', 'Costs 2 points.'],
   barista: ['Caffeine lasts twice as long, no jitters; coffee is a daily joy. Cooking and Nimble 1.', 'The kit is a mug and a bag of beans.'],
-  mattress_tester: ['+2 credits. Sleeps well on anything, shrugs off insomnia.', 'No skills. The kit is a pillow.'],
+  mattress_tester: ['+2 points. Sleeps well on anything, shrugs off insomnia.', 'No skills. The kit is a pillow.'],
   investigator: ['Anomalies drain less lucidity; cataloguing something new is a thrill. Camera and notebook.', 'Costs 2 points.'],
   radio_host: ['Loneliness builds slowly; voices on the radio count as company. Needs less sleep.', 'Barely any skills: Electrical 1.'],
   therapist: ['Breathing and journaling work twice as well; panic attacks pass faster. First Aid 1.', 'Costs 2 points.'],
@@ -250,12 +250,12 @@ const TRAIT_LINES: Record<string, [string, string]> = {
   pocket_hoarder: ['+2 kg carrying capacity.', 'Costs 3 points. Feels naked with nearly empty pockets.'],
   lucky_socks: ['With socks on, injuries are milder and some hits only bruise.', 'Costs 2 points. Without socks: a nervous wreck.'],
   snack_goblin: ['Sweets and snacks cheer you up twice as much.', 'Costs 1 credit. Snacks vanish twice as fast and hunger comes a bit sooner.'],
-  couch_potato: ['+2 credits. Sitting down is pure bliss: stress and boredom melt away.', 'Tires faster and builds Fitness slowly.'],
+  couch_potato: ['+2 points. Sitting down is pure bliss: stress and boredom melt away.', 'Tires faster and builds Fitness slowly.'],
   dramatic: ['+1 credit. Panic drains twice as fast.', 'Panic spikes twice as hard. Narrates every crisis out loud.'],
-  hypochondriac: ['+2 credits. Any pill calms you a little.', 'Every scratch is a catastrophe: injuries spike panic and stress twice as much.'],
-  coffee_dependent: ['+2 credits. Coffee hits harder.', 'Headaches and grumpiness after twelve hours without caffeine.'],
+  hypochondriac: ['+2 points. Any pill calms you a little.', 'Every scratch is a catastrophe: injuries spike panic and stress twice as much.'],
+  coffee_dependent: ['+2 points. Coffee hits harder.', 'Headaches and grumpiness after twelve hours without caffeine.'],
 };
-const credits = (n: number) => `${n} credit${n === 1 ? '' : 's'}`;
+const credits = (n: number) => `${n} point${n === 1 ? '' : 's'}`;
 for (const o of OCCUPATIONS) {
   const l = JOB_LINES[o.key];
   o.good ??= l?.[0] ?? o.desc;
@@ -280,7 +280,7 @@ export const PERKS: Record<string, string> = {
   outdoors: 'Open sky calms stress and low mood', barista: 'Caffeine lasts longer, no jitters', sleeper: 'Sleeps well anywhere, resists insomnia',
   investigator: 'Anomalies drain less, scanning lifts mood', radio_voice: 'Radio and chat count as company', therapist: 'Coping works twice as well',
   explorer: 'New zones lift mood', deja_vu: 'Lucidity drains much slower', mime: 'Imaginary company', exterminator: 'Creatures panic you less',
-  fence: 'Better credits rates at the Hopper', mover: 'Built for hauling (bad back)', ex_officer: 'BAILIFF warnings rattle you less',
+  fence: 'Better prices at the Hopper', mover: 'Built for hauling (bad back)', ex_officer: 'BAILIFF warnings rattle you less',
   chop_doc: 'Self-surgery hurts half as much',
 };
 

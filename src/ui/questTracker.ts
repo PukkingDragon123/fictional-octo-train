@@ -13,7 +13,7 @@ import { mxIconAnim, type IconKind } from './machine/decor';
 import { creditSlot } from './creditIcon';
 import { bus } from '../core/events';
 import { facDef, type FacKey } from '../game/labUnlocks';
-import { activeView, contract } from '../game/contracts';
+import { cell, progressOf, tracked, type ArchiveEvent, type Deed } from '../game/archive';
 
 // round 21: the icons lead: a little 3D model of what the step asks for (a crate to carry, a lens to search, the press,
 // a boot to go somewhere...) turns in front of the line, and sways when the step changes
@@ -24,16 +24,21 @@ const STEP_IC: [RegExp, IconKind][] = [
   [/\bunlock|key|open|door/i, 'key'], [/\bpay|credit|money|sell|buy|debt/i, 'coin'], [/\bread|note|document|paper|file/i, 'dossier'],
   [/\bgo |reach|walk|enter|exit|leave|return|head /i, 'boot'],
 ];
+/** round 40: a quest cell's model by the deed it asks for */
+const DEED_IC: Partial<Record<Deed, IconKind>> = {
+  sell: 'coin', cash: 'coin', photo: 'crt', risky: 'crt', album: 'crt', cams: 'crt', recover: 'crate', home: 'boot', scan: 'lens', lock: 'lens', eggs: 'lens', sample: 'jar', nights: 'skull', lifeNights: 'skull',
+  retrieve: 'dossier', map: 'map', dive: 'boot', uncaught: 'boot', press: 'gear', camp: 'bolt', bed: 'bunk', stitch: 'medkit', grip: 'skull', kill: 'skull', pick: 'key', spool: 'spool', print: 'spool', craft: 'wrench',
+};
 const stepIcon = (t: string): IconKind => STEP_IC.find(([rx]) => rx.test(t))?.[1] ?? 'compass';
 const icCache = new Map<IconKind, ReturnType<typeof mxIconAnim>>();
 function leadIcon(k: IconKind) { if (!icCache.has(k)) icCache.set(k, mxIconAnim(k, 22)); return icCache.get(k) ?? null; }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
 const clean = (s: string) => s.replace(/\s*\([^)]*\)/g, '').split(/\s*[:;]\s*/)[0].trim();
-/** round 30: no hint line on screen: of the step only its count (3/5) or its credits stay, the words go to assistive tech */
-const tally = (s: string) => { const t = clean(s); return (t.match(/\b\d+\s*\/\s*\d+\b/)?.[0] ?? t.match(/[\d][\d,]*\s*(?:credits|cr)\b/i)?.[0] ?? '').replace(/\s+/g, ''); };
-/** round 21: an amount of credits in a line becomes the spinning credit coin and the number */
-const coins = (html: string) => html.replace(/([\d][\d,]*)\s*(?:credits|cr)\b/gi, (_m, n: string) => creditSlot(Number(n.replace(/,/g, '')), 14));
+/** round 30: no hint line on screen: of the step only its count (3/5) or its price stay, the words go to assistive tech */
+const tally = (s: string) => { const t = clean(s); return (t.match(/\b\d+\s*\/\s*\d+\b/)?.[0] ?? t.match(/\$[\d][\d,]*/)?.[0] ?? '').replace(/\s+/g, ''); };
+/** round 21: an amount of money in a line becomes the spinning coin and the number */
+const coins = (html: string) => html.replace(/\$([\d][\d,]*)/g, (_m, n: string) => creditSlot(Number(n.replace(/,/g, '')), 14));
 let deadline: number | null = null;
 export function setTrackerTimer(t: number | null) { deadline = t; }
 export function trackerTimeLeft(): number | null { return deadline === null ? null : Math.max(0, deadline - (G.time ?? 0)); }
@@ -90,12 +95,12 @@ export function installQuestTracker() {
   let sig = '', acc = 0, last = performance.now();
   // round 28: a room of the facility opened (src/game/labUnlocks.ts): its name flashes on the line
   bus.on('facOpened', (keys: FacKey[]) => { if (keys?.length) trackerFlash({ title: keys.map((k) => facDef(k).name).join(' · '), step: 'open', tone: 'ok' }, 4); });
-  // round 32: the field contract (src/game/contracts.ts) taken, done in the field, lost with a unit
-  bus.on('contract', (e: { key: string; progress: number; goal: number; step: string }) => {
-    const c = contract(e?.key ?? '');
-    if (!c || !G?.local) return;
-    if (e.step === 'achieved') trackerFlash({ title: c.title, step: `${e.goal}/${e.goal}`, tone: 'ok', icon: 'coin' }, 4.5);
-    else if (e.step === 'accepted') trackerFlash({ title: c.title, step: `0/${c.goal}`, icon: c.icon });
+  // round 40: the Archive's quest cells (src/game/archive): a step counted, a deed done
+  bus.on('archive', (e: ArchiveEvent) => {
+    const c = cell(e?.id ?? '');
+    if (c?.kind !== 'quest' || !G?.local) return;
+    if (e.step === 'done') trackerFlash({ title: c.title, step: `${e.goal}/${e.goal}`, tone: 'ok', icon: 'coin' }, 4.5);
+    else if (e.step === 'progress' && c.goal > 1) trackerFlash({ title: c.title, step: `${e.n}/${e.goal}`, icon: DEED_IC[c.deed] ?? 'compass' }, 2.6);
   });
   tickFn = () => {
     const now = performance.now(); acc += now - last; last = now;
@@ -104,13 +109,14 @@ export function installQuestTracker() {
     const q = (G?.missions as unknown as { quests?: QuestRuntime } | undefined)?.quests;
     const k = q?.focus?.() ?? null;
     let v = k ? q!.view(k) : null;
-    // round 32: the field contract leads the line (the game's loop: src/game/contracts.ts), unless a tracked job runs
-    // against the clock; its own model, its name, the count (green once the field's work is done: go home, get paid)
-    const cv = activeView();
+    // round 40: one list of goals. The quest cell the player follows (or the nearest to done) leads the line, unless a
+    // job in the world runs against the clock; its own model, its name, the count (green once done: go home, claim it)
+    const cv = tracked();
     let cIcon: IconKind | null = null, cOk = false;
     if (cv && (!v || v.status === 'done' || trackerTimeLeft() === null)) {
-      v = { title: cv.title, status: 'active', objectives: [{ text: `${cv.progress}/${cv.goal}`, done: false }] } as unknown as typeof v;
-      cIcon = cv.achieved ? 'coin' : cv.icon; cOk = cv.achieved;
+      const p = progressOf(cv.id);
+      v = { title: cv.title, status: 'active', objectives: [{ text: `${p.n}/${p.goal}`, done: false }] } as unknown as typeof v;
+      cOk = p.done; cIcon = cOk ? 'coin' : DEED_IC[cv.deed] ?? 'compass';
     }
     const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
     const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')

@@ -19,7 +19,6 @@ import { defPiece, type Piece } from '../../build/pieces';
 import { defRecipe, type Recipe } from '../../items/recipes';
 import { CROP_LOOK, type PlantLook } from './plantModels';
 import type { Matter } from './matter';
-import { DOLLARS_PER_TOKEN } from './money';
 // round 20: the fab machines' camp blueprints register with the rest (src/game/economy/fabCamp.ts)
 import './fabCamp';
 // round 25: the farm's trade nodes on the professions' branches (src/game/economy/trades.ts)
@@ -42,8 +41,8 @@ export interface Pattern {
   requires?: string[];
   desc: string;
 }
-// round 17: the fee is in DOLLARS (the old token count x DOLLARS_PER_TOKEN)
-const P = (key: string, item: string, cost: Matter, tok: number, rp: number, lane: string, desc: string, requires?: string[], n = 1): Pattern => ({ key, item, n, cost, tok: tok * DOLLARS_PER_TOKEN, rp, lane, requires, desc });
+// the fee is in dollars (round 40: one number, 40 a step)
+const P = (key: string, item: string, cost: Matter, tok: number, rp: number, lane: string, desc: string, requires?: string[], n = 1): Pattern => ({ key, item, n, cost, tok: tok * 40, rp, lane, requires, desc });
 export const PATTERNS: Pattern[] = [
   P('mx_scrap', 'scrap_metal', { metal: 0.5 }, 1, 2, 'Feedstock', 'Half a kilo of metal filament printed back out as scrap.'),
   P('mx_nails', 'nails', { metal: 0.3 }, 1, 3, 'Feedstock', 'A box of cut nails.', ['mx_scrap']),
@@ -81,7 +80,7 @@ export interface Upgrade { key: string; title: string; rp: number; desc: string;
 export const PRESS_UPGRADES: Upgrade[] = [
   { key: 'pr_assay', title: 'Assay Lens', rp: 3, item: 'magnifying_glass', desc: 'A lens over the plate wired to the terminal.', gives: 'the terminal reads the plate before the lever: mass, material, credits' },
   { key: 'pr_cold', title: 'Cold Start', rp: 5, item: 'battery', desc: 'A bypass for the contract interlock.', gives: 'the press runs with no contract (free survival): every load is kept as matter' },
-  { key: 'pr_stamp', title: 'Token Stamp', rp: 6, item: 'coins', desc: 'A faster die in the remittance stamp.', gives: 'the Institute pays you 1 for every 15 credits remitted (was 25)', requires: ['pr_assay'] },
+  { key: 'pr_stamp', title: 'Token Stamp', rp: 6, item: 'coins', desc: 'A faster die in the remittance stamp.', gives: 'the press pays a little over the odds (was 25)', requires: ['pr_assay'] },
   { key: 'pr_batch', title: 'Batch Former', rp: 8, item: 'steel_frame', desc: 'A wider bed for the printer.', gives: 'patterns print three at a time for one fee', requires: ['pr_stamp'] },
   { key: 'pr_relay', title: 'Seam Relay', rp: 10, item: 'walkie_talkie', desc: 'A relay from a claim beacon down to the seam.', gives: 'use the press terminal at your claim beacon', requires: ['pr_batch'] },
 ];

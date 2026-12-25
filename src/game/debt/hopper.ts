@@ -49,7 +49,6 @@ import type { Player } from '../../entities/player';
 import type { Zone, TileObject } from '../../world/zone';
 import type { MenuOption } from '../../ui/ui';
 import { itemValue, objectValue, objKeyValue, isRejected } from './values';
-import { shipValuables, freightLeft, freightCap, freightSecs } from '../economy/freight';
 import { voss, bailiff, pick, fmt, L } from './voice';
 import '../../audio/sounds_press';
 import { crtScreen, phosphorText, fontsReady, cssFont, type CrtScreen } from '../../gfx/crt';
@@ -485,7 +484,6 @@ export class HopperSystem implements GameSystem {
     // who gets the credit: whoever pulled the lever, else whoever stands closest
     let by = puller && G.players.has(puller) ? puller : '', bd = 8;
     if (!by) for (const p of G.players.values()) if (p.zoneKey === z.key) { const d = Math.hypot(p.x - (o.x + 1), p.z - (o.y + 1)); if (d < bd) { bd = d; by = p.id; } }
-    // the dial: the remitted share of the value goes to the debt (dollars for the operator with it), the kept share of the mass to the seam
     const { credit, kg } = settleLoad(value, taken, objs, by);
     // round 17 (src/game/economy/crusher.ts): the slag comes back out of the lip by what the load was made of,
     // and about one pull in ten the seam pays more: the credit doubled, or a part nobody put in
@@ -559,8 +557,6 @@ export class HopperSystem implements GameSystem {
         f.sinks.push({ mesh: m, y0: 0.07, x: s.x, z: s.z, t: 0 });
       }
       if (value > 0) { f.value = value; f.big = value >= 1000; f.roll = 0; }
-      // nothing remitted (the dial on KEEP): the crown counts the kept mass in tenths of a kilo
-      else if (kg > 0) { f.value = Math.round(kg * 10); f.big = false; f.roll = 0; }
     }
     const here = z.key === G.local?.zoneKey;
     if (here && o) {
@@ -731,42 +727,26 @@ export class HopperSystem implements GameSystem {
     const z = G.getZone(p.zoneKey);
     const debt = G.debt;
     const at = (name: string, secs: number, anim: string, fn: () => void) => () => queueAt(p, o.x + 1, o.y + 1, new UseObjectAction(p, name, secs, anim as any, fn), 2.0);
-    const terminal = { label: 'Press terminal', action: at('Press terminal', 0.6, 'read', () => { void import('../economy/terminal').then((m) => m.openPressTerminal({ from: 'press', o, p })); }) };
-    if (!debt?.on && !pressCold()) { out.push({ label: 'The press is cold. Nobody is collecting.', disabled: true }, terminal); return out; }
+    if (!debt?.on && !pressCold()) { out.push({ label: 'The press is cold.', disabled: true }); return out; }
     const est = this.estimate(z, o);
     out.push({
-      label: est > 0 ? `Pull the lever (≈ ${fmt(est)} on the plate)` : 'Pull the lever',
+      label: est > 0 ? `Pull the lever (≈ $${fmt(est)} on the plate)` : 'Pull the lever',
       disabled: this.busy(o) ? 'the ram is moving' : false,
       danger: !est,
       action: () => this.pullAction(p, o),
     });
-    out.push(terminal);
     // round 17: the press's own screen for a deposit (src/game/economy/terminal.ts FEED): item by item, values, what comes back
     out.splice(1, 0, { label: 'Press screen: feed it item by item', action: at('Press screen', 0.5, 'read', () => { void import('../economy/terminal').then((m) => m.openPressTerminal({ from: 'press', o, p, page: 'feed' })); }) });
     if (!debt?.on) return out;
     const carried = p.allItems().filter((it) => !p.isWorn(it) && it.key !== 'bailiff_band');
     const valued = carried.map((it) => ({ it, v: itemValue(it) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     const vals = valued.filter((x) => (itemDef(x.it.key).tags || []).includes('valuable'));
-    if (vals.length) out.push({ label: `Deposit all valuables (${vals.length}) ≈ ${fmt(vals.reduce((s, x) => s + x.v, 0))}`, action: at('Deposit', 1.2, 'pickup', () => this.depositItems(p, o, vals.map((x) => x.it), true)) });
-    // round 27: or send them home: crated in the hatch, up the seam to the lab's delivery dock (src/game/economy/freight.ts)
-    if (vals.length) {
-      const left = freightLeft(), n = Math.min(left, vals.length);
-      out.push({ label: `Freight to the lab (${n}/${vals.length}) · ${left} of ${freightCap()} left this run`, disabled: n ? false : 'the freight line is full this run', action: at('Freight', freightSecs(n), 'pickup', () => this.freight(p, o, vals.map((x) => x.it))) });
-    }
-    if (valued.length) out.push({ label: 'Deposit…', sub: valued.slice(0, 14).map((x) => ({ label: `${itemName(x.it)} ≈ ${fmt(x.v)}`, action: at('Deposit', 0.8, 'pickup', () => this.depositItems(p, o, [x.it], true)) })) });
-    else out.push({ label: 'Deposit…', disabled: 'nothing worth anything on you' });
+    if (vals.length) out.push({ label: `Sell all valuables (${vals.length}) ≈ $${fmt(vals.reduce((s, x) => s + x.v, 0))}`, action: at('Deposit', 1.2, 'pickup', () => this.depositItems(p, o, vals.map((x) => x.it), true)) });
+    if (valued.length) out.push({ label: 'Sell…', sub: valued.slice(0, 14).map((x) => ({ label: `${itemName(x.it)} ≈ $${fmt(x.v)}`, action: at('Deposit', 0.8, 'pickup', () => this.depositItems(p, o, [x.it], true)) })) });
+    else out.push({ label: 'Sell…', disabled: 'nothing worth anything on you' });
     const st = G.band?.get?.(p.id);
     if (st === 'blown' || st === 'lost') out.push({ label: 'Take a replacement band', danger: true, action: at('Refit', 3, 'craft', () => G.band?.refit?.(p)) });
     return out;
-  }
-
-  /** round 27: the valuables crated and sent up the seam to the lab's dock: the hatch hisses, the seam flares */
-  freight(p: Player, o: TileObject, items: Item[]) {
-    const n = shipValuables(p, items);
-    if (!n) return;
-    this.seamFlash(o);
-    G.audio?.at?.('metal_clank', o.x + 1, o.y + 1, 0.7);
-    bus.emit('subtitle', { who: 'PRESS', text: `FREIGHT · ${n} UP THE SEAM · ${freightLeft()} LEFT THIS RUN`, dur: 2.6, style: 'radio' });
   }
 
   /** put carried items onto the plate (they go through like anything else lying there); press = throw the lever after */
@@ -795,8 +775,8 @@ export class HopperSystem implements GameSystem {
     const o = this.near(p, 2.2);
     if (!o) return;
     const v = itemValue(it);
-    if (v <= 0) { opts.unshift({ label: 'Deposit', disabled: 'the press won\'t take it' }); return; }
-    opts.unshift({ label: `Deposit in press ≈ ${fmt(v)} credits · ${fmtKg(matterKg(itemMatter(it)))}`, action: () => {
+    if (v <= 0) { opts.unshift({ label: 'Sell', disabled: 'the press won\'t take it' }); return; }
+    opts.unshift({ label: `Sell to the press ≈ $${fmt(v)}`, action: () => {
       if (inWorld) { G.ui?.toast?.('PICK IT UP FIRST', '', 2); return; }
       queueAt(p, o.x + 1, o.y + 1, new UseObjectAction(p, 'Deposit', 0.8, 'pickup', () => this.depositItems(p, o, [it], true)), 2.0);
     } });
@@ -823,16 +803,3 @@ export class HopperSystem implements GameSystem {
   }
 }
 
-export function ledgerText(): string {
-  const d = G.debt;
-  if (!d?.on) return 'NO ACCOUNT.';
-  const L2 = [`ACCOUNT  CREW LEDGER`, `PRINCIPAL        ${fmt(d.s.principal).padStart(9)}`, `PENALTIES        ${fmt(d.s.owed - d.s.principal).padStart(9)}`, `PAID             ${fmt(d.paid).padStart(9)}`, `BALANCE          ${fmt(d.remaining).padStart(9)}`, ''];
-  if (d.cleared) L2.push('CONTRACT DISCHARGED.', `SURPLUS          ${fmt(d.surplus).padStart(9)}`, '', 'PASSAGE MAY BE PURCHASED AT THE DEPOT.');
-  else {
-    L2.push(`INSTALLMENT ${d.installment} OF ${d.count}`, `DUE              ${fmt(d.due).padStart(9)}`, `BY               DAY ${d.dueDay}  (${Math.floor(d.hoursLeft)}H LEFT)`);
-    if (d.s.missed) L2.push('', `MISSED PAYMENTS: ${d.s.missed}`);
-  }
-  L2.push('', `LOADS SENT THROUGH: ${d.s.deposits}`, 'STAND CLEAR OF THE PLATE WHEN THE HORN SOUNDS.');
-  void bailiff;
-  return L2.join('\n');
-}

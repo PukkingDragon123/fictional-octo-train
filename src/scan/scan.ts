@@ -38,7 +38,7 @@ import { voss } from '../game/debt/voice';
 import * as THREE from 'three';
 import { scanTuner, type LockStep } from '../ui/minigames/tuner';
 import { talentMul } from '../survival/talents';
-import { reqTick } from '../game/reqQuests';
+import { deedTick } from '../game/archive/deeds';
 
 /** round 17: scripted browsers skip the signature lock (the sweep then reads as a clean lock) unless the URL says ?qte */
 const AUTO_LOCK = typeof navigator !== 'undefined' && !!navigator.webdriver && !/[?&]qte/.test(location.search);
@@ -267,8 +267,8 @@ export class ScanSystem implements GameSystem {
   update(dt: number) {
     const p = G.local;
     const inp = G.input;
-    // the lab's requirement quests watch the field from here (src/game/reqQuests.ts)
-    try { reqTick(dt); } catch (e) { console.warn('reqQuests', e); }
+    // the Archive's quest cells watch the field from here (src/game/archive/deeds.ts)
+    try { deedTick(dt); } catch (e) { console.warn('deeds', e); }
     if (!p || p.body?.dead) { this.active = null; this.sweep.drop(); this.sweep.update(dt); if (this.busy) { this.busy = false; document.documentElement.classList.remove('lp-busy'); } return; }
     const held = !inp.textFocus && inp.down('scan');
     if (held && !this.active && inp.hit('scan')) {

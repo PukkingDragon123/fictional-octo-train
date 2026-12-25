@@ -63,7 +63,7 @@ export class BandOS {
   private knob: ReturnType<typeof mxKnob> = null;
   private tog: ReturnType<typeof mxToggleCanvas> = null;
   private msgLamp!: HTMLElement;
-  private topNums!: { clock: HTMLElement; cr: HTMLElement; usd: HTMLElement; rp: HTMLElement };
+  private topNums!: { clock: HTMLElement; usd: HTMLElement; rp: HTMLElement };
   private topKey = '';
   private crIc: CreditIconEl | null = null; private crLast: number | null = null;
   private sel = 0;
@@ -349,7 +349,7 @@ export class BandOS {
     this.topL = el('b', 'wt-tl'); this.topR = el('span', 'wt-tr');
     const num = (k: IconKind, name: string) => { const g = el('span', 'wt-tn'); const ic = k === 'credit' ? (this.crIc = creditIcon(14)) : mxIcon(k, 14); if (ic) g.append(ic); const v = el('em'); g.append(v); nameTag(g, name, true); this.topR.append(g); return v; };
     // (the credits by the Institute's spinning coin, src/ui/creditIcon.ts; it flashes when the amount moves)
-    this.topNums = { clock: num('lamp', 'Shift clock'), cr: num('credit', 'Credits'), usd: num('ledger', 'Dollars'), rp: num('blueprint', 'Research points') };
+    this.topNums = { clock: num('lamp', 'Shift clock'), usd: num('credit', 'Dollars'), rp: num('blueprint', 'Research points') };
     top.append(this.topL, this.topR);
     this.home = el('div', 'wt-home');
     this.appEl = el('div', 'wt-app');
@@ -534,21 +534,17 @@ export class BandOS {
     }
     const c = G.clock as any;
     const hrs = c?.hours ?? 0;
-    const d = (G as any).debt;
     let rp = 0;
     try { rp = researchPoints(); } catch { /* no profile */ }
-    // numbers, not sentences: the debt as a negative, the purse, the clock (it runs: the band holds nothing)
-    const cr = d?.on ? (d.cleared ? Math.round(d.surplus ?? 0) : -Math.round(d.remaining ?? 0)) : null;
+    // numbers, not sentences: the purse, the points, the clock (it runs: the band holds nothing)
     let usd = 0; try { usd = dollars(); } catch { /* no profile */ }
     const clock = `${c?.day ?? Math.floor(hrs / 24) + 1}·${String(Math.floor(hrs % 24)).padStart(2, '0')}:${String(Math.floor((hrs % 1) * 60)).padStart(2, '0')}`;
     const N = this.topNums, set = (e: HTMLElement, v: string | null) => { const t = v ?? ''; if (e.textContent !== t) e.textContent = t; (e.parentElement as HTMLElement).hidden = v === null; };
     const tall = this.L.kind === 'tall';
     set(N.clock, clock);
-    set(N.cr, tall || cr === null ? null : cr.toLocaleString('en-GB'));
-    if (cr !== null && this.crLast !== null && cr !== this.crLast) this.crIc?.flash();
-    this.crLast = cr;
-    N.cr.classList.toggle('neg', (cr ?? 0) < 0);
-    set(N.usd, tall ? null : usd.toLocaleString('en-GB'));
+    if (this.crLast !== null && usd !== this.crLast) this.crIc?.flash();
+    this.crLast = usd;
+    set(N.usd, tall ? null : '$' + usd.toLocaleString('en-GB'));
     set(N.rp, tall ? null : String(rp));
   }
   private footLine() {

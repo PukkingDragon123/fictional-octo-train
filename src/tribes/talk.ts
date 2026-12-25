@@ -54,8 +54,8 @@ function chunks(text: string): string[] {
 }
 
 // ---------------------------------------------------------------- credit
-// CREDITS is the run's one money (src/game/economy): a tribe's tab is credits they owe you; past the
-// tab, the crew's surplus credits on the ledger (G.debt.surplus, spent with G.debt.spend) pays.
+// Dollars are the one money (src/game/economy/money.ts): a tribe's tab is what they owe you; past the tab, the
+// unit's own purse (G.debt.surplus, spent with G.debt.spend) pays.
 function wallet(): any {
   const g: any = G;
   if (g.wallet?.balance) return g.wallet;
@@ -446,7 +446,7 @@ export class Talk {
     const cost = Math.max(40, Math.round(RECRUIT_COST * (1.25 - a / 120) * (0.7 + tr.greed * 0.6)));
     const have = creditFor(S, t);
     const replies: Reply[] = [
-      { text: `${cost} credits, up front.`, why: have < cost ? `I only have ${have} credits to offer` : undefined, go: () => { if (payCredit(S, t, cost)) { remember(c, 'paid'); this.join(a); } } },
+      { text: `$${cost}, up front.`, why: have < cost ? `I only have $${have} to offer` : undefined, go: () => { if (payCredit(S, t, cost)) { remember(c, 'paid'); this.join(a); } } },
       { text: 'A fair share of what we find.', go: () => { if (Math.random() < 0.15 + a / 110 + (1 - tr.greed) * 0.35) this.join(a); else this.say(pick(['A share of nothing is nothing.', 'Shares. Right. Come back with credits.']), [this.back()], null, 'emote:shrug'); } },
     ];
     if (a >= 50) replies.unshift({ text: 'Because you trust me.', go: () => this.join(a) });
@@ -553,7 +553,7 @@ export class Talk {
         if (Math.random() < tr.kindness * 0.6 + a / 150 + 0.15 - g * 0.05) { remember(c, 'sorry'); S.bumpRep(t, 2, 'an apology'); this.say(line(SAY.sorryYes), [this.back()], null); }
         else this.say(line(SAY.sorryNo), [this.back()], null, 'emote:shrug');
       } },
-      { text: `Let me make it right. (${amends} credits)`, why: have < amends ? `I only have ${have} credits to offer` : undefined, go: () => {
+      { text: `Let me make it right. ($${amends})`, why: have < amends ? `I only have $${have} to offer` : undefined, go: () => {
         if (!payCredit(S, t, amends)) return;
         remember(c, 'sorry', Math.ceil(g / 1.5)); remember(c, 'paid');
         S.bumpRep(t, 4, 'you made amends');
@@ -623,7 +623,7 @@ export class Talk {
         if (Math.random() < 0.35 - m.caught * 0.1 + (1 - tr.temper) * 0.15) { remember(c, 'caught', -1); remember(c, 'told'); S.bumpRep(t, 6, 'it was a misunderstanding'); this.end(pick(['...Watch your feet, then.', 'Mm. Clumsy.']), 'emote:shrug'); }
         else { remember(c, 'lie'); this.turn(line(SAY.disbelieve), true); }
       } },
-      { text: `For your trouble. (${fee} credits)`, why: have < fee ? `I only have ${have} credits to offer` : undefined, go: () => {
+      { text: `For your trouble. ($${fee})`, why: have < fee ? `I only have $${have} to offer` : undefined, go: () => {
         if (!payCredit(S, t, fee)) return;
         remember(c, 'paid'); remember(c, 'sorry');
         this.end(pick(["...Fine. We never spoke.", 'Bought and paid. Go.']), '');

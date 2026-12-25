@@ -1,11 +1,13 @@
-// Main-chain walkthrough for the Remittance contract (src/game/debt, src/missions):
-//   quick start (band fitted at intake) → smash furniture → pick up a valuable → deposit it in a hopper
-//   → pay the installments (scrip topped up through page JS for pacing; one deadline is missed on purpose)
-//   → Dr. Calder's quest board (J, the broadcast) and its quests: a paid permit (Survey Licence) that uploads
-//   suit-scanner firmware, a courier run to another level → clear the debt → buy passage at the kiosk
-//   → the transport arrives → board → the ending,
-// plus the BAILIFF band (warning at the Seam, detonation, a replacement band at a hopper) and, on a
-// second page, the side chain (fuses → numbers → render nodes → root key → core → bands unlatch → exit).
+// The core loop, played (docs/CORE_LOOP.md):
+//   quick start (band fitted at intake) → smash furniture → pick up a valuable → sell it to a press ($, at once)
+//   → the Archive's first quest cells count by themselves in the field → a photograph that counts (P)
+//   → Dr. Calder's quest board (J, the broadcast): a paid permit that uploads suit-scanner firmware, a courier run
+//   → the BAILIFF band (warning at the Seam, detonation, a replacement) → buy passage at the kiosk → the transport
+//   arrives → board → the ending;
+// on a second page, the side chain (fuses → numbers → render nodes → root key → core → bands unlatch → exit);
+// on a third, death: the report's "Go back in", waking in the same world, the body on the map, taking it all back,
+// an inhabitant at the body, dying again, "To the lab" and out through the airlock into the same world;
+// then the hub (a quest cell claimed on the tray opens a room; cells cost RP only) and the opening film.
 // Timed actions and the transport's timeline are fast-forwarded once started.
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only]
 import { chromium } from 'playwright-core';
@@ -19,15 +21,15 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 48;
+const EXPECT = 51;
 
-async function session() {
+async function session(q = '') {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
   page.on('console', (m) => { if (m.type() === 'error') console.log('  <error>', m.text().slice(0, 200)); });
   // (?unlockall: every room of the facility is open, src/game/labUnlocks.ts)
-  await page.goto(base + '/?quick&unlockall');
+  await page.goto(base + '/?quick&unlockall' + q);
   await page.waitForFunction(() => window.__game?.local && window.__game.view, null, { polling: 1000 });
   await page.evaluate(async () => {
     const ev = await import('/src/core/events.ts');
@@ -123,7 +125,7 @@ const step = async (page, name, fn, arg) => {
     const worn = T.p.worn.get('wrist');
     if (worn?.key !== 'bailiff_band') throw new Error('band not worn');
     await T.until(() => T.has('start:first_haul'), 30000, 'first_haul');
-    return { debt: T.g.debt.state(), kit: [...T.p.worn.values()].map((i) => i.key), hopperBeacon: (T.g.getZone('lobby').meta.signals || []).some((s) => s.id === 'hopper_lobby') };
+    return { money: T.g.debt.surplus, kit: [...T.p.worn.values()].map((i) => i.key), hopperBeacon: (T.g.getZone('lobby').meta.signals || []).some((s) => s.id === 'hopper_lobby') };
   });
   await step(page, 'band will not come off normally', async () => {
     const T = window.T, it = T.p.worn.get('wrist');
@@ -164,40 +166,66 @@ const step = async (page, name, fn, arg) => {
     await T.until(() => T.has('tut:valuable'), 30000, 'tut:valuable');
     return T.p.allItems().filter((i) => (window.__game.debt.valueOf(i) || 0) >= 100).map((i) => i.key);
   });
-  await step(page, 'deposit it in the hopper (hopper menu)', async () => {
+  await step(page, 'sell it to the press (press menu): dollars, at once', async () => {
     const T = window.T;
     const h = T.obj('lobby', (o) => o.key === 'hopper', 'hopper');
+    const cash0 = T.g.debt.surplus;
     T.g.placePlayer(T.p, 'lobby', h.x + 1, h.y + 2, -Math.PI / 2);
     await T.sleep(300);
-    await T.menu(h, 'Deposit all valuables');
+    await T.menu(h, 'Sell all valuables');
     await T.until(() => T.has('contract:first_deposit'), 120000, 'first deposit');
     await T.done('first_haul');
-    return T.g.debt.state();
+    if (!(T.g.debt.surplus > cash0)) throw new Error('the press did not pay: $' + T.g.debt.surplus);
+    return { paid: T.g.debt.surplus - cash0 };
   });
-  // round 32: the field contracts (src/game/contracts.ts): a new operator's first contract is Haul Home, and the
-  // valuable just fed to the hopper is the field's work done (the lab pays when the unit is back: the hub's step below)
-  await step(page, 'contract: the deposit closes the first field contract (Haul Home); the tracker carries it', async () => {
-    const T = window.T;
-    const C = await import('/src/game/contracts.ts');
-    await T.until(() => C.progress().achieved, 30000, 'contract achieved');
-    const v = C.activeView();
-    if (v?.key !== 'k1_start') throw new Error('not the first contract: ' + v?.key);
-    await T.until(() => /Haul Home/.test(document.querySelector('.qtk')?.getAttribute('aria-label') || document.querySelector('.qtk')?.textContent || ''), 30000, 'tracker');
-    return { contract: v.title, count: `${v.progress}/${v.goal}`, achieved: v.achieved };
+  // round 40: the Archive's quest cells count by themselves in the field (src/game/archive): the sale is Haul Home's
+  await step(page, 'archive: the sale finishes the first quest cell (Haul Home); nothing opens until it is claimed', async () => {
+    const T = window.T, A = await import('/src/game/archive/index.ts');
+    await T.until(() => A.progressOf('q_haul').done, 30000, 'Haul Home counted');
+    if (A.cellState('q_haul') !== 'claimable') throw new Error('not claimable: ' + A.cellState('q_haul'));
+    if (A.cellState('q_big_haul') !== 'dark') throw new Error('the room behind it is not dark');
+    const near = A.CELLS.filter((c) => A.cellState(c.id) === 'reachable').map((c) => c.id);
+    return { haul: A.progressOf('q_haul'), reachable: near };
+  });
+  await step(page, 'photograph: P raises the camera, the shutter files a print of a living inhabitant (once an encounter)', async () => {
+    const T = window.T, A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts'), los = (await import('/src/world/collision.ts')).lineOfSight;
+    const G = T.g, q = T.p, z = G.zone, F = G.camera.finder;
+    // a clear line to stand something on
+    let best = null;
+    for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; for (let d = 2.2; d < 4.4; d += 0.4) { const x = q.x + Math.cos(a) * d, y = q.z + Math.sin(a) * d; if (!los(z, q.x, q.z, x, y) || z.objectsAt(Math.floor(x), Math.floor(y)).length) break; if (!best || d > best.d) best = { a, d }; } }
+    if (!best) throw new Error('nowhere to stand it');
+    const c = G.creatures.spawn('stalker', q.zoneKey, q.x + Math.cos(best.a) * best.d, q.z + Math.sin(best.a) * best.d);
+    const pin = { x: c.x, z: c.z }; const hold = setInterval(() => { c.x = pin.x; c.z = pin.z; c.facing = best.a + Math.PI; }, 30);
+    q.facing = q.targetFacing = best.a;
+    const rp0 = R.researchPoints();
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', key: 'p', bubbles: true })); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyP', key: 'p', bubbles: true })), 400);
+      await T.until(() => F.up, 30000, 'camera up');
+      await T.until(() => F.rise >= 1, 30000, 'camera at the eye');
+      F.shoot();
+      await T.until(() => A.shotsOf('stalker') === 1, 30000, 'print filed');
+      await T.until(() => !F.print, 60000, 'print pocketed');
+      F.shoot(); await T.sleep(3000);
+      if (A.shotsOf('stalker') !== 1) throw new Error('the same one counted twice');
+    } finally { clearInterval(hold); F.lower(); G.creatures.remove(c); }
+    const pr = A.printsOf('c_stalker')[0];
+    if (!pr?.url?.startsWith('data:image')) throw new Error('no thumbnail');
+    if (!A.progressOf('q_print').done) throw new Error('First Print did not count');
+    return { rp: R.researchPoints() - rp0, grade: pr.grade, risky: pr.risky, thumb: pr.url.length };
   });
   await step(page, 'item menu offers "Deposit" at a hopper', async () => {
     const T = window.T;
     const it = window.__dev.newItem('pocket_watch'); T.p.inv.add(it); T.emitInv();
     const { itemMenuOptions } = await import('/src/interact/itemMenu.ts');
     const labels = itemMenuOptions(T.p, it, T.p.inv, [it]).map((o) => o.label);
-    const dep = labels.find((l) => /^Deposit in (hopper|press)/.test(l));
+    const dep = labels.find((l) => /^(Sell|Deposit) (in|to|at)/.test(l));
     if (!dep) throw new Error('no deposit option: ' + labels.join(' | '));
     return dep;
   });
   await step(page, 'push furniture onto the plate: the hopper takes it', async () => {
     const T = window.T, z = T.g.getZone('lobby');
     const h = T.obj('lobby', (o) => o.key === 'hopper', 'hopper');
-    const uidv = 970000050, paid0 = T.g.debt.paid + T.g.debt.surplus;
+    const uidv = 970000050, paid0 = T.g.debt.surplus;
     window.__dev.op('objAdd', { z: 'lobby', obj: { uid: uidv, key: 'filing_cabinet', x: h.x + 1, y: h.y + 3, rot: 0, state: {} } });
     // the push ends with the cabinet released on the plate (the destruction system's objRelease op)
     window.__dev.op('objRelease', { z: 'lobby', uid: uidv, x: h.x + 1, y: h.y + 1, by: T.p.id });
@@ -209,8 +237,8 @@ const step = async (page, name, fn, arg) => {
     // (pull again if a cycle ran before the cabinet had settled on the bed)
     let nextPull = T.g.time + 6;
     await T.until(() => { if (!z.objects.has(uidv)) return true; if (T.g.time > nextPull) { nextPull = T.g.time + 6; T.pull(h); } return false; }, 120000, 'cabinet taken');
-    await T.until(() => T.g.debt.paid + T.g.debt.surplus > paid0, 30000, 'credited');
-    return { credited: T.g.debt.paid + T.g.debt.surplus - paid0 };
+    await T.until(() => T.g.debt.surplus > paid0, 30000, 'credited');
+    return { credited: T.g.debt.surplus - paid0 };
   });
   await step(page, 'quest board: J puts up Calder\'s broadcast; quests are listed (no wrist watch)', async () => {
     const T = window.T, b = T.g.broadcast, fp = await import('/src/fp/fp.ts');
@@ -226,20 +254,22 @@ const step = async (page, name, fn, arg) => {
   await step(page, 'board: accept a permit, pay to complete it, scanner firmware is uploaded (Survey Licence)', async () => {
     const T = window.T, Q = T.Q, R = await import('/src/game/research.ts');
     await T.until(() => Q.status('rd_licence') === 'off', 30000, 'licence offered');
-    const rp0 = R.researchPoints(), owed0 = T.g.debt.owed, range0 = T.g.scan.range();
+    const rp0 = R.researchPoints(), range0 = T.g.scan.range();
+    T.g.debt.credit(1200, 'dev');
+    const cash0 = T.g.debt.surplus;
     const e1 = Q.request('rd_licence', 'accept'); if (e1) throw new Error('accept: ' + e1);
     await T.until(() => Q.status('rd_licence') === 'ready', 30000, 'ready to pay');
     const e2 = Q.request('rd_licence', 'pay'); if (e2) throw new Error('pay: ' + e2);
     await T.until(() => Q.status('rd_licence') === 'done', 30000, 'licence done');
     await T.until(() => R.hasUnlock('tool_beam'), 10000, 'scanner beam uploaded');
     if (!(T.g.scan.range() > range0)) throw new Error('scan range did not grow');
-    return { rp: R.researchPoints() - rp0, billed: T.g.debt.owed - owed0, range: [range0, T.g.scan.range()] };
+    return { rp: R.researchPoints() - rp0, billed: cash0 - T.g.debt.surplus, range: [range0, T.g.scan.range()] };
   });
   await step(page, 'board: courier run (carry the sealed case to another level, hand it in)', async () => {
     const T = window.T, Q = T.Q;
     const { courierDest } = await import('/src/missions/researchQuests.ts');
     await T.until(() => Q.status('rd_courier') === 'off', 30000, 'courier offered');
-    const credit0 = T.g.debt.paid + T.g.debt.surplus;
+    const credit0 = T.g.debt.surplus;
     const e1 = Q.request('rd_courier', 'accept'); if (e1) throw new Error('accept: ' + e1);
     await T.until(() => Q.status('rd_courier') === 'act' && T.p.allItems().some((i) => i.key === 'sealed_case'), 30000, 'case handed over');
     const dest = courierDest();
@@ -249,33 +279,7 @@ const step = async (page, name, fn, arg) => {
     await T.until(() => Q.status('rd_courier') === 'done', 30000, 'courier done');
     const handed = !T.p.allItems().some((i) => i.key === 'sealed_case');
     await T.go('lobby', 10, 10);
-    return { dest, handed, credited: T.g.debt.paid + T.g.debt.surplus - credit0, tally: [...Q.tallies] };
-  });
-  for (let n = 1; n <= 4; n++) {
-    await step(page, `installment ${n}`, async (n) => {
-      const T = window.T, d = T.g.debt;
-      await T.until(() => T.has('start:installment_' + n), 60000, 'installment directive');
-      if (n === 2) {
-        // miss this deadline on purpose: penalty, a shock for the band, a fresh period
-        const owed = d.owed, before = T.p.body.health;
-        T.g.clock.hours = d.s.dueH + 0.05;
-        await T.until(() => d.s.missed > 0, 60000, 'missed');
-        if (!(d.owed > owed)) throw new Error('no penalty');
-        void before;
-      }
-      d.credit(d.due, 'dev');
-      await T.until(() => T.has('contract:installment:' + n), 30000, 'flag');
-      await T.done('installment_' + n);
-      return { n, paid: d.paid, owed: d.owed, missed: d.s.missed, dueDay: d.dueDay };
-    }, n);
-  }
-  await step(page, 'clear the debt', async () => {
-    const T = window.T, d = T.g.debt;
-    await T.until(() => T.has('start:clear_debt'), 60000, 'clear_debt directive');
-    d.credit(d.remaining + 4000, 'dev'); // the rest, and surplus for the ticket
-    await T.done('clear_debt');
-    if (!T.has('contract:debt_cleared')) throw new Error('flag');
-    return d.state();
+    return { dest, handed, credited: T.g.debt.surplus - credit0, tally: [...Q.tallies] };
   });
   await step(page, 'band: warning at the Seam, detonation, refit', async () => {
     const T = window.T, b = T.g.band;
@@ -308,6 +312,7 @@ const step = async (page, name, fn, arg) => {
     const T = window.T;
     await T.until(() => T.has('start:transport'), 60000, 'transport directive');
     const zk = T.D.tr.kioskZone();
+    T.g.debt.credit(4000, 'dev');
     let k = T.objs(zk, (o) => o.key === 'ticket_kiosk')[0];
     if (!k) throw new Error('no kiosk in ' + zk);
     await T.go(zk, k.x, k.y + 1);
@@ -336,28 +341,23 @@ const step = async (page, name, fn, arg) => {
     return { ending: document.querySelector('.dbt-end .l5')?.textContent, flags: T.flags().filter((f) => f.startsWith('contract') || f.startsWith('done:')) };
   });
   await page.screenshot({ path: 'scripts/out/walk_end.png' });
-  // the facility (round 27): a valuable freighted home from the press to the lab's dock, then a facility upgrade
-  // researched on the lattice, paid in RP and stores (matter off the press's bank, the valuable off the dock), its bonus
-  // reaching the unit
-  await step(page, 'facility: freight a valuable home, research an upgrade with its stores, the bonus eases tiredness', async () => {
-    const T = window.T;
-    const fr = await import('/src/game/economy/freight.ts'), cost = await import('/src/game/nodeCost.ts');
-    const research = await import('/src/game/research.ts'), matter = await import('/src/game/economy/matter.ts'), tal = await import('/src/survival/talents.ts');
+  // round 40: a cell costs research points and nothing else, opens every old node in it, and its door leads on
+  await step(page, 'archive: a cell costs RP only; opening one gives its effects and lights the next rooms', async () => {
+    const T = window.T, A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts'), tal = await import('/src/survival/talents.ts');
     await import('/src/game/facilityTree.ts');
-    const it = window.__dev.newItem('gold_watch'); T.p.inv.add(it); T.emitInv();
-    const d0 = fr.dock().length;
-    if (fr.shipValuables(T.p, [it]) !== 1 || fr.dock().length !== d0 + 1 || T.p.containerOf(it)) throw new Error('the watch was not freighted');
-    research.grantResearch(10, 'test'); matter.bankMatter({ metal: 4, fibre: 4 });
-    const body = T.p.body, bare = tal.talentMul(body, 'fatigue');
-    // the bunks wait for the cots; without the stores the lattice refuses
-    if (research.canBuy('fq_bunk')) throw new Error('the bunks were open before the cots');
-    if (!research.buyNode('fq_cot')) throw new Error('cots refused: ' + JSON.stringify(cost.costShort(cost.nodeCost('fq_cot'))));
-    const gold0 = fr.dockCount('v_gold'), kg0 = matter.banked('metal');
-    if (!research.buyNode('fq_bunk')) throw new Error('bunks refused: ' + JSON.stringify(cost.costShort(cost.nodeCost('fq_bunk'))));
-    if (fr.dockCount('v_gold') !== gold0 - 1 || !(matter.banked('metal') < kg0)) throw new Error('the stores were not spent');
+    const body = T.p.body, bare = tal.talentMul(body, 'fatigue'), M = await import('/src/game/economy/money.ts'), cash = M.dollars();
+    if (A.openCell('bunks')) throw new Error('a dark cell opened');
+    const c = A.claimQuest('q_haul'); if (!c || c.rp !== 5 || c.cash !== 60) throw new Error('Haul Home did not pay: ' + JSON.stringify(c));
+    // walk the web to the bunks, paying for each room on the way
+    R.grantResearch(400, 'test');
+    const path = [];
+    for (let i = 0; i < 30 && !A.isOpen('bunks'); i++) { const next = A.canOpen('bunks') ? 'bunks' : A.nextUpgrades().find((u) => !path.includes(u.id))?.id; if (!next) break; const rp0 = R.researchPoints(), price = A.cell(next).rp; if (!A.openCell(next)) throw new Error('refused ' + next); if (rp0 - R.researchPoints() !== price) throw new Error(`${next} cost ${rp0 - R.researchPoints()}, not ${price}`); path.push(next); }
+    if (!A.isOpen('bunks')) throw new Error('never reached the bunks: ' + path.join());
+    const keys = A.cell('bunks').keys.filter((k) => !R.hasUnlock(k)); if (keys.length) throw new Error('not granted: ' + keys.join());
     const after = tal.talentMul(body, 'fatigue');
     if (!(after < bare)) throw new Error(`tiredness not eased: ${bare} -> ${after}`);
-    return { fatigue: [bare, +after.toFixed(3)], dock: fr.dock().length, freightLeft: fr.freightLeft(), metal: matter.banked('metal') };
+    if (M.dollars() !== cash + 60) throw new Error('a cell cost dollars');
+    return { opened: path.length, fatigue: [bare, +after.toFixed(3)] };
   });
   await page.context().close();
 }
@@ -468,8 +468,9 @@ if (!mainOnly) {
     if (T.g.missions.isUnlocked(pt.locked, T.p)) throw new Error('the Halcyon is open without clearance');
     const rd = T.obj('stairwell', (o) => o.key === 'ht_reader', 'clearance reader');
     const lampBefore = rd.state.ok | 0;
-    // what the Clearance Office asks for: an installment on the ledger, five inhabitants on file, three data records
-    for (const f of ['contract:installment:1', 'scan:hollow', 'scan:driller', 'scan:hum_possum', 'scan:mulcher', 'scan:still_life', 'read:ht_card', 'read:ht_porter', 'read:ht_linen']) T.g.missions.set(f);
+    // what the Clearance Office asks for: a thousand dollars through the press, five inhabitants on file, three data records
+    T.g.debt.credit(1000, 'deposit');
+    for (const f of ['scan:hollow', 'scan:driller', 'scan:hum_possum', 'scan:mulcher', 'scan:still_life', 'read:ht_card', 'read:ht_porter', 'read:ht_linen']) T.g.missions.set(f);
     await T.until(() => !!T.Q.status('ht_clearance'), 30000, 'clearance offered');
     if (T.Q.status('ht_clearance') === 'off') T.Q.request('ht_clearance', 'accept');
     await T.done('ht_clearance');
@@ -510,13 +511,117 @@ if (!mainOnly) {
   await page.context().close();
 }
 
+// ================================================================ round 40: death and the body (src/game/body)
+{
+  // (a seed of its own: waking in the same world is only proved where the default one would not do)
+  const page = await session('&seed=4242');
+  /** the same page after a reload: the helper object again */
+  const again = async () => {
+    await page.waitForFunction(() => window.__game?.local && window.__game.view && window.__body && window.__death && !window.__game.transitioning, null, { polling: 1000 });
+    await page.evaluate(() => { const until = async (fn, ms = 120000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 200)); } }; window.U = { until, get g() { return window.__game; }, get p() { return window.__game.local; } }; });
+  };
+  const report = async () => {
+    await page.waitForSelector('.dz-root', { timeout: 120000 });
+    for (let i = 0; i < 90 && !(await page.$('.dz-keys')); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(1500); }
+    return page.evaluate(() => [...document.querySelectorAll('.dz-keys button')].map((b) => b.innerText.split('\n')[0].trim()));
+  };
+  await again();
+  await step(page, 'death: everything carried stays with the body, the world is saved as it stands', async () => {
+    const { until, g, p } = window.U;
+    g.creatures.creatures.clear();
+    for (const k of ['crowbar', 'gold_watch', 'canned_beans']) p.inv.add(window.__dev.newItem(k));
+    const t = g.nearestWalkable(g.zone, p.tileX() + 14, p.tileY() + 6); g.placePlayer(p, p.zoneKey, t[0], t[1], 0);
+    localStorage.setItem('walk.was', JSON.stringify({ seed: g.worldSeed, name: p.name, n: p.allItems().length, at: [p.x, p.z] }));
+    window.__death.kill('driller');
+    const id = await window.__body.kept();
+    if (!id) throw new Error('the world was not saved');
+    const b = window.__body.bodies();
+    if (b.length !== 1 || !(b[0].n >= 10)) throw new Error('no body: ' + JSON.stringify(b.map((x) => x.n)));
+    void until;
+    return { save: id, left: b[0].n, at: [b[0].z, b[0].x, b[0].y] };
+  });
+  const keys = await report();
+  await step(page, 'death report: "Go back in" first, then the lab; no checkpoint rewind', async (keys) => { if (keys.join() !== 'Go back in,To the lab') throw new Error(keys.join()); return keys; }, keys);
+  await page.evaluate(() => { window.__gone = true; [...document.querySelectorAll('.dz-keys button')][0].click(); });
+  await page.waitForFunction(() => !window.__gone, null, { polling: 500 });
+  await again();
+  await step(page, 'go back in: a new unit in the same world, with fresh issue; the map marks the body', async () => {
+    const { g, p } = window.U, was = JSON.parse(localStorage.getItem('walk.was')), b = window.__body.bodies();
+    if (g.worldSeed !== was.seed) throw new Error(`another world: ${was.seed} -> ${g.worldSeed}`);
+    if (p.name === was.name || p.body.dead) throw new Error('not a new unit');
+    if (b.length !== 1) throw new Error('the body is gone');
+    if (p.allItems().some((i) => i.key === 'gold_watch')) throw new Error('the dead unit kept its things');
+    const K = await import('/src/ui/map/keepsakes.ts'), marks = [], c = document.createElement('canvas').getContext('2d');
+    K.drawKeepsakes({ c, z: g.zone, p, t: 0, X: (x) => x * 4, Y: (y) => y * 4, s: 4, cw: 900, ch: 700, icon: () => null, hot: () => false, marks });
+    if (!marks.some((m) => m.key.startsWith('body'))) throw new Error('not on the map');
+    return { unit: p.name, seed: g.worldSeed, woke: [Math.round(p.x), Math.round(p.z)], body: [Math.round(b[0].x), Math.round(b[0].y)], marks: marks.map((m) => m.name) };
+  });
+  await step(page, 'the body: an inhabitant can be bent over it, and leaves off when it notices the unit', async () => {
+    const { until, g, p } = window.U, V = window.__body.dev(), b = window.__body.bodies()[0];
+    await until(() => V.shown.get(b.id), 30000, 'the body in the level');
+    const c = V.bring(b.id); if (!c) throw new Error('nothing came');
+    await until(() => c.state === 'eat' && Math.hypot(c.x - b.x, c.z - b.y) < 1.8, 20000, 'at the body');
+    c.awareness.set(p.id, 1);
+    await until(() => c.state !== 'eat', 20000, 'it noticed');
+    g.creatures.remove(c);
+    return { what: c.sp.key };
+  });
+  await step(page, 'the body: one press takes everything back, worn and carried; the quest cell counts it', async () => {
+    const { until, g, p } = window.U, A = await import('/src/game/archive/index.ts'), b = window.__body.bodies()[0], n0 = p.allItems().length;
+    const sh = window.__body.dev().shown.get(b.id), t = g.nearestWalkable(g.zone, Math.floor(sh.x + 0.9), Math.floor(sh.z + 0.6));
+    g.creatures.creatures.clear(); g.placePlayer(p, p.zoneKey, t[0], t[1], 0);
+    let act = null;
+    await until(() => (act = (g.ctxHooks || []).flatMap((f) => f(p, false)).find((a) => a.id === 'body')), 20000, 'the prompt');
+    act.run();
+    await until(() => !window.__body.bodies().length, 60000, 'taken');
+    const have = p.allItems().map((i) => i.key);
+    for (const k of ['crowbar', 'gold_watch', 'canned_beans']) if (!have.includes(k)) throw new Error('missing ' + k);
+    if (!A.progressOf('q_home').done) throw new Error('Go Back In did not count');
+    return { items: [n0, have.length], worn: [...p.worn.keys()].length };
+  });
+  await step(page, 'a base bed is where the next unit wakes', async () => {
+    const { g, p } = window.U, ops = await import('/src/game/ops.ts'), F = await import('/src/game/body/fallen.ts'), W = await import('/src/game/body/world.ts');
+    const z = g.zone, t = g.nearestWalkable(z, p.tileX() - 8, p.tileY() - 5), uid = 970000300;
+    if (W.wakeSpot().why !== 'entrance') throw new Error('woke at ' + W.wakeSpot().why);
+    ops.op('objAdd', { z: z.key, obj: { uid, key: 'sleeping_bag', x: t[0], y: t[1], rot: 0, state: { built: 1 } } });
+    const o = z.objects.get(uid); if (!o) throw new Error('no bed');
+    F.noteBed(z.key, o);
+    const w = W.wakeSpot(); if (w.why !== 'bed') throw new Error('not the bed: ' + w.why);
+    localStorage.setItem('walk.bed', JSON.stringify([w.x, w.y]));
+    window.__death.kill('driller'); await window.__body.kept();
+    return { bed: [w.x, w.y], bodies: window.__body.bodies().length };
+  });
+  await report();
+  await page.evaluate(() => { window.__gone = true; [...document.querySelectorAll('.dz-keys button')][1].click(); });
+  await page.waitForFunction(() => !window.__gone && window.__title?.mode === 'hub' && window.__title.doors && window.__title.saves.length, null, { polling: 500, timeout: 400000 });
+  await step(page, 'to the lab, then out through the airlock: the same world, awake in the bed, the body still there', async () => {
+    const T = window.__title, v = T.saves[0].vacant;
+    if (!v || v.how !== 'died' || v.bodies !== 1) throw new Error('not left standing: ' + JSON.stringify(v));
+    window.__gone = true;
+    // (the tray and the reveals play out first)
+    const t0 = performance.now();
+    const go = setInterval(() => { if (window.__title && !T.busy && !T.debriefing && !T.revealing && !T.moving) void T.goOut?.(); if (performance.now() - t0 > 400000) clearInterval(go); }, 3000);
+    return v;
+  });
+  await page.waitForFunction(() => !window.__gone, null, { polling: 500, timeout: 500000 });
+  await again();
+  await step(page, 'awake in the bed', async () => {
+    const { g, p } = window.U, was = JSON.parse(localStorage.getItem('walk.was')), bed = JSON.parse(localStorage.getItem('walk.bed'));
+    if (g.worldSeed !== was.seed) throw new Error('another world');
+    if (Math.hypot(p.x - bed[0], p.z - bed[1]) > 3) throw new Error(`woke at ${p.x},${p.z}, the bed is at ${bed}`);
+    if (window.__body.bodies().length !== 1) throw new Error('bodies: ' + window.__body.bodies().length);
+    return { at: [Math.round(p.x), Math.round(p.z)], bed };
+  });
+  await page.context().close();
+}
+
 // ================================================================ round 29: the hub (src/game/labUnlocks.ts, src/ui/menus/lab/doors.ts, title.ts)
 if (!mainOnly) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
   await page.goto(base + '/?notour&labintro=0&hub');
-  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; the first contract, paid on the tray, opens the dock and the press', async () => {
+  await step(page, 'hub: a new game has only the lab, the unit room and the airlock; a done quest cell is paid on the tray and opens its room', async () => {
     const until = async (fn, ms = 300000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
     await until(() => window.__title?.mode === 'hub' && window.__title.research && window.__title.doors, 300000, 'hub');
     const T = window.__title;
@@ -529,44 +634,23 @@ if (!mainOnly) {
     T.section('door');
     await until(() => keys().join() === 'exit,fac:unit,sec:room', 20000, 'the door wall');
     T.section('room');
-    // round 32: the first contract is taken for a new operator; its field work done (the main chain does it for real,
-    // at the hopper), the unit back: the lab pays on the debrief tray (dollars, points), then the rooms play in
-    const C = await import('/src/game/contracts.ts'), M = await import('/src/game/economy/money.ts'), RS = await import('/src/game/research.ts');
-    if (C.activeKey() !== 'k1_start') throw new Error('the first contract was not taken: ' + C.activeKey());
-    const d0 = M.dollars(), rp0 = RS.researchPoints();
-    if (!C.devAchieve()) throw new Error('the contract did not complete');
+    // round 40: the field's work is done (the main chain does it for real, with the camera), the unit is back: the lab
+    // claims the quest cell on the debrief tray (dollars, points), then the room it opens plays in
+    const A = await import('/src/game/archive/index.ts'), P = await import('/src/game/archive/payday.ts'), M = await import('/src/game/economy/money.ts'), RS = await import('/src/game/research.ts');
+    if (A.CELLS.filter((c) => A.cellState(c.id) !== 'dark').length > 6) throw new Error('too much of the archive is lit: ' + A.CELLS.filter((c) => A.cellState(c.id) !== 'dark').map((c) => c.id));
+    const d0 = M.dollars(), rp0 = RS.researchPoints(), want = A.cell('q_print').reward;
+    A.deed('photo', 1);
+    if (A.cellState('q_print') !== 'claimable') throw new Error('First Print is not done');
     // (the hub's own watch may start the tray first: either way it plays once)
     void T.debrief();
     await until(() => T.research.debrief.active, 60000, 'the tray');
     const pieces = T.research.debrief.pieces.length;
-    await until(() => !T.research.debrief.active && !C.pendingDebrief(), 180000, 'the tray done');
+    await until(() => !T.research.debrief.active && !P.payWaiting(), 180000, 'the tray done');
     const paid = [M.dollars() - d0, RS.researchPoints() - rp0];
-    if (paid[0] !== 60 || paid[1] !== 3) throw new Error('not paid: ' + paid.join(' / '));
-    if (!L.facOpen('dock') || !L.facOpen('press')) throw new Error('the contract did not open the rooms');
-    await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:dock') && keys().includes('fac:press'), 300000, 'the reveal');
-    return { start, keys: keys0, paid, pieces, after: L.openRooms().join(), keysAfter: keys().join(), tier: C.currentTier() };
-  });
-  // round 32: the contract tree on the lattice's fourth deck: tier II offers the easy, the profession and the hard
-  // contract; the lever takes one and the other two are barred; the deck's key is on the lab's bar
-  await step(page, 'hub: the contract deck offers easy, profession and hard; taking the hard one bars the others', async () => {
-    const until = async (fn, ms = 120000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
-    const T = window.__title, C = await import('/src/game/contracts.ts');
-    const keys = () => [...document.querySelectorAll('.mr-hud .mr-bar [data-k]')].map((b) => b.dataset.k);
-    if (!T.research.actions.some((a) => a.key === 'contracts')) throw new Error('no contracts key: ' + T.research.actions.map((a) => a.key).join());
-    T.research.actions.find((a) => a.key === 'contracts').run();
-    const lat = T.research.lattice;
-    await until(() => lat.active && lat.cur?.key === 'k_field', 60000, 'the deck');
-    const tier = lat.cur.nodes.filter((v) => /^k2_/.test(v.n.key));
-    if (tier.map((v) => v.n.key).sort().join() !== 'k2_easy,k2_hard,k2_prof' || !tier.every((v) => v.vis === 'open')) throw new Error('tier II: ' + tier.map((v) => v.n.key + ':' + v.vis).join());
-    const hard = tier.find((v) => v.n.key === 'k2_hard');
-    hard.hot.press(); hard.hot.press();
-    await until(() => C.activeKey() === 'k2_hard', 20000, 'taken');
-    lat.refresh();
-    await until(() => tier.filter((v) => v.vis === 'locked').length === 2, 20000, 'barred');
-    const st = Object.fromEntries(['k2_easy', 'k2_prof', 'k2_hard'].map((k) => [k, C.cState(k)]));
-    lat.close();
-    await until(() => !lat.active, 20000, 'closed');
-    return { states: st, pay: C.contract('k2_hard').cash, danger: C.contract('k2_hard').danger, keys: keys().join() };
+    if (paid[0] !== want.cash || paid[1] !== want.rp) throw new Error('not paid: ' + paid.join(' / '));
+    if (!L.facOpen('archive')) throw new Error('the quest did not open the room');
+    await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:archive'), 300000, 'the reveal');
+    return { start, keys: keys0, paid, pieces, after: L.openRooms().join(), keysAfter: keys().join() };
   });
   await page.context().close();
 }

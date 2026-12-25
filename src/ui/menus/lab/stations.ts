@@ -10,7 +10,6 @@ import { bus } from '../../../core/events';
 import { isUnlocked, unlock, stat, unlockedIds } from '../../../game/profile';
 import { dollars, spendDollars } from '../../../game/economy/money';
 import { file } from '../../../game/meridian';
-import { bankTotal } from '../../../game/economy/matter';
 import type { IconKind } from '../../machine/decor';
 import { hasUnlock } from '../../../game/research';
 import { facOpen, type FacKey } from '../../../game/labUnlocks';
@@ -32,18 +31,18 @@ export interface StationDef {
 }
 const runs = () => file().runs ?? 0;
 export const STATIONS: StationDef[] = [
-  { key: 'archive', name: 'Codex archive', cost: 40, icon: 'clipboard', gives: 'every scan and sample, on file', ready: () => unlockedIds('scan:').length > 0 || runs() > 0, need: 'scan something in a run' },
-  { key: 'lattice', name: 'Research lattice', cost: 60, icon: 'gear', gives: 'research points into kit and recipes', ready: () => stat('rp_total') > 0 || stat('rp') > 0, need: 'earn research points' },
-  { key: 'fridge', name: 'Sample fridge', cost: 30, icon: 'jar', gives: 'samples into research points', ready: () => (file().bank?.length ?? 0) > 0 || isUnlocked('lab:lattice'), need: 'bring back a sample' },
-  { key: 'talent', name: 'Talent bench', cost: 50, icon: 'key', gives: 'gifts and flaws for the next unit', ready: () => runs() > 0, need: 'finish a run' },
-  { key: 'req', name: 'Requisition board', cost: 30, icon: 'wrench', gives: 'research tools for the next run', ready: () => isUnlocked('lab:archive'), need: 'build the archive' },
-  { key: 'jukebox', name: 'Emote jukebox', cost: 35, icon: 'radio', gives: 'emotes for the wheel', ready: () => runs() > 0, need: 'finish a run' },
-  { key: 'decorate', name: 'Decorating', cost: 20, icon: 'lamp', gives: 'arrange the lab your way', ready: () => runs() > 0, need: 'finish a run' },
+  { key: 'archive', name: 'Codex archive', cost: 400, icon: 'clipboard', gives: 'every scan and sample, on file', ready: () => unlockedIds('scan:').length > 0 || runs() > 0, need: 'scan something in a run' },
+  { key: 'lattice', name: 'Research lattice', cost: 600, icon: 'gear', gives: 'research points into kit and recipes', ready: () => stat('rp_total') > 0 || stat('rp') > 0, need: 'earn research points' },
+  { key: 'fridge', name: 'Sample fridge', cost: 300, icon: 'jar', gives: 'samples into research points', ready: () => (file().bank?.length ?? 0) > 0 || isUnlocked('lab:lattice'), need: 'bring back a sample' },
+  { key: 'talent', name: 'Talent bench', cost: 500, icon: 'key', gives: 'gifts and flaws for the next unit', ready: () => runs() > 0, need: 'finish a run' },
+  { key: 'req', name: 'Requisition board', cost: 300, icon: 'wrench', gives: 'research tools for the next run', ready: () => isUnlocked('lab:archive'), need: 'build the archive' },
+  { key: 'jukebox', name: 'Emote jukebox', cost: 350, icon: 'radio', gives: 'emotes for the wheel', ready: () => runs() > 0, need: 'finish a run' },
+  { key: 'decorate', name: 'Decorating', cost: 200, icon: 'lamp', gives: 'arrange the lab your way', ready: () => runs() > 0, need: 'finish a run' },
   // round 20: the fab bay in the control room (src/ui/menus/fab): the press only takes now; these two make things
-  { key: 'filament', name: 'Filament maker', cost: 45, icon: 'reel', gives: 'banked matter into spools', ready: () => runs() > 0 || bankTotal() > 0, need: 'bank matter at the press' },
-  { key: 'printer', name: 'Printer', cost: 70, icon: 'gear', gives: 'spools into researched patterns', ready: () => isUnlocked('lab:filament'), need: 'build the filament maker' },
+  { key: 'filament', name: 'Filament maker', cost: 450, icon: 'reel', gives: 'spools for the printer', ready: () => runs() > 0, need: 'finish a run' },
+  { key: 'printer', name: 'Printer', cost: 700, icon: 'gear', gives: 'spools into researched patterns', ready: () => isUnlocked('lab:filament'), need: 'build the filament maker' },
   // round 21: the clone vat (src/game/clone): researched on the lattice first; a spare body for the next death
-  { key: 'clone', name: 'Clone vat', cost: 90, icon: 'jar', gives: 'a spare body: the next death walks out of the vat', ready: () => hasUnlock('clone_vat'), need: 'research the clone vat' },
+  { key: 'clone', name: 'Clone vat', cost: 900, icon: 'jar', gives: 'a spare body: the next death walks out of the vat', ready: () => hasUnlock('clone_vat'), need: 'research the clone vat' },
 ];
 /** round 20: stations an old save never had, so the round 19 catch-up does not hand them over (they are built) */
 const NEW_IN_20 = new Set<StationKey>(['filament', 'printer', 'clone']);

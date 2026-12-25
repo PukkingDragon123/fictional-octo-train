@@ -1,4 +1,4 @@
-// THE CREDIT (round 21): the Institute's credit is a digital coin, and wherever a credit amount shows it is this little
+// MONEY (round 21; round 40: the one money there is, dollars): wherever an amount shows it is this little
 // 3D coin (src/ui/machine/decor.ts 'credit': thick green-gold, a milled edge, the meridian glyph, a faint lit circuit
 // trace, a glint) spinning on its own, all the way round, on cached turntable frames (one sheet per size, shared).
 // When the amount changes it flashes and spins faster for a moment.
@@ -49,7 +49,7 @@ export function creditIcon(size = 18): CreditIconEl {
   style();
   const box = document.createElement('span') as CreditIconEl;
   box.className = 'cr21';
-  box.setAttribute('aria-label', 'credits');
+  box.setAttribute('aria-label', 'dollars');
   // a steady spin (about two and a half seconds a turn), a quick one after a change
   const sp = mxOk() ? mxIconSpin('credit', size, [10, 40]) : null;
   if (sp) { sp.cv.style.width = sp.cv.style.height = size + 8 + 'px'; box.style.margin = '-4px -3px'; box.append(sp.cv); }
@@ -77,7 +77,7 @@ export function creditAmount(n: number, size = 18): CreditAmountEl {
     if (v === cur) return;
     const first = cur === null;
     cur = v;
-    b.textContent = v.toLocaleString('en-GB');
+    b.textContent = (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-GB');
     el.classList.toggle('neg', v < 0);
     if (!first) { coin.flash(); el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
   };
@@ -86,15 +86,15 @@ export function creditAmount(n: number, size = 18): CreditAmountEl {
   return el;
 }
 
-/** a line of text with every "<n> credits" / "<n> cr" in it shown as the coin and the number (the rest kept as text) */
+/** a line of text with every "$<n>" (or "<n> credits") in it shown as the coin and the number (the rest kept as text) */
 export function creditText(text: string, size = 16): DocumentFragment {
   const f = document.createDocumentFragment();
-  const rx = /([+-]?)([\d][\d,]*)\s*(?:credits|cr)\b/gi;
+  const rx = /([+-]?)(?:\$([\d][\d,]*)|([\d][\d,]*)\s*(?:credits|cr)\b)/gi;
   let at = 0, m: RegExpExecArray | null;
   while ((m = rx.exec(text))) {
     if (m.index > at) f.append(text.slice(at, m.index));
     if (m[1]) f.append(m[1]);
-    f.append(creditAmount(Number(m[2].replace(/,/g, '')), size));
+    f.append(creditAmount(Number((m[2] ?? m[3]).replace(/,/g, '')), size));
     at = m.index + m[0].length;
   }
   if (at < text.length) f.append(text.slice(at));

@@ -1,4 +1,4 @@
-// THE DEBRIEF TRAY (round 32): a field contract paid (src/game/contracts.ts settle), shown in the lab, on the dissection
+// THE DEBRIEF TRAY (round 32): a quest cell paid (round 40: src/game/archive/payday.ts settle), shown in the lab, on the dissection
 // table: a steel pay tray with a green leather blotter, two brass-footed tally counters behind it (the dollars, the
 // research points) whose drums roll up as the pay comes in, banknote bundles and coins dropping onto the leather, the
 // valuables the contract paid in (their own models) landing in a row in front, the rare node's chip in a green glow,
@@ -15,11 +15,10 @@ import { bitText } from '../../../gfx/bitfont';
 import { mxIconAnim, type IconKind } from '../../machine/decor';
 import { treeNodes } from '../../../game/unitTree';
 import { nodeModel } from '../research/models';
-import type { Payout } from '../../../game/contracts';
+import type { Payout } from '../../../game/archive/payday';
 
 /** the tray's centre on the dissection table (rooms/research.ts TABLE, over its wax tray) and its size */
 const TRAY = { x: 0.35, y: 1.012, z: -0.36, w: 0.72, d: 0.48 };
-const TRADE_ICON: Record<string, IconKind> = { combat: 'skull', medic: 'flask', engineer: 'wrench', scavenger: 'crate', cook: 'jar', botanist: 'compass', handler: 'key', researcher: 'lens' };
 
 interface Piece {
   o: THREE.Object3D; hot?: Hot;
@@ -165,10 +164,8 @@ export class DebriefTray {
     t += 0.6;
     // the valuables in a row along the front, then the node's chip and the trade's medal on the right
     const extras: [THREE.Object3D, number, [string, number]][] = [];
-    for (const key of p.items) { const m = this.item(key); if (m) extras.push([m, 0.11, ['bag_place', 0.5]]); }
     const tn = p.node ? treeNodes().find((n) => n.rn.includes(p.node!)) : undefined;
     if (tn) { const ex = nodeModel(tn).root; const g = new THREE.Group(); g.add(ex); g.scale.setScalar(0.1); g.userData.node = true; extras.push([g, 0.1, ['cy_thunk', 0.5]]); }
-    if (p.prof && p.xp) extras.push([this.medal(TRADE_ICON[p.prof] ?? 'gear'), 0.04, ['metal_clank', 0.35]]);
     const n = extras.length, span = Math.min(w * 0.82, Math.max(0, n - 1) * 0.13);
     extras.forEach(([o], i) => {
       const px = n === 1 ? x + w * 0.2 : x + w * 0.2 - span / 2 + (span * i) / Math.max(1, n - 1) + (n > 3 ? -w * 0.12 : 0);
@@ -324,8 +321,7 @@ export class DebriefTray {
 // ================================================================== helpers
 /** Dr. Calder's line as the pay lands (the subtitle strip) */
 function lineFor(p: Payout): string {
-  const bits = [`${p.cash} dollars`, `${p.rp} points for the lattice`];
-  if (p.items.length) bits.push(p.items.length > 1 ? 'the valuables to the dock' : 'that one to the dock');
+  const bits = [`${p.cash} dollars`, `${p.rp} points for the archive`];
   return `${p.title}, paid: ${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}.`;
 }
 /** five number drums, the last one turning: white digits on black drums, shaded top and bottom like a real counter */

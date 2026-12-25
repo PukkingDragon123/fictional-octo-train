@@ -32,13 +32,13 @@ export function fundTag(k: StationKey, at: () => { x: number; y: number } | null
   el.append(name, price);
   let hold: HTMLButtonElement | null = null, gauge: HTMLElement | null = null;
   if (why === '') {
-    hold = document.createElement('button'); hold.type = 'button'; hold.className = 'lfund-h'; hold.setAttribute('aria-label', `Hold to build the ${s.name} for ${s.cost} credits`);
+    hold = document.createElement('button'); hold.type = 'button'; hold.className = 'lfund-h'; hold.setAttribute('aria-label', `Hold to build the ${s.name} for $${s.cost}`);
     hold.append(capEl('ok', 3));
     gauge = document.createElement('i'); gauge.className = 'lfund-g'; gauge.innerHTML = '<i></i>';
     el.append(hold, gauge);
   } else {
     // round 21: short of dollars shows as the price itself going red and shaking (Dr. Calder says why); other needs keep their few words
-    if (why.startsWith('$')) { price.classList.add('short'); el.setAttribute('aria-label', 'not enough credits'); }
+    if (why.startsWith('$')) { price.classList.add('short'); el.setAttribute('aria-label', 'not enough money'); }
     else { const n = document.createElement('em'); n.textContent = why; el.append(n); }
     say?.(why.startsWith('$') ? CALDER.money : CALDER.need);
     sfx('error', 0.4);

@@ -62,6 +62,7 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_brick | tools/blender/item_brick.py | original (project) |
 | item_broom | tools/blender/item_broom.py | original (project) |
 | item_bucket | tools/blender/item_bucket.py | original (project) |
+| item_camera_polaroid | tools/blender/item_camera_polaroid.py | original (project) |
 | item_can_opener | tools/blender/item_can_opener.py | original (project) |
 | item_candle | tools/blender/item_candle.py | original (project) |
 | item_candy_bar | tools/blender/item_candy_bar.py | original (project) |

@@ -35,17 +35,17 @@ export interface TransportDef {
 }
 export const TRANSPORTS: TransportDef[] = [
   {
-    key: 'cage', name: 'Freight Lift 9', price: 1500, len: 1.5, door: 0, side: 1.5,
+    key: 'cage', name: 'Freight Lift 9', price: 300, len: 1.5, door: 0, side: 1.5,
     blurb: 'An open freight cage. Standing room. The operator\'s sheet says it goes UP. The cables say otherwise.',
     ending: ['The cage drops. The light from the depot shrinks to a coin, a star, nothing.', 'You go down for a long time. Floors pass: carpet, tile, carpet, water, carpet, your own front hallway, carpet.', 'DESCENT LOGGED. UNIT RELEASED TO LOWER SERVICE.', 'You stopped counting the floors. The cage is still going.', 'GOING DOWN'],
   },
   {
-    key: 'coach', name: 'Night Coach 0400', price: 3500, len: 5.2, door: 3.9, side: 1.25,
+    key: 'coach', name: 'Night Coach 0400', price: 900, len: 5.2, door: 3.9, side: 1.25,
     blurb: 'A late-night coach with its windows painted black from the outside. Forty seats. The driver does not stop and does not turn around.',
     ending: ['The doors fold shut. The engine note never changes. Nobody on the coach speaks.', 'Through a scratch in the black paint: a motorway at night, orange lights, the same sign every minute. Then a sign with your street on it.', 'PASSAGE COMPLETE. UNIT ARCHIVED. ACCOUNT CLOSED.', 'The coach stops. The doors open on cold air and rain on a car park in summer.', 'OUTSIDE'],
   },
   {
-    key: 'carriage', name: 'The Quiet Car', price: 8000, len: 6, door: 0, side: 1.35,
+    key: 'carriage', name: 'The Quiet Car', price: 2400, len: 6, door: 0, side: 1.35,
     blurb: 'A single railway carriage with no engine and no rails, lit warm inside. Every window seat is taken. One seat by the door is kept for you.',
     ending: ['The carriage moves without a sound. The passengers look straight ahead. They look a little like people you have met.', 'The window shows a field at dusk, a house with a red door, a girl on a swing who waves. You wave back. You remember her name.', 'REMITTANCE COMPLETE. WITH THANKS FROM THE MERIDIAN INSTITUTE OF LIMINALITY.', 'When the carriage stops you are the only one left in it. Your seat is warm. The door opens onto morning.', 'HOME'],
   },
@@ -141,10 +141,10 @@ export class TransportSystem implements GameSystem {
     out.push({ label: 'Read the screen', action: at('Read', 1.2, () => G.ui?.read?.('PASSAGE BOOKINGS', kioskText(), 'terminal')) });
     if (!debt?.on) { out.push({ label: 'NO ACCOUNT ON FILE', disabled: true }); return out; }
     const band = G.band?.get?.(p.id);
-    const why = !debt.cleared ? `debt not cleared (${fmt(debt.remaining)} owed)` : band === 'removed' ? 'no band, no passage' : this.ride && this.ride.phase !== 'gone' ? 'a transport is already on its way' : '';
+    const why = band === 'removed' ? 'no band, no passage' : this.ride && this.ride.phase !== 'gone' ? 'a transport is already on its way' : '';
     for (const t of TRANSPORTS) {
-      const short = debt.cleared && debt.surplus < t.price ? `${fmt(t.price - debt.surplus)} more credits` : '';
-      out.push({ label: `${t.name} — ${fmt(t.price)} credits`, disabled: why || short || false, action: at('Press the band to the cradle', 2.2, () => this.buy(p, t.key)) });
+      const short = debt.surplus < t.price ? `$${fmt(t.price - debt.surplus)} more` : '';
+      out.push({ label: `${t.name} · $${fmt(t.price)}`, disabled: why || short || false, action: at('Press the band to the cradle', 2.2, () => this.buy(p, t.key)) });
     }
     return out;
   }
@@ -161,7 +161,7 @@ export class TransportSystem implements GameSystem {
         if (!ctx.host || rep) return;
         const t = transportDef(a.kind || ''); if (!t) return;
         if (this.ride && this.ride.phase !== 'gone') return;
-        if (!G.debt?.cleared || !G.debt.spend(t.price, t.key, a.by)) return;
+        if (!G.debt?.spend(t.price, t.key, a.by)) return;
         const z = G.getZone(a.zone || this.kioskZone());
         const [x, y, h, f, lz] = this.bay(z);
         op('transport', { k: 'call', kind: t.key, by: a.by, zone: z.key, x: x + 0.5, z: y + 0.5, h, f, lz: Number.isFinite(lz) ? lz : undefined });
@@ -341,7 +341,7 @@ export class TransportSystem implements GameSystem {
       <p class="l1">${esc(t.ending[0])}</p>
       <p class="l2">${esc(t.ending[1])}</p>
       <p class="l3">${esc(t.ending[2])}</p>
-      <p class="l4">${esc(p.name)} — ${days} days, ${hrs} hours in the Programme. ${fmt(debt?.s?.total ?? 0)} credits remitted.</p>
+      <p class="l4">${esc(p.name)} — ${days} days, ${hrs} hours in the Programme. $${fmt(debt?.s?.total ?? 0)} earned.</p>
       <p class="l5">${esc(t.ending[4])}</p>
       <button class="dbt-end-btn">Wake up again</button>${G.net ? '<button class="dbt-end-btn ghost">Stay and watch</button>' : ''}</div>`;
     document.body.appendChild(el);
@@ -363,10 +363,9 @@ function esc(s: string) { return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export function kioskText(): string {
   const d = G.debt;
   const lines = ['MERIDIAN REMITTANCE // PASSAGE BOOKINGS', ''];
-  for (const t of TRANSPORTS) lines.push(`${t.name.toUpperCase().padEnd(18)} ${fmt(t.price).padStart(7)}`, `  ${t.blurb}`, '');
+  for (const t of TRANSPORTS) lines.push(`${t.name.toUpperCase().padEnd(18)} ${('$' + fmt(t.price)).padStart(7)}`, `  ${t.blurb}`, '');
   if (!d?.on) lines.push('NO ACCOUNT.');
-  else if (!d.cleared) lines.push(`ACCOUNT IN ARREARS: ${fmt(d.remaining)} OWED.`, 'PASSAGE IS SOLD TO DISCHARGED UNITS ONLY.');
-  else lines.push(`ACCOUNT DISCHARGED. SURPLUS ${fmt(d.surplus)}.`, 'PRESS YOUR BAND TO THE CRADLE TO PURCHASE.');
+  else lines.push(`ON ACCOUNT: $${fmt(d.surplus)}.`, 'PRESS YOUR BAND TO THE CRADLE TO PURCHASE.');
   lines.push('', 'NO REFUNDS. NO RETURNS. DO NOT SPEAK TO THE OTHER PASSENGERS.');
   return lines.join('\n');
 }

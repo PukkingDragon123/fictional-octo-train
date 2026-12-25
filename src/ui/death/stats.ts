@@ -2,6 +2,7 @@
 // with the session (distance walked, rooms entered, valuables pressed,
 // creatures killed, the last thing that hurt you) and, at the death, the
 // cause and the research points the Institute pays for the data.
+import { allBodies } from '../../game/body/fallen';
 import { bus } from '../../core/events';
 import { G } from '../../game/G';
 import type { Game } from '../../game/game';
@@ -33,8 +34,8 @@ export interface RunReport {
   hours: number;
   cause: Cause;
   newCause: boolean;
-  debtOn: boolean;
-  owed: number; paid: number; remaining: number; cleared: boolean;
+  /** dollars earned this run */
+  earned: number;
   valuables: number; scrip: number; rooms: number; kills: number; metres: number;
   lines: RpLine[];
   rp: number;
@@ -53,7 +54,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export class RunTracker {
   readonly name = 'deathStats';
   private startH: number;
-  private paid0: number | null = null;
+  /** dollars that came in this run (the press, quests, what was sold at home) */
+  private earned = 0;
   private valuables = 0; private scrip = 0; private kills = 0; private metres = 0;
   private rooms = new Set<string>();
   private last: LastHit | null = null;
@@ -71,6 +73,7 @@ export class RunTracker {
         if (d?.by && d.by !== p.id) return;
         this.valuables += d?.keys?.length ?? 1; this.scrip += d?.value ?? 0;
       }),
+      bus.on('money', (e: { cur?: string; n: number }) => { if (e?.cur === 'dollars' && e.n > 0) this.earned += e.n; }),
       bus.on('playerHit', (pl: Player, part: string, kind: string, h: any) => {
         if (pl !== p) return;
         const hit = { by: String(h?.by ?? ''), kind: String(kind ?? ''), part: String(part ?? ''), t: performance.now(), dmg: Number(h?.dmg ?? 0) };
@@ -84,7 +87,6 @@ export class RunTracker {
   /** per frame: metres walked (teleports and zone changes don't count), rooms entered */
   update() {
     const p = this.p;
-    if (this.paid0 === null && G.debt) this.paid0 = (G.debt as any).paid ?? 0;
     if (p.body.dead) return;
     if (p.zoneKey === this.pzone && Number.isFinite(this.px)) {
       const d = Math.hypot(p.x - this.px, p.z - this.pz);
@@ -144,21 +146,20 @@ export class RunTracker {
   report(out?: string): RunReport {
     const p = this.p, g = this.g;
     const hours = Math.max(0, g.clock.hours - this.startH);
-    const d: any = G.debt;
-    const debtOn = !!d?.on;
-    const paid = d?.paid ?? 0, owed = d?.s?.owed ?? 0, remaining = d?.remaining ?? 0;
-    const paidRun = Math.max(0, paid - (this.paid0 ?? 0));
     const cause: Cause = out ? { key: 'other', text: out } : this.cause();
     const newCause = !out && stat('deathcause:' + cause.key) <= 0;
     const rooms = this.rooms.size, metres = this.metres;
     const lines: RpLine[] = [];
     const dd = Math.floor(hours / 24), hh = Math.floor(hours % 24), mm = Math.floor((hours % 1) * 60);
     lines.push({ key: 'days', label: 'TIME SURVIVED', short: 'SURVIVED', value: dd ? `${dd}d ${String(hh).padStart(2, '0')}h` : `${hh}h ${String(mm).padStart(2, '0')}m`, num: hours, rp: Math.min(30, Math.floor(hours / 12)) });
-    if (debtOn) lines.push({ key: 'debt', label: 'DEBT PAID', short: 'DEBT PAID', value: `${fmt(paid)} / ${fmt(owed)}`, num: paid, rp: Math.min(25, Math.floor(paidRun / 1000)) });
+    lines.push({ key: 'earned', label: 'EARNED', short: 'EARNED', value: '$' + fmt(this.earned), num: this.earned, rp: Math.min(15, Math.floor(this.earned / 500)) });
     lines.push({ key: 'press', label: 'VALUABLES PRESSED', short: 'PRESSED', value: fmt(this.valuables), num: this.valuables, rp: Math.min(15, Math.floor(this.valuables / 3)) });
     lines.push({ key: 'rooms', label: 'ROOMS EXPLORED', short: 'ROOMS', value: fmt(rooms), num: rooms, rp: Math.min(15, Math.floor(rooms / 5)) });
     lines.push({ key: 'kills', label: 'CREATURES KILLED', short: 'KILLS', value: fmt(this.kills), num: this.kills, rp: Math.min(12, this.kills) });
     lines.push({ key: 'dist', label: 'DISTANCE', short: 'DISTANCE', value: metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${fmt(metres)} m`, num: metres, rp: Math.min(10, Math.floor(metres / 400)) });
+    // what still lies down there with it (src/game/body)
+    const left = p.body.dead ? allBodies().filter((b) => !b.taken).at(-1) : null;
+    if (left?.n) lines.push({ key: 'left', label: 'LEFT WITH THE BODY', short: 'LEFT', value: String(left.n), num: left.n, rp: 0 });
     if (newCause) lines.push({ key: 'novel', label: 'NEW WAY TO DIE', short: 'NEW DEATH', value: 'logged', num: 1, rp: 2 });
     // the codex (src/game/codex.ts): entries first met this run, samples that reached the lab, samples lost on the body
     const log = runLog();
@@ -172,7 +173,7 @@ export class RunTracker {
     const deaths = stat('deaths');
     let h = 0; for (const c of p.name + this.startH) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
     return {
-      name: p.name || 'Unit', file: `${4000 + (h % 900)}-${'ABCDEFGHJK'[h % 10]}`, hours, cause, newCause, debtOn, owed, paid, remaining, cleared: !!d?.s?.cleared,
+      name: p.name || 'Unit', file: `${4000 + (h % 900)}-${'ABCDEFGHJK'[h % 10]}`, hours, cause, newCause, earned: this.earned,
       valuables: this.valuables, scrip: this.scrip, rooms, kills: this.kills, metres, lines, rp, deaths, zone: g.zone?.name || p.zoneKey, discovered, lostSamples: lost,
     };
   }

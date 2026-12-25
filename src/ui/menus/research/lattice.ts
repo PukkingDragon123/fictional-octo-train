@@ -42,11 +42,10 @@ import { sfx } from '../sfx';
 import { bitText, bitMeasure } from '../../../gfx/bitfont';
 import { researchPoints } from '../../../game/research';
 import { codexStats } from '../../../game/codex';
-import { nodeQuest } from '../../../game/reqQuests';
 import { G } from '../../../game/G';
 import type { QuestRuntime } from '../../../missions/questRuntime';
 import {
-  BRANCHES, treeNodes, treeNode, treeLanes, rankOf, rankPlanned, nodeState, stage, clearPlan, confirmPlan, researchFor, pointsLeft, syncTree,
+  BRANCHES, treeNodes, treeNode, treeLanes, rankOf, rankPlanned, priceOf, nodeState, stage, clearPlan, confirmPlan, researchFor, pointsLeft, syncTree,
   type Branch, type TreeNode,
 } from '../../../game/unitTree';
 import type { Hot, StageView } from '../monitor/stage';
@@ -64,7 +63,7 @@ import { itemModel } from '../front/build/props3d';
 import '../front/build/icons';
 import { ActionPreview, shotFor } from './preview';
 import { crtMaterial, type CrtMaterial } from '../../../gfx/crt';
-import { branchProf, profProgress, profGate, type ProfKey } from '../../../game/professions';
+import { profGate } from '../../../game/professions';
 import { floatIcon, type FloatIcon } from '../../floatIcon';
 import type { IconKind } from '../../machine/decor';
 import './tradeIcons';
@@ -74,6 +73,7 @@ import { Toggle } from '../monitor/props';
 import '../../crt/crt.css';
 // round 32: the field contracts' deck (src/game/contracts.ts through research/contractDeck.ts)
 import { K_BRANCH, isK, kNodes, kLanes, kOf, kState, kTier, kShot } from './contractDeck';
+import { cellOfKey, progressOf } from '../../../game/archive';
 import { accept, canAccept, progress as kProgress, type CState } from '../../../game/contracts';
 import { dollars } from '../../../game/economy/money';
 import { researchNode } from '../../../game/research';
@@ -640,7 +640,7 @@ export class TreeLattice {
         }
         // round 32: a contract shows what it pays and how dangerous it is: icons and numbers down its cell's right edge
         if (isK(bv.key)) { this.kTag(c, v, bv); continue; }
-        const rank = v.n.ranks > 1 ? `${rankOf(v.n)}/${v.n.ranks}` : rankOf(v.n) ? 'OWNED' : `${v.n.costs[rankPlanned(v.n)] ?? '-'} RP`;
+        const rank = v.n.ranks > 1 ? `${rankOf(v.n)}/${v.n.ranks}` : rankOf(v.n) ? 'OWNED' : `${priceOf(v.n, rankPlanned(v.n))} RP`;
         // (a trade's beside its plinth on the right, clear of the exhibit; a lab socket's on its plate's corner)
         const rc = v.vis === 'open' ? '#ffb030' : '#7a9a82';
         if (trade) {
@@ -666,7 +666,7 @@ export class TreeLattice {
           });
         }
         // round 17: a requirement quest still open (src/game/reqQuests.ts): amber cells and the count, top left of the socket
-        const rq = rankOf(v.n) < 1 ? nodeQuest(v.n.rn[0]) : null;
+        const rq = rankOf(v.n) < 1 ? nodeQuest(v.n) : null;
         if (rq && !rq.done) {
           const [qx, qy] = this.toPx(v.p.x - v.s / 2 + 0.004, v.p.y + v.s / 2 - 0.004);
           const cells = Math.min(10, rq.goal), lit = Math.floor((rq.progress / rq.goal) * cells), cw = 5;
@@ -770,7 +770,7 @@ export class TreeLattice {
       bitText(c, title, 10, 30, { color: '#fff4d8', outline: '#060302', scale: 2, maxW: (W - 20) / 2 });
       let y = 30 + 30 * Math.max(1, Math.ceil((bitMeasure(title) * 2) / (W - 20))) + 2;
       bitText(c, `${lane.toUpperCase()} · RANK ${r}/${n.ranks}`, 10, y, { color: '#8ac89a', outline: null }); y += 18;
-      const status = st === 'max' ? 'COMPLETE · EVERY RANK OWNED' : st === 'open' ? `OPEN · RANK ${ROMAN[rp + 1] ?? rp + 1} FOR ${n.costs[rp]} RP` : st === 'poor' ? (pointsLeft() >= n.costs[rp] ? 'SHORT · STORES' : `SHORT · NEEDS ${n.costs[rp]} RP · ${pointsLeft()} BANKED`) : `LOCKED · NEEDS ${clip(missing(n).toUpperCase(), W - 40, 2)}`;
+      const status = st === 'max' ? 'COMPLETE · EVERY RANK OWNED' : st === 'open' ? `OPEN · RANK ${ROMAN[rp + 1] ?? rp + 1} FOR ${priceOf(n, rp)} RP` : st === 'poor' ? (pointsLeft() >= priceOf(n, rp) ? 'SHORT · STORES' : `SHORT · NEEDS ${priceOf(n, rp)} RP · ${pointsLeft()} BANKED`) : `LOCKED · NEEDS ${clip(missing(n).toUpperCase(), W - 40, 2)}`;
       const scol = st === 'open' ? '#ffd040' : st === 'max' ? '#7aff9a' : st === 'poor' ? '#d89a58' : '#ff6a4a';
       c.fillStyle = scol; c.fillRect(10, y + 2, 6, 12);
       bitText(c, status, 22, y, { color: scol, outline: null, maxW: W - 32 });
@@ -1150,7 +1150,7 @@ export class TreeLattice {
       return;
     }
     const st = nodeState(v.n), r = rankPlanned(v.n);
-    const s = `${v.n.title}: rank ${rankOf(v.n)} of ${v.n.ranks}, ${st === 'open' ? `research for ${v.n.costs[r]} points` : st === 'max' ? 'complete' : st === 'poor' ? `needs ${v.n.costs[r]} points` : 'locked'}`;
+    const s = `${v.n.title}: rank ${rankOf(v.n)} of ${v.n.ranks}, ${st === 'open' ? `research for ${priceOf(v.n, r)} points` : st === 'max' ? 'complete' : st === 'poor' ? `needs ${priceOf(v.n, r)} points` : 'locked'}`;
     this.btn.setAttribute('aria-label', s + (this.focused === v ? '. Enter or R to research.' : '. Enter to inspect.'));
     this.live.textContent = full ? `${s}. ${v.n.gives[Math.min(v.n.gives.length - 1, rankOf(v.n))] ?? ''}` : s;
   }
@@ -1298,14 +1298,12 @@ export class TreeLattice {
     }
     this.feedLamp.color.setHex(on ? 0xffb030 : 0x40ff60);
   }
-  /** the trade's readout under the monitor: the level huge in amber, the XP bar to the next; the lab's branches show the points */
+  /** the readout under the monitor: the research points in hand (round 40: trades level quietly, no numbers) */
   private drawReadout() {
     const br = BRANCHES[this.bi];
     if (!br) return;
-    const pd = branchProf(br.key);
-    const pp = pd ? profProgress(pd.key as ProfKey) : null;
     const kd = isK(br.key);
-    const sig = br.key + ':' + (pp ? `${pp.level}:${Math.floor(pp.xp)}` : kd ? 'd' + dollars() : researchPoints());
+    const sig = br.key + ':' + (kd ? 'd' + dollars() : researchPoints());
     if (sig === this.readSig) return;
     this.readSig = sig;
     const c = this.readCv.getContext('2d')!, W = this.readCv.width, H = this.readCv.height;
@@ -1313,18 +1311,7 @@ export class TreeLattice {
     c.fillStyle = '#0a0602'; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(255,160,40,0.06)'; for (let x = 0; x < W; x += 4) c.fillRect(x, 0, 1, H);
     bitText(c, br.code, 10, 12, { color: '#8a5a18', outline: null });
-    if (pp && pd) {
-      bitText(c, 'LV', 10, 62, { color: '#c87a20', outline: null, scale: 2 });
-      seg7(c, String(pp.level).padStart(2, '0'), 52, 18, 24, 58);
-      // the bar to the next level: one continuous lit strip in a sunk channel
-      const bx = 128, bw = W - bx - 12, by = 56, bh = 14, f = Math.max(0, Math.min(1, pp.xp / pp.need));
-      c.fillStyle = '#1a0e04'; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
-      c.fillStyle = '#3a2208'; c.fillRect(bx, by, bw, bh);
-      const g = c.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#c86a10'); g.addColorStop(1, '#ffd060');
-      c.fillStyle = g; c.fillRect(bx, by, Math.round(bw * f), bh);
-      c.fillStyle = 'rgba(255,240,200,0.35)'; c.fillRect(bx, by, Math.round(bw * f), 3);
-      bitText(c, pp.level >= 10 ? 'MAX' : `${Math.floor(pp.xp)}/${pp.need}`, bx + bw, 26, { color: '#ffb030', outline: null, scale: 2, align: 'right' });
-    } else if (kd) {
+    if (kd) {
       // round 32: the contract deck: the operator's dollars, what the contracts pay into
       bitText(c, '$', 20, 34, { color: '#ffb030', outline: null, scale: 3 });
       seg7(c, String(Math.min(99999, dollars())).padStart(5, ' '), 52, 18, 24, 58);
@@ -1573,15 +1560,22 @@ function missing(n: TreeNode): string {
   const q = fieldReq(n);
   return need.length ? need.join(', ') : q && !q.done ? (q.lvl ? q.text : 'a field quest') : 'an earlier node';
 }
-/** what a node still waits on outside research: a requirement quest's count (src/game/reqQuests.ts), a quest named by
+/** round 40: a node that comes with a quest cell or an inhabitant's finished file: its count (src/game/archive) */
+function nodeQuest(n: TreeNode): { text: string; progress: number; goal: number; done: boolean } | null {
+  const c = cellOfKey(n.rn[0]);
+  if (!c || c.kind === 'upgrade') return null;
+  const p = progressOf(c.id);
+  return { text: c.kind === 'quest' ? c.line : c.title, progress: p.n, goal: p.goal, done: p.done };
+}
+/** what a node still waits on outside research: a quest cell's count, a quest named by
  *  the research (quest / reqQuest, read from the quest runtime), or its gate's hint (goal 0: no count to show) */
 function fieldReq(n: TreeNode): { text: string; progress: number; goal: number; done: boolean; lvl?: boolean } | null {
   // round 25: a trade's node waits on the trade's level (src/game/professions.ts), every rank
   const pg = profGate(n.key);
   if (pg) return { text: `${pg.prof.name} level ${pg.level}`, progress: pg.have, goal: pg.level, done: false, lvl: true };
   if (rankOf(n) >= 1) return null;
-  const rq = nodeQuest(n.rn[0]);
-  if (rq) return { text: rq.text, progress: rq.progress, goal: rq.goal, done: rq.done };
+  const rq = nodeQuest(n);
+  if (rq) return rq;
   const rn = researchFor(n, 1) as (ReturnType<typeof researchFor> & { quest?: string; reqQuest?: string }) | undefined;
   if (!rn) return null;
   const qk = rn.quest ?? rn.reqQuest;
@@ -1590,7 +1584,6 @@ function fieldReq(n: TreeNode): { text: string; progress: number; goal: number; 
     const objs = v?.objectives ?? [];
     return { text: v?.title ?? qk, progress: objs.filter((o) => o.done).length, goal: objs.length, done: v?.status === 'done' };
   }
-  if (rn.gate && !rn.gate()) return { text: rn.gateHint || 'not yet earned', progress: 0, goal: 0, done: false };
   return null;
 }
 /** a name in at most n lines of maxW (font px at scale 1): whole words, a word too long cut with a full stop */

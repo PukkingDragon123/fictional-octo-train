@@ -21,7 +21,7 @@ import { dollars, spendDollars } from '../economy/money';
 /** the research node that unlocks the station */
 export const CLONE_NODE = 'clone_vat';
 export const CLONE_MAX = 1;
-export const CLONE_COST = 45;
+export const CLONE_COST = 450;
 
 treeOffers([{
   key: CLONE_NODE, category: 'device', lane: 'Lab', title: 'Clone vat', cost: 8, item: 'syringe', alt: ['bandage'],

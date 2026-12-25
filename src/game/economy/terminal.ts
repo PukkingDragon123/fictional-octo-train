@@ -1,70 +1,46 @@
-// THE PRESS TERMINAL. The Remittance Press's own console: a bulky enamel CRT
-// on a steel arm, chamfered square housing, amber phosphor, plate keys on the
-// strip (the menus' terminal kit, src/ui/menus/terminal.ts). Opened at the
-// press in a run ("Press terminal", the press's second verb), at a claim
-// beacon once the Seam Relay is researched, and in the lab between runs
-// (openPressTerminal({ from: 'lab' }): the Control Room / Monitor room prop).
-// Pages (Q / E or the plate keys):
-//   ACCOUNT  the three currencies (credits on the debt, the researcher's dollars, RP), the matter bank by material
-//   DIAL     REMIT / SPLIT / KEEP, and (Assay Lens) what is on the plate right now
-//   LEDGER   the crew ledger (in a run)
-// Round 20: the press only TAKES. It has no creation page any more: printing moved to the Printer, a machine
-// the operator builds (src/game/economy/fab.ts, src/ui/menus/fab), fed by spools from the Filament Maker.
+// THE PRESS'S SCREEN. The Remittance Press's own console: a bulky enamel CRT on a steel arm, amber phosphor, plate
+// keys on the strip (the menus' terminal kit, src/ui/menus/terminal.ts), opened at a press in a run: the pack on the
+// left, the hopper's ten slots, CRUSH, and the payout counted in dollars (feedScreen.ts). Round 40: that is all of it.
+// The account, the dial and the crew ledger are gone with the debt and the matter they showed (docs/CORE_LOOP.md).
 import { mxArrive } from '../../ui/machine/kit';
-import { mxMount, mxIcon, type IconKind } from '../../ui/machine/decor';
+import { mxMount } from '../../ui/machine/decor';
 import { G } from '../G';
 import { bus } from '../../core/events';
-import { hasUnlock, researchPoints } from '../research';
-import { itemDef, hasItemDef, type Item } from '../../items/item';
+import type { Item } from '../../items/item';
 import { terminal, type Terminal } from '../../ui/menus/terminal';
-import { plateBtn, type PlateButton } from '../../ui/menus/btnKit';
+import { plateBtn } from '../../ui/menus/btnKit';
 import { FocusNav } from '../../ui/menus/nav';
 import { sfx } from '../../ui/menus/sfx';
 import type { Player } from '../../entities/player';
 import type { TileObject } from '../../world/zone';
-import {
-  MATS, MODES, press, banked, bankTotal, tokens, pressMode, setPressMode, itemMatter, objMatter,
-  matterKg, fmtKg, SCRIP_PER_TOKEN, type Matter, type PressMode,
-} from './matter';
+import { itemMatter, matterKg } from './matter';
 import { FeedScreen } from './feedScreen';
-import { INSTALLMENT_DOLLARS } from './money';
-import { creditAmount, creditIcon } from '../../ui/creditIcon';
-import { spools } from './fab';
 import { itemValue } from '../debt/values';
 import './terminal.css';
 import { panicLocks, panicFumble } from '../panic';
 
 export interface TermOpen {
-  /** where it is used: at the press in a run, at a claim beacon (Seam Relay), or the lab between runs */
-  from: 'press' | 'relay' | 'lab';
-  /** the press (or beacon) object */
-  o?: TileObject;
+  from: 'press';
+  /** the press */
+  o: TileObject;
   p?: Player;
-  page?: Page;
+  page?: 'feed';
   onClose?: () => void;
 }
-type Page = 'feed' | 'account' | 'dial' | 'ledger';
-const PAGE_ICON: Record<Page, IconKind> = { feed: 'crate', account: 'coin', dial: 'gear', ledger: 'tape' };
-const PAGES: [Page, string][] = [['feed', 'Feed'], ['account', 'Account'], ['dial', 'Dial'], ['ledger', 'Ledger']];
 /** round 17: the hopper's slots on the FEED page */
 const SLOTS = 10;
 
 let open: { close: () => void } | null = null;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
-const iname = (k: string) => (hasItemDef(k) ? itemDef(k).name : k.replace(/_/g, ' '));
 const h = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
-const costLine = (m: Matter) => MATS.filter((q) => (m[q.key] ?? 0) > 0).map((q) => `<i style="color:${q.color}">${q.code}</i> ${fmtKg(m[q.key]!)}`).join(' · ');
-
 export const pressTerminalOpen = () => !!open;
 
 export function openPressTerminal(o: TermOpen) {
   // round 17: too frightened to work the press mid-run (src/game/panic.ts)
-  if (o.from !== 'lab' && G?.local && panicLocks('press')) { panicFumble('press'); return; }
+  if (G?.local && panicLocks('press')) { panicFumble('press'); return; }
   open?.close();
-  const inRun = o.from !== 'lab' && !!G?.local;
+  if (!o.o || !G?.local) return;
   const wrap = h('div', 'ptm');
-  const t: Terminal = terminal({ title: 'Remittance Press', sub: o.from === 'lab' ? 'lab link · seam reservoir' : o.from === 'relay' ? 'seam relay · claim beacon' : 'press console', cls: 'ptm-term', model: 'Meridian · Press Terminal T-7', powerOn: true });
+  const t: Terminal = terminal({ title: 'Remittance Press', sub: 'press console', cls: 'ptm-term', model: 'Meridian · Press Terminal T-7', powerOn: true });
   t.screen.classList.add('amber');
   wrap.append(t.el);
   document.body.append(wrap);
@@ -74,27 +50,14 @@ export function openPressTerminal(o: TermOpen) {
     mxMount(t.el, 'gears', { right: -74, top: 150, z: 4 }, { speed: 0.7 });
     mxMount(t.el, 'valve', { left: 70, bottom: -34, z: 4 }, { w: 150 });
   }
-  const atPress = inRun && o.from === 'press' && !!o.o;
-  // (an old caller's 'create' page opens the account: printing is the Printer's now)
-  let page: Page = o.page && PAGES.some(([k]) => k === o.page) ? o.page : atPress ? 'feed' : 'account';
-  const keys = new Map<Page, PlateButton>();
-  const visible = PAGES.filter(([k]) => (k !== 'ledger' || inRun) && (k !== 'feed' || atPress));
-  for (const [k, label] of visible) {
-    const b = plateBtn(label, () => show(k), { finish: 'olive', size: 'sm', shape: 'key', tight: true, sound: 'plate' });
-    // round 16: each page's little 3D model on its key
-    const ic = mxIcon(PAGE_ICON[k], 16);
-    if (ic) { b.append(ic); b.classList.add('has-i'); }
-    keys.set(k, b); t.keys.append(b);
-  }
   t.keys.append(plateBtn('Off', () => close(), { finish: 'oxblood', size: 'sm', shape: 'key', tight: true, sound: 'relay' }));
   const prevModal = G?.ui?.modal ?? null;
-  if (G?.ui && inRun) G.ui.modal = wrap;
+  if (G?.ui) G.ui.modal = wrap;
   if (G?.input) G.input.pointerOverUI = true;
   const nav = new FocusNav(wrap, {
     onBack: () => close(),
-    onTab: (d) => { const i = visible.findIndex(([k]) => k === page); show(visible[(i + d + visible.length) % visible.length][0]); },
   });
-  const off = () => { if (wrap.isConnected && !(page === 'feed' && (waiting || pay && !pay.done))) render(); };
+  const off = () => { if (wrap.isConnected && !(waiting || pay && !pay.done)) render(); };
   // ---- the FEED page's state: what is in the hopper slots, and the payout the screen is counting
   const queue: Item[] = [];
   let pay: { value: number; t0: number; out: string[]; jack: number; bonus: number; drop: string; done: boolean } | null = null;
@@ -107,20 +70,19 @@ export function openPressTerminal(o: TermOpen) {
     pay = { value: e.value ?? 0, t0: performance.now(), out: e.out ?? [], jack: e.jack ?? 0, bonus: e.bonus ?? 0, drop: '', done: false };
     fs?.paid(pay);
     const mine = pay;
-    window.setTimeout(() => { mine.done = true; if (wrap.isConnected && page === 'feed') render(); }, pay.jack ? 1900 : 1400);
-    if (page === 'feed') render();
+    window.setTimeout(() => { mine.done = true; if (wrap.isConnected) render(); }, pay.jack ? 1900 : 1400);
+    render();
   };
   const onJack = (e: { hopper?: number; drop?: string }) => { if (pay && o.o && e.hopper === o.o.uid && e.drop) { pay.drop = e.drop; fs?.rare(e.drop); } };
   // Space pulls the FEED page's lever; during the show any of them skips it
   const onKey = (e: KeyboardEvent) => {
-    if (page !== 'feed' || !fs || e.repeat || e.code !== 'Space') return;
+    if (!fs || e.repeat || e.code !== 'Space') return;
     if (fs.pressKey(e.code)) { e.preventDefault(); e.stopPropagation(); }
   };
   window.addEventListener('keydown', onKey, true);
   const unsub = [bus.on('matterChanged', off), bus.on('fabChanged', off), bus.on('debtChanged', off), bus.on('deposited', onDeposit), bus.on('pressJackpot', onJack)];
   let tick = 0;
-  // the plate reading follows what lands on it
-  const iv = window.setInterval(() => { if (page === 'dial' && inRun) render(); if (++tick % 4 === 0) t.paint(); }, 900);
+  const iv = window.setInterval(() => { if (++tick % 4 === 0) t.paint(); }, 900);
   function close() {
     if (!open) return;
     open = null;
@@ -140,20 +102,12 @@ export function openPressTerminal(o: TermOpen) {
   open = { close };
   wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
 
-  function show(k: Page) { page = k; for (const [q, b] of keys) b.classList.toggle('on', q === k); render(); }
-
   function render() {
-    const sub: Record<Page, string> = { feed: 'feed the press · item by item', account: 'account · credits · dollars · research · matter', dial: 'the dial · what the plate holds', ledger: 'crew ledger' };
-    t.setHead('Remittance Press', sub[page]);
-    const body = t.body;
-    const keep = body.scrollTop;
-    // the FEED page keeps its tube attached (re-attaching would replay the power-on): it clears its own leftovers
-    if (page !== 'feed') body.innerHTML = '';
-    if (page === 'feed') feed(body);
-    else if (page === 'account') account(body);
-    else if (page === 'dial') dial(body);
-    else ledger(body);
-    body.scrollTop = keep;
+    t.setHead('Remittance Press', 'item by item');
+    // (the tube stays attached: re-attaching would replay the power-on)
+    const keep = t.body.scrollTop;
+    feed(t.body);
+    t.body.scrollTop = keep;
   }
 
   // ---------------------------------------------------------------- FEED (round 17)
@@ -162,7 +116,7 @@ export function openPressTerminal(o: TermOpen) {
   // down while the world press takes the load, then the flip counter rolls the payout.
   type Hoppers = { depositItems?: (p: Player, o: TileObject, items: Item[], press?: boolean) => void; busy?: (o: TileObject) => boolean } | undefined;
   const hoppers = () => G.debt?.hoppers as Hoppers;
-  const canCrush = () => !!queue.length && !waiting && !hoppers()?.busy?.(o.o!) && (!!G?.debt?.on || hasUnlock('pr_cold'));
+  const canCrush = () => !!queue.length && !waiting && !hoppers()?.busy?.(o.o!) && !!G?.debt?.on;
   function crushNow() {
     const pl = o.p ?? G.local;
     if (!pl || !o.o || !canCrush()) return;
@@ -189,98 +143,13 @@ export function openPressTerminal(o: TermOpen) {
       load: (it) => { if (queue.length < SLOTS && !waiting && !queue.includes(it)) { queue.push(it); render(); } },
       unload: (it) => { const i = queue.indexOf(it); if (i >= 0 && !waiting) { queue.splice(i, 1); render(); } },
       crush: () => crushNow(),
-      share: () => (G?.debt?.on ? MODES.find((q) => q.key === pressMode())!.share : 0),
+      share: () => 1,
       screen: t.screen,
     });
     fs.render(el);
   }
 
-  // ---------------------------------------------------------------- ACCOUNT
-  function account(el: HTMLElement) {
-    const d = G?.debt;
-    const rows = h('div', 'ptm-acct');
-    const row = (code: string, name: string, val: string, note: string) => rows.append(h('div', 'ptm-row', `<span class="ptm-code">${code}</span><b>${name}</b><span class="ptm-v">${val}</span><small>${note}</small>`));
-    if (inRun && d?.on) {
-      row('', 'Credits', '', d.cleared ? 'the debt is discharged; surplus buys passage at the depot' : `paid on the crew debt · ${fmt(d.remaining)} to go`);
-      const r = rows.lastElementChild as HTMLElement | null, v = r?.querySelector('.ptm-v');
-      if (d.cleared) v?.append(creditAmount(d.surplus ?? 0, 16), ' surplus'); else v?.append(creditAmount(d.paid ?? 0, 16), ' / ', creditAmount(d.owed ?? 0, 16));
-    } else row('', 'Credits', inRun ? 'no contract' : '—', inRun ? 'nobody is collecting in this world' : 'credits belong to a run: they pay that world\'s debt');
-    (rows.lastElementChild as HTMLElement | null)?.querySelector('.ptm-code')?.append(creditIcon(14));
-    const p = press();
-    const rate = SCRIP_PER_TOKEN;
-    row('', 'Dollars', '', `the researcher's money · 1 per ${rate} credits remitted (${Math.round(rate - p.rem)} to the next) · +${INSTALLMENT_DOLLARS} per installment · lab builds, jukebox, creation`);
-    // round 21: the purse is the credit coin and its number
-    { const r = rows.lastElementChild as HTMLElement | null; r?.querySelector('.ptm-code')?.append(creditIcon(14)); r?.querySelector('.ptm-v')?.append(creditAmount(tokens(), 16)); }
-    row('RP', 'Research', `${researchPoints()}`, 'knowledge · buys patterns and upgrades on the lab lattice');
-    row('KG', 'Matter', fmtKg(bankTotal()), 'banked in the seam reservoir · the filament maker spins it into spools');
-    const sp = spools();
-    row('SP', 'Spools', `${sp.length}`, sp.length ? fmtKg(sp.reduce((a, q) => a + q.kg, 0)) + ' of filament for the printer' : 'none wound yet');
-    el.append(rows);
-    // the bank, material by material: segmented phosphor bars on a log scale
-    const bars = h('div', 'ptm-bars');
-    for (const m of MATS) {
-      const kg = banked(m.key);
-      const k = kg <= 0 ? 0 : Math.min(1, Math.log10(1 + kg) / 2.4);
-      const b = h('div', 'ptm-bar' + (kg <= 0 ? ' nil' : ''), `<span class="ptm-code" style="color:${m.color}">${m.code}</span><span class="ptm-name">${m.name}</span><span class="ptm-seg"><span style="width:${(k * 100).toFixed(1)}%;--c:${m.color}"></span></span><span class="ptm-v">${kg > 0 ? fmtKg(kg) : '—'}</span>`);
-      b.title = m.desc;
-      bars.append(b);
-    }
-    el.append(bars);
-    el.append(h('div', 'ptm-how', `<p><b>REMIT</b> pays a load's <b>value</b> to the debt in <b>credits</b>, and the Institute pays you <b>dollars</b> for it. <b>KEEP</b> banks its <b>mass</b> as matter.</p>`));
-    if (p.disp.length) el.append(h('p', 'ptm-note', `Waiting at the chute for the next run: ${esc(summarise(p.disp))}`));
-  }
-
-  // ---------------------------------------------------------------- DIAL
-  function dial(el: HTMLElement) {
-    const cur = pressMode();
-    const contract = !!G?.debt?.on;
-    const box = h('div', 'ptm-dial');
-    for (const m of MODES) {
-      const dis = inRun && !contract && m.key !== 'keep';
-      const b = h('button', 'ptm-mode' + (m.key === cur ? ' on' : ''), `<b>${m.name}</b><small>${m.line}</small>`) as HTMLButtonElement;
-      b.type = 'button'; b.disabled = dis;
-      b.addEventListener('click', () => { setPressMode(m.key as PressMode); sfx('lever', 0.8); G?.audio?.ui?.('click'); render(); });
-      box.append(b);
-    }
-    el.append(box);
-    if (inRun && !contract) el.append(h('p', 'ptm-note', hasUnlock('pr_cold') ? 'No contract in this world: Cold Start keeps every load as matter.' : 'No contract in this world: the press is cold. (Cold Start, a press upgrade in the lab, runs it anyway.)'));
-    if (!inRun || o.from !== 'press' || !o.o) { el.append(h('p', 'ptm-note dim', 'The dial is set here and remembered: every press reads it.')); return; }
-    // the plate
-    const z = G.getZone(G.local.zoneKey);
-    const P = G.press ?? G.debt?.hoppers;
-    const c = P?.contents?.(z, o.o) as { items: { item: Item }[]; objs: TileObject[] } | undefined;
-    const sec = h('div', 'ptm-plate');
-    if (!hasUnlock('pr_assay')) sec.append(h('p', 'dim', 'PLATE: no assay lens fitted. (Assay Lens, a press upgrade in the lab, reads the plate before the lever.)'));
-    else if (!c || (!c.items.length && !c.objs.length)) sec.append(h('p', 'dim', 'PLATE: empty.'));
-    else {
-      const m: Matter = {};
-      for (const wi of c.items) itemMatter(wi.item, m);
-      for (const q of c.objs) objMatter(q, m);
-      const val = Math.round(P?.estimate?.(z, o.o) ?? 0);
-      const share = MODES.find((q) => q.key === cur)!.share * (contract ? 1 : 0);
-      sec.append(h('p', '', `PLATE: ${c.items.length + c.objs.length} thing${c.items.length + c.objs.length === 1 ? '' : 's'} · ${fmtKg(matterKg(m))} · ≈ ${fmt(val)} credits`));
-      sec.append(h('p', 'ptm-cost', costLine(m)));
-      sec.append(h('p', '', `THIS PULL: <b>${fmt(val * share)}</b> credits to the debt · <b>${fmtKg(matterKg(m) * (1 - share))}</b> kept`));
-    }
-    el.append(sec);
-    const pull = h('button', 'ptm-act', '&gt; PULL THE LEVER') as HTMLButtonElement;
-    pull.type = 'button';
-    pull.disabled = !!P?.busy?.(o.o) || (!contract && !hasUnlock('pr_cold'));
-    pull.addEventListener('click', () => { const pl = o.p ?? G.local; const tgt = o.o!; close(); P?.pullAction?.(pl, tgt); });
-    el.append(pull);
-  }
-
-  // ---------------------------------------------------------------- LEDGER
-  function ledger(el: HTMLElement) {
-    void import('../debt/hopper').then((m) => { if (page !== 'ledger') return; el.append(h('pre', 'ptm-pre', esc(m.ledgerText()))); });
-  }
-
-  show(page);
+  render();
   sfx('relay', 0.7);
 }
 
-function summarise(keys: string[]): string {
-  const n = new Map<string, number>();
-  for (const k of keys) n.set(k, (n.get(k) ?? 0) + 1);
-  return [...n].map(([k, c]) => `${c} × ${iname(k)}`).join(', ');
-}

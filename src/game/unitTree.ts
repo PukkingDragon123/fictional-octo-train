@@ -22,9 +22,9 @@
 // The fit (chips in sockets, limbs on slots, designs worn) lives in the Meridian
 // file (src/game/meridian.ts) and goes into every new run (src/game/metaRun.ts:
 // applyUnitFit).
-import { nodeCost, costCovered, sumLines, resHave, type ResKey } from './nodeCost';
+import type { ResKey } from './nodeCost';
 import { bus } from '../core/events';
-import { defNode, researchNode, researchNodes, hasUnlock, researchPoints, buyNode, type ResearchNode } from './research';
+import { defNode, researchNode, researchNodes, hasUnlock, researchPoints, buyNode, nodePrice, nodeCell, nodeWithin, type ResearchNode } from './research';
 import { treeCategories, treeOfferList, treeDataVersion, categoryFor, treeCategory } from './treeData';
 import { hasItemDef } from '../items/item';
 import { unlock, isUnlocked } from './profile';
@@ -34,7 +34,6 @@ import { file, saveFile } from './meridian';
 // the economy's offers (press patterns, press upgrades, homestead pieces, farming) register themselves as data
 import './economy/registry';
 import './mapUpgrades'; // the survey map's upgrades (UI worker, round 15)
-import './reqQuests'; // round 17: requirement quests gate the important nodes (nodeQuest(key) for progress)
 import './professions'; // round 25: the trades: eight branches of the lattice, levelled by doing the work
 
 /** a branch of the tree: one per category of src/game/treeData.ts (design, recipe, build, device, chip, limb, and any registered) */
@@ -329,35 +328,33 @@ export const staged = () => plan as readonly { node: string; rank: number; cost:
 export const stagedCost = () => plan.reduce((s, p) => s + p.cost, 0);
 /** points left after the plan */
 export const pointsLeft = () => researchPoints() - stagedCost();
+/** round 40: a rank is bought with its whole Archive cell (src/game/archive), so staging one stages its neighbours */
+const cellId = (rk: string) => nodeCell(rk) ?? 'n:' + rk;
+const planCells = () => new Set(plan.map((p) => cellId(BY_KEY.get(p.node)!.rn[p.rank - 1])));
+/** what the next rank costs in research points (its cell's price) */
+export const priceOf = (n: TreeNode, r: number): number => (n.rn[r] ? nodePrice(n.rn[r]) : 0);
 /** ranks owned or staged */
-export function rankPlanned(n: TreeNode): number { return rankOf(n) + plan.filter((p) => p.node === n.key).length; }
+export function rankPlanned(n: TreeNode): number {
+  let r = rankOf(n);
+  if (plan.length) { const P = planCells(); while (r < n.ranks && P.has(cellId(n.rn[r]))) r++; }
+  return r;
+}
 export type NodeState = 'owned' | 'max' | 'open' | 'poor' | 'locked';
 /** what the next rank needs: 'open' can be staged now */
 export function nodeState(n: TreeNode): NodeState {
   const r = rankPlanned(n);
   if (r >= n.ranks) return 'max';
-  if (n.req.some((q) => { const m = BY_KEY.get(q); return !m || rankPlanned(m) < 1; })) return 'locked';
-  // the research node's own requirements (a recipe that needs two others)
-  const rn = researchNode(n.rn[r]);
-  if (rn?.requires?.some((q) => !hasUnlock(q) && !plan.some((p) => BY_KEY.get(p.node)?.rn[p.rank - 1] === q))) return 'locked';
-  if (rn?.gate && !rn.gate()) return 'locked';
-  if (pointsLeft() < n.costs[r]) return 'poor';
-  // round 27: the stores (matter, delivered valuables) must cover it too, over what the plan already spends
-  return costCovered(nodeCost(n.rn[r]), stagedLines()) ? 'open' : 'poor';
+  // round 40: the web decides (a room beside an open one), and research points are the whole price
+  if (!nodeWithin(n.rn[r])) return 'locked';
+  return pointsLeft() < priceOf(n, r) ? 'poor' : 'open';
 }
-/** round 27: the stores the staged plan spends */
-const stagedLines = () => sumLines(...plan.map((p) => nodeCost(BY_KEY.get(p.node)?.rn[p.rank - 1] ?? '')));
-/** round 27: the next rank's stores, each with what is held (the reader shows them: icons, held / needed) */
-export function nextCost(n: TreeNode): { r: ResKey; n: number; have: number }[] {
-  const r = rankOf(n);
-  if (r >= n.ranks) return [];
-  return nodeCost(n.rn[r]).map((l) => ({ ...l, have: resHave(l.r) }));
-}
+/** round 27: the next rank's stores (round 40: none, a cell costs research points only) */
+export function nextCost(_n: TreeNode): { r: ResKey; n: number; have: number }[] { return []; }
 export function stage(k: string): boolean {
   const n = BY_KEY.get(k);
   if (!n || nodeState(n) !== 'open') return false;
   const r = rankPlanned(n);
-  plan.push({ node: k, rank: r + 1, cost: n.costs[r] });
+  plan.push({ node: k, rank: r + 1, cost: priceOf(n, r) });
   planChanged();
   return true;
 }

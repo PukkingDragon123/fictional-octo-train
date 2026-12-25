@@ -14,6 +14,7 @@ import { setPanelEmbed, openCodex, openReq, closePanel, type PanelHost } from '.
 import { trackQuest } from '../broadcast/notices';
 import { lore } from '../../content/loreRegistry';
 import type { QuestRuntime, QView } from '../../missions/questRuntime';
+import { dollars } from '../../game/economy/money';
 import { researchPoints } from '../../game/research';
 
 export interface AppRun { dispose?: () => void; tick?: (dt: number) => void }
@@ -129,7 +130,7 @@ export const APPS: AppDef[] = [
     },
   },
   {
-    key: 'status', title: 'Status', sub: 'the unit, the debt, the crew', icon: 'crt', w: 600, h: 480,
+    key: 'status', title: 'Status', sub: 'the unit, the money, the crew', icon: 'crt', w: 600, h: 480,
     build(w) {
       const box = el('div', 'bos-crt');
       w.body.append(box);
@@ -218,10 +219,10 @@ function terminalApp(w: WinApi): AppRun {
   print('MI-7 BAND SHELL. TYPE HELP.', 'dim');
   const p = () => G.local;
   const CMDS: Record<string, (a: string[]) => void> = {
-    help: () => print('help · whoami · status · debt · time · where · tasks · rp · ls · cat <id> · open <app> · bishop · clear · exit'),
+    help: () => print('help · whoami · status · money · time · where · tasks · rp · ls · cat <id> · open <app> · bishop · clear · exit'),
     whoami: () => print(`operator · unit ${p()?.name ?? '----'}`),
     status: () => { const b = p()?.body as any; print(b ? `blood ${Math.round(b.blood ?? 0)} · panic ${Math.round(b.panic ?? 0)} · hunger ${Math.round(b.hunger ?? 0)} · thirst ${Math.round(b.thirst ?? 0)}` : 'no unit'); },
-    debt: () => { const d = (G as any).debt; print(d?.on ? `${Math.round(d.remaining).toLocaleString('en-GB')} owed · ${Math.round(d.due ?? 0).toLocaleString('en-GB')} due by day ${d.dueDay}` : 'no contract on file'); },
+    money: () => { let n = 0; try { n = dollars(); } catch { /* none */ } print(`$${n.toLocaleString('en-GB')} on account`); },
     time: () => { const h = (G.clock as any)?.hours ?? 0; print(`day ${Math.floor(h / 24) + 1} · ${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`); },
     where: () => print(p() ? `${(G as any).getZone?.(p()!.zoneKey)?.name ?? p()!.zoneKey} · x ${Math.round(p()!.x)} z ${Math.round(p()!.z)}` : 'nowhere'),
     tasks: () => { const q = Q(); const a = q?.list('active') ?? []; print(a.length ? a.map((v) => `- ${v.title}${v.status === 'ready' ? ' (ready)' : ''}`).join('\n') : 'no work taken'); },

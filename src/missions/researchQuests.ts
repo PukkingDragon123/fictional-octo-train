@@ -116,9 +116,9 @@ q({
 
 q({
   key: 'rd_quota', title: 'Quota', giver: 'REMITTANCE LEDGER', category: 'research', repeatable: true, cooldownH: 10, requires: ['first_haul'],
-  desc: 'Throughput is research too. Remit another 1,500 credits through any press machine and R&D will log the yield.',
+  desc: 'Throughput is research too. Sell another $1,500 through any press and R&D will log the yield.',
   begin: () => ({ v: T('dep_value') }),
-  objectives: [{ id: 'remit', get text() { const left = Math.max(0, 1500 - (T('dep_value') - B('rd_quota', 'v'))); return `Remit 1,500 credits (${fmt(left)} to go)`; }, check: () => (T('dep_value') - B('rd_quota', 'v')) / 1500 }],
+  objectives: [{ id: 'remit', get text() { const left = Math.max(0, 1500 - (T('dep_value') - B('rd_quota', 'v'))); return `Sell $1,500 ($${fmt(left)} to go)`; }, check: () => (T('dep_value') - B('rd_quota', 'v')) / 1500 }],
   reward: { rp: 5 },
 } as QuestX);
 
@@ -149,15 +149,5 @@ q({
   objectives: [{ id: 'auth', text: 'Authorise the transfer', check: () => true }],
   cost: { scrip: 600 },
   reward: { rp: 1, unlock: ['tool_beam'] },
-});
-
-q({
-  key: 'rd_clerk', title: 'Clerical Error', giver: 'ACCOUNTS (UNOFFICIAL)', category: 'bribe', requires: ['first_haul'],
-  desc: 'Someone in Accounts can lose a penalty for a fee. Wire the fee, give them an hour, and the ledger will discover a clerical error in your favour.',
-  when: () => (G.debt?.s?.missed ?? 0) > 0 && !G.debt?.cleared,
-  begin: () => ({ h: H() }),
-  objectives: [{ id: 'wait', text: 'Give Accounts an hour', check: () => (H() - B('rd_clerk', 'h')) / 1 }],
-  cost: { scrip: 400 },
-  reward: { scrip: 900 },
 });
 

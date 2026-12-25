@@ -24,7 +24,6 @@ import { Bands } from './band3d';
 import * as L from './lines';
 import { rigNumber } from '../../content/items/prisoner';
 
-export interface DebtView { owed: number; paid: number; due: number; dueDay: number; cleared: boolean; hoursLeft: number | null }
 type VoiceKind = 'band' | 'alarm' | 'leak';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -55,9 +54,6 @@ export class Holo {
   private detonT = -1;
   private detonated = new Set<string>();
   private remoteRed = new Map<string, number>();
-  private lastDebt: any = null;
-  private dueSaid = '';
-  private clearedSaid = false;
   private dead = false;
   private deadT = 0;
   private lastDepositFx = -10;
@@ -73,7 +69,6 @@ export class Holo {
     bus.on('bandWarning', (w: any) => this.onWarning(w));
     bus.on('bandShock', (s: any) => this.onShock(s));
     bus.on('bandDetonate', (d: any) => this.onDetonate(d));
-    bus.on('debtChanged', (st: any) => this.onDebt(st));
     bus.on('deposited', (d: any) => this.depositFx(Number(d?.value) || 0, d?.by === G.local?.id));
     bus.on('moodle', (p: Player, key: string, level: number, prev: number) => { if (p?.isLocal) this.onMoodle(key, level, prev); });
     bus.on('death', (p: Player) => { if (p?.isLocal) { this.dead = true; this.queue.length = 0; } });
@@ -86,10 +81,9 @@ export class Holo {
   boot() {
     this.fitted = true; this.booted = true;
     G.audio?.ui?.('band_boot', 0.7);
-    const owed = this.debtNow()?.owed;
     setTimeout(() => this.say(L.BOOT_LINES[0], { pri: 3, key: 'boot0' }), 900);
     setTimeout(() => this.say(L.fill(L.BOOT_LINES[1], { id: debtorNo(G.local) }), { pri: 3, key: 'boot1' }), 1200);
-    if (owed) setTimeout(() => this.say(L.fill(L.BOOT_LINES[2], { owed: fmt(owed) }), { pri: 3, key: 'boot2' }), 1500);
+    setTimeout(() => this.say(L.BOOT_LINES[2], { pri: 3, key: 'boot2' }), 1500);
   }
   /** something happened the band reacts to (deposit, warn, shock, boot, anything else = a tick) */
   ping(kind: string, value?: any) {
@@ -150,19 +144,12 @@ export class Holo {
     this.detonT = 0;
     this.say(L.pick(L.DETONATE), { pri: 4 });
   }
-  private onDebt(st: any) {
-    if (!st || typeof st !== 'object') return;
-    this.lastDebt = st;
-    const d = this.debtNow();
-    if (d?.cleared && !this.clearedSaid) { this.clearedSaid = true; this.say(L.pick(L.CLEARED), { pri: 3 }); }
-  }
   private depositFx(value: number, mine: boolean) {
     const now = G.time ?? 0;
     if (now - this.lastDepositFx < 0.4) return;
     this.lastDepositFx = now;
     G.audio?.ui?.('band_ping', 0.55);
-    const owed = this.debtNow()?.owed;
-    if (mine || Math.random() < 0.5) this.say(L.fill(L.pick(L.DEPOSIT), { value: fmt(value), owed: owed != null ? fmt(owed) : 'pending' }), { pri: 2, key: 'deposit', cd: 7 });
+    if (mine || Math.random() < 0.5) this.say(L.fill(L.pick(L.DEPOSIT), { value: fmt(value) }), { pri: 2, key: 'deposit', cd: 7 });
   }
   private onMoodle(key: string, level: number, prev: number) {
     if (level <= prev) return;
@@ -171,38 +158,6 @@ export class Holo {
     const need = key === 'bleeding' || key === 'attack' || key === 'fever' ? 1 : key === 'panic' || key === 'pain' ? 3 : 2;
     if (level < need) return;
     this.say(L.pick(lines), { pri: key === 'bleeding' || key === 'attack' ? 2 : 1, key: 'st:' + key, cd: 200 });
-  }
-
-  // =================================================================== debt
-  private debtNow(): DebtView | null {
-    const g = (G as any).debt;
-    let st: any = this.lastDebt;
-    if (!st && g) st = (typeof g.state === 'function' ? g.state() : g.state) ?? g.snapshot?.() ?? (typeof g.owed === 'number' ? g : null);
-    if (!st || typeof st.owed !== 'number' || st.on === false) return null;
-    let left: number | null = null;
-    try {
-      const hl = g?.hoursLeft;
-      if (typeof st.dueH === 'number') left = st.dueH - G.clock.hours;
-      else if (typeof hl === 'number') left = hl;
-      else if (typeof hl === 'function') left = hl.call(g);
-      else if (typeof st.dueAt === 'number') left = st.dueAt - G.clock.hours;
-      else if (typeof st.dueDay === 'number' && st.dueDay > 0) left = (st.dueDay - G.clock.startDay + 1) * 24 - G.clock.hours;
-    } catch { left = null; }
-    const paid = st.paid ?? 0;
-    const remaining = typeof st.remaining === 'number' ? st.remaining : Math.max(0, st.owed - paid);
-    return { owed: remaining, paid, due: st.due ?? 0, dueDay: st.dueDay ?? 0, cleared: !!st.cleared || remaining <= 0, hoursLeft: left };
-  }
-  private debtTalk() {
-    const d = this.debtNow();
-    if (!d || d.cleared || d.hoursLeft == null) return;
-    const tag = String(d.dueDay);
-    if (d.hoursLeft > 0 && d.hoursLeft < 6 && this.dueSaid !== tag + 's') {
-      this.dueSaid = tag + 's';
-      this.say(L.fill(L.pick(L.DUE_SOON), { h: Math.max(1, Math.round(d.hoursLeft)), due: fmt(d.due) }), { pri: 2 });
-    } else if (d.hoursLeft <= 0 && this.dueSaid !== tag + 'o') {
-      this.dueSaid = tag + 'o';
-      this.say(L.pick(L.OVERDUE), { pri: 2 });
-    }
   }
 
   // =================================================================== per frame
@@ -225,7 +180,6 @@ export class Holo {
         this.bands.sync(q, on);
       }
       this.bands.prune(alive);
-      this.debtTalk();
       this.nearTalk(p);
     }
     if (this.shockT > 0) this.shockT -= dt;

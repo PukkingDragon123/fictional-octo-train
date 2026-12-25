@@ -12,6 +12,7 @@
 //   bankSample(..)       a sample arrives in the fridge
 //   processSample(id, s) a sample was worked at the benches (score 0..1)
 //   TOOLS / toolLevel / reqSlots / req / setReq / requisitionKit
+import { shotsOf } from './archive/state';
 import { bus } from '../core/events';
 import { species } from '../creatures/registry';
 import { grantResearch, hasUnlock } from './research';
@@ -77,9 +78,11 @@ export function entry(key: string): Entry | null { return entries().find((e) => 
 export function entryName(key: string): string { return entry(key)?.name ?? (species(key) as any)?.name ?? key; }
 
 export type EntryState = 'unknown' | 'discovered' | 'sampled' | 'researching' | 'complete';
-export function researchPct(key: string): number { return Math.max(0, Math.min(100, Math.round(file().research[key] || 0))); }
+/** round 40: photographs write the file as well (src/game/archive): one opens it, two fill it in, three close it */
+const PRINTED = [0, 34, 67, 100];
+export function researchPct(key: string): number { return Math.max(PRINTED[shotsOf(key)] ?? 0, 0, Math.min(100, Math.round(file().research[key] || 0))); }
 export function sampledCount(key: string): number { return file().sampled[key] || 0; }
-export function isComplete(key: string): boolean { return file().done.includes(key); }
+export function isComplete(key: string): boolean { return file().done.includes(key) || shotsOf(key) >= 3; }
 export function entryKnown(key: string): boolean { return key.startsWith('anom:') ? (file().seen[key] || 0) > 0 || sampledCount(key) > 0 : isDiscovered(key); }
 export function entryState(key: string): EntryState {
   if (isComplete(key)) return 'complete';
@@ -88,7 +91,7 @@ export function entryState(key: string): EntryState {
   return entryKnown(key) ? 'discovered' : 'unknown';
 }
 /** how many of an entry's notes the research has revealed (all of them when complete) */
-export function notesShown(key: string): number { const e = entry(key); if (!e) return 0; return isComplete(key) ? e.notes.length : Math.floor((researchPct(key) / 100) * e.notes.length); }
+export function notesShown(key: string): number { const e = entry(key); if (!e) return 0; const n = shotsOf(key); return isComplete(key) || n >= 2 ? e.notes.length : Math.max(n ? 1 : 0, Math.floor((researchPct(key) / 100) * e.notes.length)); }
 
 export interface CodexStats { total: number; discovered: number; sampled: number; researched: number; complete: number; pct: number; samples: number }
 export function codexStats(): CodexStats {

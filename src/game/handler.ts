@@ -24,7 +24,7 @@
 //                          when she stands at a fixed spot; collapse(): the picture shrinks to a line and
 //                          a dot like an old tube switching off, then she is gone
 //   gaze                   a world point her head and eyes follow (null: the unit)
-// Reactions with cooldowns: deposits, debt milestones, band warnings, low
+// Reactions with cooldowns: deposits, band warnings, low
 // health, an inhabitant in sight, idling, a new zone.
 import * as THREE from 'three';
 import { G } from './G';
@@ -71,7 +71,6 @@ export function debtorNumber(p: Player | null | undefined = G.local): string {
 const L = {
   smashed: ['Good. Now go through the pieces.', 'Careful. That was evidence of somebody once.', 'Again. The Institute has a great deal of furniture.'],
   deposit: ['Logged.', 'Pressed and sent. Thank you.', 'Through to the other side. Keep them coming.', 'Noted on your file. In ink, this time.'],
-  milestone: ['A quarter of the way. You are doing better than the last unit.', 'Halfway. I have started a second page of notes on you.', 'Three quarters. I am almost proud. Almost.'],
   warn: ['Not that way. Turn around, please.', 'That is the edge of the work area. The band can count, and so can I.', 'Back inside. Now. I mean it kindly.'],
   lowHealth: ['The unit is bleeding. Patch it before it stops listening to you.', 'Please do not let it die. I would have to fill in forms.', 'Find a bandage. That is a medical opinion.'],
   creature: ['Inhabitant. Do not run yet. Look at it. Then decide.', 'Something is watching the unit. Scan it if you can. Keep a wall at your back if you cannot.', 'Movement. That is a resident, not a ghost. Residents bite.'],
@@ -135,7 +134,6 @@ export class Handler implements GameSystem {
   private idleT = 0;
   private lastHp = 100;
   private seenZones = new Set<string>();
-  private milestones = new Set<number>();
   private offs: (() => void)[] = [];
   private bootT = 0;
   private scanT = 0; private lookT = 0;
@@ -255,16 +253,6 @@ export class Handler implements GameSystem {
       if (this.scripted || d?.by !== local()?.id) return;
       if (this.tut === 2) { this.advanceTut(3); }
       // (the ledger and the press say what a deposit was worth; no extra acknowledgement here)
-    });
-    on('debtChanged', (st: { owed: number; paid: number; cleared: boolean }) => {
-      if (this.scripted || !st || !st.owed) return;
-      const f = st.paid / st.owed;
-      for (const [k, i] of [[0.25, 0], [0.5, 1], [0.75, 2]] as [number, number][]) {
-        if (f >= k && !this.milestones.has(k)) {
-          this.milestones.add(k);
-          if (G.time > 5 && G.time - this.externalAt > 4) this.say(L.milestone[i], { key: 'ms' + k, cd: 1 });
-        }
-      }
     });
     on('bandWarning', (w: { id: string; level: number }) => {
       if (this.scripted || w?.id !== local()?.id) return;

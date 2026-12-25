@@ -4,17 +4,10 @@
 //     the press's menu "Hold a checkpoint here";
 //   - the Meridian relay booths (cp_relay, placed with the company facilities,
 //     src/world/gen/facilities.ts): [E] Key in.
-// Holding one saves the game to its slot and writes a full snapshot of the world as it
-// stands (the same seed, the op log, the unit and what it carries) under 'cp_<lineage>'
-// (src/game/save.ts: writeCheckpoint). The slot's card remembers it (SaveMeta.cp).
-//
-// After a death (the incident report's keys, src/ui/death) or from the title's case
-// files, RE-ENTER makes a NEW save file from that snapshot and continues the OLD world:
-// launch mode 'reenter' (src/game/launch.ts) -> reentryFrom() -> a session with
-// { reentry: true }, which plays the relay's shot (src/game/cine/moments.ts).
-//
-// The world's lineage (G.lineage) is the id of its first file; every re-entry keeps it,
-// so the last checkpoint held on a world is always 'cp_<lineage>'.
+// Holding one saves the game to its slot and remembers the place. Round 40: a checkpoint is a
+// place to WAKE, never a way back in time. After a death the world goes on as it stands (the
+// body and the bases in it), and the next unit wakes at its own bed, else here, else at the way
+// in (src/game/body/world.ts wakeSpot).
 import { G } from './G';
 import { bus } from '../core/events';
 import type { Game } from './game';
@@ -24,7 +17,8 @@ import type { MenuOption } from '../ui/ui';
 import { objDef } from '../world/objects';
 import { queueAt } from '../actions/basic';
 import { UseObjectAction } from '../actions/world';
-import { saveGame, snapshotGame, writeCheckpoint, type SaveData, type CheckpointInfo } from './save';
+import { saveGame, type SaveData, type CheckpointInfo } from './save';
+import { noteBed, placeName } from './body/fallen';
 import { checkpointShot, cineEnabled } from './cine';
 
 type GG = { lineage?: string; checkpoint?: CheckpointInfo | null; reentries?: number; ctxHooks?: ((p: Player, touch: boolean) => unknown[])[] };
@@ -33,12 +27,6 @@ const gx = () => G as unknown as GG;
 /** the checkpoint held on this world, if any */
 export function heldCheckpoint(): CheckpointInfo | null { return gx().checkpoint ?? null; }
 
-/** a new file on the old world from the held checkpoint (reloads into it) */
-export function reenterCheckpoint(info: CheckpointInfo | null = heldCheckpoint()) {
-  if (!info) return;
-  void import('./launch').then((m) => m.setLaunch({ mode: 'reenter', cp: info.id })).catch(() => location.reload());
-}
-
 const centre = (o: TileObject) => {
   const d = objDef(o.key);
   const w = d?.w ?? 1, dd = d?.d ?? 1, rw = o.rot % 2 === 0 ? w : dd, rd = o.rot % 2 === 0 ? dd : w;
@@ -46,7 +34,6 @@ const centre = (o: TileObject) => {
 };
 const isRelay = (o: TileObject) => o.key === 'cp_relay';
 const isPress = (o: TileObject) => o.key === 'hopper';
-const placeName = (zk: string) => { const z = G.zones.get(zk); return String(z?.name || zk).replace(/^Level\s+\S+\s+—\s+/, ''); };
 
 let busy = false;
 /** hold a checkpoint at this relay or press (the shot first, then the save) */
@@ -63,6 +50,7 @@ export async function holdCheckpoint(p: Player, o: TileObject, kind: 'relay' | '
     // a camp bed (src/build/camp.ts) holds it quietly: the unit is asleep, no shot
     const shot = kind !== 'bed' && (!quiet || first);
     if (shot && cineEnabled()) await checkpointShot(o, kind, label);
+    if (kind === 'bed') noteBed(z.key, o);
     const ok = await writeHeld(p, label, z.key, o);
     if (!shot || !cineEnabled()) bus.emit('subtitle', { who: 'RELAY', text: ok ? `CHECKPOINT HELD · ${label.toUpperCase()}` : 'THE RELAY COULD NOT HOLD THE LINE', dur: 2.6, style: 'radio' });
     return ok;
@@ -82,13 +70,8 @@ async function writeHeld(p: Player, label: string, zone: string, o: TileObject):
   const was = g.checkpoint;
   g.checkpoint = info;
   try {
-    // the slot (its card shows the checkpoint), then the snapshot the re-entries are made from
     const ok = await saveGame();
     if (!ok) { g.checkpoint = was; return false; }
-    const d: SaveData = snapshotGame();
-    d.id = info.id;
-    d.name = `${p.name} — checkpoint`;
-    await writeCheckpoint(d);
     bus.emit('checkpoint', info);
     return true;
   } catch (e) { console.warn('checkpoint', e); g.checkpoint = was; return false; }
@@ -148,7 +131,6 @@ export function installCheckpoints(g: Game, s: SaveData | null) {
         for (const o of z.objects.values()) if ((kind === 'relay' ? isRelay(o) : isPress(o))) { const d = Math.hypot(o.x - p.x, o.y - p.z); if (d < bd) { bd = d; best = o; } }
         return best ? holdCheckpoint(p, best, kind) : false;
       },
-      reenter: () => reenterCheckpoint(),
     };
   }
 }

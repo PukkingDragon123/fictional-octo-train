@@ -804,7 +804,7 @@ class Arrival implements GameSystem {
       this.eyeOn({ yaw: a.yaw, pitch: a.pitch + 3 * DEG, fov: 52, snap: true });
       this.eyeGoal.fov = 40; this.eyeGoal.rate = 0.35;
     }
-    this.voss('You owe the Institute {owed} credits. Interest compounds. So does my patience. That one\'s a lie.'.replace('{owed}', this.owed()), { gesture: 'jab_finger' });
+    this.voss('Bring things back and the Institute pays. Bring yourself back and it pays more. That one\'s a lie.', { gesture: 'jab_finger' });
     yield until(() => !h?.busy, 12);
     this.voss('This place is full of goods nobody is using. You find them, you break them open, you get them to the other side. For that you\'ll need something to carry it in.', { gesture: 'dismiss' });
     yield secs(2.2);
@@ -886,12 +886,6 @@ class Arrival implements GameSystem {
     g.camera.setPhotoRig(this.yawSnap, this.pitchWas || 36 * DEG);
     yield secs(0.5);
     this.finish();
-  }
-
-  private owed(): string {
-    const D = G.debt as { on?: boolean; remaining?: number } | null;
-    const owed = Math.round(D?.on && (D.remaining ?? 0) > 0 ? D.remaining! : Number(G.sandbox?.debt) || 25000);
-    return owed.toLocaleString('en-GB');
   }
 
   // ---------------------------------------------------------------- the pack

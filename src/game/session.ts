@@ -1,12 +1,12 @@
 import { Game, GameSystem } from './game';
 import { G } from './G';
-// round 32: the field contracts count the run's events from the start (src/game/contracts.ts)
-import './contracts';
+// round 40: the Archive's quest cells count the run's events from the start (src/game/archive/deeds.ts)
+import './archive';
 import { SurvivalSystem } from '../survival/survivalSystem';
 import { Player } from '../entities/player';
 import { Appearance, randomAppearance } from '../entities/humanRig';
 import { Item, hasItemDef, itemDef } from '../items/item';
-import { Rng, setUidSlot } from '../core/rng';
+import { Rng, restoreUidCounter, setUidSlot } from '../core/rng';
 import { createItem } from '../items/factory';
 import { UI } from '../ui/ui';
 import { InventoryUI } from '../ui/inventory';
@@ -31,6 +31,8 @@ import { WorldSystems } from '../items/worldSystems';
 import { VehicleSystem } from '../vehicles/vehicles';
 import { replayOps, op } from './ops';
 import { restorePlayer, restoreAfterLoad, saveGame, SaveData } from './save';
+import { installBody } from './body/view';
+import { clearWake, wakeSpot } from './body/world';
 import { occupationByKey } from '../survival/traits';
 import { installCyber, applyLoadout, takePendingLoadout } from '../survival/cyber';
 import { PauseMenu } from '../ui/menus/pause';
@@ -196,9 +198,12 @@ export function startSession(o: SessionOpts): Game {
 
   // ---- the survivor
   const id = o.net?.id ?? 'p1';
-  const app = s?.player?.app ?? o.app ?? randomAppearance(Math.random);
-  const p = new Player(id, s?.player?.name ?? o.name, app, true);
-  if (s) restorePlayer(p, s.player);
+  // round 40: a world left with nobody in it (src/game/body/world.ts): a new unit goes down into it
+  const own = s && !s.vacant ? s : null;
+  if (s && !own) { restoreUidCounter(s.uid || 0); g.clock.hours += 3; }
+  const app = own?.player?.app ?? o.app ?? randomAppearance(Math.random);
+  const p = new Player(id, own?.player?.name ?? o.name, app, true);
+  if (own) restorePlayer(p, own.player);
   else {
     for (const t of o.traits || []) p.body.traits.add(t);
     p.setOccupation(o.occupation || 'unemployed');
@@ -265,6 +270,8 @@ export function startSession(o: SessionOpts): Game {
   };
   // round 21: a clone banked in the lab's vat takes the death instead (the revive, src/game/clone)
   import('./clone/clone').then((m) => m.installClone(g, p)).catch((e) => console.warn('clone', e));
+  // round 40: the body it leaves, and the world kept for the next unit (src/game/body); before the report is made
+  try { installBody(g, p); } catch (e) { console.warn('body', e); }
   // the local survivor's death: the observation-room cinematic, the incident report, research points (src/ui/death)
   import('../ui/death').then((m) => m.installDeath(g, p)).catch((e) => {
     console.warn('death cinematic', e);
@@ -278,7 +285,7 @@ export function startSession(o: SessionOpts): Game {
   // ---- the Meridian file: the codex, sample banking, the requisitioned tools and the milestones' kit (src/game/metaRun.ts)
   try {
     startMetaRun(g, p, {
-      fresh: !s,
+      fresh: !own,
       give: (k) => { if (hasItemDef(k)) p.inv.add(newItem(k)); },
     });
   } catch (e) { console.warn('meridian run', e); }
@@ -298,6 +305,12 @@ export function startSession(o: SessionOpts): Game {
       if (q.state) { rp.x = q.state.x; rp.z = q.state.z; rp.zoneKey = q.state.zone; rp.remote = { tx: q.state.x, tz: q.state.z, tf: q.state.f, t: 0, state: q.state }; }
       g.addPlayer(rp);
     }
+  } else if (s && !own) {
+    const at = wakeSpot(), z = g.getZone(at.z);
+    const [x, y] = g.nearestWalkable(z, at.x, at.y);
+    g.placePlayer(p, at.z, x, y, 0);
+    clearWake(at.z, x, y);
+    skipIntake(p);
   } else if (s && s.player.zoneKey !== INTRO_ZONE) {
     const z = g.getZone(s.player.zoneKey);
     const [x, y] = g.nearestWalkable(z, Math.floor(s.player.x), Math.floor(s.player.z));
@@ -320,7 +333,7 @@ export function startSession(o: SessionOpts): Game {
     else { g.placePlayer(p, 'lobby', sp[0], sp[1], 0); skipIntake(p); }
   }
   // joining a crew, or a world from before the contract: the band is already on
-  if (w || (s && !missions.flags.has('contract:intake'))) skipIntake(p);
+  if (w || (own && !missions.flags.has('contract:intake'))) skipIntake(p);
   (window as any).__game = g;
   if (import.meta.env.DEV) (window as any).__dev = { newItem, op };
   document.getElementById('boot')?.classList.add('gone');

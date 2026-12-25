@@ -31,6 +31,7 @@ export const BL_MODELS: Record<string, BlEntry> = {
   item_brick: {"v":"dac17f4dc8","size":[0.2156,0.0655,0.1025],"min":[-0.1078,0,-0.0513],"tris":2736,"tex":128,"parts":["main"]},
   item_broom: {"v":"c191409625","size":[1.0964,0.0464,0.304],"min":[-0.5482,0,-0.152],"tris":3788,"tex":192,"parts":["main"]},
   item_bucket: {"v":"7179347e79","size":[0.3072,0.2506,0.3223],"min":[-0.1536,0,-0.1611],"tris":7376,"tex":160,"parts":["main"]},
+  item_camera_polaroid: {"v":"943ea979ab","size":[0.1641,0.116,0.1339],"min":[-0.082,0.0005,-0.0594],"tris":1452,"tex":256,"parts":["main"]},
   item_can_opener: {"v":"e5d7ccc09f","size":[0.1882,0.0147,0.048],"min":[-0.0941,0,-0.024],"tris":4256,"tex":160,"parts":["main"]},
   item_candle: {"v":"f78eebb492","size":[0.146,0.0897,0.117],"min":[-0.073,0,-0.0585],"tris":7800,"tex":128,"parts":["main"]},
   item_candy_bar: {"v":"88f186db3e","size":[0.1261,0.0157,0.0422],"min":[-0.063,0,-0.0211],"tris":3208,"tex":128,"parts":["main"]},

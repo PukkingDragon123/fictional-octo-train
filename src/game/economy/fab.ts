@@ -69,14 +69,17 @@ function scrapOf(p: Player | null | undefined, m: Mat): { it: Item; kg: number }
   }
   return out.sort((a, b) => b.kg - a.kg);
 }
-/** kilos of one material the hopper can take: the bank (and, at a camp, the unit's scrap) */
+/** kilos of one material the hopper can take: the lab's bins are kept full (round 40: there is no matter to save up,
+ *  a print costs dollars); at a camp, the unit's scrap */
 export function feedKg(m: Mat, p?: Player | null): number {
+  if (!p) return SPOOL_KG * 10;
   return banked(m) + scrapOf(p, m).reduce((s, q) => s + q.kg, 0);
 }
 /** the materials that can fill a spool right now */
 export const feedable = (p?: Player | null): Mat[] => MATS.map((q) => q.key).filter((k) => feedKg(k, p) + 1e-6 >= SPOOL_KG);
 /** take a spool's worth of one material into the hopper: the bank first, then carried scrap (any surplus is banked) */
 export function takeFeed(m: Mat, p?: Player | null): boolean {
+  if (!p) return true;
   if (feedKg(m, p) + 1e-6 < SPOOL_KG) return false;
   const fromBank = Math.min(banked(m), SPOOL_KG);
   if (fromBank > 0 && !drawMatter({ [m]: fromBank } as Matter, 0)) return false;

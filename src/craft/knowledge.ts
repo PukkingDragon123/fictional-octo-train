@@ -40,7 +40,7 @@ export function recipeHint(r: Recipe): string {
 
 /** research you own teaches the survivor the schematics it covers */
 export function syncKnowledge() {
-  const p = G.local as any;
+  const p = G?.local as any;
   if (!p) return;
   const known: Set<string> = p.knownRecipes || (p.knownRecipes = new Set<string>());
   let n = 0;
