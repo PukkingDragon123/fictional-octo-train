@@ -1,5 +1,6 @@
 // Furniture A — bathroom fixtures.
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import { atlas, addTextureModule, PixelCanvas, makeRamp, mixHex, ph, tileFbm, WZ, fillR, knob } from './a_lib';
 
 const T = (...t: string[]) => ['setA', ...t];
@@ -123,6 +124,8 @@ defObj({
   disassemble: { tools: ['#wrench'], time: 20, skill: 'mechanics', yields: [['pipe', 1, 1], ['scrap_metal', 0, 1]] },
   tags: T('bathroom', 'toilet', 'sit', 'water'),
   model: (mb) => {
+    // round 39b: porcelain, chrome, grime
+    if (blBuild(mb, 'toilet')) return;
     const zt = WZ + 0.1, zb = WZ + 0.42, pc = { color: 0xf4f4f0 };
     mb.push().translate(0, 0, zb).scale(1, 1, 1.25);
     mb.cylinder(0, 0, 0, 0.11, 0.24, 8, 'porcelain', { ...pc, rTop: 0.13 });
@@ -148,6 +151,8 @@ defObj({
   disassemble: { tools: ['#wrench'], time: 15, skill: 'mechanics', yields: [['pipe', 1, 2]] },
   tags: T('bathroom', 'water', 'sink'),
   model: (mb) => {
+    // round 39b: porcelain, chrome, grime
+    if (blBuild(mb, 'sink_bathroom')) return;
     const zc = WZ + 0.24, pc = { color: 0xf4f4f0 };
     mb.cylinder(0, 0, zc - 0.04, 0.1, 0.7, 8, 'porcelain', { ...pc, rTop: 0.07 });
     mb.box(0, 0.68, zc, 0.56, 0.17, 0.46, { top: 'p_sink_basin', all: 'porcelain' }, { fit: { top: true }, ...pc });
@@ -236,6 +241,8 @@ defObj({
   disassemble: { tools: ['#wrench'], time: 15, skill: 'mechanics', yields: [['pipe', 1, 1], ['scrap_metal', 0, 1]] },
   tags: T('bathroom', 'toilet', 'water', 'wall'),
   model: (mb) => {
+    // round 39b: porcelain, chrome, grime
+    if (blBuild(mb, 'urinal')) return;
     const pc = { color: 0xf4f4f0 };
     mb.box(0, 0.48, WZ + 0.05, 0.4, 0.64, 0.1, 'porcelain', pc);
     mb.box(0, 0.46, WZ + 0.2, 0.36, 0.26, 0.2, { top: 'p_urinal_top', all: 'porcelain' }, { fit: { top: true }, ...pc });

@@ -97,17 +97,17 @@ def skin_col(g, n):
     t = ztot(g[:, 2])
     top = smooth(-0.1, 0.6, n[:, 1])
     # foot: cream, translucent going grey-yellow at the margin, a darker gut line showing through the back
-    c = hexmix(0xb4a690, 0xdcd0b4, smooth(-0.4, 0.4, nz(g, 40, 11, 2)) * 0.6 + top * 0.4)
-    c = c + (C(0xc4a49a) - c) * (smooth(0.2, 0.7, nz(g, 14, 15, 2)) * 0.45)[:, None]           # bruised pink-grey patches
+    c = hexmix(0x8a6458, 0xb88c78, smooth(-0.4, 0.4, nz(g, 40, 11, 2)) * 0.6 + top * 0.4)
+    c = c + (C(0x9a4a5a) - c) * (smooth(0.2, 0.7, nz(g, 14, 15, 2)) * 0.55)[:, None]           # bruised pink-grey patches
     c = c + (C(0x9c9068) - c) * (smooth(0.006, 0.0, np.abs(g[:, 1] - 0.006)) * 0.6)[:, None]
     c = c + (C(0x8a7a48) - c) * (smooth(0.01, 0.0, np.abs(g[:, 0])) * top * smooth(0.55, 0.3, t) * 0.55)[:, None]
-    c = c + (C(0xbab2a0) - c) * (smooth(-0.3, -0.8, n[:, 1]) * 0.7)[:, None]         # the sole, pale grey
+    c = c + (C(0x6a5a50) - c) * (smooth(-0.3, -0.8, n[:, 1]) * 0.7)[:, None]         # the sole, pale grey
     # the mantle: Level 0 wallpaper grown in skin: mono-yellow, faint stripes, chevrons, damp stains
     inm = smooth(0.15, -0.05, np.linalg.norm((g - [0, 0.03, 0.075]) / [0.05, 0.022, 0.1], axis=1) - 1.0) * smooth(0.1, 0.5, n[:, 1])
-    stripe = smooth(0.82, 0.92, np.abs(np.sin(g[:, 0] * 260)))
+    stripe = smooth(0.82, 0.92, np.abs(np.sin(g[:, 0] * 100)))
     chev = smooth(0.9, 0.97, np.abs(np.sin((g[:, 2] * 1.0 + np.abs(g[:, 0]) * 1.2) * 180)))
-    wp = hexmix(0xbca44a, 0xd2bc66, smooth(-0.5, 0.5, nz(g, 50, 12, 2)))
-    wp = wp + (C(0x8a7630) - wp) * (stripe * 0.8 + chev * 0.5)[:, None]
+    wp = hexmix(0xd8b440, 0xe8c858, smooth(-0.5, 0.5, nz(g, 50, 12, 2)))
+    wp = wp + (C(0x5a4a1a) - wp) * (stripe * 0.9 + chev * 0.6)[:, None]
     stain = smooth(0.25, 0.55, nz(g, 18, 13, 3))
     wp = wp + (C(0x74602a) - wp) * (stain * 0.65)[:, None]
     wp = wp + (C(0x6a5422) - wp) * (smooth(0.03, 0.0, np.abs(stain - 0.5)) * 0.4 * (stain > 0.3))[:, None]  # tide lines
@@ -169,9 +169,9 @@ def build_flaps(body):
         def col(g, n, i=i):
             t = np.clip(np.linalg.norm(g - np.array([x, y, z]), axis=1) / L, 0, 1)
             top = n[:, 1] > -0.2
-            stripe = smooth(0.82, 0.92, np.abs(np.sin(g[:, 0] * 260)))
-            c = hexmix(0xcdb862, 0xdccc7e, smooth(-0.5, 0.5, nz(g, 80, 20 + i)))
-            c = c + (C(0xa89442) - c) * (stripe * 0.45)[:, None]
+            stripe = smooth(0.82, 0.92, np.abs(np.sin(g[:, 0] * 100)))
+            c = hexmix(0xe0bc48, 0xf0d060, smooth(-0.5, 0.5, nz(g, 80, 20 + i)))
+            c = c + (C(0x5a4a1a) - c) * (stripe * 0.85)[:, None]
             c = c + (C(0x86702e) - c) * (smooth(0.5, 1.0, t) * 0.5)[:, None]               # the dry curled end browner
             under = hexmix(0xc8a49a, 0xe8c4b4, smooth(-0.5, 0.5, nz(g, 120, 30 + i)))     # the underside: pink pulp
             return np.where(top[:, None], c, under)
@@ -245,4 +245,4 @@ buds = build_buds(body)
 skin = join([body] + flaps + eyes + buds + [teeth], 'skin')
 skin.data.name = 'skin'
 print('[paper_grazer] tris', tris(skin))
-finish([skin], 1024, 512, 'paper_grazer', jpeg=True, spikes=0.6)
+finish_pixel([skin], 'paper_grazer', tpm=56, poly=3000, spikes=0.6)

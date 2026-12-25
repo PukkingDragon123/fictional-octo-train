@@ -13,6 +13,8 @@ import { kitMaterial, type KitRig, type BoneSpec, type V3 } from './humanoids';
 export interface BlSkinOpts {
   /** the part of the model (default 'skin') */
   part?: string;
+  /** one part per kit variant instead (variant % length): differently coloured coats of the same body */
+  parts?: string[];
   /** bones nothing is weighted to (helpers: a sheath, a light, the root) */
   skip?: string[];
   /** how steeply a bone's pull falls off with distance (default 6) */
@@ -29,9 +31,9 @@ const GEO = new Map<string, THREE.BufferGeometry>();
 
 /** swap a kit rig's code-built skin for its Blender sculpt; false (the code skin stays) when it is not loaded */
 export function kitBlSkin(rig: KitRig, name: string, o: BlSkinOpts = {}): boolean {
-  const part = o.part ?? 'skin';
-  if (!hasBlModel(name, part)) { blBuild(new ModelBuilder(), name, part); return false; }
   const K = rig.kit, E = K.entry;
+  const part = o.parts ? o.parts[E.variant % o.parts.length] : (o.part ?? 'skin');
+  if (!hasBlModel(name, part)) { blBuild(new ModelBuilder(), name, part); return false; }
   const key = `${name}/${part}/${E.def.key}/${E.variant}`;
   let geo = GEO.get(key);
   if (!geo) {

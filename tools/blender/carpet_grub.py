@@ -75,15 +75,20 @@ def sore(g):
     s1, _ = cells(g, 26, 11)
     return smooth(0.16, 0.06, s1) * smooth(0.1, 0.6, (g[:, 1] - Y0) / 0.05 + 0.5)
 
+VARS = {'skin': (0x8a8054, 0xa49a6c, 0x4e4430, 0x4a3e2a, 0x5a4c34, 0xa49a6a, 0xbcb282),
+        'skinB': (0x7a5a3e, 0x94704c, 0x3e2a1c, 0x3a2618, 0x4a3220, 0x8a6a4a, 0xa4825c),
+        'skinC': (0x3e5a8a, 0x56709e, 0x22304e, 0x1e2a44, 0x2a3858, 0x5a76a8, 0x7a92c0)}
+PAL = VARS['skin']
+
 def body_col(g, n):
     top = smooth(-0.2, 0.5, n[:, 1])
     c = hexmix(0xccc4b0, 0xe6e0d0, smooth(-0.5, 0.5, nz(g, 50, 21, 2)))                            # cream belly
     gut = smooth(0.03, 0.0, np.abs(g[:, 0])) * smooth(0.2, -0.6, n[:, 1])
     c = c + (C(0x6a5a3a) - c) * (gut * 0.5)[:, None]                                                 # the gut through it
     # the back: the lobby carpet grown into skin: mustard pile, brown bands of loops, damp stains
-    back = hexmix(0x8a8054, 0xa49a6c, smooth(-0.5, 0.5, nz(g, 30, 22, 2)))
+    back = hexmix(PAL[0], PAL[1], smooth(-0.5, 0.5, nz(g, 30, 22, 2)))
     band = smooth(0.55, 0.8, np.abs(np.sin((g[:, 2] + np.abs(g[:, 0]) * 0.8) * 130)))
-    back = back + (C(0x4e4430) - back) * (band * 0.8)[:, None]
+    back = back + (C(PAL[2]) - back) * (band * 0.8)[:, None]
     back = back + (C(0x3e3626) - back) * (smooth(0.3, 0.6, nz(g, 20, 24, 2)) * 0.5)[:, None]
     c = c + (back - c) * top[:, None]
     for i in range(SEG - 1):
@@ -131,7 +136,7 @@ def build_pile(body):
     def col(g, n):
         # mustard pile with brown loop rows, the lobby carpet; matted dark near the creases
         row = (np.floor(g[:, 2] / 0.0085) % 4 == 0) | (np.floor((np.arctan2(g[:, 0], g[:, 1] - Y0) + 2) / 0.17) % 5 == 0)
-        c = np.where(row[:, None], hexmix(0x4a3e2a, 0x5a4c34, smooth(-0.5, 0.5, nz(g, 300, 31))), hexmix(0xa49a6a, 0xbcb282, smooth(-0.5, 0.5, nz(g, 300, 32))))
+        c = np.where(row[:, None], hexmix(PAL[3], PAL[4], smooth(-0.5, 0.5, nz(g, 300, 31))), hexmix(PAL[5], PAL[6], smooth(-0.5, 0.5, nz(g, 300, 32))))
         st = smooth(0.25, 0.6, nz(g, 25, 33, 2))
         return c + (C(0x5a4220) - c) * (st * 0.5)[:, None]
     paint(pile, col, edge=0xe8d090)
@@ -212,15 +217,21 @@ def build_silk():
     give(sh, M_SILK)
     return sh
 
-body = build_body()
-paint(body, body_col, edge=0xf0e0c0)
-give(body, M_SKIN)
-pile = build_pile(body)
-seam = build_seam(body)
-head = build_head()
-skin = join([body, pile] + seam + head, 'skin')
-skin.data.name = 'skin'
+# three coats, as the code-built kit paints them: the lobby's mustard, a brown, and the blue office carpet
+skins = []
+for nm, pal in VARS.items():
+    PAL = pal
+    body = build_body()
+    paint(body, body_col, edge=0xf0e0c0)
+    give(body, M_SKIN)
+    pile = build_pile(body)
+    seam = build_seam(body)
+    head = build_head()
+    sk = join([body, pile] + seam + head, nm)
+    sk.data.name = nm
+    skins.append(sk)
+skin = skins[0]
 silk = build_silk()
 silk.data.name = 'silk'
 print('[carpet_grub] tris', tris(skin), tris(silk))
-finish([skin, silk], 1024, 512, 'carpet_grub', jpeg=True, spikes=0.7)
+finish_pixel(skins + [silk], 'carpet_grub', tpm=56, poly=7400, polys={'silk': 260}, max_size=384, spikes=0.7)

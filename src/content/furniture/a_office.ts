@@ -1,5 +1,6 @@
 // Furniture A — office, lobby & utility props.
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import {
   atlas, addTextureModule, PixelCanvas, makeRamp, mixHex, scaleHex, ph, tileFbm, Rng, WZ,
   txt, txtC, scribble, fillR, plate, screw, border, crtGlass, legs4, caster, hbar, knob, frontGrid,
@@ -992,6 +993,8 @@ defObj({
   container: { capacity: 8, kind: 'trash', loot: 'trash' }, sound: 'metal', flammable: 0.3,
   tags: T('office', 'home', 'trash'),
   model: (mb) => {
+    // round 39b: enamelled wire mesh, rolled rim, dent, crumpled paper
+    if (blBuild(mb, 'trash_can')) return;
     mb.cylinder(0, 0, 0, 0.14, 0.36, 8, { sides: 'p_mesh', top: 'rubber_black', bottom: 'metal_dark' }, { rTop: 0.165 });
     mb.cylinder(0, 0.34, 0, 0.172, 0.035, 8, 'rubber_black', { caps: false });
     mb.cylinder(0, 0, 0, 0.15, 0.02, 8, 'metal_dark');

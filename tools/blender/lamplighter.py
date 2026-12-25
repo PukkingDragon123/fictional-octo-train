@@ -401,4 +401,4 @@ shins[0].name, shins[1].name = 'shin0', 'shin1'
 objs = [lamp, glass, faceA, faceB, moon, star] + legs + shins
 for o in objs: o.data.name = o.name
 print('[lamplighter] tris', {o.name: tris(o) for o in objs})
-finish(objs, 1024, 512, 'lamplighter', jpeg=True, spikes=0.95, density={'glass': 1.6, 'faceA': 2.2, 'faceB': 2.2, 'moon': 1.4, 'shin0': 1.3, 'shin1': 1.3})
+finish_pixel(objs, 'lamplighter', tpm=56, poly=4200, polys={'faceA': 420, 'faceB': 520, 'glass': 1100, 'moon': 260, 'star': 120}, spikes=0.95, density={'glass': 1.6, 'faceA': 2.2, 'faceB': 2.2, 'moon': 1.4, 'shin0': 1.3, 'shin1': 1.3})

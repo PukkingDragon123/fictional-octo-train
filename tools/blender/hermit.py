@@ -168,4 +168,4 @@ shell = join(shell_parts, 'shell'); shell.data.name = 'shell'
 side = place(panel('side', 0.2, 0.36, 0.04, 14), M(T(0.24, 0.04, -0.1), RZ(-0.95), RY(math.pi)))
 side.name = 'side'; side.data.name = 'side'
 print('[hermit] tris', tris(shell), tris(side))
-finish([shell, side], 1024, 512, 'hermit', jpeg=True, spikes=0.95)
+finish_pixel([shell, side], 'hermit', tpm=48, poly=3000, spikes=0.95)

@@ -2,6 +2,7 @@
 // bedding, tents, crafted furniture, planters, traps, stashes, remains,
 // memorial shrines and the small uncanny set-pieces (static TV, the phone).
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ModelBuilder } from '../../gfx/modelBuilder';
@@ -232,6 +233,8 @@ defObj({
   desc: 'A ring of stones around cold ash and a stack of dry wood, ready for a match.',
   tags: [...T, 'campfire', 'buildable'],
   model: (mb) => {
+    // round 39b: fieldstone ring, ash bed, split-log teepee, kindling
+    if (blBuild(mb, 'campfire_unlit')) return;
     stoneRing(mb, 9, 0.36, 1620);
     discY(mb, 0, 0.012, 0, 0.29, 10, 'q_ash');
     teepee(mb, 5, 0.36, 'q_bark');
@@ -512,6 +515,8 @@ defObj({
   desc: 'Someone sat down against the wall here and did not get up. Their jacket is still zipped to the chest.',
   tags: [...T, 'corpse', 'story', 'creepy'],
   model: (mb) => {
+    // round 39b: a real skeleton, HumanRig proportions, slumped; beanie, boots, rotted jacket, pack
+    if (blBuild(mb, 'skeleton')) return;
     // floor stain
     const st: [number, number][] = [];
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const r = 0.28 + hashf(i, 1, 1701) * 0.12; st.push([Math.cos(a) * r * 1.2, -0.12 + Math.sin(a) * r]); }

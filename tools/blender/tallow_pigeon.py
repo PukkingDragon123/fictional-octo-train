@@ -247,4 +247,4 @@ skin = join([body] + bits, 'skin')
 skin.data.name = 'skin'
 drips = [build_drip(i) for i in range(4)]
 print('[tallow_pigeon] tris', tris(skin))
-finish([skin] + drips, 1024, 512, 'tallow_pigeon', jpeg=True, spikes=0.7)
+finish_pixel([skin] + drips, 'tallow_pigeon', tpm=64, poly=3000, spikes=0.7)

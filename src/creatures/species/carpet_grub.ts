@@ -101,7 +101,7 @@ function paintG(p: Page, x: BuildCtx) {
 // sores, the seam and staples, the chitin head) and skinned to these bones (kit/blSkin.ts); its silk sheath rides the
 // silk bone. The lofted body above is the fallback.
 const GRUB_KIT: KitDef = { key: 'carpet_grub', variants: 3, W: 128, H: 128, bones: bonesG, layout: layoutG, build: buildG, paint: paintG, sphere: [0, 0.06, 0, 0.32],
-  decorate: (rig) => { kitBlSkin(rig, 'carpet_grub', { skip: ['base', 'silk'], rigid: [{ part: 'silk', bone: 'silk' }] }); } };
+  decorate: (rig) => { kitBlSkin(rig, 'carpet_grub', { parts: ['skin', 'skinB', 'skinC'], skip: ['base', 'silk'], rigid: [{ part: 'silk', bone: 'silk' }] }); } };
 function buildGrub(): Rig { return buildKitRig(GRUB_KIT, 0, 0.1); }
 
 // ------------------------------------------------------------------ the loops: crawl, eat, sleep

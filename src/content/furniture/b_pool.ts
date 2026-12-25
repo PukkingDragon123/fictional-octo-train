@@ -2,6 +2,7 @@
 // water slide, tiled columns, floats, towels, showers and storage.
 // Mood: damp white tile, chlorine, blue-green light bouncing off the ceiling.
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ModelBuilder } from '../../gfx/modelBuilder';
@@ -350,6 +351,8 @@ defObj({
   desc: 'A red and white life ring, floating where there is no water.',
   tags: [...T, 'decor'],
   model: (mb) => {
+    // round 39b: cracked foam quarters, braided grab line, dried scum line
+    if (blBuild(mb, 'float_ring')) return;
     mb.push(); mb.rotateY(0.4);
     torus(mb, 0.0, 0.08, 0.0, 0.26, 0.08, 14, 6, 'q_float_ring');
     // grab rope

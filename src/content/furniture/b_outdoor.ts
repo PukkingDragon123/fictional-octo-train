@@ -2,6 +2,7 @@
 // barriers, booths, bus shelters, phone booths, trees and plants, rocks,
 // power poles, billboards and suburban garden ornaments.
 import { defObj } from '../../world/objects';
+import { blBuild } from '../../items/glbModels';
 import { atlas } from '../../gfx/atlas';
 import { addTextureModule } from '../../gfx/textures/index';
 import { ModelBuilder } from '../../gfx/modelBuilder';
@@ -545,6 +546,8 @@ defObj({
   desc: 'An orange cone. Someone keeps moving these into lines that point at walls.',
   tags: [...T, 'parking', 'pushable'],
   model: (mb) => {
+    // round 39b: ribbed rubber base, reflective collars, scuffs
+    if (blBuild(mb, 'traffic_cone')) return;
     mb.push(); mb.rotateY(0.3);
     mb.box(0, 0, 0, 0.38, 0.035, 0.38, 'rubber_black');
     mb.cylinder(0, 0.035, 0, 0.15, 0.66, 10, { sides: 'q_cone', top: 'q_cone', bottom: 'rubber_black' }, { fit: true, rTop: 0.022 });

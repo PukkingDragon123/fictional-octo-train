@@ -34,7 +34,11 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 
 | Model | Script | Source / licence |
 |---|---|---|
+| barrel_oil | tools/blender/barrel_oil.py | original (project) |
+| campfire_unlit | tools/blender/campfire_unlit.py | original (project) |
 | carpet_grub | tools/blender/carpet_grub.py | original (project) |
+| chair_plastic | tools/blender/chair_plastic.py | original (project) |
+| float_ring | tools/blender/float_ring.py | original (project) |
 | hermit | tools/blender/hermit.py | original (project) |
 | item_adrenaline | tools/blender/item_adrenaline.py | original (project) |
 | item_almond_water | tools/blender/item_almond_water.py | original (project) |
@@ -195,7 +199,16 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | kappa_statue | tools/blender/kappa_statue.py | original (project) |
 | lamplighter | tools/blender/lamplighter.py | original (project) |
 | paper_grazer | tools/blender/paper_grazer.py | original (project) |
+| sink_bathroom | tools/blender/sink_bathroom.py | original (project) |
+| skeleton | tools/blender/skeleton.py | original (project) |
 | tallow_pigeon | tools/blender/tallow_pigeon.py | original (project) |
+| toilet | tools/blender/toilet.py | original (project) |
+| traffic_cone | tools/blender/traffic_cone.py | original (project) |
+| trash_bags | tools/blender/trash_bags.py | original (project) |
+| trash_can | tools/blender/trash_can.py | original (project) |
+| urinal | tools/blender/urinal.py | original (project) |
+| worm_larva | tools/blender/worm_larva.py | original (project) |
+| worm_train | tools/blender/worm_train.py | original (project) |
 | yk_akaname | tools/blender/yk_akaname.py | original (project) |
 | yk_betobeto | tools/blender/yk_betobeto.py | original (project) |
 | yk_chochin | tools/blender/yk_chochin.py | original (project) |

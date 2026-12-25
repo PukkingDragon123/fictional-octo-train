@@ -40,6 +40,9 @@ import { net, netOf, playersIn, dist, hashId, rng, fx, fxPoll, playAt, localIn, 
 import { CS, pulse, attack, onPlayerHit, onKilled } from '../behaviors_a';
 import { ruleShown } from '../rules';
 import { mixHex } from '../../gfx/pixel';
+import { blBuild, hasBlModel } from '../../items/glbModels';
+import { ModelBuilder } from '../../gfx/modelBuilder';
+import { worldMaterial } from '../../gfx/materials';
 
 // =====================================================================================
 // texture page
@@ -264,12 +267,32 @@ interface TrainUD {
   lpx: number; lpz: number; vx: number; vz: number; stepT: number; rumT: number; shakeT: number; dead: number; init: boolean;
 }
 
+// round 39b: every part is modelled in Blender (tools/blender/worm_train.py, worm_larva.py: the larva's soft unhardened
+// plate at its own texel size) and swapped onto the animated part; the code-built part is the fallback
+const BL_GEO = new Map<string, THREE.BufferGeometry>();
+let blMat: THREE.Material | null = null;
+function blSwap(model: string, g: THREE.Group, parts: [string, number][]): boolean {
+  const mesh = g.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
+  if (!mesh || !hasBlModel(model)) return false;
+  const key = model + ':' + parts.map((p) => p.join('@')).join(',');
+  let geo = BL_GEO.get(key);
+  if (!geo) {
+    const mb = new ModelBuilder();
+    for (const [p, e] of parts) if (!blBuild(mb, model, p, e)) return false;
+    geo = mb.build(); BL_GEO.set(key, geo);
+  }
+  mesh.geometry = geo; mesh.material = (blMat ??= worldMaterial({}));
+  delete mesh.userData.gk; // applyLook leaves it alone
+  return true;
+}
+
 function buildTrain(spec: TrainSpec): Rig {
   const rig = newRig(2.2 * spec.scale);
   // everything hangs off one group straight under the root (not rig.body: a corpse's fall tips rig.body)
   const train = new THREE.Group(); train.name = 'train';
   rig.root.add(train); rig.parts.train = train;
   const lac = surfaceMat('lacquer', { alphaTest: 0.5 });
+  const BLN = spec.larva ? 'worm_larva' : 'worm_train';
   for (let s = 0; s < spec.segs; s++) {
     const head = s === 0, tail = s === spec.segs - 1;
     const key = spec.larva ? (head ? 'lhead' : tail ? 'ltail' : 'lmid') : (head ? 'head' : tail ? 'tail' : 'mid');
@@ -279,17 +302,29 @@ function buildTrain(spec: TrainSpec): Rig {
       if (tail) tailCap(ob);
     });
     g.scale.setScalar(spec.scale);
-    if (!spec.larva || s === 1) bpart(rig, 'pan' + s, g, [0, UP * 0.92, 0], PG, 'pan', pantograph);
+    const blp: [string, number][] = [['car', 0], ['win', 0.55]];
+    if (!tail) blp.push(['gangB', 0]);
+    if (!head) blp.push(['gangF', 0]);
+    if (head) blp.push(['cab', 0], ['cabwin', 0.6]);
+    if (tail) blp.push(['tailcap', 0], ['tailwin', 0.7]);
+    const bl = blSwap(BLN, g, blp);
+    if (!spec.larva || s === 1) { const p = bpart(rig, 'pan' + s, g, [0, UP * 0.92, 0], PG, 'pan', pantograph); if (bl) blSwap(BLN, p, [['pan', 0]]); }
     if (head) {
-      for (const side of [-1, 1]) bpart(rig, side > 0 ? 'jawR' : 'jawL', g, [side * 0.02, 0.05, SEG_L / 2 + 0.5], PG, side > 0 ? 'jawR' : 'jawL', (ob) => jaw(ob, side));
+      // the Blender doors hinge at their outer edges, so the face splits down the middle like cab doors
+      for (const side of [-1, 1]) {
+        const n = side > 0 ? 'jawR' : 'jawL';
+        const j = bpart(rig, n, g, [side * (bl ? 0.5 : 0.02), 0.05, SEG_L / 2 + 0.5], PG, n, (ob) => jaw(ob, side));
+        if (bl) blSwap(BLN, j, [[n, 0]]);
+      }
       const lamp = bpart(rig, 'lamp', g, [0, 0.5, SEG_L / 2 + 0.58], PG, 'lamp', (ob) => { ob.blob([0, 0, 0], [0.27, 0.27, 0.13], 12, 8, PG.reg('LAMP'), { emis: 1 }); ob.blob([0, 0, -0.04], [0.33, 0.33, 0.1], 12, 6, PG.reg('FLESH'), {}); });
-      void lamp;
+      if (bl) blSwap(BLN, lamp, [['lamp', 0.8]]);
     }
   }
   for (const d of legDefs(spec)) {
     const u = bpart(rig, d.femur, train, [0, 0, 0], PG, 'femur', femur);
     const lo = bpart(rig, d.tibia, train, [0, 0, 0], PG, 'tibia', tibia);
     u.scale.setScalar(spec.scale); lo.scale.setScalar(spec.scale);
+    blSwap(BLN, u, [['femur', 0]]); blSwap(BLN, lo, [['tibia', 0]]);
   }
   rig.eyes = []; // keeps the root shown when the head's own tile is out of sight (the body is long)
   rig.root.userData.spec = spec;

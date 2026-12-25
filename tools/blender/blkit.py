@@ -863,3 +863,249 @@ def subdiv_edges(ob, cuts):
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
     bm.to_mesh(ob.data); bm.free(); ob.data.update()
     return ob
+
+# ------------------------------------------------------------------------------------------------ round 39b: the pixel look
+# The game is pixel art: chunky low-poly forms and small hand-pixelled textures drawn with nearest filtering. finish_pixel
+# keeps the detailed model only as a bake source: each part is decimated to a low-poly copy with clear facets, unwrapped,
+# baked from its detailed self (supersampled, so every texel is the true average under it), then the image is shrunk to
+# the game's texel size (~tpm texels per metre) and quantised the way the code-built pages are painted: colour families
+# each drawn from a short hue-shifted ramp (shadows drift cool, lights warm, as gfx/pixel.ts makeRamp), clustered
+# dither between steps, a highlight pixel along convex edges and a dark seam pixel in concave ones.
+
+def _hsl(rgb):
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx = np.max(rgb, -1); mn = np.min(rgb, -1); l = (mx + mn) / 2; d = mx - mn
+    s = np.where(d < 1e-6, 0, d / np.maximum(1e-6, 1 - np.abs(2 * l - 1)))
+    h = np.zeros_like(l)
+    m = d > 1e-6
+    rr = m & (mx == r); gg = m & (mx == g) & ~rr; bb = m & ~rr & ~gg
+    h[rr] = ((g - b)[rr] / d[rr]) % 6; h[gg] = (b - r)[gg] / d[gg] + 2; h[bb] = (r - g)[bb] / d[bb] + 4
+    return np.stack([h / 6, np.clip(s, 0, 1), l], -1)
+
+def _rgb(hsl):
+    h, s, l = hsl[..., 0] % 1, np.clip(hsl[..., 1], 0, 1), np.clip(hsl[..., 2], 0, 1)
+    c = (1 - np.abs(2 * l - 1)) * s; hp = h * 6; x = c * (1 - np.abs(hp % 2 - 1))
+    z = np.zeros_like(h); i = np.floor(hp).astype(int) % 6
+    r = np.choose(i, [c, x, z, z, x, c]); g = np.choose(i, [x, c, c, x, z, z]); b = np.choose(i, [z, z, x, c, c, x])
+    m = l - c / 2
+    return np.stack([r + m, g + m, b + m], -1)
+
+def _kmeans(X, k, it=18, seed=3):
+    rs = np.random.RandomState(seed)
+    C = [X[rs.randint(len(X))]]
+    for _ in range(1, k):
+        d = np.min(((X[:, None, :] - np.array(C)[None]) ** 2).sum(-1), 1)
+        C.append(X[rs.choice(len(X), p=d / d.sum())] if d.sum() > 0 else X[rs.randint(len(X))])
+    C = np.array(C)
+    for _ in range(it):
+        lab = np.argmin(((X[:, None, :] - C[None]) ** 2).sum(-1), 1)
+        for j in range(k):
+            if (lab == j).any(): C[j] = X[lab == j].mean(0)
+    return C
+
+def _clump(w, h, seed):
+    """clustered threshold noise (organic 2-3 px clumps, never a checkerboard), -0.5..0.5"""
+    rs = np.random.RandomState(seed)
+    a = rs.rand(h // 2 + 2, w // 2 + 2)
+    a = np.kron(a, np.ones((2, 2)))[:h, :w]
+    b = rs.rand(h, w)
+    return (a * 0.65 + b * 0.35) - 0.5
+
+def _blur(A, cov, r=1):
+    acc = np.zeros_like(A); cnt = np.zeros_like(A)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            acc += np.roll(A * cov, (dy, dx), (0, 1)); cnt += np.roll(cov.astype(float), (dy, dx), (0, 1))
+    return np.where(cnt > 0, acc / np.maximum(cnt, 1e-6), A)
+
+def pixel_quantise(rgb, cov, fam=7, levels=5, sat=1.25, dither=0.3, gain=1.5, spread=0.5, smooth=0.75, lblur=1, fblur=2, hue_shift=0.04,
+                   sat_shift=0.08, seed=5, keep=None):
+    """rgb (h, w, 3) sRGB 0..1, cov (h, w) bool -> (rgb, family, level, ramps). Each colour family gets one ramp drawn
+    the way gfx/pixel.ts makeRamp draws them, round its median colour; a texel takes the step its lightness asks for
+    (deviation from the median x gain, lightly smoothed so fields stay flat and only real features step), with
+    clustered dither at the step boundaries. keep: exact colours texels close to them snap to untouched"""
+    h, w, _ = rgb.shape
+    HSLi = _hsl(rgb)
+    Ls = HSLi[..., 2] * (1 - smooth) + _blur(HSLi[..., 2], cov, lblur) * smooth
+    # families are chosen on a softened image, so a colour region is one family and not a speckle of near hues
+    rb = rgb.copy()
+    for ch in range(3): rb[..., ch] = _blur(rgb[..., ch], cov, fblur)
+    X = rgb[cov]; HSL = _hsl(rb)[cov]; LS = Ls[cov]
+    feat = np.stack([np.cos(HSL[:, 0] * 2 * np.pi) * HSL[:, 1] * 1.6, np.sin(HSL[:, 0] * 2 * np.pi) * HSL[:, 1] * 1.6,
+                     HSL[:, 1] * 0.8, HSL[:, 2] * 0.45], -1)
+    sub = feat[np.random.RandomState(seed).choice(len(feat), min(len(feat), 6000), replace=False)]
+    C = _kmeans(sub, min(fam, len(sub)))
+    lab = np.argmin(((feat[:, None, :] - C[None]) ** 2).sum(-1), 1)
+    ramps = []; lvl = np.zeros(len(X), int)
+    thr = _clump(w, h, seed)[cov] * dither
+    n = levels; mid = (n - 1) / 2
+    for j in range(len(C)):
+        m = lab == j
+        if not m.any(): ramps.append(None); continue
+        hh = HSL[m]
+        ang = np.arctan2((np.sin(hh[:, 0] * 2 * np.pi) * hh[:, 1]).sum(), (np.cos(hh[:, 0] * 2 * np.pi) * hh[:, 1]).sum()) / (2 * np.pi) % 1
+        s0 = min(1.0, float(np.median(hh[:, 1])) * sat)
+        l0 = float(np.clip(np.median(LS[m]), 0.12, 0.85))
+        dl = LS[m] - l0
+        t = dl * gain / (spread * np.where(dl < 0, l0, 1 - l0))
+        lvl[m] = np.clip(np.round((t + 1) / 2 * (n - 1) + thr[m]), 0, n - 1).astype(int)
+        R = []
+        for i in range(n):
+            tt = (i - mid) / max(1, mid)
+            L = max(0.03, min(0.97, l0 + tt * spread * (l0 if tt < 0 else 1 - l0)))
+            tgt = 0.66 if tt < 0 else 0.12
+            dh = ((tgt - ang + 1.5) % 1) - 0.5
+            hue = ang + np.sign(dh) * abs(tt) * hue_shift
+            S = s0 + (-sat_shift * abs(tt) * 0.5 if tt < 0 else sat_shift * tt * 0.3)
+            R.append(_rgb(np.array([hue, S, L])))
+        ramps.append(np.array(R))
+    out = np.zeros_like(X)
+    for j, R in enumerate(ramps):
+        if R is None: continue
+        m = lab == j
+        out[m] = R[lvl[m]]
+    if keep:
+        for kc in keep:
+            kc = np.asarray(kc, float); d = np.abs(X - kc).max(-1) < 0.09
+            out[d] = kc
+    O = rgb.copy(); O[cov] = out
+    F = -np.ones((h, w), int); F[cov] = lab
+    Lv = -np.ones((h, w), int); Lv[cov] = lvl
+    return O, F, Lv, ramps
+
+def _edge_masks(objs, size, thr=0.6):
+    """UV-space pixel masks of the convex and the concave hard edges of the low-poly parts"""
+    vx = np.zeros((size, size), bool); cc = np.zeros((size, size), bool)
+    for o in objs:
+        bm = bmesh.new(); bm.from_mesh(o.data); uvl = bm.loops.layers.uv.get('UVMap') or bm.loops.layers.uv.active
+        for e in bm.edges:
+            if len(e.link_faces) != 2: continue
+            try: a = e.calc_face_angle_signed()
+            except ValueError: continue
+            if abs(a) < thr: continue
+            tgt = vx if a > 0 else cc
+            for f in e.link_faces:
+                ls = [l for l in f.loops if l.vert in e.verts]
+                if len(ls) != 2: continue
+                p0 = np.array(ls[0][uvl].uv) * size; p1 = np.array(ls[1][uvl].uv) * size
+                # pull the line half a texel into its own face so it lands inside the island
+                cen = np.mean([np.array(l[uvl].uv) for l in f.loops], 0) * size
+                k = int(np.ceil(np.linalg.norm(p1 - p0) * 2)) + 2
+                for t in np.linspace(0, 1, k):
+                    p = p0 + (p1 - p0) * t
+                    d = cen - p; dn = np.linalg.norm(d)
+                    if dn > 1e-6: p = p + d / dn * 0.5
+                    x, y = int(p[0]), int(p[1])
+                    if 0 <= x < size and 0 <= y < size: tgt[y, x] = True
+        bm.free()
+    return vx, cc
+
+def _dilate(rgb, cov, n=3):
+    rgb = rgb.copy(); cov = cov.copy()
+    for _ in range(n):
+        acc = np.zeros_like(rgb); cnt = np.zeros(cov.shape)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            sc = np.roll(cov, (dy, dx), (0, 1)); sr = np.roll(rgb, (dy, dx), (0, 1))
+            acc += sr * sc[..., None]; cnt += sc
+        new = (~cov) & (cnt > 0)
+        rgb[new] = acc[new] / cnt[new][:, None]; cov = cov | new
+    return rgb
+
+def lowpoly(ob, target, sharp=0.62, planar=None, expo=0.7):
+    """a chunky low-poly copy of ob (the original stays as the bake source): planar dissolve for flat runs, then collapse
+    to `target` triangles, shared between the loose pieces by tris ** expo (so an eyelid or a tooth is not eaten whole
+    by a big shell's budget), shaded with hard edges past `sharp` radians so the facets read"""
+    lo = copy(ob, ob.name + '_lo')
+    if planar:
+        d = lo.modifiers.new('pl', 'DECIMATE'); d.decimate_type = 'DISSOLVE'; d.angle_limit = planar; apply_mods(lo)
+        bm = bmesh.new(); bm.from_mesh(lo.data); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(lo.data); bm.free()
+    if tris(lo) > target:
+        activate(lo)
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT')
+        pcs = [o for o in bpy.context.selected_objects]
+        if len(pcs) > 1:
+            ts = np.array([tris(o) for o in pcs], float)
+            w = ts ** expo; share = target * w / w.sum()
+            for o, t, sh in zip(pcs, ts, share):
+                decimate(o, max(min(t, 12), int(sh)))
+            lo = join(pcs, ob.name + '_lo')
+        decimate(lo, target)
+    shade(lo, sharp=sharp)
+    return lo
+
+def finish_pixel(objs, name, tpm=36, poly=2500, polys=None, fam=7, levels=5, sat=1.25, dither=0.3, gain=1.5, spread=0.5, sharp=0.62,
+                 edges=True, edge_thr=0.45, density=None, max_size=256, ss=4, keep=None, spikes=0.45, angle=66, planar=None):
+    """the pixel look (see above). poly: total triangle budget shared by part in proportion to its detailed tris
+    (polys={part: n} pins a part); tpm: texels per game metre; fam/levels: colour families and ramp steps"""
+    for o in objs:
+        if not np.isfinite(get_co(o)).all(): raise RuntimeError('[blkit] %s has NaN / inf vertices' % o.name)
+    if spikes: check_spikes(objs, spikes)
+    polys = polys or {}
+    tot = sum(tris(o) for o in objs if o.name not in polys) or 1
+    left = max(len(objs) * 40, poly - sum(polys.values()))
+    los = []
+    for o in objs:
+        tgt = polys.get(o.name) or max(40, int(left * tris(o) / tot))
+        lo = lowpoly(o, tgt, sharp, planar)
+        nm = o.name; o.name = nm + '_hi'; lo.name = nm; lo.data.name = nm
+        los.append((o, lo))
+    lows = [lo for _, lo in los]
+    unwrap(lows, margin=0.01, angle=angle, density=density)
+    # the image side for ~tpm texels per metre over the parts' area as packed
+    surf = 0.0; uva = 0.0
+    for lo in lows:
+        surf += sum(p.area for p in lo.data.polygons)
+        uv = lo.data.uv_layers['UVMap']
+        for p in lo.data.polygons:
+            pts = [uv.data[i].uv for i in p.loop_indices]
+            a = 0.0
+            for i in range(1, len(pts) - 1):
+                a += abs((pts[i][0] - pts[0][0]) * (pts[i + 1][1] - pts[0][1]) - (pts[i + 1][0] - pts[0][0]) * (pts[i][1] - pts[0][1])) / 2
+            uva += a
+    size = int(np.clip(math.ceil(tpm * math.sqrt(surf / max(uva, 1e-6)) / 8) * 8, 32, max_size))
+    S = size * ss
+    img = bpy.data.images.new(name + '_hi', S, S, alpha=True)
+    img.colorspace_settings.name = 'sRGB'
+    img.pixels.foreach_set(np.zeros(S * S * 4, np.float32))
+    seen = set()
+    for o, lo in los:
+        for m in lo.data.materials:
+            if m is None or m.name in seen: continue
+            seen.add(m.name)
+            tn = m.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = img; m.node_tree.nodes.active = tn
+    sc = bpy.context.scene
+    for o, lo in los:
+        ext = float((get_co(o).max(0) - get_co(o).min(0)).max())
+        activate(lo, [o])
+        bpy.ops.object.bake(type='EMIT', margin=0, use_clear=False, use_selected_to_active=True,
+                            cage_extrusion=max(0.004, ext * 0.04), max_ray_distance=0.0)
+    px = np.empty(S * S * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(S, S, 4)
+    # supersampled average per game texel (alpha weighted), coverage where most of the texel was baked
+    blk = px.reshape(size, ss, size, ss, 4).transpose(0, 2, 1, 3, 4).reshape(size, size, ss * ss, 4)
+    a = blk[..., 3]; cov = a.mean(-1) > 0.3
+    rgb = (blk[..., :3] * a[..., None]).sum(2) / np.maximum(1e-6, a.sum(-1))[..., None]
+    rgb = np.clip(rgb, 0, 1)
+    out, F, Lv, ramps = pixel_quantise(rgb, cov, fam, levels, sat, dither, gain, spread, keep=keep)
+    if os.environ.get('BLPIX_DEBUG'):
+        dd = os.environ['BLPIX_DEBUG']; os.makedirs(dd, exist_ok=True)
+        np.save(f'{dd}/{name}_rgb.npy', rgb); np.save(f'{dd}/{name}_cov.npy', cov); np.save(f'{dd}/{name}_q.npy', out)
+        np.save(f'{dd}/{name}_px.npy', px[::ss, ::ss])
+    if edges:
+        vx, cc = _edge_masks(lows, size, edge_thr)
+        for (msk, d) in ((vx, 1), (cc, -1)):
+            m = msk & cov & (F >= 0)
+            for y, x in zip(*np.nonzero(m)):
+                R = ramps[F[y, x]]
+                if R is None: continue
+                out[y, x] = R[int(np.clip(Lv[y, x] + d, 0, len(R) - 1))]
+    out = _dilate(out, cov, 4)
+    fin = bpy.data.images.new(name + '_albedo', size, size, alpha=False)
+    fin.colorspace_settings.name = 'sRGB'
+    fin.pixels.foreach_set(np.concatenate([out, np.ones((size, size, 1))], -1).astype(np.float32).ravel())
+    fin.pack()
+    for o, _ in los: delete(o)
+    finalize(lows, fin, name)
+    export(lows, size)
+    print('[blkit] pixel look: %d px image, %d tris' % (size, sum(tris(l) for l in lows)))
+    return lows
