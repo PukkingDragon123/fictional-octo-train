@@ -22,10 +22,9 @@
 - Never use the eye icon anywhere (rejected); monitors use the CRT set, scanning uses the lens.
 - The main menu is floating styled text choices (no panels, frames or boxes; no game title or logo on any menu screen)
   over the lab rooms, which are highly detailed eye-level 3D rooms (never an isometric cutaway). Professional, calm,
-  uncluttered: never messy. Facility upgrades are researched on the lattice, not built freely: lattice nodes cost resources and items
-  like crafting recipes, and valuables must be transported back to the facility to fund upgrades.
+  uncluttered: never messy. Facility upgrades are opened in the Archive for research points, not built freely.
 - Keep it simple at the start: a new game opens with only a small lab, the unit room and the exit door. Every other room
-  and facility is hidden until unlocked through the lattice or a quest, and appears as a real room you can see and use.
+  and facility is hidden until unlocked through the Archive or a quest, and appears as a real room you can see and use.
 - Never use a row of progress dots/pips (tutorial or tour step dots, hold-to-skip dots); rejected everywhere.
 - No plain "UI blocks": no flat rectangles of colour holding text or buttons. Every element is a designed object
   (detailed pixel art, a 3D prop, or something in the scene). Choices and prompts float as styled, slightly 3D text.
@@ -36,8 +35,10 @@
 - No rounded UI, no speech bubbles (lines go to the subtitle strip), minimal on-screen text, Alagard font.
 - Every human face, head, body or hand is built from HumanRig (`src/entities/humanRig.ts`); never hand-draw a 2D face.
 - Recorded CC0 sound effects only. Bright, realistic lighting.
-- Never replace a system the user likes with a new design unless asked (the 3D research lattice is the skill tree;
-  the HUD body console and the green/yellow machine UI stay).
+- Never replace a system the user likes with a new design unless asked (the HUD body console and the green/yellow
+  machine UI stay). The user asked for the research lattice to become the Archive: docs/CORE_LOOP.md is the design of
+  the core loop, death and the Archive; read it before touching progression, quests, codex or death.
+- Models are built in Blender (tools/blender), low poly with pixel-art textures in the game's palette, never smooth.
 - Say "unit", never "subject". Monsters are "inhabitants". The facility is the Meridian Institute of Liminality.
 - The hotbar is the user's: never redesign it. The backpack scene follows the user's design: only the backpack is 3D;
   ground items, hotbar interactions and the rest are 2D on screen. Change either only when the user asks.
