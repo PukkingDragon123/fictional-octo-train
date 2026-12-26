@@ -20,14 +20,14 @@ function helpers() {
   T.p.body.skill = () => 5; // (a trained hand: nothing on the racks waits for a skill)
   let ph = 0, was = null; const upd = v.update.bind(v);
   const play = () => {
-    const a = v.acts[v.ai]; if (!a || v.phase !== 'work') return; if (a !== was) { was = a; v.down = false; } ph += 0.045; const at = v.spot(a), m = a.move;
+    v.auto = false; const a = v.acts[v.ai]; if (!a || v.phase !== 'work') return; if (a !== was) { was = a; v.down = false; } ph += 0.045; const at = v.spot(a), m = a.move;
     const set = (x, z, d) => { v.onPlane = () => { const p = at.clone(); p.x += x; p.z += z; return p; }; if (d && !v.down) v.hit = true; v.down = d; };
+    if ((v.auto = ['saw', 'nail', 'thread', 'stitch'].includes(m))) { const d = v.taken ? !!a.sure?.down : !v.down; if (d && !v.down) v.hit = true; v.down = d; return; }
     if (m === 'hammer') set(0, 0, !v.down && (!v.taken || (Math.abs(a.ph - 0.5) < 0.07 && a.sw <= 0)));
-    else if (['saw', 'file', 'hone', 'carve'].includes(m)) set(0.15 * Math.sin(ph * 5), 0, true);
+    else if (['file', 'hone', 'carve'].includes(m)) set(0.15 * Math.sin(ph * 5), 0, true);
     else if (['screw', 'grind', 'stir', 'wind', 'wrap'].includes(m)) { const s = m === 'screw'; set((s ? a.bits[Math.min(1, a.n)].position.x : 0) + 0.06 * Math.cos(ph * 9), (s ? 0.03 : 0) + 0.06 * Math.sin(ph * 9), true); }
     else if (m === 'pour') set(0, 0, a.lv < a.mark - 0.06);
     else if (m === 'cut') set(a.x - 0.05, curve(a.x, a.s), true);
-    else if (m === 'stitch') set(0, -curve(CL / 2 - a.f, a.s), true);
     else if (m === 'rip' || m === 'knot') set(a.grab ? 0.2 : 0, 0, a.grab || (!v.down && a.snap < 0.2));
     else if (m === 'pry' && a.lens) { const s = a.parts.find((p) => p.seam); if (s) set(s.at.x, s.at.z, Math.hypot(s.at.x - a.lp.x, s.at.z - a.lp.z + 0.05) < 0.03 && !v.down); else set(0, 0, false); }
     else if (m === 'pry') { const g = a.glint.position; if (a.pick >= 0) set(a.x0 + 0.17, a.pz, true); else set(g.x - 0.02, g.z - 0.01, !v.down); }

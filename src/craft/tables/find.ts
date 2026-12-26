@@ -14,7 +14,7 @@ import { storeItems, storeOf, takeFromStore, discoverFrom, teachesPiece } from '
 import { grantResearch } from '../../game/research';
 import { itemParts } from '../../build/bp/parts';
 import { makeItemObj, fitItemObj, fpMat, clamp01 } from '../fpKit';
-import { Act, type Ctx } from './acts';
+import { Act, type Ctx } from './act';
 
 type P = Player & { knownRecipes?: Set<string> };
 const ODD = /^(anomalous|anomaly|specimen|sample)$/;

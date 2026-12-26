@@ -10,19 +10,14 @@ import { ink } from '../fpScene';
 import { Shape } from '../shapes';
 import type { HandPose } from '../../fp/handRig';
 import type { Move } from './kinds';
+import { Act, type Ctx } from './act';
+import { SawCut } from './games/saw';
+import { Nailing } from './games/nail';
+import { Threading } from './games/thread';
+import { Stitching } from './games/stitch';
 import type { SetUp } from './sets';
 import type { Work } from './work';
 
-export interface Ctx {
-  top: THREE.Group; set: SetUp; at: THREE.Vector3; t: number; dt: number; work: Work; main: string; out: string;
-  /** the pointer on the plane the work lies in (table space), its speed, the button */
-  p: THREE.Vector3; vx: number; vz: number; down: boolean; hit: boolean; up: boolean;
-  /** has the player taken the tool up yet? until then it shows its own motion */
-  taken: boolean;
-  spark(p: THREE.Vector3, n: number, color: number, speed?: number): void; dust(p: THREE.Vector3, n: number, color: number, speed?: number): void;
-  snd(k: string, v?: number): void; kick(v: number): void;
-  hand(side: 1 | -1, p: THREE.Vector3, pose: HandPose, roll?: number): void;
-}
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _e = new THREE.Euler(), Y = V(0, 1, 0), TAU = Math.PI * 2;
 const near = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const mesh = (s: Shape, k: Parameters<typeof pixMat>[0], o?: Parameters<typeof pixMat>[1], line = true) => { const m = new THREE.Mesh(s.build(), pixMat(k, o)); m.castShadow = m.receiveShadow = true; const g = new THREE.Group(); g.add(m); if (line) ink(g, 0.0022); return g; };
@@ -44,16 +39,6 @@ const TOOLS: Record<string, () => Tool> = {
 /** the piece the first move is made on */
 function stock(c: Ctx, size: number, yaw = 0) { const o = makeItemObj(c.main); fitItemObj(o, 0, size, size, size * 0.7, 3); standUp(o); const g = new THREE.Group(); g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y; g.rotation.y = yaw; g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; }); return { g, h: b.max.y - b.min.y, w: b.max.x - b.min.x, d: b.max.z - b.min.z }; }
 
-export abstract class Act {
-  k = 0; done = false; marks: number[] = []; g = new THREE.Group(); protected t = 0;
-  constructor(public move: Move) {}
-  /** how well it went, 0..1 */
-  get good() { return this.marks.length ? this.marks.reduce((a, b) => a + b, 0) / this.marks.length : 0.8; }
-  abstract begin(c: Ctx): void;
-  abstract step(c: Ctx): void;
-  /** put the table's own tools back */
-  end(_c: Ctx) {}
-}
 
 // ---------------------------------------------------------------- strokes: saw, file, whetstone, knife
 class Stroke extends Act {
@@ -220,25 +205,6 @@ class Cut extends Act {
     c.hand(1, _b.copy(c.at).add(this.tool.hold()), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.16, 0.02, -0.06)), 'flat'); if (this.k >= 1) { this.out = 0.01; c.snd('craft_tear', 0.5); }
   }
 }
-class Stitch extends Act {
-  private cloth = new THREE.Group(); private s = 0; private f = 0; private z = 0; private feed = 0; private pts!: THREE.InstancedMesh; private n = 0; private dev = 0; private m0 = 0; private ny = 0; private snd = 0; private wob = 0;
-  begin(c: Ctx) {
-    this.s = (c.out.length * 2.3) % 6; this.g.position.copy(c.at); const col = CLOTH[c.out.length % CLOTH.length]; this.cloth.add(halfCloth(this.s, true, 'canvas', col), halfCloth(this.s, false, 'canvas', col)); const cm = new THREE.MeshBasicMaterial({ color: 0xffffff }), box = new THREE.BoxGeometry(0.011, 0.0015, 0.0035);
-    for (let i = 0; i < 26; i++) { const x = CL / 2 - ((i + 0.5) / 26) * CL, m = new THREE.Mesh(box, cm); m.position.set(x, 0.0052, curve(x, this.s)); this.cloth.add(m); }
-    this.pts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0075, 0.003, 0.0042), new THREE.MeshBasicMaterial({ color: 0xffd23a }), 60); this.pts.count = 0; this.pts.frustumCulled = false; this.cloth.add(this.pts); this.g.add(this.cloth); this.ny = c.set.part.needle.position.y; this.cloth.position.x = -CL / 2;
-  }
-  step(c: Ctx) {
-    // the cloth runs through from left to right: its right edge starts under the needle
-    this.t += c.dt; const show = !c.taken, run = c.down && !show; this.feed = near(this.feed, run ? 1 : 0, run ? 5 : 9, c.dt); this.f += this.feed * 0.17 * c.dt * (this.f < CL ? 1 : 0); this.k = clamp01(this.f / (CL - 0.01));
-    const x = CL / 2 - this.f, want = -curve(x, this.s); this.wob = near(this.wob, (Math.sin(this.t * 2.3) + Math.sin(this.t * 3.7)) * 0.006 * this.feed, 4, c.dt); const steer = show ? want + Math.sin(this.t * 2) * 0.01 : THREE.MathUtils.clamp(c.p.z - c.at.z, -0.09, 0.09); this.z = near(this.z, steer + this.wob, 7, c.dt);
-    this.cloth.position.set(-x, 0, this.z); const nd = c.set.part.needle, wh = c.set.part.wheel; nd.position.y = this.ny + Math.abs(Math.sin(this.t * 26)) * 0.022 * this.feed + (1 - this.feed) * 0.02; wh.rotation.x -= c.dt * 15 * this.feed; c.set.part.set_sew.position.y = Math.sin(this.t * 52) * 0.0012 * this.feed;
-    if (this.feed > 0.2 && run) { const e = Math.abs(this.z - want); this.dev += e * c.dt; this.m0 += c.dt; const i = Math.min(59, Math.floor(this.f / 0.0088)); if (i >= this.n) { this.n = i + 1; this.pts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.0066, -this.z)); this.pts.count = this.n; this.pts.instanceMatrix.needsUpdate = true; } this.snd -= c.dt; if (this.snd < 0) { this.snd = 0.12; c.snd('tc_clack_up', 0.22); } if (this.m0 > 0.3) { this.marks.push(clamp01(1.2 - (this.dev / this.m0) * 26)); this.dev = this.m0 = 0; } }
-    c.hand(1, _b.copy(c.at).add(V(0.13, 0.012, 0.09 + this.z * 0.5)), 'flat'); c.hand(-1, _b.copy(c.at).add(V(-0.13, 0.012, 0.07 + this.z * 0.5)), 'flat');
-    if (this.k >= 1) { this.done = true; c.snd('tc_clack', 0.5); }
-  }
-  end(c: Ctx) { c.set.part.needle.position.y = this.ny; c.set.part.set_sew.position.y = 0; }
-}
-
 // ---------------------------------------------------------------- pulling: tear cloth, draw a knot tight, lift a thing's parts off it
 class Pull extends Act {
   private L = new THREE.Group(); private R = new THREE.Group(); private i = 0; private x0 = 0; private grab = false; private d = 0; private snap = 0; private parts: { m: THREE.Mesh; home: THREE.Vector3; base: THREE.Vector3; v: THREE.Vector3 | null; r: number }[] = []; private pick = -1; private pz = 0; private v = 0; private glint!: THREE.Mesh;
@@ -300,7 +266,7 @@ class Solder extends Act {
 }
 
 export function makeAct(m: Move): Act {
-  switch (m) { case 'saw': case 'file': case 'hone': case 'carve': return new Stroke(m); case 'hammer': return new Hammer(m); case 'cut': return new Cut(m); case 'stitch': return new Stitch(m); case 'pour': return new Pour(m); case 'solder': return new Solder(m); case 'rip': case 'knot': case 'pry': return new Pull(m); default: return new Turn(m); }
+  switch (m) { case 'saw': return new SawCut(m); case 'nail': return new Nailing(m); case 'thread': return new Threading(m); case 'stitch': return new Stitching(m); case 'file': case 'hone': case 'carve': return new Stroke(m); case 'hammer': return new Hammer(m); case 'cut': return new Cut(m); case 'pour': return new Pour(m); case 'solder': return new Solder(m); case 'rip': case 'knot': case 'pry': return new Pull(m); default: return new Turn(m); }
 }
 /** moves made on the raw stuff, before there is anything of the thing itself to see */
-export const isRaw = (m: Move) => m === 'saw' || m === 'file' || m === 'hone' || m === 'cut' || m === 'rip' || m === 'carve' || m === 'grind' || m === 'pour' || m === 'stir' || m === 'wind' || m === 'pry';
+export const isRaw = (m: Move) => m === 'nail' || m === 'thread' || m === 'stitch' || m === 'saw' || m === 'file' || m === 'hone' || m === 'cut' || m === 'rip' || m === 'carve' || m === 'grind' || m === 'pour' || m === 'stir' || m === 'wind' || m === 'pry';

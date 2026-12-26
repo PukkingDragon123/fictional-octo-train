@@ -24,7 +24,7 @@ const REACH = 2.0;
 
 export class CraftSystem {
   readonly insp = new Inspect();
-  readonly benchV = new TableView();
+  readonly benchV = new TableView(); private warmed = false;
   private synced = false;
 
   constructor() {
@@ -79,7 +79,7 @@ export class CraftSystem {
     if (!this.synced && G.local) { this.synced = true; try { syncKnowledge(); } catch { /* no player yet */ } }
     const u = G.ui; if (G.local && G.input.hit('craft') && !this.busy() && !u?.menuEl && !u?.modal && !u?.readerEl && !G.cook?.active) { consume('craft'); if (G.build?.active) G.build.toggle(false); this.openNear(); }
     this.insp.update();
-    this.benchV.update();
+    if (!this.warmed && G.time > 5) { this.warmed = true; void this.benchV.warm(); } this.benchV.update();
   }
 
   private onDbl(e: MouseEvent) {
