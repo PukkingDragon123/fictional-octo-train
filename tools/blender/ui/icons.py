@@ -16,6 +16,7 @@ reset(24)
 import platekit as pk
 from PIL import Image
 from iconset import I, ROOT_
+from iconset3 import REAL
 BIG = bool(os.environ.get('BIG')); TABS = ['speaker', 'crt', 'camera', 'switches', 'reel', 'skull', 'keycap', 'moon']
 SIZES = (108,) if BIG else (20, 32, 48, 72); FRAMES = 16; TEST = os.environ.get('ICO_TEST'); COL = {20: 20, 32: 28, 48: 36, 72: 44, 108: 60}; R_ = 432 if BIG else 288; ELV, YAW = 0.42, -0.42
 CRT = 'heart brain food water sleep claw razor dagger bruise teeth fire fracture shard bullet saw blood germ splint stitch bandage thermo bolt gauge wilt sun cold cloud ale crystal weight lungs pills pot siren walkie hourglass map clipboard letter coins coin flask lattice gear'.split(); CSZ = (20, 32, 48); SWAY = (0, 1, 2, 15); NEAR = [0, 1, 2, 2, 2, 2, 2, 2, 15, 15, 15, 15, 15, 15, 15, 15]
@@ -28,13 +29,13 @@ def down(a, s):
     """area average to s x s (alpha weighted)"""
     P = a.copy(); P[..., :3] *= a[..., 3:]; A = np.zeros((R_ + 1, R_ + 1, 4), np.float64); A[1:, 1:] = P.cumsum(0).cumsum(1); g = np.round(np.linspace(0, R_, s + 1)).astype(int); D = A[g][:, g]; b = D[1:, 1:] - D[:-1, 1:] - D[1:, :-1] + D[:-1, :-1]; n = np.diff(g)[:, None, None] * np.diff(g)[None, :, None]
     out = np.zeros((s, s, 4), np.float32); out[..., :3] = b[..., :3] / np.maximum(1e-6, b[..., 3:]); out[..., 3] = (b[..., 3:] / n)[..., 0]; return out
-def cells(F, D, s):
+def cells(F, D, s, real=False):
     """the frames of one icon at one size: one palette, a dark outline, a shadow in every other pixel at the lower right"""
     k = {20: 0.35, 32: 0.75, 48: 1.0, 72: 1.0, 108: 1.0}[s]; Q = []
-    for a, d in zip(F, D): b = down(a, s); m = b[..., 3] > 0.42; r = pk.tone(b, m, sharp=0.95 if s < 40 else 0.8, contrast=1.18, sat=1.24, lift=0.03); Q.append((r * (1 - (1 - pk.lines(d)) * k), m))
+    for a, d in zip(F, D): b = down(a, s); m = b[..., 3] > 0.42; r = pk.tone(b, m, sharp=0.7 if s < 40 else 0.45, contrast=1.12, sat=1.06, lift=0.02) if real else pk.tone(b, m, sharp=0.95 if s < 40 else 0.8, contrast=1.18, sat=1.24, lift=0.03); Q.append((r * (1 - (1 - pk.lines(d)) * k), m))
     P = pk.palette(np.concatenate([r[m] for r, m in Q]), COL[s]); out = np.zeros((s + 4, (s + 4) * len(Q), 4), np.float32); yy, xx = np.mgrid[0:s + 4, 0:s + 4]
     for i, (r, m) in enumerate(Q):
-        o = np.zeros((s + 4, s + 4, 4), np.float32); M_ = np.zeros((s + 4, s + 4), bool); M_[2:-2, 2:-2] = m; o[2:-2, 2:-2, :3] = pk.snap(r, m, P, 0.03); o[M_, 3] = 1; ol = ~M_ & (np.roll(M_, 1, 0) | np.roll(M_, -1, 0) | np.roll(M_, 1, 1) | np.roll(M_, -1, 1)); o[ol] = (*pk.OUTL, 1)
+        o = np.zeros((s + 4, s + 4, 4), np.float32); M_ = np.zeros((s + 4, s + 4), bool); M_[2:-2, 2:-2] = m; o[2:-2, 2:-2, :3] = pk.snap(r, m, P, 0.0 if real else 0.03); o[M_, 3] = 1; ol = ~M_ & (np.roll(M_, 1, 0) | np.roll(M_, -1, 0) | np.roll(M_, 1, 1) | np.roll(M_, -1, 1)); o[ol] = (*pk.OUTL, 1)
         T_ = M_ | ol; S = (np.roll(T_, (1, 1), (0, 1)) | np.roll(T_, 1, 0)) & ~T_; S[0] = S[:, 0] = False; o[S & ((xx + yy) % 2 == 0)] = (*pk.OUTL, 0.8); out[:, i * (s + 4):(i + 1) * (s + 4)] = o
     return out
 def light(F, D, s):
@@ -57,7 +58,7 @@ for n in names:
         piv.rotation_euler = (0, 0, y0 + f / FRAMES * 2 * math.pi); bpy.context.view_layer.update(); F.append(pk._render())
         for s in SIZES: D[s].append(pk.ids(s, s))
     spread = lambda A_, s: A_ if still else np.concatenate([A_[:, SWAY.index(NEAR[f]) * (s + 4):(SWAY.index(NEAR[f]) + 1) * (s + 4)] for f in range(FRAMES)], 1)
-    for s in SIZES: rows[s].append(spread(cells(F, D[s], s), s))
+    for s in SIZES: rows[s].append(spread(cells(F, D[s], s, n in REAL), s))
     if n in CRT and not BIG:
         for s in CSZ: glow[s][n] = spread(light(F, D[s], s), s)
     for o in [o for o in bpy.data.objects if o not in keep]: bpy.data.objects.remove(o, do_unlink=True)

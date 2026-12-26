@@ -22,7 +22,7 @@ const FW = 136, FH = 183, FX = 110, FY = 19, N = 102, HOME = 1.2, SPAN = 1.1;
 /** how it stands: what the next hand on it would be for */
 const state = (w: Injury, bleed: number): string[] => [bleed > 0.02 ? 'blood' : '', w.infection > 0.15 ? 'germ' : '', w.splinted ? 'splint' : '', w.stitched ? 'stitch' : '', w.bandage ? 'bandage' : ''].filter(Boolean).slice(0, 2);
 export function statusPage(): WatchPage {
-  let fig: Figure | null = null, head = 0, ph = 0, turnV = 0, lastX = -999, look = HOME, turn = 0, tick = 0; const trace = new Float32Array(N);
+  let fig: Figure | null = null, head = 0, ph = 0, turnV = 0, lastX = -999, look = HOME; const trace = new Float32Array(N);
   /** the pulse, drawn as it beats */
   const pulse = (g: Glass, dt: number, x0: number, y0: number, bpm: number, dead: boolean, col: string) => {
     const p = g.p, wrap = (v: number) => ((v % N) + N) % N; let adv = dt * 46; while (adv > 0) { const s = Math.min(1, adv); adv -= s; ph += (s / 46) * bpm / 60; const f = ph % 1, e = dead ? 0 : f < 0.05 ? -0.18 * (f / 0.05) : f < 0.09 ? 1.35 * ((f - 0.05) / 0.04) - 0.18 : f < 0.13 ? 1.17 - 1.75 * ((f - 0.09) / 0.04) : f < 0.18 ? -0.58 * (1 - (f - 0.13) / 0.05) : f > 0.34 && f < 0.5 ? 0.24 * Math.sin((f - 0.34) / 0.16 * Math.PI) : 0; head += s; trace[wrap(Math.floor(head))] = e; }
@@ -30,7 +30,7 @@ export function statusPage(): WatchPage {
   };
   return {
     full: true,
-    open() { look = HOME; turn = 0; tick = 0; },
+    open() { look = HOME; },
     close() { fig?.dispose(); fig = null; },
     draw(g, dt) {
       const p = g.p, u = G.local, v = vitals(); if (!u || !v) return; const t = g.t, body = u.body; fig ??= new Figure(FW, FH, SPAN);
@@ -39,7 +39,7 @@ export function statusPage(): WatchPage {
       // its wounds, the worst first
       const all = body.allInjuries().filter((w) => w.heal < 0.92).map((w) => ({ w, b: body.injuryBleed(w), h: fig!.height(w.part) })).sort((m, n) => n.b * 3 + n.w.sev - (m.b * 3 + m.w.sev)), shown = all.slice(0, 4).sort((m, n) => n.h - m.h);
       // where it looks: at the wound under the finger, else from its face down to each one out of sight and back
-      const hot = shown.find((q) => 'w' + q.w.id === g.hot), low = shown.filter((q) => q.h < HOME - SPAN * 0.42); tick += dt; if (hot) tick = 0; else if (tick > (turn ? 3.4 : 5.5)) { tick = 0; turn = low.length ? (turn + 1) % (low.length + 1) : 0; } const to = hot ? hot.h : turn && low[turn - 1] ? low[turn - 1].h : HOME; look = damp(look, clamp(to, 0.45, HOME), motion() > 0.2 ? 3.2 : 30, dt); fig.mid = look;
+      const hot = shown.find((q) => 'w' + q.w.id === g.hot), home = clamp(fig.height('head') - 0.35, 0.9, 1.5), to = hot ? hot.h : home; look = damp(look, clamp(to, 0.45, home), motion() > 0.2 ? 3.2 : 30, dt); fig.mid = look;
       const a = g.zone('unit', FX + 12, FY + 4, FW - 24, FH - 8, () => { /* a drag turns it round */ }, { snd: '', drag: (x) => { if (lastX > -900) { fig!.yaw += (x - lastX) * 0.03; turnV = (x - lastX) * 0.03; } lastX = x; } }); if (!g.held) { lastX = -999; turnV *= Math.exp(-3 * dt); fig.yaw += turnV * dt * 20; if (a.up < 0.1) { const home = Math.sin(t * 0.42) * 0.62; fig.yaw += (home - fig.yaw) * Math.min(1, dt * 0.9); } }
       fig.sores = all.map((q) => ({ part: q.w.part, k: clamp(0.35 + q.w.sev * 0.8), wet: q.b > 0.02, bad: q.w.infection > 0.15, hot: q === hot })); fig.step(dt, u); if (fig.ready) p.c.drawImage(fig.cv, FX, FY);
       // each one's place down the right

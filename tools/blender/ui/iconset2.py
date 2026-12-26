@@ -21,37 +21,6 @@ def grp(objs, m): return [rot([o], m)[0] for o in objs]
 
 # ---------------------------------------------------------------------------------------------- the pictures on the keys
 @icon
-def gear():  # a machined wheel with five windows, its copper hub and bolts, and the brass pinion that drives it
-    o = [sl(SILV, gearpts(20, 11, 5.2), -4.4, 4.4, 1.3, [(circ(12.6, 40), None)]), tor(GUNM, 13.6, 1.3, z=4.2, nu=44), sl(GUNM, circ(13.2, 40), -2.6, 1.6, 0.6, [(circ(2.9, 16, 8.6 * math.cos(a), 8.6 * math.sin(a)), None) for a in [math.pi / 2 + i * 2 * math.pi / 5 for i in range(5)]])]
-    o += [tn(COPPER, [(0, 1), (5.6, 1), (5.6, 5.0), (4.8, 6.0), (0, 6.0)], 30), tn(SILV, [(0, 5.6), (3.2, 5.6), (2.8, 8.4), (0, 8.4)], 6)] + [tn(GOLD, [(0, 4), (1.3, 4), (1.1, 5.6), (0, 5.9)], 8, T(15.6 * math.cos(a), 15.6 * math.sin(a), 0)) for a in [0.29 + i * math.pi / 5.5 for i in range(11)][::2]]
-    p = [sl(GOLD, gearpts(11.6, 8, 4.0), -4.6, 4.6, 1.2, [(circ(6.0, 26), 2.8)]), tn(GUNM, [(0, 2), (3.4, 2), (3.4, 6.0), (2.6, 6.8), (0, 6.8)], 20), tn(IRON, [(0, 6), (1.5, 6), (1.2, 7.8), (0, 7.8)], 6)]
-    return o + grp(p, M(T(17.6, -18.4, 4.2), RZ(0.12)))
-@icon
-def map_():  # the projector itself: the slab, its lit field, the walls standing up out of it, and a pin
-    o = [bx(IRON, 0, -3, 0, 46, 5, 38, 1.6), bx(GUNM, 0, -1.2, 0, 43, 4, 35, 1.0), bx(E('field', 0x0d4a5e, 'glow', glow=0.5), 0, 0.6, 0, 37, 1.6, 29, 0.2)] + [cy(GOLD, x, 0.8, z, 2.2, 2.4, b=0.4) for x in (-19.4, 19.4) for z in (-15.4, 15.4)]
-    W = E('wallg', 0x7fe0f4, 'glow', glow=0.85); D = E('wallc', 0x3aa8c8, 'glow', glow=0.7)
-    for x, z, w, d, h in ((-13, -11, 9, 1.8, 7), (-17.4, -5, 1.8, 14, 7), (-8.6, -5.6, 1.8, 8, 7), (4, -12.6, 17, 1.8, 7), (12, -6, 1.8, 13, 7), (-9, 5, 14, 1.8, 6), (-2, 9.6, 1.8, 9, 6), (15.6, 8, 5, 1.8, 6), (4.6, -2, 6, 1.8, 6)): o += [bx(D, x, 1.4 + h / 2, z, w, h, d, 0.2), bx(W, x, 1.4 + h, z, w + 0.4, 1.4, d + 0.4, 0.2)]
-    return o + [rod(SILV, (6.4, 1.4, 6.4), (6.4, 19, 6.4), 1.0), bl(CRIM, 6.4, 21.5, 6.4, 6.0), tor(E('ringg', 0xffb040, 'glow', glow=0.8), 5.4, 0.8, 6.4, 2.0, 6.4, False)]
-@icon
-def clipboard():  # the task sheet: two things done, one to do, and the pencil
-    o = [sl(WALN, chamfer(33, 43, 2.4, 0, -2), -2.8, 1.6, 1.1), sl(PAPER, rect(27, 34, 0, -4), 1.2, 2.6, 0.3), sl(GUNM, chamfer(20, 7, 1.8, 0, 16), 1, 6.0, 1.2), tor(GOLD, 4.2, 1.5, 0, 21, 2.4), tn(GOLD, [(0, 5.6), (1.5, 5.6), (1.2, 7), (0, 7.2)], 8, T(-6.6, 16, 0)), tn(GOLD, [(0, 5.6), (1.5, 5.6), (1.2, 7), (0, 7.2)], 8, T(6.6, 16, 0))]
-    for i, y in enumerate((6.4, -4, -14.4)):
-        o += [sl(INK, rect(12, 2.4, 5, y), 2.4, 3.0, 0), sl(INK, chamfer(8, 8, 0.6, -7.4, y), 2.4, 3.0, 0, [(rect(5.4, 5.4, -7.4, y), None)])]
-        if i < 2: o.append(sl(E('tick', 0x2f9a3a, 'glow', glow=0.1), [(-11.4, y + 0.4), (-9.6, y + 2.4), (-7.8, y + 0.2), (-3.2, y + 6.4), (-1.6, y + 5), (-7.6, y - 3.6)], 2.8, 4.8, 0.5))
-    p = [rod(YEL, (0, 0, 0), (0, 22, 0), 2.3, None, 6), rod(PAPER, (0, 0, 0), (0, -5, 0), 2.3, 0.7, 6), rod(INK, (0, -4, 0), (0, -6.6, 0), 1.0, 0.2, 6), rod(SILV, (0, 22, 0), (0, 25, 0), 2.5), rod(E('rub', 0xb8585a, 'leather', pebble=0), (0, 25, 0), (0, 28.6, 0), 2.3)]
-    return o + grp(p, M(T(9, -16.4, 6.4), RZ(-0.52)))
-@icon
-def letter():  # an opened letter: the envelope, the sheet coming out of it, the wax
-    AIR = E('air', 0xc4ae7e, 'paper', stain=0.6); o = [sl(AIR, chamfer(44, 28, 1), -3, -1.4, 0.3), sl(E('inner', 0x3c5a78, 'paper', stain=0.1), [(-21, 13), (21, 13), (1.6, 29), (-1.6, 29)], -3.2, -2.2, 0.3), sl(WHITE, chamfer(36, 34, 0.6, 0, 7), -1.2, 0.2, 0.2)] + [sl(INK, rect(w, 1.7, -14 + w / 2, y), 0.1, 0.7, 0) for w, y in ((14, 19.4), (27, 14.8), (24, 11.0))]
-    o += [sl(AIR, [(-22, 13.6), (-22, -13.6), (2, -0.6)], 0.4, 1.6, 0.4), sl(AIR, [(22, 13.6), (22, -13.6), (-2, -0.6)], 0.4, 1.6, 0.4), sl(AIR, [(-21.6, -14), (21.6, -14), (1.6, 2.4), (-1.6, 2.4)], 1.4, 2.8, 0.6), tn(CRIM, [(0, 2.4), (7.0, 2.4), (7.6, 3.6), (6.6, 5.4), (4.6, 4.6), (0, 4.6)], 20, T(0, -1.4, 0)), sl(CRIM, star(5, 4.0, 1.8), 4.4, 6.0, 0.4, ())]
-    xform(o[-1], T(0, -1.4, 0)); return rot(o, M(RZ(0.12), T(0, -6, 0)))
-@icon
-def coins():  # a small stack, one more leaning on it
-    c = lambda y, x, z: [lt(GOLD, [(0, 0), (12.4, 0), (13.4, 0.9), (13.4, 4.1), (12.4, 5), (10.6, 5), (10.2, 4.2), (0, 4.2)], 40, T(x, y, z))]; o = []
-    for i, (x, z) in enumerate(((0, 0), (1.2, -0.6), (-0.8, 0.6), (0.6, 0.2))): o += c(-20 + i * 5.4, x - 6, z - 4)
-    d = [tn(GOLD, [(0, -2.6), (13.4, -2.6), (14.4, -1.7), (14.4, 1.7), (13.4, 2.6), (11.4, 2.6), (11, 1.6), (0, 1.6)], 40), sl(GOLD, [(-1.7, -8.6), (1.7, -8.6), (1.7, 8.6), (-1.7, 8.6)], 1.2, 3.2, 0.5), tb(GOLD, [(5, 4.4, 2.3), (2.2, 6.6, 2.3), (-3.6, 5.8, 2.3), (-4.2, 2.2, 2.3), (0, 0, 2.3), (4.2, -2.2, 2.3), (3.6, -5.8, 2.3), (-2.2, -6.6, 2.3), (-5, -4.4, 2.3)], 1.5, 46, 8)]
-    return o + grp(d, M(T(8.6, -6.4, 11), RY(0.2), RX(-0.22), RZ(-0.2)))
-@icon
 def lattice():  # the skill tree: an old bonsai, a lamp grown on every branch
     rng = np.random.default_rng(5); o = [tb(WALN, [(0, -15, 0), (-3.4, -9, 1), (1.6, -3, 0), (-1, 3, 0), (-6, 8, 0)], 3.0, 30, 10), tb(WALN, [(0.6, -3, 0), (5, 1, 1), (10, 5.6, 1)], 2.1, 20, 8), tb(WALN, [(-1, 3, 0), (3, 9, -1), (3.4, 14, -1)], 1.9, 18, 8), tb(WALN, [(-2.6, -9.4, 1), (-9, -5, 2), (-13, -2.4, 2)], 1.6, 18, 8)] + [tb(WALN, [(0, -13, 0), (x * 0.6, -15.4, z * 0.6), (x, -17, z)], 1.5, 12, 7) for x, z in ((-7, 3), (6, 4), (1, 7))]
     for i, (x, y, z, r) in enumerate(((-8, 11, 0, 9.4), (12, 8.4, 1, 8.4), (3.4, 17.6, -1, 9.0), (-15, 0.4, 2, 6.4), (1, 9, -5, 8))):
@@ -93,18 +62,6 @@ def keycap():  # four of the board's keys, the one under the finger lit
     return rot(o, RX(0.55))
 
 # ---------------------------------------------------------------------------------------------- the readings
-@icon
-def food():  # a roast leg
-    RO = E('roast', 0x8c3e12, 'flesh', stain_c=0x4a1c08, mottle=0.22, coat=0.5, rough=0.4, grime_c=0x2a0e04); o = lathe('m', [(0, 22), (6, 21.4), (11, 17), (12.6, 10), (11, 2), (6.6, -5), (3.6, -9), (0, -10)], 30); g = get_co(o); n = get_nor(o); set_co(o, g + n * (np.sin(g[:, 0] * 0.9) * np.sin(g[:, 1] * 0.7 + 1) * 0.7)[:, None]); shade(o); give(o, RO)
-    return rot([o, lt(BONE, [(0, -21), (2.5, -20), (2.3, -14), (2.8, -7), (0, -7)], 14), bl(BONE, -2.4, -21.4, 0, 3.4, 3.2, 3), bl(BONE, 2.4, -21.4, 0, 3.4, 3.2, 3), bl(E('fatty', 0xe0a45c, 'flesh', coat=1.0, stain_c=0xa86028), -4.6, 13, 9.2, 2.6, 5, 1.6), tor(E('skinr', 0x7a3410, 'flesh'), 4.4, 1.2, 0, -7, 0, False)], RZ(-0.72))
-@icon
-def water():  # a big clear bottle, full
-    W = E('wat', 0x2a86d0, 'glow', glow=0.22, rough=0.06, coat=1.0); L = E('watl', 0x9fe0ff, 'glow', glow=0.8)
-    return [lt(W, [(0, -22), (10.6, -22), (12, -20.4), (12, -8), (11, -6), (12, -4), (12, 4), (10, 9), (5.6, 13), (5.0, 15), (0, 15)], 32), tor(W, 11.4, 1.0, 0, -13, 0, False), lt(E('neck', 0xa8d8ec, 'glass', alpha=0.9), [(0, 14.6), (5.2, 14.6), (5.2, 18), (0, 18)], 24), lt(WHITE, [(0, 17), (6.4, 17), (6.4, 22.6), (5.6, 23.6), (0, 23.6)], 14)] + [rod(L, (-6.6, -18, 9.6), (-6.6, 3, 9.8), 1.1, None, 8), bl(L, 4.2, -14, 11, 1.6), bl(L, 6, -8.4, 10, 1.1), bl(L, 3.4, 0.4, 11.2, 1.3)]
-@icon
-def sleep():  # the moon and two stars
-    M_ = E('moonp', 0xe0c878, 'glow', glow=0.28, mottle=0.35, stain=0.4, stain_c=0x9a7a38); S_ = E('starp', 0xfff0b0, 'glow', glow=0.75); o = rot([sl(M_, circ(21, 48), -4.6, 4.6, 2.6, [(circ(17.6, 44, 10.6, 5.4), None)])], RZ(0.1))
-    return o + grp([sl(S_, star(5, 6.4, 2.8), -1.8, 1.8, 0.6)], T(9.6, 7.6, 2)) + grp([sl(S_, star(5, 4.0, 1.8), -1.4, 1.4, 0.4)], T(15.6, -5.4, 2))
 
 # ---------------------------------------------------------------------------------------------- what hurt it
 @icon

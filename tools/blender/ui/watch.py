@@ -87,7 +87,7 @@ wh = [num(wl)] + teeth; i_ = nid(); [num(t, i=i_) for t in teeth]
 for o in wh: xform(o, T(WX, WY, -13.5))
 # the arm itself, out of either side of the frame: the suit's sleeve, creased coated cloth with its grey band, and on the hand's
 # side the rubber gauntlet pulled over it, ribbed where it bends
-SUIT = pm('suit', 0xc2911c, rough=0.55, wear=0.35, wear_w=2.4, under=0xe8c878, under_metal=0.0, grime=0.9, mottle=0.04, weave=(0.9, 0.12), spec=0.35); TAPE = pm('tape', 0xb4b8b6, rough=0.35, wear=0.4, under=0x6a6d6c, under_metal=0.0, grime=0.7, mottle=0.04, spec=0.7); GLOVE = K('rubber', 'glove', base=0x35322e, wear=0.5, pebble=0.16)
+SUIT = pm('suit', 0xc2911c, rough=0.55, wear=0.35, wear_w=2.4, under=0xe8c878, under_metal=0.0, grime=0.9, mottle=0.04, spec=0.35); TAPE = pm('tape', 0xb4b8b6, rough=0.35, wear=0.4, under=0x6a6d6c, under_metal=0.0, grime=0.7, mottle=0.04, spec=0.7); GLOVE = K('rubber', 'glove', base=0x35322e, wear=0.5, pebble=0.16)
 def tubeskin(s, xs, f, m, n=60, a1=1.62):
     vs = [at(s * x, f(x, -a1 + 2 * a1 * i / n), -a1 + 2 * a1 * i / n) for x in xs for i in range(n + 1)]; w = n + 1; fs = [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(len(xs) - 1) for i in range(n)]
     o = _bk.obj('skin', vs, fs if s < 0 else [q[::-1] for q in fs]); shade(o, 3.2); give(o, m); return num(o)
@@ -99,4 +99,5 @@ span = lambda a, b, d: [a + (b - a) * i / round((b - a) / d) for i in range(roun
 sleeve = [tubeskin(-1, span(106, 236, 2.4), fold, SUIT), tubeskin(-1, span(150, 168, 1.8), lambda x, a: fold(x, a) + 0.9, TAPE)]
 glove = [tubeskin(1, span(106, 236, 1.9), rib, GLOVE)]
 arm = lathe('arm', [(0, -240), (40, -240), (40, 240), (0, 240)], 32); xform(arm, M(T(0, 0, CZ), RZ(math.pi / 2))); give(arm, K.rubber); arm.visible_camera = False
-relit('watch', [('case', case, None), ('strap', strap, None), ('sleeve', sleeve, None), ('glove', glove, None), ('wheel', wh, (WX, WY, -13.5))], e=0.24, k=float(os.environ.get('PXK', 5.0)), width=1024, screen=(SX, SY, SW, SH, -6.4), lspp=int(os.environ.get('LSPP', 64)))
+half = lambda s: [o for o in strap if o and get_co(o)[:, 0].mean() * s > 0]
+relit('watch', [('case', case, None), ('strap', half(-1), None), ('strapr', half(1), None), ('sleeve', sleeve, None), ('glove', glove, None), ('wheel', wh, (WX, WY, -13.5))], e=0.24, k=float(os.environ.get('PXK', 4.6)), width=1024, screen=(SX, SY, SW, SH, -6.4), lspp=int(os.environ.get('LSPP', 64)))

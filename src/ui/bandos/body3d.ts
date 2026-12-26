@@ -29,7 +29,7 @@ export class WatchBody {
   private put(o: THREE.Object3D, x: number, y: number, z: number) { o.position.set(x * K, y * K, z * K); this.root.add(o); return o; }
   private lit: LitU[] = [];
   private build(m: UiModel, km: UiModel, icons: string[]) {
-    this.lit = [m.lit, km.lit].filter((l): l is LitU => !!l); for (const q of ['case', 'strap', 'sleeve', 'glove']) if (m.has(q)) this.root.add(m.part(q)); icons.forEach((ic, i) => { const k = new DeviceKey(km, ic); this.put(k.g, KX[i], KY, 0); this.keys.push(k); }); this.lampK = new DeviceKey(km, 'lamp'); this.put(this.lampK.g, LX, KY, 0);
+    this.lit = [m.lit, km.lit].filter((l): l is LitU => !!l); for (const q of ['case', 'strap', 'strapr', 'sleeve', 'glove']) if (m.has(q)) this.root.add(m.part(q)); icons.forEach((ic, i) => { const k = new DeviceKey(km, ic); this.put(k.g, KX[i], KY, 0); this.keys.push(k); }); this.lampK = new DeviceKey(km, 'lamp'); this.put(this.lampK.g, LX, KY, 0);
     this.wheel.add(m.part('wheel')); this.put(this.wheel, ...WHEEL); this.bulb = new THREE.MeshBasicMaterial({ color: 0x4a120c }); const dome = new THREE.Mesh(new THREE.SphereGeometry(3 * K, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), this.bulb); dome.rotation.x = Math.PI / 2; this.put(dome, ...ALARM, 0.8);
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(26 * K, 26 * K), new THREE.MeshBasicMaterial({ map: pool(), color: 0xff4a28, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); this.put(this.halo, ...ALARM, 4.5);
   }

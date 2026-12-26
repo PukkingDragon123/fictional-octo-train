@@ -161,7 +161,7 @@ export class SurveyMap {
       const st = new THREE.Mesh(new THREE.PlaneGeometry(1.1 * K, 1), glow(col, 0.75)); st.geometry.translate(0, 0.5, 0); st.renderOrder = 5; g.add(st); g.userData.stem = st; const foot = new THREE.Mesh(new THREE.RingGeometry(1.5 * K, 2.3 * K, 24), glow(col, 0.9)); foot.renderOrder = 5; g.add(foot);
       if (m.body) unit = new LightUnit(m.body.app, m.body.outfit, mat, 30 * K, true, 7);
     }
-    if (unit) obj.add(unit.g); else if (this.hm!.has(m.icon)) { const o = this.hm!.part(m.icon); o.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = mat; e.renderOrder = 7; } }); o.scale.setScalar(m.kind === 'base' || m.kind === 'quest' ? 0.68 : m.kind === 'ping' ? 0.4 : 0.56); obj.add(o); }
+    if (unit) obj.add(unit.g); else if (this.hm!.has(m.icon)) { const o = this.hm!.part(m.icon); o.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = mat; e.renderOrder = 7; } }); o.scale.setScalar(m.kind === 'base' || m.kind === 'quest' ? 0.68 : m.kind === 'ping' ? 0.4 : m.kind === 'pin' ? 0.78 : 0.56); obj.add(o); }
     { const h = new THREE.Mesh(new THREE.PlaneGeometry(46 * K, 46 * K), glow(col, me ? 0.2 : 0.34, pool())); (h.material as THREE.Material).depthTest = false; h.renderOrder = 6; h.position.y = 11 * K; g.userData.air = h; face.add(h); }
     this.board.add(g); const s: Stand = { g, face, ring, up: new Spring(-1, 240, 0.45), kind: m.kind, label: null, txt: '', seen: 0, mark: m, obj, mat, unit }; s.up.to = 0; this.stands.set(m.key, s); return s;
   }

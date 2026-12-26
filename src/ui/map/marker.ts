@@ -21,8 +21,8 @@ void main() {
 const FS = /* glsl */`precision highp float;
 varying vec3 vP; varying vec2 vA; varying float vH; uniform vec3 uBody, uOwn; uniform float uT, uLum, uSeed, uAll;
 void main() {
-  vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(-vP); float f = pow(1.0 - abs(dot(n, v)), 1.5), l = 0.52 + 0.55 * max(0.0, dot(n, normalize(vec3(-0.45, 0.75, 0.5))));
-  float own = max(step(0.5, vA.x), uAll), lu = mix(1.0 - vA.y, 1.0, uAll); vec3 c = mix(uBody, uOwn, own);
+  vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(-vP); float f = pow(1.0 - abs(dot(n, v)), 1.5), l = 0.72 + 0.42 * max(0.0, dot(n, normalize(vec3(-0.45, 0.75, 0.5))));
+  float own = max(step(0.5, vA.x), uAll), lu = mix(vA.y, 1.0, uAll); vec3 c = mix(uBody, uOwn, own);
   float scan = 0.70 + 0.30 * smoothstep(0.30, 0.50, abs(fract(vH * 0.62 - uT * 0.9) - 0.5) * 2.0), run = smoothstep(1.6, 0.0, abs(mod(vH - uT * 14.0 - uSeed * 30.0, 46.0) - 2.0));
   float fl = 0.95 + 0.05 * sin(uT * 41.0 + uSeed) - 0.22 * step(0.985, fract(sin(floor(uT * 13.0) + uSeed) * 43758.5));
   vec3 rim = mix(uOwn, c, 0.25);

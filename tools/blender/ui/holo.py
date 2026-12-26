@@ -8,7 +8,7 @@ from uikit import *
 import blkit as _bk
 reset(4)
 from iconset import I
-OWN = {'door': ('red', 'yel'), 'camp': ('glowy', 'red', 'wood'), 'flag': ('yel', 'red'), 'pin': ('red',), 'coin': ('*',), 'siren': ('red', 'glowr'), 'bolt': ('*',), 'radio': ('yel', 'glowg', 'glowr', 'red'), 'key': ('*',), 'skull': ('*',)}; out = []
+OWN = {'door': ('red', 'yel'), 'base': ('rlampw', 'rply'), 'flag': ('yel', 'red'), 'pin': ('rtapep', 'rpaintp'), 'coin': ('*',), 'siren': ('red', 'glowr'), 'bolt': ('*',), 'radio': ('yel', 'glowg', 'glowr', 'red'), 'key': ('*',), 'skull': ('*',)}; out = []
 for n, own in OWN.items():
     obs = [o for o in I[n]() if o is not None]; bpy.context.view_layer.update(); L = []
     for o in obs:

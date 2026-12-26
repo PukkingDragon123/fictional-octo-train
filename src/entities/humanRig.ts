@@ -182,7 +182,7 @@ if (uGloss.w > 0.0) {
   rub = (1.0 - pvc) * smoothstep(0.05, 0.02, mx);
   vec3 hp = (uHeadM * vec4(vWPos, 1.0)).xyz / uGloss.w;
   glass = (1.0 - pvc) * (1.0 - rub) * step(-0.2, hp.y) * step(hp.y, 0.55) * step(abs(hp.x), 0.34) * step(0.24, hp.z);
-  vec3 faceC = diffuseColor.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.1, 0.13, 0.16) + vec3(0.003, 0.005, 0.008), glass * (1.0 - uVisor * 0.9)); totalEmissiveRadiance += faceC * vec3(1.0, 0.96, 0.9) * glass * uVisor * 0.75; glass *= 1.0 - uVisor * 0.75;
+  vec3 faceC = diffuseColor.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.1, 0.13, 0.16) + vec3(0.003, 0.005, 0.008), glass * (1.0 - uVisor * 0.9)); totalEmissiveRadiance += mix(faceC, sqrt(max(faceC, vec3(0.0))), 0.35) * vec3(1.0, 0.96, 0.9) * glass * uVisor * 0.75; glass *= 1.0 - uVisor * 0.75;
   // vinyl dye is rich: the suit keeps its saturated yellow under the tubes
   diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 + 0.22 * pvc), 0.0);
 }

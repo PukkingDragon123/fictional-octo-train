@@ -32,7 +32,7 @@ export function plotMarks(z: Zone, p: Player): Mark[] {
   const bed = baseBed();
   for (const zz of G.zones.values()) {
     const own = basesIn(zz), l = zz === z && own.length ? own : own[0] ? [own[0]] : bed?.z === zz.key ? [bed] : [];
-    for (const b of l) { const here = zz === z, d = here ? null : doorToward(z, zz.key); if (!here && !d) continue; const x = (here ? b.x : d!.x) + 0.5, y = (here ? b.y : d!.y) + 0.5; out.push({ kind: 'base', key: 'h' + zz.key + b.x + ',' + b.y, x, y, far: here ? far(x, y) : null, icon: 'camp', name: here ? 'Base' : 'Base, ' + placeName(zz.key) }); }
+    for (const b of l) { const here = zz === z, d = here ? null : doorToward(z, zz.key); if (!here && !d) continue; const x = (here ? b.x : d!.x) + 0.5, y = (here ? b.y : d!.y) + 0.5; out.push({ kind: 'base', key: 'h' + zz.key + b.x + ',' + b.y, x, y, far: here ? far(x, y) : null, icon: 'base', name: here ? 'Base' : 'Base, ' + placeName(zz.key) }); }
   }
   const q = G.missions?.quests as QuestRuntime | undefined, kq = q?.focus?.(), t = kq ? q!.target(kq) : null;
   if (t && t.zone === z.key) out.push({ kind: 'quest', key: 'task', x: t.x, y: t.z, far: far(t.x, t.z), icon: 'flag', name: String(q!.view?.(kq!)?.title ?? 'Task') });
