@@ -1,41 +1,42 @@
 // THE RESEARCH TABLE (round 43): an unknown find is taken apart by hand to learn what it teaches. The lens goes where the
 // pointer goes; under it the seams glint; a press there lets that part go, into the tray. When it is all in pieces the
-// notebook fills by itself. A find teaches the schematics that name it (stores.ts discoverFrom); one that teaches none
-// is worth a research point or two, once for each kind of thing.
+// notebook fills by itself. A find teaches the next page it has (stores.ts discoverFrom), and the first of its kind ever
+// taken apart is worth a research point. One with nothing left in it counts as a dry one: every third gives a page the
+// book is missing (../pages.ts dryFind).
 import * as THREE from 'three';
 import { G } from '../../game/G';
 import { bus } from '../../core/events';
 import type { Player } from '../../entities/player';
-import { itemDef, type Item } from '../../items/item';
+import type { Item } from '../../items/item';
 import { createItem } from '../../items/factory';
 import { itemGeometry } from '../../items/itemMeshes';
-import { allRecipes, recipe } from '../../items/recipes';
-import { storeItems, storeOf, takeFromStore, discoverFrom, teachesPiece } from '../stores';
+import { recipe } from '../../items/recipes';
+import { storeItems, storeOf, takeFromStore, discoverFrom, pagesIn, teachesPiece } from '../stores';
+import { dryFind, dryLeft, isFind } from '../pages';
 import { grantResearch } from '../../game/research';
 import { itemParts } from '../../build/bp/parts';
 import { makeItemObj, fitItemObj, fpMat, clamp01 } from '../fpKit';
 import { Act, type Ctx } from './act';
 
-type P = Player & { knownRecipes?: Set<string> };
-const ODD = /^(anomalous|anomaly|specimen|sample)$/;
-/** what a find is still good for: schematics it would teach, or points for the notebook (0 = nothing left in it) */
-export function worth(p: P, key: string): { teach: string[]; rp: number } {
-  const known = p.knownRecipes, teach = allRecipes().filter((r) => r.learned && !known?.has(r.key) && r.discover?.includes(key)).map((r) => r.outputs[0]?.item ?? ''), d = itemDef(key), odd = d.cat === 'anomaly' || (d.tags || []).some((t) => ODD.test(t));
+type P = Player;
+/** what a find is still good for: pages it would teach, a point for the first of its kind, or a dry one towards a page */
+export function worth(p: P, key: string): { teach: string[]; rp: number; dry: boolean } {
+  const teach = pagesIn(p, key).map((r) => r.outputs[0]?.item ?? ''), find = isFind(key);
   if (teachesPiece(key)) teach.push('');
-  return { teach, rp: known?.has('res:' + key) ? 0 : odd ? 2 : teach.length ? 1 : 0 };
+  return { teach, rp: (find || teach.length) && !p.knownRecipes.has('res:' + key) ? 1 : 0, dry: !teach.length && dryLeft(key) };
 }
 /** the finds in reach, one of each kind */
 export function findsOf(p: P): Item[] {
   const seen = new Set<string>(), out: Item[] = [];
-  for (const it of [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)]) { if (seen.has(it.key)) continue; seen.add(it.key); const w = worth(p, it.key); if (w.teach.length || w.rp) out.push(it); }
+  for (const it of [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)]) { if (seen.has(it.key)) continue; seen.add(it.key); const w = worth(p, it.key); if (w.teach.length || w.rp || w.dry) out.push(it); }
   return out;
 }
 /** it is in pieces: what was learned from it, and what can be used again */
 export function learnFrom(p: P, it: Item): { rp: number; back: Item[]; taught: boolean } {
   const w = worth(p, it.key), key = it.key; if (!p.containerOf(it) && storeOf(p, it)) takeFromStore(p, it); else p.removeItem(it);
   const back: Item[] = []; for (const o of recipe('strip_' + key)?.outputs ?? []) if (!o.item.startsWith('#') && !o.fluid) for (let i = 0; i < Math.max(1, Math.floor((o.count ?? 1) / 2)); i++) { const n = createItem(o.item); p.inv.add(n); back.push(n); }
-  (p.knownRecipes ??= new Set()).add('res:' + key); if (w.rp) grantResearch(w.rp, 'the research table'); if (w.teach.length) discoverFrom(key, 'strip');
-  bus.emit('inventoryChanged', p); bus.emit('researchedFind', p, key); G.missions?.set?.('craft:research'); return { rp: w.rp, back, taught: w.teach.length > 0 };
+  p.knownRecipes.add('res:' + key); if (w.rp) grantResearch(w.rp, 'the research table'); const taught = w.teach.length ? discoverFrom(key, 'strip') : dryFind(p, key);
+  bus.emit('inventoryChanged', p); bus.emit('researchedFind', p, key); G.missions?.set?.('craft:research'); return { rp: w.rp, back, taught };
 }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V();

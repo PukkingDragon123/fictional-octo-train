@@ -11,7 +11,7 @@ import { sfx } from '../../ui/menus/sfx';
 import { gameSound } from '../../ui/menus/monitor/props';
 import { bus } from '../../core/events';
 import { buildVat, cloneRig, type Vat } from './vat';
-import { clonesBanked, canGrow, growClone, cloneLook, bankClone, CLONE_COST } from './clone';
+import { clonesBanked, canGrow, growClone, cloneLook, bankClone, cloneCost } from './clone';
 
 // the first spare comes with the station
 bus.on('labBuilt', (k: string) => { if (k === 'clone' && clonesBanked() === 0) bankClone(1); });
@@ -35,7 +35,7 @@ export class CloneStation {
       key: 'cv:vat', objs: [this.vat.group], label: 'Clone vat',
       press: () => this.press(),
     };
-    Object.defineProperty(hot, 'sub', { get: () => (clonesBanked() ? 'a spare body on file' : canGrow() === '' ? `$${CLONE_COST} · grow a spare` : canGrow().startsWith('$') ? `${canGrow()} · not enough dollars` : canGrow()) });
+    Object.defineProperty(hot, 'sub', { get: () => (clonesBanked() ? 'a spare body on file' : canGrow() === '' ? `${cloneCost() ? '$' + cloneCost() + ' · ' : ''}grow a spare` : canGrow().startsWith('$') ? `${canGrow()} · not enough dollars` : canGrow()) });
     hots.push(hot);
     bus.on('cloneBank', () => { if (clonesBanked() && this.form < 1 && this.fill < 0) this.fill = 0; if (!clonesBanked()) this.form = 0; });
   }

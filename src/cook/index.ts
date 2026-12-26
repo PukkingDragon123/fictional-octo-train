@@ -11,7 +11,6 @@
 import { G } from '../game/G';
 import { bus } from '../core/events';
 import { itemDef } from '../items/item';
-import { defQuest } from '../game/quests';
 import { CookView } from './cooking';
 import { Butchery } from './butchery';
 import { countIn, marked, mark } from '../build/progress';
@@ -84,47 +83,6 @@ export class CookSystem implements GameSystem {
     this.butchery.update();
   }
 }
-
-// ---------------------------------------------------------------- quests
-defQuest({
-  key: 'q_cook_hot', title: 'Hot Plate', giver: 'VOSS', category: 'cook',
-  desc: '"Raw meat is how debtors die of something stupid." Cook a proper dish at a stove or a fire. Not burnt. Not raw.',
-  objectives: [{ id: 'dish', text: 'Plate a good dish', check: (m) => countIn(m, 'cook_dish') >= 1 }],
-  reward: { rp: 2 },
-});
-defQuest({
-  key: 'q_cook_test', title: 'Test Kitchen', giver: 'MERIDIAN R&D', category: 'cook', requires: ['q_cook_hot'],
-  desc: 'R&D wants recipes. Put things together nobody has tried and see what they become.',
-  objectives: [{ id: 'disc', text: 'Discover 3 recipes', check: (m) => Math.min(1, countIn(m, 'cook_discover') / 3) }],
-  reward: { rp: 4, unlock: ['rc_stew'] },
-});
-defQuest({
-  key: 'q_cook_chef', title: 'Chef of the Infinite Kitchen', giver: 'VOSS', category: 'cook', requires: ['q_cook_hot'],
-  desc: 'Golden on both sides, nothing catching in the pot. Three perfect dishes.',
-  objectives: [{ id: 'perfect', text: 'Plate 3 perfect dishes', check: (m) => Math.min(1, countIn(m, 'cook_perfect') / 3) }],
-  reward: { rp: 5, unlock: ['rc_glow'] },
-});
-defQuest({
-  key: 'q_butcher_first', title: 'Field Dressing', giver: 'VOSS', category: 'cook',
-  desc: 'Something died. Do not waste it. Kneel down with a knife and take it apart: limbs, gut, hide.',
-  objectives: [{ id: 'full', text: 'Butcher a corpse completely', check: (m) => marked(m, 'butcher:any') }],
-  reward: { rp: 3 },
-});
-defQuest({
-  key: 'q_butcher_weird', title: 'Strange Meat', giver: 'MERIDIAN R&D', category: 'cook', requires: ['q_butcher_first'],
-  desc: 'Every kind of thing in here keeps something only it has. R&D pays for samples. Cut out three.',
-  objectives: [{ id: 'parts', text: 'Harvest 3 creature parts', check: (m) => Math.min(1, countIn(m, 'butcher_part') / 3) }],
-  reward: { rp: 5, unlock: ['rc_wax'] },
-});
-defQuest({
-  key: 'q_cook_weird', title: 'Acquired Taste', giver: 'MERIDIAN R&D', category: 'cook', requires: ['q_butcher_weird'],
-  desc: 'Cook a dish with a creature part in it. Then eat it. For science.',
-  objectives: [
-    { id: 'cook', text: 'Cook with a creature part', check: (m) => marked(m, 'cook:weird') },
-    { id: 'eat', text: 'Eat it', check: (m) => marked(m, 'cook:ate_weird') },
-  ],
-  reward: { rp: 6 },
-});
 
 export function installCook(g: Game): CookSystem {
   const c = new CookSystem();

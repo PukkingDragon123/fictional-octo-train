@@ -32,6 +32,8 @@ import { dropItem } from '../items/worldItems';
 import { itemDef, Item } from '../items/item';
 
 /** a tool that goes through a wall: a sledgehammer, an axe, a crowbar (round 19: nothing else breaks walls) */
+/** how far a blow of the piston arm carries (src/survival/limbDo.ts) */
+export const PISTON_NOISE = 45;
 export function wallTool(it: Item | null | undefined): boolean {
   if (!it) return false;
   const d = itemDef(it.key), t = d.tags || [];
@@ -48,6 +50,7 @@ import type { Player } from '../entities/player';
 import { Particles, PK } from '../gore/particles';
 import { addStat } from '../game/profile';
 import { bareStrike, surfaceOfMat, surfaceOfWall } from '../survival/impacts';
+import { limbDoes } from '../survival/limbDo';
 import { Mat, objMat, objMaxHp, objColor, fracture, simulate, damageGeometry, crackOverlay, bitGeos, Piece, SimStart, SimResult } from './debris';
 import { buildHolesMesh, HOLE_STYLE } from './wallHoles';
 import { PushDrag } from './pushDrag';
@@ -76,8 +79,10 @@ export function breakable(d: ObjDef | undefined, o?: TileObject): boolean {
   if (d.height < 0.18 && !d.onWall) return false;
   return true;
 }
+/** a cart or a trolley: it is there to be pushed, though it is drawn on its own */
+export const CART_KEY = /(^|_)(cart|trolley)$/;
 export function pushable(d: ObjDef | undefined, o?: TileObject): boolean {
-  if (!d || d.ceiling || d.onWall || d.dynamic || d.foliage || fixedObj(d, o)) return false;
+  if (!d || d.ceiling || d.onWall || (d.dynamic && !CART_KEY.test(d.key)) || d.foliage || fixedObj(d, o)) return false;
   if (d.height < 0.25 || (d.block ?? 'solid') === 'none' && d.height < 0.5) return false;
   if (o?.state?.held) return false;
   return true;
@@ -500,6 +505,17 @@ export class DestructionSystem implements GameSystem {
     const wh = this.wallInFront(z, p, reach);
     if (wh) {
       // round 19: walls only give to a tool made for it (a sledgehammer, an axe, a crowbar); anything else jars off it
+      // the piston arm: anything but brick, concrete and steel gives in two blows, and the whole floor hears both
+      if (!it && limbDoes(p, 'piston_arm')) {
+        const i = z.idx(wh.x, wh.y), wd = wallDef(wh.side === 0 ? z.wallN[i] : z.wallW[i]), max = wallHpOf(wd), wm = wallMatOf(wd);
+        if (Number.isFinite(max) && wm !== 'concrete' && wm !== 'brick') {
+          op('wallSmash', { z: z.key, x: wh.x, y: wh.y, side: wh.side, d: Math.ceil(max * 0.55), how: 'melee', by: p.id, u: r2(wh.u), h: 1.25, n: wh.n, t: 'sledge' } as WallArgs);
+          G.audio?.at?.('door_kick', wh.x + 0.5, wh.y + 0.5, 1); G.audio?.at?.('metal_clank', wh.x + 0.5, wh.y + 0.5, 0.7);
+          bus.emit('noise', { x: p.x, z: p.z, radius: PISTON_NOISE, kind: 'smash', zone: p.zoneKey, by: p.id });
+          try { (p as any).anim?.impact?.(1.1); } catch { /* older rigs */ }
+          return true;
+        }
+      }
       if (!wallTool(it)) {
         G.audio?.at?.(it ? 'metal_clank' : 'body_thud', p.x + Math.cos(p.facing) * 0.6, p.z + Math.sin(p.facing) * 0.6, 0.5);
         try { (p as any).anim?.impact?.(0.9); } catch { /* older rigs */ }

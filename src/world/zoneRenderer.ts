@@ -135,7 +135,7 @@ export class ZoneRenderer {
     const seen = new Set<number>();
     for (const o of z.objects.values()) {
       const d = objDef(o.key);
-      if (!d?.dynamic) continue;
+      if (!d?.dynamic || o.state?.held) continue; // (held: a cart in somebody's hands is drawn by src/world/pushDrag.ts)
       if (Math.abs(o.x - camX) > R + 2 || Math.abs(o.y - camZ) > R + 2) continue;
       seen.add(o.uid);
       let m = this.dynObjs.get(o.uid);

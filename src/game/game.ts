@@ -28,6 +28,7 @@ import { updateStepFx } from '../gfx/stepFx';
 import { camSimScale } from './camDirector';
 import { fpsCap } from '../gfx/frameCap';
 import { setPadAim, setPadMenuCheck } from '../core/gamepad';
+import { limbDoes } from '../survival/limbDo';
 
 export interface GameSystem {
   name: string;
@@ -589,8 +590,11 @@ export class Game {
       const flick = charge < 0.15 ? (Math.random() < 0.15 ? 0.2 : 1) : 1;
       const base = (d.light?.intensity ?? 1) * 26 * Math.min(1, 0.35 + charge * 1.3) * flick;
       f.intensity = base;
-      f.distance = (d.light?.range ?? 14) + 4;
-      f.angle = d.light?.cone ?? 0.5;
+      // (a lamp for an eye throws the suit's light twice as far: src/survival/limbDo.ts)
+      const far = pl.lightItem!.key === 'suit_lamp' && limbDoes(pl, 'lamp_optic');
+      if (far) f.intensity *= 1.6;
+      f.distance = (d.light?.range ?? 14) * (far ? 2 : 1) + 4;
+      f.angle = (d.light?.cone ?? 0.5) + (far ? 0.08 : 0);
       f.color.set(d.light?.color ?? 0xfff1d6);
       const hx = pl.x + Math.cos(pl.facing) * 0.35, hz = pl.z + Math.sin(pl.facing) * 0.35;
       f.position.set(hx, pl.y + 1.25, hz);

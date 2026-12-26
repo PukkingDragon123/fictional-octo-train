@@ -8,11 +8,10 @@
 //   jelly   0..3  queen cells with royal jelly in them (a contented, healthy colony draws them)
 //   bloom   0..1  the flower bed (cut flowers grow back)
 // Health and mood drive every yield: honey (honeycomb), wax (honey wax, scraped caps) and royal jelly. What is harvested
-// goes down the chute into the next run (src/game/economy/matter.ts dispatch) for the recipes; royal jelly also pays
-// research points. A hive hour is two and a half real minutes (a game hour), capped so a week away does not kill them.
+// goes down the chute into the next run (src/game/economy/matter.ts dispatch) for the recipes.
+// A hive hour is two and a half real minutes (a game hour), capped so a week away does not kill them.
 import { bus } from '../core/events';
 import { dispatch } from './economy/matter';
-import { grantResearch } from './research';
 import { facRank } from './facilityTree';
 
 export const FRAMES = 8;
@@ -102,15 +101,14 @@ export function extract(i: number): number {
   changed();
   return n;
 }
-/** a queen cell scooped: a dose of royal jelly into the chute and two research points to the lab */
+/** a queen cell scooped: a dose of royal jelly into the chute */
 export function takeJelly(): number {
   const s = hive();
   if (s.jelly < 1) return 0;
   s.jelly -= 1; s.got.jelly += 1;
   dispatch(['royal_jelly']);
-  grantResearch(2, 'royal jelly');
   changed();
-  return 2;
+  return 1;
 }
 export function onHive(fn: (s: HiveSt) => void): () => void { return bus.on('hiveChanged', fn); }
 /** dev and tests: a fresh colony */

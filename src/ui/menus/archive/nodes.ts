@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { isMet, type CreatureCell } from '../../../game/archive';
 import { JARS, JN } from './jars.data';
 import { SN, SPAN, STILLS } from './stills.data';
+import { S } from './rows';
 
 const EXT = import.meta.env.VITE_SANDBOXED ? '.glb.txt' : '.glb', B = import.meta.env.BASE_URL;
 export interface Look { [k: string]: { value: unknown }; uLit: { value: number }; uGrey: { value: number }; uFade: { value: number }; uHot: { value: number }; uRim: { value: THREE.Color } }
@@ -42,6 +43,8 @@ const cache = new Map<string, Promise<Model>>();
 export const grab = (key: string): Promise<ArrayBuffer> => fetch(`${B}models/tree/${key}${EXT}`).then(async (r) => { if (!r.ok) throw new Error(r.status + ' ' + key); if (!EXT.endsWith('.txt')) return r.arrayBuffer(); const s = atob((await r.text()).trim()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; });
 /** fetched and read once, for as long as the screen is up */
 export function nodeModel(key: string): Promise<Model> { let p = cache.get(key); if (!p) { p = grab(key).then(read); cache.set(key, p); p.catch(() => cache.delete(key)); } return p; }
+/** how large a thing is to fill its socket's window and reach a little over its rim */
+export const fit = (g: THREE.BufferGeometry) => { const p = g.getAttribute('position'); let x = 0, y = 0, r = 0; for (let i = 0; i < p.count; i++) { const a = Math.abs(p.getX(i)), b = Math.abs(p.getY(i)); x = Math.max(x, a); y = Math.max(y, b); r = Math.max(r, Math.hypot(a, b)); } return Math.min((35 * S) / Math.max(x, y), (47 * S) / r); };
 let stills: Promise<THREE.Texture> | null = null; const cards: THREE.BufferGeometry[] = [];
 /** a node's still, to hang in its ring until the model is in (one picture holds them all) */
 export async function still(key: string): Promise<Model | null> {

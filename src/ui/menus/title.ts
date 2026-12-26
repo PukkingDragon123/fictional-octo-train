@@ -24,7 +24,8 @@ import { intakeForm, unitOutfit } from './intake';
 import { h, esc, applyGfx, FocusNav, sfx } from './common';
 import { SubjectRoom } from './room3d';
 import { installRetroKit } from './retroKit';
-import { ambience } from './sfx';
+import { ambience, sample } from './sfx';
+import './hall/hall.css';
 import './float.css';
 import '../../world/zones';
 import '../../game/worldOps';
@@ -59,6 +60,7 @@ import { HubUpgrades } from './lab/upgrades';
 import { LabDoors } from './lab/doors';
 import { FrontEnd } from './front/front';
 import type { Reel } from '../../game/opening/reel';
+import type { Hall } from './hall/hall';
 import { FAC, facDef, facOpen, onFac, openRooms, pendingReveal, markShown, nextSealed, type FacKey } from '../../game/labUnlocks';
 import { claimable, creatureCells, creatureFile, newest } from '../../game/archive';
 import { sellOldDock } from '../../game/economy/homecoming';
@@ -151,6 +153,8 @@ class TitleRoom {
   /** round 29: the main menu (floating words over the reel) and the hub's door wall */
   front: FrontEnd;
   reel: Reel | null = null;
+  /** the main menu's room and its great screen (./hall); ?oldmenu brings the reel back until that goes */
+  hall: Hall | null = null; private oldMenu = /[?&]oldmenu\b/.test(location.search);
   doors: LabDoors | null = null;
   /** 'menu': the reel and the words; 'hub': the Institute's rooms */
   mode: 'menu' | 'hub' = 'menu';
@@ -202,7 +206,7 @@ class TitleRoom {
     this.stage.onTick = (dt) => this.tick(dt);
     this.stage.onHot = (hh, x, y) => this.hotCaption(hh, x, y);
     this.stage.onPointer = (x, y) => this.pointer(x, y);
-    this.stage.onMiss = () => { if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
+    this.stage.onMiss = () => { if (this.mode === 'menu') { if (!this.page && !this.moving) this.hall?.press(this.stage.rayAt(this.at.x, this.at.y)); return; } if (this.view === 'research') { if (!this.research?.talent.miss()) this.research?.unfocus(); } };
     this.root.dataset.view = HOME;
     this.root.classList.add('reel');
     this.front = new FrontEnd(this.root);
@@ -233,6 +237,7 @@ class TitleRoom {
       this.stage.add(lab0); this.stage.show(HOME);
       this.hookHub(lab0, mats);
       this.buildHud();
+      if (!this.oldMenu) await this.buildHall().catch((e) => { console.warn('hall', e); this.oldMenu = true; });
       await this.stage.warm(breath);
       await breath();
       this.readyRes();
@@ -352,23 +357,54 @@ class TitleRoom {
   }
 
   // ================================================================== round 29: the menu and the way in
-  /** the main menu: the reel behind the floating words */
+  /** the main menu: the words on the hall's great screen (./hall); with ?oldmenu the reel behind floating words */
   private menuItems() {
-    const last = this.saves[0];
+    const last = this.saves[0], old = this.oldMenu;
     const items: { key: string; label: string; act: () => void }[] = [];
     if (last) items.push({ key: 'continue', label: 'Continue', act: () => void this.enterHub('continue') });
     items.push({ key: 'new', label: 'New Game', act: () => void this.newFromMenu() });
-    if (this.saves.length > 1) items.push({ key: 'load', label: 'Load', act: () => this.loads() });
-    items.push({ key: 'coop', label: 'Co-op', act: () => this.coop() });
-    items.push({ key: 'options', label: 'Options', act: () => this.options() });
-    items.push({ key: 'quit', label: 'Quit', act: () => { if (isDesktop()) desktopQuit(); else this.front.powerDown(() => this.front.show(true)); } });
-    this.front.setItems(items);
+    if (this.saves.length > (old ? 1 : 0)) items.push({ key: 'load', label: old ? 'Load' : 'Saves', act: () => void this.openPage('load') });
+    items.push({ key: 'coop', label: 'Co-op', act: () => void this.openPage('coop') });
+    items.push({ key: 'options', label: old ? 'Options' : 'Settings', act: () => void this.openPage('options') });
+    if (!old) items.push({ key: 'credits', label: 'Credits', act: () => void this.openPage('credits') });
+    items.push({ key: 'quit', label: 'Quit', act: () => { if (isDesktop()) desktopQuit(); else if (this.hall) void this.dark(); else this.front.powerDown(() => this.front.show(true)); } });
+    if (this.hall && !old) this.hall.set(items); else this.front.setItems(items);
+  }
+  /** every page the menu opens goes through here (swap them here): the view goes into the glass, the page opens over it, and
+   *  closing it (closed()) brings the view back out */
+  private page: string | null = null;
+  private async openPage(k: 'load' | 'coop' | 'options' | 'credits') {
+    if (this.page || this.moving) return;
+    this.page = k; await this.hall?.push();
+    ({ load: () => this.loads(), coop: () => this.coop(), options: () => this.options(), credits: () => this.credits() })[k]();
+  }
+  /** a page shut */
+  private closed(k: string) { if (this.mode !== 'menu') return; if (!this.hall) { this.front.refocus(k); return; } if (this.page !== k) return; this.page = null; void this.hall.pull(); }
+  /** quit in a browser: the great screen goes out, and the tubes; any key or press brings it back */
+  private async dark() {
+    const H = this.hall!; sample('tape_stop', 0.5); H.glass.power = 0; H.sinks = false; await new Promise((r) => setTimeout(r, 900));
+    const wake = (e: Event) => { e.preventDefault(); e.stopPropagation(); window.removeEventListener('keydown', wake, true); window.removeEventListener('pointerdown', wake, true); H.glass.power = 1; H.sinks = true; sfx('boot', 0.5); };
+    window.addEventListener('keydown', wake, true); window.addEventListener('pointerdown', wake, true);
+  }
+  private hallBuilding: Promise<void> | null = null; private at = { x: 0, y: 0 };
+  private buildHall(): Promise<void> {
+    return this.hallBuilding ??= (async () => {
+      const { Hall } = await import('./hall/hall'), H = await Hall.make(); this.stage.add(H); this.hall = H; const cv = this.stage.canvas;
+      H.onDoor = () => { if (this.mode === 'menu' && !this.page && !this.moving) { sfx('confirm'); if (this.saves[0]) void this.enterHub('continue'); else void this.newFromMenu(); } };
+      H.onUnit = () => { if (this.mode === 'menu' && !this.page && !this.moving) { sfx('confirm'); void this.enterHub(this.saves[0] ? 'continue' : 'new').then(() => this.go('subject')); } };
+      cv.addEventListener('pointerdown', (e) => { if (this.mode === 'menu' && !this.stage.paused) { this.at = { x: e.clientX, y: e.clientY }; this.pointer(e.clientX, e.clientY); } });
+      if (import.meta.env.DEV) (window as unknown as { __hall?: Hall }).__hall = H;
+    })();
   }
   async showMenu(quick = false) {
-    this.mode = 'menu';
+    this.mode = 'menu'; this.hud.hidden = true;
+    if (!this.oldMenu) { try { await this.buildHall(); } catch (e) { console.warn('hall', e); this.oldMenu = true; } }
+    if (this.hall && !this.oldMenu) {
+      this.front.hide(); this.root.classList.remove('reel'); this.root.classList.add('inhall'); this.room.paused = true; this.page = null; this.menuItems(); this.stage.show('hall'); this.stage.paused = false; (document.activeElement as HTMLElement | null)?.blur?.();
+      if (quick) await this.hall.pull(); return;
+    }
     this.root.classList.add('reel');
     this.stage.paused = true; this.room.paused = true;
-    this.hud.hidden = true;
     if (!this.reel) {
       const { Reel } = await import('../../game/opening/reel');
       if (this.mode !== 'menu') return;
@@ -383,8 +419,7 @@ class TitleRoom {
     this.goal = goal;
     this.moving = true;
     try {
-      await this.front.leave();
-      await this.reel?.push();
+      if (this.hall) await this.hall.push(1500); else { await this.front.leave(); await this.reel?.push(); }
     } finally { this.moving = false; }
     // black held over the swap (the reel off, the lab's first frames in), let go as the camera comes through the airlock
     const veil = document.createElement('div');
@@ -405,7 +440,7 @@ class TitleRoom {
     this.mode = 'hub';
     this.front.hide();
     this.reel?.pause(true);
-    this.root.classList.remove('reel');
+    this.root.classList.remove('reel', 'inhall');
     this.hud.hidden = false;
     this.enter(HOME);
     this.research?.section('room');
@@ -419,7 +454,7 @@ class TitleRoom {
   private async newFromMenu() {
     const O = await import('../../game/opening');
     if (O.openingWanted()) {
-      await this.front.leave();
+      if (this.hall) await this.hall.push(1500); else await this.front.leave();
       this.reel?.pause(true);
       await this.runOpening();
       await this.arrive('new');
@@ -455,7 +490,7 @@ class TitleRoom {
         new HubUpgrades({ room: 'subject', floor: { x0: -3.3, x1: 3.3, z0: -2.3, z1: 4.0 }, ceil: 3.6, troughs: [[-1.5, -1.2], [1.5, -1.2]] }, this.room.scene, mats),
       ];
     } catch (e) { console.warn('hub upgrades', e); }
-    this.stage.show(this.view === 'subject' ? 'wing' : this.view);
+    if (!(this.mode === 'menu' && this.hall)) this.stage.show(this.view === 'subject' ? 'wing' : this.view);
     mon.setFeedTexture('subject', this.subject.tex, false);
     mon.onFeed = (k) => { void this.go(k); };
     // round 19: the lab from zero (src/ui/menus/lab): a build site in the control room funds its station
@@ -638,7 +673,7 @@ class TitleRoom {
     this.root.classList.add('on');
     this.nav = new FocusNav(this.root, this.navOpts());
     this.focusKey(this.lastKey);
-    ambience('room');
+    if (this.stage.active?.id !== 'hall') ambience('room');
   }
 
   private focusKey(k: string) { requestAnimationFrame(() => (this.btns.get(k) ?? this.feedBtns.get(k as FeedKey))?.focus({ preventScroll: true })); }
@@ -705,6 +740,7 @@ class TitleRoom {
   }
   private pointer(x: number, y: number) {
     const nx = (x / window.innerWidth) * 2 - 1, ny = (y / window.innerHeight) * 2 - 1;
+    if (this.mode === 'menu') { this.at = { x, y }; if (this.hall) this.stage.canvas.classList.toggle('over', this.hall.pointer(nx, ny, this.stage.rayAt(x, y)) || !!this.stage.hovered); return; }
     const r = this.roomOf(this.view);
     if (this.view === 'monitor') this.monitor?.pointer(nx, ny);
     else (r as Acting | null)?.pointer(nx, ny);
@@ -830,6 +866,7 @@ class TitleRoom {
     void this.back();
   }
   private onKey = (e: KeyboardEvent) => {
+    if (this.live && this.mode === 'menu' && this.hall && !this.page && !this.moving && !this.stage.paused && !this.root.classList.contains('playing') && !isLoading() && !e.repeat) { if (this.hall.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
     if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || panelOpen() || archiveOpen() || this.research?.bench || this.research?.talent.active) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
@@ -960,12 +997,12 @@ class TitleRoom {
   // ================================================================== the bench: settings, the exchange, the credits' roll
   /** the settings machine takes the screen (./bench): the lab holds its breath behind it */
   private bench(p: 'settings' | 'controls') {
-    const keep = [this.stage.paused, this.room.paused]; void import('./bench').then(({ openBench }) => { this.stage.paused = true; this.room.paused = true; openBench(p, { onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus(p === 'settings' ? 'options' : p); } }); });
+    const keep = [this.stage.paused, this.room.paused]; void import('./bench').then(({ openBench }) => { this.stage.paused = true; this.room.paused = true; openBench(p, { onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); this.closed(p === 'settings' ? 'options' : p); } }); });
   }
   options() { this.bench('settings'); }
   controls() { this.bench('controls'); }
   /** who made what, from the settings bench */
-  private credits = () => { if (!this.root.isConnected) return; const keep = [this.stage.paused, this.room.paused]; void import('./roll').then(({ openRoll }) => { this.stage.paused = true; this.room.paused = true; openRoll({ onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('options'); } }); }); };
+  private credits = () => { if (!this.root.isConnected) return; const keep = [this.stage.paused, this.room.paused]; void import('./roll').then(({ openRoll }) => { this.stage.paused = true; this.room.paused = true; openRoll({ onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); this.closed('credits'); } }); }); };
 
   private play(s: SaveMeta) {
     sfx('confirm');
@@ -1047,7 +1084,7 @@ class TitleRoom {
 
   /** the saved runs: tapes on a shelf over the deck that plays them (./saves) */
   loads() {
-    const keep = [this.stage.paused, this.room.paused]; void import('./saves').then(({ openTapes }) => { this.stage.paused = true; this.room.paused = true; openTapes([...this.saves], { onPlay: (s) => setLaunch({ mode: 'load', id: s.id }), onErase: async (s) => { await deleteSave(s.id); this.saves = this.saves.filter((q) => q.id !== s.id); if (this.mode === 'menu') this.menuItems(); }, onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('load'); } }); });
+    const keep = [this.stage.paused, this.room.paused]; void import('./saves').then(({ openTapes }) => { this.stage.paused = true; this.room.paused = true; openTapes([...this.saves], { onPlay: (s) => setLaunch({ mode: 'load', id: s.id }), onErase: async (s) => { await deleteSave(s.id); this.saves = this.saves.filter((q) => q.id !== s.id); if (this.mode === 'menu') this.menuItems(); }, onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); this.closed('load'); } }); });
   }
 
   // ================================================================== round 34: the gate room
@@ -1120,7 +1157,7 @@ class TitleRoom {
     void import('./exchange').then(({ openExchange }) => {
       this.stage.paused = true; this.room.paused = true;
       openExchange({
-        save: s?.character ?? null, code, onFocus: (on) => { if (this.g.input) this.g.input.textFocus = on; }, onClose: () => { wake(); this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('coop'); },
+        save: s?.character ?? null, code, onFocus: (on) => { if (this.g.input) this.g.input.textFocus = on; }, onClose: () => { wake(); this.focusKey(this.lastKey); this.closed('coop'); },
         onHost: async (c) => { const r = await unit({ title: 'UNIT INTAKE · HOST' }); if (r) setLaunch({ mode: 'host', server: c.server, roomName: c.room || r.name, public: true, pass: c.pass, ...r, traits: traits(r.traits) }); },
         onHostSaved: (c) => { if (s) setLaunch({ mode: 'host', server: c.server, roomName: c.room || s.character, public: true, pass: c.pass, saveId: s.id, name: s.character, app: null as any, occupation: '', traits: [], sandbox: {}, seed: 0, directives: true }); },
         onJoin: async (c) => { const r = await unit({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' }); if (r) setLaunch({ mode: 'join', server: c.server, room: c.room, pass: c.pass, name: r.name, app: r.app, occupation: r.occupation, traits: traits(r.traits) }); },

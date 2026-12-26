@@ -17,40 +17,40 @@ import { itemDef, hasItemDef } from '../items/item';
 import { sfx } from '../ui/menus/sfx';
 import './achievements.css';
 
-export interface Reward { rp?: number; cos?: string }
+export interface Reward { cos?: string }
 export interface Achievement { key: string; name: string; text: string; hint: string; reward: Reward }
 
 const A = (key: string, name: string, text: string, hint: string, reward: Reward): Achievement => ({ key, name, text, hint, reward });
 export const ACHIEVEMENTS: Achievement[] = [
   A('probation', 'Probationary Period', 'Died inside the first minute of a run. HR has already archived your desk.', 'Do not last very long.', { cos: 'suit_mint' }),
-  A('sole', 'Sole Proprietor', 'Fed your own shoe to the Remittance Press. It was valued at almost nothing.', 'The press takes everything. Even footwear.', { cos: 'suit_sole', rp: 3 }),
-  A('custody', 'Chain of Custody', 'Banked your first sample. It arrived at the lab smelling of the press.', 'Get a sample back to the lab.', { cos: 'suit_formalin', rp: 3 }),
+  A('sole', 'Sole Proprietor', 'Fed your own shoe to the Remittance Press. It was valued at almost nothing.', 'The press takes everything. Even footwear.', { cos: 'suit_sole' }),
+  A('custody', 'Chain of Custody', 'Banked your first sample. It arrived at the lab smelling of the press.', 'Get a sample back to the lab.', { cos: 'suit_formalin' }),
   A('do_not_tap', 'Please Do Not Tap', 'Tapped the specimen jar until it tapped back. The sign was right there.', 'There is a sign on the jar in the research lab. Ignore it, repeatedly.', { cos: 'suit_glass' }),
-  A('compound', 'Compound Interest', 'Twelve hours down there and not one dollar. The Institute thanks you for your contribution.', 'Last twelve hours in a run without earning anything.', { cos: 'suit_red_ink', rp: 5 }),
-  A('loyalty', 'Brand Loyalty', 'Killed by the same thing three runs in a row. It knows your schedule.', 'Keep going back to the same monster.', { cos: 'suit_loyal', rp: 6 }),
-  A('humbled', 'Humbled', 'Killed by something rated harmless. The paperwork will be embarrassing.', 'Die to something the scanner calls harmless.', { rp: 6 }),
-  A('flattened', 'Flattened Hierarchy', 'Compacted by the Remittance Press. You are now very easy to file.', 'Stand where the press comes down.', { cos: 'suit_flat', rp: 3 }),
-  A('terminated', 'Early Termination', 'Detonated by your own BAILIFF band. Contract concluded.', 'Let the band decide.', { rp: 4 }),
-  A('hydration', 'Hydration Is Optional', 'Died of thirst. There was almond water in the next room.', 'Forget to drink.', { rp: 3 }),
-  A('fasting', 'Intermittent Fasting', 'Starved to death. A wellness programme success story.', 'Forget to eat. For a long time.', { rp: 3 }),
-  A('quiet_quit', 'Quiet Quitting', 'Died having walked less than twenty metres.', 'Do not go far.', { rp: 2 }),
-  A('hr_compliant', 'HR-Compliant', 'Survived two days without killing anything.', 'Two days, no kills.', { rp: 10 }),
-  A('wage_slave', 'Wage Slave', 'Pressed five valuables in a single run.', 'Feed the press, five times over.', { rp: 8 }),
-  A('open_floor', 'Open Floor Plan', 'Shouted ten times in one run. Everything heard you.', 'Use your outside voice. A lot.', { rp: 3 }),
-  A('shock', 'Shock Therapy', 'Got a jolt from your own band. Behaviour corrected.', 'Annoy the BAILIFF band.', { rp: 2 }),
-  A('fieldwork', 'Mandatory Fieldwork', 'Discovered ten codex entries. They discovered you too.', 'See ten different kinds of thing.', { cos: 'suit_field', rp: 10 }),
-  A('peer_review', 'Peer Reviewed', 'Completed your first codex entry.', 'Research one entry to 100%.', { rp: 5 }),
-  A('tenure', 'Tenure Track', 'Completed fifteen codex entries. You are now a permanent fixture.', 'Complete fifteen codex entries.', { cos: 'suit_gold', rp: 20 }),
-  A('unethical', 'Unethical Sourcing', 'Took a sample from something that was still breathing. It will grow back. Probably.', 'Sample a creature that is only stunned.', { rp: 6 }),
-  A('butterfingers', 'Butterfingers', 'Spoiled a sample at the bench. The fume hood will never be the same.', 'Fail a bench test badly enough.', { rp: 2 }),
-  A('cold_storage', 'Cold Storage', 'Banked twenty-five samples. The fridge hums a little louder.', 'Keep the fridge full.', { rp: 12 }),
-  A('steady_hands', 'Steady Hands', 'A perfect result at a research bench. The microscope approves.', 'Ace a bench test.', { rp: 6 }),
-  A('field_kit', 'Field Kit Certified', 'Collected five samples in a single run.', 'Fill your pockets with vials.', { rp: 6 }),
-  A('repeat', 'Repeat Offender', 'Started five runs. The intake desk knows you by name.', 'Keep coming back.', { rp: 5 }),
-  A('frequent', 'Frequent Dier', 'Died ten times. Loyalty points do not apply.', 'Die. Often.', { cos: 'suit_hivis', rp: 8 }),
-  A('grant', 'Grant Funded', 'Held 100 research points at once.', 'Save up.', { rp: 4 }),
-  A('fire_drill', 'Fire Drill', 'Pulled the fume-hood alarm five times. Nobody evacuated.', 'The red handle by the fume hood.', { rp: 2 }),
-  A('noise', 'Noise Complaint', 'Killed a Driller. It heard you coming the whole way.', 'Silence the thing that listens through the floor.', { rp: 8 }),
+  A('compound', 'Compound Interest', 'Twelve hours down there and not one dollar. The Institute thanks you for your contribution.', 'Last twelve hours in a run without earning anything.', { cos: 'suit_red_ink' }),
+  A('loyalty', 'Brand Loyalty', 'Killed by the same thing three runs in a row. It knows your schedule.', 'Keep going back to the same monster.', { cos: 'suit_loyal' }),
+  A('humbled', 'Humbled', 'Killed by something rated harmless. The paperwork will be embarrassing.', 'Die to something the scanner calls harmless.', {}),
+  A('flattened', 'Flattened Hierarchy', 'Compacted by the Remittance Press. You are now very easy to file.', 'Stand where the press comes down.', { cos: 'suit_flat' }),
+  A('terminated', 'Early Termination', 'Detonated by your own BAILIFF band. Contract concluded.', 'Let the band decide.', {}),
+  A('hydration', 'Hydration Is Optional', 'Died of thirst. There was almond water in the next room.', 'Forget to drink.', {}),
+  A('fasting', 'Intermittent Fasting', 'Starved to death. A wellness programme success story.', 'Forget to eat. For a long time.', {}),
+  A('quiet_quit', 'Quiet Quitting', 'Died having walked less than twenty metres.', 'Do not go far.', {}),
+  A('hr_compliant', 'HR-Compliant', 'Survived two days without killing anything.', 'Two days, no kills.', {}),
+  A('wage_slave', 'Wage Slave', 'Pressed five valuables in a single run.', 'Feed the press, five times over.', {}),
+  A('open_floor', 'Open Floor Plan', 'Shouted ten times in one run. Everything heard you.', 'Use your outside voice. A lot.', {}),
+  A('shock', 'Shock Therapy', 'Got a jolt from your own band. Behaviour corrected.', 'Annoy the BAILIFF band.', {}),
+  A('fieldwork', 'Mandatory Fieldwork', 'Discovered ten codex entries. They discovered you too.', 'See ten different kinds of thing.', { cos: 'suit_field' }),
+  A('peer_review', 'Peer Reviewed', 'Completed your first codex entry.', 'Research one entry to 100%.', {}),
+  A('tenure', 'Tenure Track', 'Completed fifteen codex entries. You are now a permanent fixture.', 'Complete fifteen codex entries.', { cos: 'suit_gold' }),
+  A('unethical', 'Unethical Sourcing', 'Took a sample from something that was still breathing. It will grow back. Probably.', 'Sample a creature that is only stunned.', {}),
+  A('butterfingers', 'Butterfingers', 'Spoiled a sample at the bench. The fume hood will never be the same.', 'Fail a bench test badly enough.', {}),
+  A('cold_storage', 'Cold Storage', 'Banked twenty-five samples. The fridge hums a little louder.', 'Keep the fridge full.', {}),
+  A('steady_hands', 'Steady Hands', 'A perfect result at a research bench. The microscope approves.', 'Ace a bench test.', {}),
+  A('field_kit', 'Field Kit Certified', 'Collected five samples in a single run.', 'Fill your pockets with vials.', {}),
+  A('repeat', 'Repeat Offender', 'Started five runs. The intake desk knows you by name.', 'Keep coming back.', {}),
+  A('frequent', 'Frequent Dier', 'Died ten times. Loyalty points do not apply.', 'Die. Often.', { cos: 'suit_hivis' }),
+  A('grant', 'Grant Funded', 'Held 100 research points at once.', 'Save up.', {}),
+  A('fire_drill', 'Fire Drill', 'Pulled the fume-hood alarm five times. Nobody evacuated.', 'The red handle by the fume hood.', {}),
+  A('noise', 'Noise Complaint', 'Killed a Driller. It heard you coming the whole way.', 'Silence the thing that listens through the floor.', {}),
 ];
 export const ACH = new Map(ACHIEVEMENTS.map((a) => [a.key, a]));
 export function earned(key: string) { return !!file().ach[key]; }
@@ -58,7 +58,6 @@ export function earnedCount() { return ACHIEVEMENTS.filter((a) => earned(a.key))
 export function rewardText(r: Reward): string {
   const out: string[] = [];
   if (r.cos) out.push((COSMETIC.get(r.cos)?.name ?? r.cos) + ' suit');
-  if (r.rp) out.push(`+${r.rp} RP`);
   return out.join(' · ');
 }
 
@@ -73,7 +72,6 @@ export function earn(key: string): boolean {
   saveFile();
   const r = a.reward;
   if (r.cos) unlock('cos:' + r.cos);
-  if (r.rp) grantResearch(r.rp, 'achievement:' + key);
   bus.emit('achievement', a);
   return true;
 }

@@ -3,7 +3,7 @@
 // a rule by scanning the creature, by seeing it act on the rule (species call
 // ruleShown() on the host; LEARN below reads replicated state), by living
 // through its hunt, or by watching it long enough. Learned rules persist in
-// the profile, pay a few research points and are listed for the watch.
+// the profile and are listed for the watch.
 //
 // Bus: 'ruleLearned' { key, species, name, text, how }.
 import { G } from '../game/G';
@@ -12,18 +12,14 @@ import { species as getSpecies, allSpecies } from './registry';
 import type { Creature } from './creature';
 import type { SpeciesDef, CreatureRule } from './species';
 import type { Player } from '../entities/player';
-import { defQuest } from '../game/quests';
 // the profile touches window at load: fetched lazily so content tools running in node (zonecheck) can import species
 type ProfileMod = typeof import('../game/profile');
-type ResearchMod = typeof import('../game/research');
-let PROF: ProfileMod | null = null, RES: ResearchMod | null = null;
+let PROF: ProfileMod | null = null;
 if (typeof window !== 'undefined' && typeof (window as any).addEventListener === 'function') {
   import('../game/profile').then((m) => { PROF = m; }).catch(() => {});
-  import('../game/research').then((m) => { RES = m; }).catch(() => {});
 }
 const stat = (k: string) => PROF?.stat(k) ?? 0;
 const addStat = (k: string, n: number) => PROF?.addStat(k, n);
-const grantResearch = (n: number, why: string) => RES?.grantResearch(n, why);
 import { dreadOnFrame } from './dread';
 
 export type RuleHow = 'scan' | 'witness' | 'survived' | 'watched' | 'dev';
@@ -45,7 +41,6 @@ export function learnRule(key: string, how: RuleHow): boolean {
   if (!sp || !r || !PROF || ruleLearned(key)) return false;
   addStat('rule_' + key, 1);
   addStat('rules_learned', 1);
-  grantResearch(3, 'Rule learned: ' + sp.name);
   bus.emit('ruleLearned', { key, species: sp.name, name: r.name, text: r.text, how });
   // no info panel: the survivor mutters it to themselves (the watch's field notes carry the full rule)
   const p = G.local;
@@ -134,19 +129,5 @@ bus.on('creatureSeen', (c: Creature) => {
   setTimeout(() => { if (G.local) bus.emit('think', G.local, r.tell!); }, 900);
 });
 bus.on('enterZone', () => { hunted.clear(); seenN.clear(); });
-
-// ------------------------------------------------------------------ research quests
-defQuest({
-  key: 'field_rules', title: 'Field Notes', giver: 'MERIDIAN R&D', category: 'research',
-  desc: 'Everything down here obeys one rule. Learn five of them: scan them, watch them, or live through them.',
-  objectives: [{ id: 'rules', text: 'Learn 5 creature rules', check: () => { const n = learnedRules().length; return n >= 5 ? true : n / 5; } }],
-  reward: { rp: 15 },
-});
-defQuest({
-  key: 'field_rules_2', title: 'Bestiary', giver: 'MERIDIAN R&D', category: 'research', requires: ['field_rules'],
-  desc: 'R&D wants the full set. Learn the rules of fifteen different things and come back alive.',
-  objectives: [{ id: 'rules', text: 'Learn 15 creature rules', check: () => { const n = learnedRules().length; return n >= 15 ? true : n / 15; } }],
-  reward: { rp: 40 },
-});
 
 if (import.meta.env.DEV && typeof window !== 'undefined') (window as any).__rules = { allRules, learnRule, learnedRules, ruleOf };

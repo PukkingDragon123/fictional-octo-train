@@ -58,6 +58,8 @@ function migrate() {
 export function built(k: StationKey): boolean {
   // the small lab has its lattice reader from the first day
   if (k === 'lattice') return true;
+  // the skill tree's Spare brings the vat and the first body in it (src/game/clone/clone.ts)
+  if (k === 'clone' && hasUnlock('clone_vat')) return true;
   const f = FAC_OF[k];
   if (f) return facOpen(f);
   migrate(); return isUnlocked('lab:' + k);

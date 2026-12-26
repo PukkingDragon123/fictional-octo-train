@@ -133,6 +133,4 @@ defRecipe({ key: 'make_brain_mk3', name: 'Assemble Titan Lobe', category: 'elect
   inputs: [{ item: 'electronics_scrap', count: 4 }, { item: 'wire', count: 3 }, { item: 'car_battery' }, { item: 'sheet_metal', count: 2 }, { item: 'memory_shard' }, { item: '#screwdriver', keep: true }],
   outputs: [{ item: 'brain_mk3' }], anim: 'hammer', xp: ['electrical', 60], desc: 'A car battery for a heart, a memory shard for a soul, three valves and fins to bleed the heat.' });
 
-/** recipe keys a research node teaches */
-export const NODE_RECIPES: Record<string, string> = { tame_mk1: 'make_brain_mk1', tame_mk2: 'make_brain_mk2', tame_mk3: 'make_brain_mk3' };
 export const brainName = (key: string) => itemDef(key).name;

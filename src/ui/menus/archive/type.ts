@@ -60,7 +60,7 @@ export interface TypeOpts { px: number; ramp: Ramp; max?: number; lead?: number;
 export class Type extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   w = 0; h = 0; text = ''; readonly u; px: number;
   constructor(readonly o: TypeOpts) {
-    const m = base.clone(); m.uniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uP: POINTER, uTime: CLOCK, uIn: { value: 9 }, uOut: { value: 0 }, uShake: { value: 0 }, uTurn: { value: 0 }, uLit: { value: 1 }, uFill: { value: 0 }, uHot: { value: 0 } }; super(new THREE.BufferGeometry(), m); this.u = m.uniforms; this.px = o.px; this.frustumCulled = false; this.ramp(o.ramp); this.scale.setScalar(o.px);
+    const m = base.clone(); m.uniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uP: POINTER, uTime: CLOCK, uIn: { value: 9 }, uOut: { value: 0 }, uShake: { value: 0 }, uTurn: { value: 0 }, uLit: { value: 1 }, uFill: { value: 0 }, uHot: { value: 0 } }; super(new THREE.BufferGeometry(), m); this.u = m.uniforms; this.px = o.px; this.frustumCulled = false; this.layers.set(1); this.ramp(o.ramp); this.scale.setScalar(o.px);
   }
   ramp(r: Ramp) { (this.u.uA.value as THREE.Color).setHex(r[0]); (this.u.uB.value as THREE.Color).setHex(r[1]); (this.u.uC.value as THREE.Color).setHex(r[2]); return this; }
   /** laid out from its own top left (or centre, or right): x right, y down is negative */

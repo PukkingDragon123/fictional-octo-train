@@ -5,6 +5,7 @@ import { plotMarks, seenBox, togglePin, zoneNow, type Mark } from '../../map/plo
 import { portraitCanvas, portraitLater, portraitReady, type PortraitOpts } from '../../../entities/portrait';
 import { Spring, damp } from '../../kit/feel';
 import { INK, type WatchPage } from '../glass';
+import { thread } from '../../../game/fn/survey';
 
 export function mapPage(openSheet: () => void): WatchPage {
   let press: ((x: number, y: number) => void) | null = null;
@@ -30,6 +31,7 @@ export function mapPage(openSheet: () => void): WatchPage {
       // the sonar ring, the way to the job
       const ring = (g.t % 2) / 2, ux = X(u.x), uy = Y(u.z); p.c.globalAlpha = 0.6 * (1 - ring); p.ring(ux, uy, 6 + ring * 40, INK.text); p.c.globalAlpha = 1;
       const q = marks.find((m) => m.kind === 'quest'); if (q) { p.c.globalAlpha = 0.6; p.line(ux, uy, X(q.x), Y(q.y), INK.gold, 6); p.c.globalAlpha = 1; }
+      const way = thread(z, u); if (way) { p.c.globalAlpha = 0.85; for (let i = 0; i < way.length; i++) { const [wx, wy] = way[i]; if ((i + Math.floor(g.t * 5)) % 3) p.box(X(wx + 0.5) - 1, Y(wy + 0.5) - 1, 2, 2, INK.red); } p.c.globalAlpha = 1; }
       for (const m of marks) {
         let mx = X(m.x), my = Y(m.y); if (m.kind === 'me') continue; const off = mx < 12 || my < 24 || mx > W - 12 || my > H - 6, keep = m.kind === 'body' || m.kind === 'base' || m.kind === 'quest'; if (off && !keep) continue;
         if (off) { const a = Math.atan2(my - H / 2, mx - W / 2); mx = Math.max(14, Math.min(W - 14, mx)); my = Math.max(26, Math.min(H - 8, my)); p.line(mx + Math.cos(a) * 9, my - 9 + Math.sin(a) * 9, mx + Math.cos(a) * 13, my - 9 + Math.sin(a) * 13, INK.hot); }

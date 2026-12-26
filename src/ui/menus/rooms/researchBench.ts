@@ -279,7 +279,7 @@ export class BenchRun {
         <div class="rb-tests">${this.games.map((k, i) => `<div><small>${NAMES[k][0]}</small><b class="${this.scores[i] >= 0.85 ? 'p' : this.scores[i] >= 0.45 ? 'g' : 'f'}">${this.skipped[i] ? 'SKIP' : Math.round((this.scores[i] ?? 0) * 100) + '%'}</b></div>`).join('')}</div>
         ${spoilLine ? `<p class="rb-spoil"><b>SAMPLE SPOILED</b> ${esc(spoilLine)}</p>` : `<p class="rb-avg">bench average <b>${Math.round(avg * 100)}%</b> · sample quality ${Math.round(this.s.q * 100)}%</p>`}
         <div class="rb-prog"><span>RESEARCH</span><i style="--a:${before}%;--b:${after}%"></i><b>${before}% → ${after}%</b></div>
-        ${pz ? `<div class="rb-prize"><small>CODEX ENTRY COMPLETE · PRIZE</small><b>${esc(TOOLS[pz.tool].name)}</b><span>${esc(pz.text)} · +${pz.rp} RP</span><em>${esc(TOOLS[pz.tool].text)}</em></div>` : after >= 100 ? '<p class="rb-avg">This entry is already complete. More samples still pay RP-free research.</p>' : `<p class="rb-avg">${100 - after}% to go: complete it for a research tool.</p>`}
+        ${pz ? `<div class="rb-prize"><small>CODEX ENTRY COMPLETE · PRIZE</small><b>${esc(TOOLS[pz.tool].name)}</b><span>${esc(pz.text)}</span><em>${esc(TOOLS[pz.tool].text)}</em></div>` : after >= 100 ? '<p class="rb-avg">This entry is already complete. More samples still pay RP-free research.</p>' : `<p class="rb-avg">${100 - after}% to go: complete it for a research tool.</p>`}
         <button type="button" class="rb-go">Continue</button>
       </div></div>`;
     // the research bar in hi-res pixel art: what was done before (green), what this sample added (amber)

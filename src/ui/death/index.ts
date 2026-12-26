@@ -43,7 +43,7 @@ export interface DeathHooks { tracker: RunTracker; tape: Tape | null }
 /** start the run tracker and the tape, and take over the local survivor's death */
 export function installDeath(g: Game, p: Player): DeathHooks {
   const tracker = new RunTracker(g, p);
-  g.addSystem({ name: 'deathStats', update: () => tracker.update() });
+  g.addSystem({ name: 'deathStats', update: (dt: number) => tracker.update(dt) });
   let tape: Tape | null = null;
   try { tape = new Tape(g.pr, { fps: 10, seconds: 6, w: 256 }); } catch (e) { console.warn('death tape', e); }
   let running: DeathCinematic | null = null;

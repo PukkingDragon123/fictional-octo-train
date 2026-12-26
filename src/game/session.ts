@@ -285,7 +285,7 @@ export function startSession(o: SessionOpts): Game {
   // ---- the Meridian file: the codex, sample banking, the requisitioned tools and the milestones' kit (src/game/metaRun.ts)
   try {
     startMetaRun(g, p, {
-      fresh: !own,
+      fresh: !own, reentry: !!s && !own,
       give: (k) => { if (hasItemDef(k)) p.inv.add(newItem(k)); },
     });
   } catch (e) { console.warn('meridian run', e); }

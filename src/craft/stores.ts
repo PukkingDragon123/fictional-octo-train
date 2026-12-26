@@ -6,9 +6,8 @@
 // build mode (src/build/build.ts) read storeItems(); what they use out of a store
 // leaves it through one replicated op ('bldStoreTake').
 //
-// Recipe discovery: a schematic (a learned recipe) with a `discover` list is learned
-// the first time you scan, strip or take apart one of those things; blueprints for
-// build pieces are found the same way (DISCOVER_BP).
+// Discovery: a page of the book (src/craft/pages.ts) with a `discover` list is learned from those things, one page at a
+// time and always: scanned, stripped, taken apart or brought in from the camp. Machines teach pieces (DISCOVER_BP).
 //
 // Quality from tools: what you make with sound tools on a good bench comes out
 // better (Crude / Sound / Fine / Masterwork); see craftQuality().
@@ -19,9 +18,9 @@ import { objDef } from '../world/objects';
 import { itemDef, type Item } from '../items/item';
 import { allRecipes, type Recipe } from '../items/recipes';
 import { resolveContainer } from '../game/worldOps';
-import { grantNode, hasUnlock, researchNode } from '../game/research';
 import { profMul, profXp } from '../game/professions';
 import { homeOf } from './tables/kinds';
+import { knowsPage, learnPages } from './pages';
 import type { Container } from '../items/container';
 import type { Player } from '../entities/player';
 import type { TileObject } from '../world/zone';
@@ -102,50 +101,29 @@ export function applyQuality(it: Item, q: number) {
 }
 
 // ---------------------------------------------------------------- discovery
-/** build-piece blueprints found by scanning or taking apart (object / item key pattern -> research node) */
-const DISCOVER_BP: [RegExp, string, string][] = [
-  [/generator|gen_rig/, 'bp_gen_rig', 'Generator Rig'],
-  [/radio|walkie/, 'bp_radio', 'Camp Radio'],
-  [/alarm|siren|klaxon/, 'bp_siren', 'Crank Siren'],
-  [/trap|spring/, 'bp_traps', 'Spring Jaw Trap'],
-  [/hydro|planter_box|grow/, 'bp_hydro', 'Hydro Rack'],
-  [/cable|wire|fuse|breaker/, 'bp_wiring', 'Wiring'],
-  [/compactor|press/, 'bp_compactor', 'Scrap Compactor'],
+/** building pieces learned by scanning or taking apart (object / item key pattern -> piece) */
+const DISCOVER_BP: [RegExp, string][] = [
+  [/generator|gen_rig/, 'gen_rig'], [/radio|walkie/, 'radio'], [/alarm|siren|klaxon/, 'siren'], [/trap|spring/, 'jaw_trap'],
+  [/hydro|planter_box|grow/, 'hydro'], [/cable|wire|fuse|breaker/, 'pole'], [/compactor|press/, 'compactor'],
 ];
-
-/** would taking this apart teach a build piece's blueprint? */
-export const teachesPiece = (key: string) => DISCOVER_BP.some(([re, node]) => re.test(key) && !hasUnlock(node) && !!researchNode(node));
+const pieceIn = (p: Player, key: string) => DISCOVER_BP.find(([re, k]) => re.test(key) && !knowsPage(p, 'bp:' + k))?.[1];
+/** would taking this apart teach a piece of the building set? */
+export const teachesPiece = (key: string) => !!G.local && !!pieceIn(G.local, key);
+/** the pages a find still has for this unit */
+export const pagesIn = (p: Player, key: string): Recipe[] => allRecipes().filter((r) => r.learned && r.discover?.includes(key) && !knowsPage(p, r.key));
 
 /**
- * Something was looked at closely, taken apart or (round 25) found: grown, picked, milked, sheared, collected, an
- * inhabitant scanned. Learn the schematics it teaches (recipes with it in `discover`). A scan always teaches; a find
- * teaches sometimes, more often with the 'discover' trade stat (Codex Habit, Specimen Eye). Each find is a moment on
- * screen (src/ui/discovery.ts: the lens, the thing, what it makes) and trains the Researcher trade.
+ * Something was looked at closely, taken apart or brought in from the camp (grown, milked, sheared, collected), or an
+ * inhabitant was scanned: it teaches the next page it has, always (a second one with the 'discover' trade stat). Each is
+ * a moment on screen (src/ui/discovery.ts: the lens, the thing, what it makes) and trains the Researcher trade.
  */
-export function discoverFrom(key: string, how: 'scan' | 'strip' | 'find') {
-  const p = G.local as (Player & { knownRecipes?: Set<string> }) | null;
-  if (!p || !key) return;
-  const known = p.knownRecipes || (p.knownRecipes = new Set<string>());
-  const cand = allRecipes().filter((r) => r.learned && !known.has(r.key) && r.discover?.includes(key));
-  if (how === 'find') {
-    if (!cand.length || Math.random() > Math.min(1, 0.4 * profMul('discover'))) return;
-    // a find teaches one thing at a time (a second with a keen eye)
-    cand.splice(profMul('discover') > 1.25 ? 2 : 1);
-  }
-  const learned: string[] = [], keys: string[] = [];
-  for (const r of cand) { known.add(r.key); learned.push(r.name); keys.push(r.key); }
-  if (how !== 'find') for (const [re, node, name] of DISCOVER_BP) {
-    if (!re.test(key) || hasUnlock(node) || !researchNode(node)) continue;
-    grantNode(node); learned.push('blueprint: ' + name);
-  }
-  if (!learned.length) return;
-  G.audio?.ui?.('nodeUnlock', 0.5);
-  const verb = how === 'scan' ? 'The scan shows how it is put together' : how === 'find' ? 'Turning it over in my hands, I see what it is good for' : 'Taking it apart shows how it was made';
-  bus.emit('think', p, `${verb}. ${learned.slice(0, 2).join(', ')}${learned.length > 2 ? ' and more' : ''}.`);
-  bus.emit('recipeDiscovered', learned);
-  bus.emit('discovery', { from: key, how, recipes: keys, names: learned });
-  if (keys.length) profXp('researcher', 4 * keys.length, 'discover');
-  G.missions?.set?.('craft:discover');
+export function discoverFrom(key: string, how: 'scan' | 'strip' | 'find'): boolean {
+  const p = G.local; if (!p || !key) return false;
+  const pages = pagesIn(p, key).slice(0, profMul('discover') > 1.25 ? 2 : 1).map((r) => r.key), pc = how !== 'find' && !pages.length ? pieceIn(p, key) : undefined;
+  if (pc) pages.push('bp:' + pc);
+  if (!learnPages(p, pages, how, key)) return false;
+  profXp('researcher', 4 * pages.length, 'discover');
+  return true;
 }
 
 let wired = false;

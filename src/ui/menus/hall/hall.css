@@ -1,0 +1,6 @@
+/* the main menu is the hall itself (./hall.ts): nothing of the hub's lies over it */
+.nx-title.mr.inhall :is(.mr-subj, .mr-hud, .mr-hotcap, .mr-feeds, .crt-fx) { visibility: hidden !important; }
+.nx-title.mr.inhall .mr-stage::after, .nx-title.mr.inhall .mr-stage::before { display: none; }
+.nx-title.mr.inhall .mr-stage canvas { cursor: default; }
+.nx-title.mr.inhall .mr-stage canvas.over { cursor: pointer; }
+body:has(.nx-title.mr.inhall) .dk-keys-top { visibility: hidden !important; }

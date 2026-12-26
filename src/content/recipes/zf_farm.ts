@@ -54,6 +54,8 @@ R({ key: 'zf_lint_thread', name: 'Spin Lint Thread', category: 'tailoring', time
   inputs: [{ item: 'lint_boll', count: 2 }], outputs: [{ item: 'thread' }], desc: 'Draw the lint out and twist it on your thigh. Grey, fuzzy, strong enough.' });
 R({ key: 'zf_lint_cloth', name: 'Weave Lint Cloth', category: 'tailoring', time: 30, anim: 'stitch', xp: ['tailoring', 3],
   inputs: [{ item: 'lint_boll', count: 4 }, { item: 'thread', uses: 0.1 }], outputs: [{ item: 'cloth' }], desc: 'A square of grey cloth on a frame of pencils.' });
+R({ key: 'zf_draw_thread', name: 'Draw Thread from Rags', category: 'tailoring', time: 9, anim: 'stitch', xp: ['tailoring', 1],
+  inputs: [{ item: 'rag', count: 2 }], outputs: [{ item: 'thread' }], desc: 'Pick the weave apart, wet the ends, wind what holds. Slow, and free.' });
 R({ key: 'zf_silk_thread', name: 'Wind Silk Thread', category: 'tailoring', time: 8, anim: 'stitch', xp: ['tailoring', 1],
   inputs: [{ item: 'grub_silk' }], outputs: [{ item: 'thread', count: 2 }], desc: 'Unwind a skein onto two spools.' });
 R({ key: 'zf_silk_rope', name: 'Lay Silk Cord', category: 'tailoring', time: 20, anim: 'stitch', xp: ['tailoring', 2],
