@@ -3,7 +3,7 @@
 // neighbouring nodes are never the same room.
 import type { Cell } from '../../../game/archive';
 import type { Scene } from './scenes';
-import { WALL, type Bands, type Place } from './place';
+import { type Bands, type Place } from './place';
 import { PLACES2 } from './places2';
 
 export const PLACES: Record<string, Place> = {
