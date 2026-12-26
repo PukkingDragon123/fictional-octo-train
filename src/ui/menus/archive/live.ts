@@ -58,7 +58,7 @@ export class LiveSet {
       lv *= dim; if (l === this.prac) { const L = kit.lamp!; lv *= kit.lampK(kit.t) * (L.k / l.k); l.at = [L.at[0] + this.o.x, L.at[1] + this.o.y, L.at[2] + this.o.z]; }
       l.lv = lv; if (l.tag === 'tube' || l.tag === 'prac') { sum += lv; n++; }
     }
-    const k = n ? sum / n : 0; amb = st === 'open' ? 1 : st === 'claimable' ? 0.62 + 0.3 * breath : st === 'reachable' ? 0.5 + k * 0.4 : beast ? 0.2 : 0.3; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
+    const k = n ? sum / n : 0; amb = st === 'open' ? 1 : st === 'claimable' ? 0.62 + 0.3 * breath : st === 'reachable' ? 0.5 + k * 0.4 : beast ? 0.34 : 0.3; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
     this.key = st === 'open' ? 1 : Math.min(1, k * 1.1) * (st === 'dark' ? 0 : 0.85); if (q) this.key = Math.max(this.key, q.p > 0.56 ? 0.9 : 0) + q.flood * 0.8; this.slot.amb = amb; this.slot.emis = Math.min(1.25, 0.1 + k); this.kit.lit = Math.min(1.5, k);
   }
   update(dt: number, t: number) {

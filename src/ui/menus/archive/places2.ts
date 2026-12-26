@@ -26,34 +26,34 @@ export const PLACES2: Record<string, Place> = {
   core: {
     air: { up: 0xdfe6ea, down: 0x7c7058, amb: 1.0, fill: 0.85, haze: 0x5a5440, hazeK: 0.045 }, key: { at: [-2.0, 3.0, 3.2], to: [0, 0.8, -0.3], color: 0xfff8ec, k: 24 }, grade: { hazeColor: 0xd8cc9c },
     make(c) {
-      const { m } = c, v = c.v % 3, H = 2.85, wp: Bands = [[0, 'wallpaper', 0xffffff]], wd: Bands = [[0, 'wood', 0xb08050], [0.95, 'wallpaper', 0xffffff]], B = v === 1 ? wd : wp;
-      c.slab(['carpet', 0xffffff], ['ceiling', 0xfff4d8], H, -12); const holes: H4[] = v === 0 ? [[-4.9, -3.3, 0, 2.3], [-1.3, 0.55, 0.95, 2.2]] : v === 1 ? [[-3.6, -1.9, 0, 2.3], [0.1, 1.15, 0, 2.2]] : [[-6.0, -2.2, 0, 2.45], [-0.9, 0.7, 1.1, 2.1]];
-      c.back(B, H, holes, { trim: ['wood', 0xd8b070], core: ['core', 0xfff0d0] });
+      const { m } = c, v = c.v % 3, H = 2.85, wp: Bands = [[0, 'wallpaper', 0xf7ffff]], wd: Bands = [[0, 'wood', 0xb08050], [0.95, 'wallpaper', 0xf7ffff]], B = v === 1 ? wd : wp;
+      c.slab(['carpet', 0x9a9cae], ['ceiling', 0xfff4d8], H, -12); const holes: H4[] = v === 0 ? [[-4.9, -3.3, 0, 2.3], [-1.3, 0.55, 0.95, 2.2]] : v === 1 ? [[-3.6, -1.9, 0, 2.3], [0.1, 1.15, 0, 2.2]] : [[-6.0, -2.2, 0, 2.45], [-0.9, 0.7, 1.1, 2.1]];
+      c.back(B, H, holes, { trim: ['wood', 0xd8b070], core: ['core', 0xfff6e4] });
       // rooms on rooms behind it, each with its own light
       m.wall('z', -5.4, 1, -8.5, 1.5, 0, H, wp, [[-7.4, -5.6, 0, 2.3], [-4.2, -2.6, 0, 2.3], [-0.8, 0.9, 0, 2.3]]); m.wall('z', -8.8, 1, -8.5, 1.5, 0, H, wp, [[-5.2, -3.0, 0, 2.3], [-0.2, 0.8, 0.9, 2.0]]); c.far(-12, wp, H);
-      for (const [x, z, k] of [[-3.6, -3.6, 3.4], [0.2, -3.6, 2.8], [-4.4, -7.0, 3], [-0.2, -7.0, 2.6], [-3.8, -10.4, 2.6]]) { m.cb(x, H - 0.01, z, 1.1, 0.03, 0.55, 'lamp', 0xfff0c8); c.lamp({ at: [x, H - 0.15, z], color: 0xffe9b8, k, r: 4.4, h: [0.4, 0, 0], tag: 'back' }); }
+      for (const [x, z, k] of [[-3.6, -3.6, 3.4], [0.2, -3.6, 2.8], [-4.4, -7.0, 3], [-0.2, -7.0, 2.6], [-3.8, -10.4, 2.6]]) { m.cb(x, H - 0.01, z, 1.1, 0.03, 0.55, 'lamp', 0xfff6e4); c.lamp({ at: [x, H - 0.15, z], color: 0xffe9b8, k, r: 4.4, h: [0.4, 0, 0], tag: 'back' }); }
       c.cabinet(-4.4, -4.9, 1.35, 0xb8a878); c.cabinet(-3.7, -4.9, 1.05, 0xa89a78); c.rack(-1.2, -4.9, 1.2, 2.0); desk(c, -6.2, -4.0); part(c, -2.4, -0.4, -7.4);
-      c.hall(wp, 2.55, ['carpet', 0xf0e4c4], ['ceiling', 0xf4e8c8], { rib: ['wallpaper', 0xf4e8c0], every: 3.1, ribW: 0.22 }); tubesDown(c, 2.5, 0xffeec4, 4.2); c.door(2.5, 'steeldoor', 0xe8d8a8, 0xffd880);
-      for (const [x, z, k] of [[-1.6, -0.6, 2.7], [1.0, 0.6, 2.3], [-4.6, 0.2, 2.2]]) c.strip(x, H - 0.07, z, 1.3, k, 0xfff0cc, { tag: 'tube', r: 6 });
+      c.hall(wp, 2.55, ['carpet', 0x9a9cae], ['ceiling', 0xf4e8c8], { rib: ['wallpaper', 0xdae0e7], every: 3.1, ribW: 0.22 }); tubesDown(c, 2.5, 0xfff6e4, 4.2); c.door(2.5, 'steeldoor', 0xe8d8a8, 0xfff6e4);
+      for (const [x, z, k] of [[-1.6, -0.6, 2.7], [1.0, 0.6, 2.3], [-4.6, 0.2, 2.2]]) c.strip(x, H - 0.07, z, 1.3, k, 0xfff6e4, { tag: 'tube', r: 6 });
       // the ceiling grid has let go here and there: tiles hang, a cable loops
       for (const [x, z] of [[0.2, 1.3], [-3.0, 0.9]]) { m.quad([x - 0.3, H - 0.02, z], [x + 0.3, H - 0.02, z], [x + 0.26, H - 0.5, z + 0.3], [x - 0.34, H - 0.5, z + 0.3], 'ceiling', 0xe8dcb8); } c.loops(3, 2.75, 0.7, 2.2); c.pipeRun(W + 0.13, H - 0.22, 0xc8a050, 1);
-      m.box(-5.0, -4.5, 0, H, 1.5, 2.1, 'wallpaper', 0xf4e8c0); m.box(-5.03, -4.47, 0, 0.14, 1.47, 2.13, 'wood', 0xc89a5a); c.crates(-3.9, 1.6, 2, 0.5); c.litter(-4.5, 3.2, -1.5, 2.6, 24); c.puddle(1.6, 1.8, 1.8, 0.8, 0x4a3c20); if (v !== 1) c.passer(-10.5, 1.8, 21);
+      m.box(-5.0, -4.5, 0, H, 1.5, 2.1, 'wallpaper', 0xdae0e7); m.box(-5.03, -4.47, 0, 0.14, 1.47, 2.13, 'wood', 0xc89a5a); c.crates(-3.9, 1.6, 2, 0.5); c.litter(-4.5, 3.2, -1.5, 2.6, 24); c.puddle(1.6, 1.8, 1.8, 0.8, 0x4a3c20); if (v !== 1) c.passer(-10.5, 1.8, 21);
     },
   },
   // ---------------------------------------------------------------- out in the levels: a wrecked office floor, its ceiling down, dark behind it
   field: {
     air: { up: 0xd0dadf, down: 0x6e6450, amb: 0.95, fill: 0.85, haze: 0x48443a, hazeK: 0.05 }, key: { at: [-2.4, 3.2, 3.0], to: [0, 0.8, -0.3], color: 0xfff4e2, k: 25 }, grade: { hazeColor: 0xc4b888 },
     make(c) {
-      const { m } = c, v = c.v % 3, H = 3.3, B: Bands = [[0, 'wallpaper2', 0xd8c8a8], [1.0, 'wallpaper', 0xf0e0c0]];
-      c.slab(['carpet', 0xd8c8a0], null, H, -13); m.deck(H, -1, -8.5, 7, -13, 9, 'ceiling', 0xd8ccac, v === 0 ? [[-3.6, 0.4, -4.8, 1.2]] : v === 1 ? [[-1.6, 2.6, -1.6, 1.8]] : [[-6.2, -2.0, -1.6, 2.0]]); m.deck(H + 1.6, -1, -8.5, 7, -13, 9, 'concrete', 0x5a5244);
+      const { m } = c, v = c.v % 3, H = 3.3, B: Bands = [[0, 'wallpaper2', 0xbfc3c9], [1.0, 'wallpaper', 0xd6dbe2]];
+      c.slab(['carpet', 0x9a9cae], null, H, -13); m.deck(H, -1, -8.5, 7, -13, 9, 'ceiling', 0xd8ccac, v === 0 ? [[-3.6, 0.4, -4.8, 1.2]] : v === 1 ? [[-1.6, 2.6, -1.6, 1.8]] : [[-6.2, -2.0, -1.6, 2.0]]); m.deck(H + 1.6, -1, -8.5, 7, -13, 9, 'concrete', 0x5a5244);
       for (let i = 0; i < 7; i++) m.rod([-8.5, H + 0.9, -4.5 + i * 0.95], [7, H + 0.9, -4.5 + i * 0.95], 0.05, 'metal', 0x6a5a48, 5); m.duct('x', -8.5, 7, -0.9, H + 0.6, 0.5, 0.4, 0xb8b0a0);
       const holes: H4[] = v === 0 ? [[-5.6, -2.0, 0, 2.7], [-1.0, 0.8, 0.9, 2.3]] : v === 1 ? [[-4.4, -3.0, 0, 2.4], [-2.2, 1.0, 1.0, 2.5]] : [[-3.4, -1.0, 0, 2.6], [0.0, 1.0, 1.1, 2.2]]; c.back(B, H, holes, { trim: ['wood', 0xa8824e], core: ['core', 0xd8c8a8] });
       // the floor of desks beyond, columns, one lamp left burning over them, daylight that is not daylight
-      for (const [x, z] of [[-5.4, -4.0], [-3.2, -4.4], [-0.6, -3.8], [-4.4, -6.6], [-1.6, -6.8]]) desk(c, x, z); part(c, -6.4, -4.4, -5.2); part(c, -2.4, -0.2, -5.4); for (const [x, z] of [[-2.2, -5.9], [-6.0, -5.9], [0.6, -8]]) { m.box(x - 0.22, x + 0.22, 0, H, z - 0.22, z + 0.22, 'wallpaper', 0xe8d8b0); }
-      c.far(-9.6, [[0, 'wallpaper2', 0xc8b890]], H, [[-6.4, -1.0, 0.9, 2.7]]); c.pane(-6.4, -1.0, 0.9, 2.7, -9.7, 0xffdc98, 3, { cols: 6, rows: 2, r: 9, throw: 4.5, frame: 0x8a7a54 });
-      c.strip(-3.6, 2.7, -4.6, 1.4, 3, 0xffe8b4, { tag: 'back', hung: 0.8, r: 5 }); c.strip(-0.6, 2.85, -4.2, 1.4, 2.4, 0xffe8b4, { tag: 'back', hung: 0.6, r: 4.6 }); c.passer(-7.5, 1.9, 24);
-      c.hall([[0, 'wallpaper2', 0xc8b894], [1.0, 'wallpaper', 0xe8d8b4]], 2.7, ['carpet', 0xc8b890], ['ceiling', 0xc8bc98], { rib: ['wallpaper', 0xd8c8a0], every: 3.0, ribW: 0.25 }); tubesDown(c, 2.62, 0xffe6b0, 4); c.door(2.6, 'steeldoor', 0xc8b080, 0xffc860);
-      c.strip(-1.7, 2.75, -0.4, 1.4, 2.8, 0xffeabc, { hung: 0.8 }); c.strip(1.1, 2.6, 0.5, 1.4, 2.4, 0xffeabc, { hung: 1 }); c.strip(-4.8, 2.9, -0.2, 1.3, 2, 0xffeabc, { hung: 0.6 });
+      for (const [x, z] of [[-5.4, -4.0], [-3.2, -4.4], [-0.6, -3.8], [-4.4, -6.6], [-1.6, -6.8]]) desk(c, x, z); part(c, -6.4, -4.4, -5.2); part(c, -2.4, -0.2, -5.4); for (const [x, z] of [[-2.2, -5.9], [-6.0, -5.9], [0.6, -8]]) { m.box(x - 0.22, x + 0.22, 0, H, z - 0.22, z + 0.22, 'wallpaper', 0xccd1d7); }
+      c.far(-9.6, [[0, 'wallpaper2', 0xadb1b5]], H, [[-6.4, -1.0, 0.9, 2.7]]); c.pane(-6.4, -1.0, 0.9, 2.7, -9.7, 0xfff6e4, 3, { cols: 6, rows: 2, r: 9, throw: 4.5, frame: 0x8a7a54 });
+      c.strip(-3.6, 2.7, -4.6, 1.4, 3, 0xfff6e4, { tag: 'back', hung: 0.8, r: 5 }); c.strip(-0.6, 2.85, -4.2, 1.4, 2.4, 0xfff6e4, { tag: 'back', hung: 0.6, r: 4.6 }); c.passer(-7.5, 1.9, 24);
+      c.hall([[0, 'wallpaper2', 0xaeb2b6], [1.0, 'wallpaper', 0xcdd2d8]], 2.7, ['carpet', 0x9a9cae], ['ceiling', 0xc8bc98], { rib: ['wallpaper', 0xbdc1c6], every: 3.0, ribW: 0.25 }); tubesDown(c, 2.62, 0xfff6e4, 4); c.door(2.6, 'steeldoor', 0xc8b080, 0xffc860);
+      c.strip(-1.7, 2.75, -0.4, 1.4, 2.8, 0xfff6e4, { hung: 0.8 }); c.strip(1.1, 2.6, 0.5, 1.4, 2.4, 0xfff6e4, { hung: 1 }); c.strip(-4.8, 2.9, -0.2, 1.3, 2, 0xfff6e4, { hung: 0.6 });
       // what came down: tiles, studs, a desk on its end, wires
       for (let i = 0; i < 6; i++) { const x = c.r(-4.6, 2.6), z = c.r(0.9, 2.3); m.cb(x, 0.03 + c.r(0.05), z, c.r(0.3, 0.6), 0.03, c.r(0.3, 0.6), 'ceiling', 0xd8ccb0); } m.rod([-5.2, 0, -0.9], [-3.6, 3.3, -1.2], 0.04, 'metal', 0x8a7a60, 5); m.rod([-4.6, 0, 0.3], [-5.2, 3.3, -0.2], 0.05, 'metal', 0x7a6a54, 5); for (let i = 0; i < 5; i++) { const x = c.r(-4, 2.5); m.cord([x, H, c.r(-1.2, 1.5)], [x + c.r(-0.5, 0.5), H - c.r(0.6, 1.3), c.r(-1.2, 1.5)], 0.1, 0.012, 0x2a2620, 5); }
       m.box(-5.4, -4.7, 0, 1.5, 1.3, 2.0, 'files', 0xa89a78); c.crates(-4.0, 1.7, 2, 0.5); c.loops(3, 3.0, 0.8, 2.2); c.litter(-4.6, 3.4, -1.5, 2.6, 40); c.cabinet(-2.6, -2.2, 1.3, 0xa0987a, 0.2);

@@ -3,6 +3,7 @@
 // own, at the screen's full sharpness, clear where nothing hangs. One unit is one pixel of a 1280 by 720 picture.
 //   board.g     everything, x right and y up from the top left corner      board.k     how many real pixels one is
 import * as THREE from 'three';
+import { atlas } from '../../../gfx/atlas';
 import { itemModelPending, loadItemModel } from '../../../items/glbModels';
 import { makeItemMesh } from '../../../items/itemMeshes';
 import { FacetBuilder, at, cbox, lathe, prism, tube, gem } from '../monitor/props';
@@ -37,9 +38,16 @@ export class Board {
   piece(k: Thing | (string & {}), size: number): Piece {
     const p = new Piece(size); if (k === 'door') { loadProp(`${B}models/tree/exitdoor${EXT}`, this.low).then((m) => { if (!p.dead) p.put(m, [0.05, -0.5, 0]); }).catch(() => undefined); return p; }
     const b = new FacetBuilder(); if (THINGS[k as Thing]) { const arm = THINGS[k as Thing](b), g = b.build(this.mats, { cast: false }); if (arm) { const a = arm.b.build(this.mats, { cast: false }); a.position.set(...arm.at); g.add(a); p.arm = a; } p.put(g, k === 'coin' ? [0, -0.35, 0] : k === 'switch' ? [0.1, -0.55, 0] : [0.12, -0.3, 0], true); if (k === 'flask') p.u.uGlow.value.setRGB(0.05, 0.22, 0.09); return p; }
-    const put = () => { const m = makeItemMesh(k); if (m && !p.dead) { m.userData.shared = true; p.put(m, [0.35, -0.6, 0]); } }; if (itemModelPending(k)) void loadItemModel(k).then(put); else put(); return p;
+    const put = () => { const m = makeItemMesh(k); if (m && !p.dead) p.put(plain(m.geometry), [0.35, -0.6, 0], true); }; if (itemModelPending(k)) void loadItemModel(k).then(put); else put(); return p;
   }
   dispose() { this.ro.disconnect(); this.r?.dispose(); this.r?.forceContextLoss(); this.cv.remove(); }
+}
+/** a game model in colours of its own, a few to a facet: the board has its own renderer and never loads the world's great atlas */
+const PLAIN = new THREE.MeshLambertMaterial({ vertexColors: true });
+function plain(src: THREE.BufferGeometry): THREE.Mesh {
+  const g = src.index ? src.toNonIndexed() : src.clone(), im = atlas().texture.image as unknown as { data: Uint8Array; width: number; height: number }, D = im.data, W = im.width, H = im.height, uv = g.getAttribute('uv'), at4 = g.getAttribute('aAtlas'), c0 = g.getAttribute('color'), n = uv.count, C = new Float32Array(n * 3), lin = (v: number) => Math.pow(v / 255, 2.2), fr = (v: number) => v - Math.floor(v);
+  for (let i = 0; i + 2 < n; i += 3) for (let j = 0; j < 3; j++) { let r = 0, q = 0, b = 0; for (const w of [0.72, 0.45]) { const o = (1 - w) / 2, m = (f: (k: number) => number) => f(i + j) * w + f(i + ((j + 1) % 3)) * o + f(i + ((j + 2) % 3)) * o, x = Math.min(W - 1, Math.floor((at4.getX(i) + fr(m((k) => uv.getX(k))) * at4.getZ(i)) * W)), y = Math.min(H - 1, Math.floor((at4.getY(i) + (1 - fr(m((k) => uv.getY(k)))) * at4.getW(i)) * H)), e = (y * W + x) * 4; r += lin(D[e]) / 2; q += lin(D[e + 1]) / 2; b += lin(D[e + 2]) / 2; } const k = i + j, lift = 0.035; C[k * 3] = r * c0.getX(k) + lift; C[k * 3 + 1] = q * c0.getY(k) + lift; C[k * 3 + 2] = b * c0.getZ(k) + lift * 0.9; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', g.getAttribute('position')); o.setAttribute('normal', g.getAttribute('normal')); o.setAttribute('color', new THREE.BufferAttribute(C, 3)); return new THREE.Mesh(o, PLAIN);
 }
 type Arm = { b: FacetBuilder; at: [number, number, number] } | void;
 const P = Math.PI;

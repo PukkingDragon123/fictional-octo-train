@@ -24,8 +24,8 @@ const ROWS: Record<Branch, string[]> = {
   building: [
     'hatch@0<^ power@1<^ bunks@2<^ green_thumb@3<^ livestock@4<^',
     'steel_walls@0 mech_bench@1 radio_post@2 soil@3 apiary@4',
-    'sentry@0.5<steel_walls,mech_bench physic@2.5<soil hydroponics@3.5<soil breeding@4.5<apiary',
-    'bountiful@3<physic,hydroponics',
+    'sentry@0.5<steel_walls,mech_bench physic@2<soil hydroponics@3<soil breeding@4<apiary',
+    'bountiful@2.5<physic,hydroponics',
   ],
   crafting: [
     'edge_work@1<^ quick_welds@3<^ hearth@4<^',
@@ -65,4 +65,4 @@ export const AT = new Map<string, Spot>(), UP = new Map<string, string[]>(), HEA
 for (const b of Object.keys(ROWS) as Branch[]) {
   const over = new Map<number, string>(); ROWS[b].forEach((row, y) => { for (const w of row.split(' ')) { const [id, r] = w.split('@'), [x, up] = r.split('<'), X = Number(x); AT.set(id, { b, x: X, y }); if (up === '^') HEADS.add(id); UP.set(id, up === '^' ? [START] : up !== undefined ? up.split(',').filter(Boolean) : [over.get(X)!]); } for (const w of row.split(' ')) { const [id, r] = w.split('@'); over.set(Number(r.split('<')[0]), id); } });
 }
-FILES.forEach((col, x) => { let y = 0; for (const chain of col.split(' | ')) { let last = ''; for (const s of chain.split(' ')) { const id = 'c_' + s; AT.set(id, { b: 'archive', x, y }); UP.set(id, [last || START]); if (!last) HEADS.add(id); last = id; y++; } y += 0.35; } });
+FILES.forEach((col, x) => { let y = 0, last = ''; for (const chain of col.split(' | ')) { for (const s of chain.split(' ')) { const id = 'c_' + s; AT.set(id, { b: 'archive', x, y }); UP.set(id, [last || START]); if (!last) HEADS.add(id); last = id; y++; } } });

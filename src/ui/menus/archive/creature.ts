@@ -7,6 +7,7 @@ import { file } from '../../../game/meridian';
 import type { Beast, Kit } from './kit';
 import { hash } from './live';
 import { homeOf } from './habitats';
+import { glow } from './stuff';
 import type { Scene } from './scenes';
 
 const P = Math.PI;
@@ -27,7 +28,7 @@ function make(k: Kit, c: CreatureCell, sc: Scene) {
     const h = Math.max(0.12, b.size.y), long = Math.max(b.size.x, b.size.z), m = Math.max(h, long * 0.8), sh = sc.shot!; const d = Math.max(1.5, Math.min(5.0, 0.9 + m * 1.95)); sh.d = d; sh.near = 1; sh.fov = 40; sh.y = lift + h * 0.55; sh.h = Math.max(0.22, lift + h * (h > 1.6 ? 0.3 : 0.62)); sh.z = -0.2; sh.yaw = 13; sh.side = -0.2; sh.up = 0.12; const y0 = b.g.position.y;
     if (!f.met) {
       // only its shape, and that it breathes
-      const dark = new THREE.MeshBasicMaterial({ color: 0x07080a }); dark.userData.own = true; b.g.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = dark; e.castShadow = false; } }); b.g.position.z = -0.7; b.g.rotation.y = 0.35; k.tick((_d, t) => { const u = Math.sin(t * 1.5) * 0.5 + 0.5; b.g.scale.set(1 + 0.012 * u, 1 + 0.03 * u, 1 + 0.02 * u); b.g.rotation.y = 0.35 + 0.05 * Math.sin(t * 0.23); }); return;
+      const hz = glow(k, 0.05, Math.max(0.7, lift + h * 0.6), -1.35, Math.max(3.2, long * 2.4), Math.max(2.4, h * 2.2), 0x9ab4b8, 0.5), hm = hz.material as THREE.MeshBasicMaterial; k.tick((_d, t) => { hm.opacity = 0.42 + 0.08 * Math.sin(t * 0.7 + s * 9) + (Math.sin(t * 13 + s) > 0.985 ? -0.2 : 0); }); const dark = new THREE.MeshBasicMaterial({ color: 0x030405 }); dark.userData.own = true; b.g.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = dark; e.castShadow = false; } }); b.g.position.z = -0.7; b.g.rotation.y = 0.35; k.tick((_d, t) => { const u = Math.sin(t * 1.5) * 0.5 + 0.5; b.g.scale.set(1 + 0.012 * u, 1 + 0.03 * u, 1 + 0.02 * u); b.g.rotation.y = 0.35 + 0.05 * Math.sin(t * 0.23); }); return;
     }
     const still = STILL.test(c.species), near = Math.min(0.9, d * 0.24), span = still ? 0 : Math.min(1.25, d * 0.32), cam = (): number => Math.atan2(Math.sin(13 * P / 180) * d + 0.7 * d * 0.36 - b.g.position.x, d - b.g.position.z); let mode = 'look', left = 2.2, yaw = cam(), go = { x: 0, z: 0 }, lean = 0, seen = 0, cry = 0;
     const next = () => { if (seen >= 2 + (s > 0.5 ? 1 : 0)) { mode = 'come'; seen = 0; } else if (mode === 'walk' || still) { mode = 'stand'; left = R(1.2, 2.8); seen++; if (still) go = { x: R(-1, 1), z: 1 }; } else { mode = 'walk'; go = { x: R(-span, span * 0.85), z: R(-0.95, near * 0.4) }; if (Math.hypot(go.x - b.g.position.x, go.z - b.g.position.z) < span * 0.6) go.x = b.g.position.x > 0 ? -span : span * 0.85; } };
