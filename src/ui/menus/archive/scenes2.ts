@@ -138,7 +138,7 @@ export const SCENES2: Record<string, Scene> = {
   // ---------------------------------------------------------------- the house
   lab_bench: {
     make(k) {
-      const s = onSet(k, 'lab'); const u = k.unit(['lab_coat', 'slacks', 'dress_shoes', 'glasses'], { seed: 11, at: [s.at.x, s.at.z], yaw: 0, hold: ['beaker', 'notebook'] }); const f = glow(k, 0.15, 1.2, -0.2, 0.5, 0.7, 0x6a9aff, 0.7), g2 = glow(k, 0.15, 1.24, -0.15, 0.7, 0.7, 0x6aff9a, 0.5); let lit = 0, go = 0;
+      const s = onSet(k, 'lab'); const u = k.unit(['lab_coat', 'slacks', 'dress_shoes', 'glasses'], { seed: 11, at: [s.at.x, s.at.z], yaw: 0, hold: ['beaker', 'notebook'] }); const f = glow(k, 0.15, 1.2, -0.2, 0.4, 0.6, 0x6a9aff, 0.4), g2 = glow(k, 0.15, 1.24, -0.15, 0.6, 0.6, 0x6aff9a, 0.22); let lit = 0, go = 0;
       k.tick((dt, t) => { const ph = t % 10; go = ph > 1.4 && ph < 9 ? 1 : 0; if (go && lit < 0.05) { k.snd('tc_ign', 0.4); k.sparks([0.15, 1.05, -0.25], 8, 0.5, 0x8ab0ff); } lit += (go - lit) * (1 - Math.exp(-(go ? 14 : 5) * dt)); f.visible = lit > 0.03; f.scale.set(0.7 + Math.sin(t * 21) * 0.1, (0.4 + lit * 0.6) * (1 + Math.sin(t * 17) * 0.12), 1); g2.scale.setScalar(0.4 + lit * (0.7 + Math.sin(t * 5) * 0.1)); if (lit > 0.6 && Math.random() < dt * 7) k.puff([0.15, 1.3, -0.3], 0xb0ffd0, 1.8, 0.07, 0.45); }); if (k.lamp) { k.lamp.k = 2.2; k.lamp.r = 2.6; } k.lampK = () => 0.15 + lit * 0.95;
       u.play([{ do: 'flinch', dur: 0.5, hit: 0.1 }, { wait: 0.7, look: [0.15, 1.1, -0.2] }, { do: 'mix', dur: 2.6, hit: 0.3, on: () => k.snd('glass_clink', 0.2) }, { do: 'mix', dur: 2.6 }, { do: 'read', dur: 2.4, look: null }, { wait: 1.2 }]);
     },

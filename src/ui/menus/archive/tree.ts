@@ -72,6 +72,8 @@ export class Tree {
   // ---------------------------------------------------------------- the hand
   sync() { for (const n of this.nodes.values()) n.st = cellState(n.id); }
   get(id: string) { return this.nodes.get(id); }
+  /** every ring in sight has its thing (or its still), and the branches their emblems */
+  get whole() { return !!this.cur && this.tabs.every((q) => q.in.children.length) && this.cur.ns.every((n) => !n.on || !!n.card || n.load === 2); }
   private max(v: View) { return Math.max(0, (v.rows - 1) * v.ry - (this.bd.H - TOP - 74)); }
   focus(id: string, snap = false) { const n = this.nodes.get(id); if (!n) return; if (this.sel !== id) { n.hop = 1; n.vn += 5; } this.sel = id; const v = this.view(n.b), old = this.cur; if (old !== v) { const dir = old ? Math.sign(ORDER.indexOf(v.b) - ORDER.indexOf(old.b)) || 1 : 1; if (old) { old.goal = -dir; } v.turn = snap ? 0 : dir; v.goal = 0; this.cur = v; } { const y = n.row * v.ry, lo = y - (this.bd.H - TOP - 74 - v.ry * 1.1), hi = y - (n.row >= 1 ? v.ry * 0.95 : 0), s0 = old === v ? (v.to ?? v.s) : 0; v.to = cl(cl(s0, Math.min(lo, hi), hi), 0, this.max(v)); } /* no further than it must, a row to spare on both sides */ if (snap || old !== v) { v.s = v.to; v.vs = 0; } this.emb.on = n.b; }
   drag(dx: number, dy: number, _h: number, dt: number) { const v = this.cur; if (!v) return; const k = 1 / this.bd.k, M = this.max(v); v.to = null; const over = v.s < 0 || v.s > M ? 0.35 : 1; v.s -= dy * k * over; v.vs += ((-dy * k) / Math.max(0.008, dt) - v.vs) * 0.5; for (const n of v.ns) { const q = 0.5 + n.seed; n.vsw += dx * 0.05 * q; n.vn += dy * 0.045 * q; n.voy -= dy * 2.2 * q; } }

@@ -94,8 +94,8 @@ export class Hud {
     if (!readOnly && c.kind === 'quest' && st === 'reachable') { const A = 54; const p = item('pin', A, 0, y, 0.34, true); if (tr) p.u.uGlow.value.setRGB(0.6, 0.12, 0.05); const q = say(tr ? 'Tracked' : 'Track', 2.6, tr ? RAMP.gold : RAMP.cream, 56, y + 8, 20, 0.38); s.act = { x: 0, y, w: 70 + q.w, h: A }; this.actKind = 'pin'; }
     if (s.act) { y += s.act.h; this.act.hidden = false; this.act.setAttribute('aria-label', this.actKind === 'pin' ? (tr ? 'Stop tracking' : 'Track') : c.kind === 'quest' ? 'Claim' : 'Open'); } s.h = y; this.say = s; this.arm = 1; this.set(s);
   }
-  /** how much stands written, 0..1 (null: nothing now) */
-  get tall() { return this.say ? Math.max(0, Math.min(1, (this.say.h - 175) / 80)) : null; }
+  /** how much stands written, 0..1 and a little over (null: nothing now) */
+  get tall() { return this.say ? Math.max(0, Math.min(1.35, (this.say.h - 175) / 80)) : null; }
   /** the hold: the price fills with light from the foot, the blade comes down */
   charge(p: number) { this.p = p; }
   /** it is open: the name rings with it, and all that is not the scene keeps out of the way */
