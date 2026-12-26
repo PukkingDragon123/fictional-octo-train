@@ -146,7 +146,7 @@ class DeathCinematic {
     this.root.append(hint);
     document.body.append(this.root);
     window.addEventListener('keydown', this.onKey, true);
-    this.root.addEventListener('pointerup', (e) => { if (this.phase !== 'case' && !(e.target as HTMLElement).closest('.dz-key')) this.skip(); });
+    this.root.addEventListener('pointerup', (e) => { if (this.phase !== 'case') this.skip(); });
     if (this.g.ui) (this.g.ui as any).modal = this.root;
     requestAnimationFrame(() => this.root.classList.add('dz-in'));
     // build the room while the world is slowed (one hitch here is invisible)
