@@ -23,7 +23,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 58 + BUILD_STEPS;
+const EXPECT = 61 + BUILD_STEPS;
 
 async function session(q = '') {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -252,6 +252,29 @@ if (!buildOnly) {
     await T.until(() => fp.fpOwner() !== 'broadcast', 60000, 'board down');
     if (!T.Q.completed('first_haul')) throw new Error('first_haul not completed');
     return { active, offers };
+  });
+  // round 45: the wrist terminal, the projector and the control cabinet
+  await step(page, 'watch: Tab raises it, 1 to 7 are its pages, the lamp key works, Tab puts it away', async () => {
+    const T = window.T, w = T.g.bandos, key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); }, seen = [];
+    key('Tab'); await T.until(() => w.open && w.body && w.pages, 90000, 'the arm up');
+    for (let i = 7; i >= 1; i--) { key('Digit' + i); await T.until(() => w.at === i - 1, 20000, 'page ' + i); await T.sleep(250); seen.push(w.at); }
+    const L = T.g.suitLamp, was = L.on; key('KeyF'); await T.sleep(400); const lamp = L.on !== was; key('KeyF'); if (!lamp) throw new Error('the lamp key does nothing'); key('Tab'); await T.until(() => !w.open, 20000, 'the arm down');
+    return { pages: seen.length, lamp };
+  });
+  await step(page, 'map: M throws the level up; flat, home, a pin in and out, Esc puts it away', async () => {
+    const T = window.T, m = T.g.surveyMap, P = await import('/src/ui/map/plot.ts'), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); };
+    m.toggle(true); await T.until(() => m.open && m.holo && m.view, 90000, 'the level in light');
+    key('KeyF'); await T.until(() => m.flat, 20000, 'laid flat'); key('KeyF'); key('KeyC');
+    const n = P.pinsOf(m.view).length; key('Enter'); await T.until(() => P.pinsOf(m.view).length !== n, 20000, 'a pin'); key('Enter'); await T.until(() => P.pinsOf(m.view).length === n, 20000, 'the pin out');
+    const marks = m.stands.size; key('Escape'); await T.until(() => !m.open, 20000, 'put away'); return { marks };
+  });
+  await step(page, 'settings: the cabinet opens on its own, a key is moved and put back, Esc hands back', async () => {
+    const T = window.T, M = await import('/src/ui/menus/bench/index.ts'), B = await import('/src/ui/menus/bench/binds.ts'), C = await import('/src/ui/menus/bench/controls.ts'); let back = 0;
+    M.open(() => { back++; }); await T.until(() => document.querySelector('.bench.on'), 120000, 'the cabinet');
+    const kinds = {}; for (const q of C.pages(() => {})) for (const c of q.ctls()) kinds[c.k] = (kinds[c.k] ?? 0) + 1;
+    const vol = C.pages(() => {})[0].ctls()[0], v0 = vol.get(); vol.set(0.4); if (Math.abs(vol.get() - 0.4) > 0.01) throw new Error('the master fader does nothing'); vol.set(v0);
+    if (!B.moveTo('flashlight', 0, 'Semicolon') || B.useOf('Semicolon')?.a !== 'flashlight') throw new Error('the lamp would not move to ;'); B.resetKeys(); if (B.useOf('KeyF')?.a !== 'flashlight') throw new Error('the keys did not go back');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); await T.until(() => back === 1 && !document.querySelector('.bench'), 20000, 'handed back'); return kinds;
   });
   // round 41: no permit sells a design any more (the old Survey Licence): the scanner's beam is behind Keen Eye's door
   await step(page, 'archive: no permit sells what a room holds; Keen Eye opens and uploads the scanner\'s beam', async () => {
