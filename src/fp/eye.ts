@@ -67,21 +67,28 @@ function update(dt: number) {
   const b = p.body ?? {};
   const stress = Math.min(1, Math.max(((b.panic ?? 0) - 15) / 85, ((55 - (b.health ?? 100)) / 55) * 0.8, 0));
   const comfort = !!g.camera?.comfort;
-  const calm = comfort ? 0.3 : 1;
+  const calm = (comfort ? 0.3 : 1) * Math.min(1, g.camera?.feel?.amt ?? 1);
   breathT += dt * (0.27 + stress * 0.45) * Math.PI * 2;
   beatT += dt * (bpm() / 60);
   const beat = Math.pow(Math.max(0, Math.sin((beatT % 1) * Math.PI * 2)), 10);
-  const bob = Math.sin(breathT) * (0.006 + stress * 0.018) * calm;
+  // round 42: the body under the eyes (src/game/camFeel.ts): the step's bob and sway, the dip of a landing, the roll into a
+  // strafe, and the field of view opening at a run and closing in fear
+  const F = g.camera?.feel, mo = Math.min(1, F?.m ?? 1);
+  g.pr.eyeFovAdd = F?.fov ?? 0;
+  const bob = (F ? F.bobY + F.dip : 0) + Math.sin(breathT) * (0.006 + stress * 0.018) * calm;
   const swayP = (Math.sin(breathT) * 0.004 + beat * (0.0015 + stress * 0.006)) * calm;
   const swayY = (Math.sin(breathT * 0.5 + 0.8) * 0.003 + beat * (0.001 + stress * 0.004) * Math.sin(t * 1.7)) * calm;
   // the eye sits just in front of the head's centre, inside the survivor's own collision radius
   const fx = Math.cos(yaw), fz = Math.sin(yaw);
-  cam.position.set(hx + fx * 0.09, headY + bob, hz + fz * 0.09);
+  // (at strength 0 the eye rides the unit's own position: not even the head's sway in the walk)
+  hx = p.x + (hx - p.x) * mo; hz = p.z + (hz - p.z) * mo;
+  const bx = F?.bobX ?? 0;
+  cam.position.set(hx + fx * 0.09 - fz * bx, headY + bob, hz + fz * 0.09 + fx * bx);
   const pt = pitch + swayP, yw = yaw + swayY;
   look.set(cam.position.x + Math.cos(yw) * Math.cos(pt), cam.position.y - Math.sin(pt), cam.position.z + Math.sin(yw) * Math.cos(pt));
   cam.up.set(0, 1, 0);
   cam.lookAt(look);
-  cam.rotateZ(Math.sin(breathT * 0.5) * 0.004 * calm + beat * stress * 0.004 * calm);
+  cam.rotateZ(Math.sin(breathT * 0.5) * 0.004 * calm + beat * stress * 0.004 * calm - (F?.roll ?? 0));
   cam.updateMatrixWorld();
   // the survivor's own body (and what it holds) stays out of the picture
   g.pr.eyeHide = p.rig?.root ? [p.rig.root] : [];
@@ -114,6 +121,7 @@ export function eyeExit() {
   if (!g?.pr) return;
   if (g.pr.eyeCamera === cam) g.pr.eyeCamera = null;
   g.pr.eyeHide = [];
+  g.pr.eyeFovAdd = 0;
 }
 
 export function eyeActive(): boolean { return active; }

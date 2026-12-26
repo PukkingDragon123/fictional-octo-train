@@ -135,6 +135,8 @@ export class PixelRenderer {
   eyeCamera: THREE.PerspectiveCamera | null = null;
   /** vertical field of view (deg) the eye asks for on a landscape picture; narrow (portrait) pictures widen it */
   eyeFov = 62;
+  /** round 42: degrees the camera's feel adds to that this frame (src/game/camFeel.ts), and how far the edges close in */
+  eyeFovAdd = 0; lens = 0;
   /** objects hidden while the eye draws the world (the survivor's own body), restored right after */
   eyeHide: THREE.Object3D[] = [];
   /** called first thing in every render(dt) (the eye follows the head here) */
@@ -471,7 +473,7 @@ export class PixelRenderer {
     const lv = this.eyeCamera ? g.levels * 2 : g.levels;
     u.uLevels.value = lv + (255 - lv) * (1 - pf) * (1 - pf);
     const clean = this.clean;
-    u.uVignette.value = (clean ? 0.5 : 1) * g.vignette * VIG_K;
+    u.uVignette.value = (clean ? 0.5 : 1) * g.vignette * VIG_K * (1 + this.lens);
     u.uGrain.value = (g.grain * 0.5 + 0.004) * (clean ? 0 : 1);
     u.uFilm.value = this.film;
     u.uGlitch.value = this.fx.glitch; u.uPanic.value = clean ? 0 : this.fx.panic; u.uHurt.value = clean ? 0 : this.fx.hurt; u.uDesat.value = this.fx.desat;
@@ -567,7 +569,7 @@ export class PixelRenderer {
   /** aim the screen-space passes at the eye camera (perspective) and fit its field of view to the picture */
   private setupEye(eye: THREE.PerspectiveCamera, RW: number, RH: number) {
     const asp = RW / RH;
-    const base = THREE.MathUtils.degToRad(this.eyeFov);
+    const base = THREE.MathUtils.degToRad(this.eyeFov + this.eyeFovAdd * Math.min(1, this.eyeFov / 62));
     // portrait: keep roughly the horizontal view of a 6:5 picture
     const vf = asp >= 1.2 ? base : Math.min(THREE.MathUtils.degToRad(104), 2 * Math.atan(Math.tan(base / 2) * 1.2 / asp));
     eye.fov = THREE.MathUtils.radToDeg(vf);

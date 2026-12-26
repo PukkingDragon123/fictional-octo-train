@@ -20,18 +20,42 @@ const ALL: JointName[] = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmL', 'fa
 /** rest height of the hip joint above the soles (body space, the default rig) */
 const H0 = 0.93;
 
-type Key = [number, Partial<Record<JointName, V>> & { rootY?: number; rootZ?: number; rootX?: number; bodyPitch?: number; bodyY?: number; bodyRoll?: number }];
-/** eased keyframes (every channel present in either neighbour; missing = 0) */
+type Key = [number, Partial<Record<JointName, V>> & { rootY?: number; rootZ?: number; rootX?: number; bodyPitch?: number; bodyY?: number; bodyRoll?: number; bodyYaw?: number; hy?: number }];
+/**
+ * Keyframes as a flowing curve (round 42): a value on its way somewhere passes THROUGH a key at speed and only comes to
+ * rest where it turns back, so a move reads as one motion with weight instead of a row of poses. Never overshoots a key.
+ */
+const slope = (a: number, b: number, c: number, ta: number, tb: number, tc: number) => {
+  const d0 = (b - a) / Math.max(1e-4, tb - ta), d1 = (c - b) / Math.max(1e-4, tc - tb);
+  if (d0 * d1 <= 0) return 0;
+  const m = (d0 * (tc - tb) + d1 * (tb - ta)) / Math.max(1e-4, tc - ta), k = 3 * Math.min(Math.abs(d0), Math.abs(d1));
+  return Math.sign(m) * Math.min(Math.abs(m), k);
+};
+const herm = (a: number, b: number, ma: number, mb: number, h: number, f: number) => { const g = f * f, c = g * f; return a * (2 * c - 3 * g + 1) + b * (3 * g - 2 * c) + ma * h * (c - 2 * g + f) + mb * h * (c - g); };
+const CH: string[] = [];
+const Z3: V = [0, 0, 0];
 function keys(K: Key[], u: number, P: Pose) {
+  if (!CH.length) CH.push(...ALL, 'rootX', 'rootY', 'rootZ', 'bodyPitch', 'bodyYaw', 'bodyRoll', 'bodyY', 'hy');
   let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
-  const [u0, A] = K[i], [u1, B] = K[i + 1];
-  const f = ease((u - u0) / Math.max(1e-4, u1 - u0));
-  const ks = new Set([...Object.keys(A), ...Object.keys(B)]);
-  for (const k of ks) {
-    const a = (A as any)[k], b = (B as any)[k];
-    if (typeof a === 'number' || typeof b === 'number') (P as any)[k] = lerp(a ?? 0, b ?? 0, f);
-    else { const x = (a ?? [0, 0, 0]) as V, y = (b ?? [0, 0, 0]) as V; S(P, k as JointName, lerp(x[0], y[0], f), lerp(x[1], y[1], f), lerp(x[2], y[2], f)); }
+  const A = K[Math.max(0, i - 1)], B = K[i], C = K[i + 1], D = K[Math.min(K.length - 1, i + 2)];
+  const h = Math.max(1e-4, C[0] - B[0]), f = clamp((u - B[0]) / h, 0, 1);
+  const at = (a: number, b: number, c: number, d: number) => herm(b, c, i === 0 ? 0 : slope(a, b, c, A[0], B[0], C[0]), i + 2 >= K.length ? 0 : slope(b, c, d, B[0], C[0], D[0]), h, f);
+  for (const k of CH) {
+    const b = (B[1] as any)[k], c = (C[1] as any)[k];
+    if (b === undefined && c === undefined) continue;
+    const a = (A[1] as any)[k], d = (D[1] as any)[k];
+    if (typeof (b ?? c) === 'number') (P as any)[k] = at(a ?? 0, b ?? 0, c ?? 0, d ?? 0);
+    else {
+      const x = (a ?? Z3) as V, y = (b ?? Z3) as V, z = (c ?? Z3) as V, w = (d ?? Z3) as V;
+      S(P, k as JointName, at(x[0], y[0], z[0], w[0]), at(x[1], y[1], z[1], w[1]), at(x[2], y[2], z[2], w[2]));
+    }
   }
+}
+/** the same, with the hips' height over the floor (`hy`) and the body's pitch as keys */
+function keysHips(K: Key[], u: number, P: Pose) {
+  keys(K, u, P);
+  const hy = (P as any).hy as number; delete (P as any).hy;
+  hipsAt(P, hy, P.bodyPitch ?? 0);
 }
 
 /** hips world height -> body-space root channels for a body pitched by th (bodyPitch pivots at the soles) */
@@ -39,6 +63,12 @@ function hipsAt(P: Pose, hy: number, th: number) {
   P.bodyPitch = th;
   P.rootY = hy * Math.cos(th) - H0;
   P.rootZ = -hy * Math.sin(th);
+}
+/** left for right, in place */
+function flip(P: Pose) {
+  for (const j of ['uarm', 'farm', 'hand', 'thigh', 'shin', 'foot']) { const l = P[(j + 'L') as JointName], r = P[(j + 'R') as JointName]; P[(j + 'L') as JointName] = r; P[(j + 'R') as JointName] = l; }
+  for (const j of ALL) { const v = P[j] as V | undefined; if (v) { v[1] = -v[1]; v[2] = -v[2]; } }
+  if (P.rootX) P.rootX = -P.rootX; if (P.bodyYaw) P.bodyYaw = -P.bodyYaw; if (P.bodyRoll) P.bodyRoll = -P.bodyRoll;
 }
 /** a crouched leg: thigh forward a, knee 2a, ankle back a (sole flat under the hip) */
 function crouchLeg(P: Pose, side: 'L' | 'R', a: number, out = 0) {
@@ -54,104 +84,117 @@ const dropOf = (a: number) => LEGS * (1 - Math.cos(a));
 let vaultH = 0.95;
 export function setVaultHeight(h: number) { vaultH = clamp(h, 0.35, 1.25); }
 
-// ------------------------------------------------------------------ vault: a run-up step, the left hand planted on top, the legs swung over to the right, the drop and the catch
-registerPose('mo_vault', (t, dur, _inp, time) => {
+// ------------------------------------------------------------------ vault: a gathering step, the left hand planted on top, the legs swung over to the right, the drop and the catch
+registerPose('mo_vault', (t, dur, inp, time) => {
   const P: Pose = {};
   const u = dur > 0 ? clamp(t / dur, 0, 1) : 1;
   const h = vaultH;
-  type KF = [number, number, number, Partial<Record<JointName, V>> & { bodyYaw?: number; bodyRoll?: number }];
-  // [u, hips height over the floor, pitch, joints]
-  const K: KF[] = [
-    [0, H0, 0, {}],
-    [0.2, H0 - dropOf(0.55), 0.22, { spine: [0.18, 0, 0], head: [-0.25, 0, 0],
-      thighL: [-0.85, 0, 0.05], shinL: [0.75, 0, 0], footL: [0.05, 0, 0], thighR: [0.15, 0, -0.05], shinR: [0.7, 0, 0], footR: [0.35, 0, 0],
-      uarmL: [-1.05, 0, 0.12], farmL: [-0.25, 0, 0], handL: [-0.6, 0, 0], uarmR: [-0.7, 0, -0.35], farmR: [-0.6, 0, 0] }],
-    [0.42, h + 0.4, 0.26, { bodyYaw: 0.45, bodyRoll: -0.22, spine: [0.22, 0.1, -0.1], chest: [0.05, 0.15, 0], head: [-0.3, -0.35, 0.1],
-      thighL: [-1.75, 0.1, -0.3], shinL: [2.0, 0, 0], footL: [0.3, 0, 0], thighR: [-1.6, 0.1, -0.45], shinR: [1.85, 0, 0], footR: [0.3, 0, 0],
-      uarmL: [-0.5, 0, 0.1], farmL: [-0.08, 0, 0], handL: [-1.3, 0, 0.1], uarmR: [-1.15, 0, -1.0], farmR: [-0.35, 0, 0], handR: [0, 0, -0.3] }],
-    [0.62, h + 0.24, 0.02, { bodyYaw: 0.3, bodyRoll: -0.12, spine: [0.12, 0.08, -0.05], head: [-0.15, -0.25, 0.05],
-      thighL: [-1.25, 0.1, -0.12], shinL: [0.65, 0, 0], footL: [-0.2, 0, 0], thighR: [-1.1, 0.05, -0.3], shinR: [0.85, 0, 0], footR: [-0.15, 0, 0],
-      uarmL: [0.3, 0, 0.25], farmL: [-0.1, 0, 0], handL: [-1.0, 0, 0], uarmR: [-1.05, 0, -0.75], farmR: [-0.3, 0, 0] }],
-    [0.84, H0 - dropOf(0.7), 0.16, { bodyYaw: 0.05, spine: [0.32, 0, 0], head: [-0.2, 0, 0],
-      thighL: [-0.95, 0, 0.08], shinL: [1.3, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.5, 0, -0.08], shinR: [1.45, 0, 0], footR: [-0.85, 0, 0],
-      uarmL: [-0.65, 0, 0.35], farmL: [-0.45, 0, 0], uarmR: [-0.8, 0, -0.45], farmR: [-0.5, 0, 0] }],
-    [1, H0, 0, {}],
-  ];
-  let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
-  const [u0, y0, p0, A] = K[i], [u1, y1, p1, B] = K[i + 1];
-  const f = ease((u - u0) / Math.max(1e-4, u1 - u0));
-  hipsAt(P, lerp(y0, y1, f), lerp(p0, p1, f));
-  const ks = new Set([...Object.keys(A), ...Object.keys(B)]);
-  for (const k of ks) {
-    const a = (A as any)[k], b = (B as any)[k];
-    if (typeof a === 'number' || typeof b === 'number') (P as any)[k] = lerp(a ?? 0, b ?? 0, f);
-    else { const x = (a ?? [0, 0, 0]) as V, y = (b ?? [0, 0, 0]) as V; S(P, k as JointName, lerp(x[0], y[0], f), lerp(x[1], y[1], f), lerp(x[2], y[2], f)); }
-  }
+  void inp;
+  keysHips([
+    // it comes in mid stride, the trunk already going down toward the hand
+    [0, { hy: H0 - 0.05, bodyPitch: 0.12, spine: [0.12, 0, 0], thighL: [-0.4, 0, 0.03], shinL: [0.5, 0, 0], thighR: [0.2, 0, -0.03], shinR: [0.45, 0, 0], uarmL: [-0.5, 0, 0.1], farmL: [-0.6, 0, 0], uarmR: [0.35, 0, -0.12], farmR: [-0.6, 0, 0] }],
+    // the gather: the take-off leg loaded, the hand reaching for the top, the other arm drawn back
+    [0.17, { hy: H0 - dropOf(0.66), bodyPitch: 0.26, spine: [0.24, 0, 0], head: [-0.3, 0, 0],
+      thighL: [-0.95, 0, 0.05], shinL: [0.95, 0, 0], footL: [0.0, 0, 0], thighR: [-0.1, 0, -0.05], shinR: [0.95, 0, 0], footR: [0.4, 0, 0],
+      uarmL: [-1.15, 0, 0.1], farmL: [-0.2, 0, 0], handL: [-0.7, 0, 0], uarmR: [0.55, 0, -0.3], farmR: [-0.7, 0, 0] }],
+    // the drive: the back leg long behind, everything over the planted hand
+    [0.3, { hy: lerp(H0, h + 0.4, 0.62), bodyPitch: 0.4, bodyYaw: 0.18, bodyRoll: -0.1, spine: [0.26, 0.05, -0.06], head: [-0.4, -0.15, 0.05],
+      thighL: [-1.5, 0.05, -0.1], shinL: [1.75, 0, 0], footL: [0.35, 0, 0], thighR: [0.1, 0.05, -0.2], shinR: [0.6, 0, 0], footR: [0.75, 0, 0],
+      uarmL: [-0.85, 0, 0.1], farmL: [-0.1, 0, 0], handL: [-1.25, 0, 0.1], uarmR: [-0.7, 0, -0.75], farmR: [-0.5, 0, 0] }],
+    // over the top: both knees up and swept to the right, a moment of hang on one arm
+    [0.46, { hy: h + 0.44, bodyPitch: 0.24, bodyYaw: 0.5, bodyRoll: -0.28, spine: [0.2, 0.12, -0.12], chest: [0.05, 0.18, 0], head: [-0.28, -0.42, 0.14],
+      thighL: [-1.85, 0.1, -0.34], shinL: [1.85, 0, 0], footL: [0.3, 0, 0], thighR: [-1.6, 0.1, -0.5], shinR: [1.5, 0, 0], footR: [0.3, 0, 0],
+      uarmL: [-0.42, 0, 0.1], farmL: [-0.05, 0, 0], handL: [-1.35, 0, 0.1], uarmR: [-1.1, 0, -1.15], farmR: [-0.3, 0, 0], handR: [0, 0, -0.3] }],
+    // the push away and the drop: the legs reach down for the floor, the hand leaves last
+    [0.66, { hy: h + 0.12, bodyPitch: 0.0, bodyYaw: 0.26, bodyRoll: -0.12, spine: [0.1, 0.06, -0.04], head: [0.05, -0.2, 0.05],
+      thighL: [-0.85, 0.1, -0.08], shinL: [0.4, 0, 0], footL: [-0.1, 0, 0], thighR: [-0.45, 0.05, -0.2], shinR: [0.55, 0, 0], footR: [0.1, 0, 0],
+      uarmL: [0.45, 0, 0.3], farmL: [-0.1, 0, 0], handL: [-0.9, 0, 0], uarmR: [-0.95, 0, -0.85], farmR: [-0.35, 0, 0] }],
+    // contact, and the knees take all of it
+    [0.79, { hy: H0 - dropOf(0.42), bodyPitch: 0.05, bodyYaw: 0.1, spine: [0.16, 0, 0], head: [0.02, 0, 0],
+      thighL: [-0.62, 0, 0.06], shinL: [0.8, 0, 0], footL: [-0.2, 0, 0], thighR: [-0.25, 0, -0.08], shinR: [0.85, 0, 0], footR: [-0.4, 0, 0],
+      uarmL: [-0.2, 0, 0.5], farmL: [-0.4, 0, 0], uarmR: [-0.6, 0, -0.65], farmR: [-0.4, 0, 0] }],
+    [0.88, { hy: H0 - dropOf(0.82), bodyPitch: 0.2, spine: [0.36, 0, 0], chest: [0.1, 0, 0], head: [-0.25, 0, 0],
+      thighL: [-1.08, 0, 0.08], shinL: [1.5, 0, 0], footL: [-0.45, 0, 0], thighR: [-0.6, 0, -0.08], shinR: [1.65, 0, 0], footR: [-0.9, 0, 0],
+      uarmL: [-0.75, 0, 0.3], farmL: [-0.5, 0, 0], uarmR: [-0.85, 0, -0.4], farmR: [-0.5, 0, 0] }],
+    // already rising into the next step
+    [1, { hy: H0 - dropOf(0.34), bodyPitch: 0.12, spine: [0.14, 0, 0], head: [-0.1, 0, 0],
+      thighL: [-0.5, 0, 0.04], shinL: [0.75, 0, 0], footL: [-0.2, 0, 0], thighR: [-0.2, 0, -0.04], shinR: [0.6, 0, 0], footR: [-0.3, 0, 0], uarmL: [-0.2, 0, 0.12], farmL: [-0.4, 0, 0], uarmR: [-0.2, 0, -0.12], farmR: [-0.4, 0, 0] }],
+  ], u, P);
   // the planted hand grips the edge; the free one opens for balance
-  P.gripL = u > 0.25 && u < 0.6 ? 0.85 : 0.4; P.gripR = 0.25;
+  P.gripL = u > 0.2 && u < 0.6 ? 0.85 : 0.4; P.gripR = 0.25;
   P.blink = u > 0.4 && u < 0.5 && Math.sin(time * 9) > 0.6 ? 1 : 0;
   return { pose: P, mask: ALL };
 }, { noIK: true, dur: 0.75 });
 
-// ------------------------------------------------------------------ hop: dip, spring, tuck, land soft
-registerPose('mo_hop', (t, dur) => {
+// ------------------------------------------------------------------ hop: the dip, the drive off the toes, a beat of hang, the feet reaching down, the give
+// Standing it is a two-footed jump; at a run it is a leap off one leg onto the other, the legs split in the air.
+const HOP_S: Key[] = [
+  [0, { hy: H0 }],
+  [0.15, { hy: H0 - dropOf(0.74), bodyPitch: 0.14, spine: [0.3, 0, 0], head: [-0.25, 0, 0], thighL: [-0.74, 0, 0.05], shinL: [1.48, 0, 0], footL: [-0.74, 0, 0], thighR: [-0.74, 0, -0.05], shinR: [1.48, 0, 0], footR: [-0.74, 0, 0],
+    uarmL: [0.5, 0, 0.18], farmL: [-0.4, 0, 0], uarmR: [0.5, 0, -0.18], farmR: [-0.4, 0, 0] }],
+  [0.3, { hy: H0 + 0.13, bodyPitch: 0.1, spine: [0.02, 0, 0], chest: [-0.08, 0, 0], head: [-0.12, 0, 0], thighL: [0.02, 0, 0.04], shinL: [0.08, 0, 0], footL: [0.75, 0, 0], thighR: [0.06, 0, -0.04], shinR: [0.1, 0, 0], footR: [0.8, 0, 0],
+    uarmL: [-0.62, 0, 0.3], farmL: [-0.9, 0, 0], uarmR: [-0.55, 0, -0.3], farmR: [-0.9, 0, 0] }],
+  [0.5, { hy: H0 + 0.31, bodyPitch: 0.06, spine: [0.2, 0, 0], head: [-0.05, 0, 0], thighL: [-1.0, 0, 0.08], shinL: [1.3, 0, 0], footL: [0.25, 0, 0], thighR: [-0.7, 0, -0.08], shinR: [1.35, 0, 0], footR: [0.4, 0, 0],
+    uarmL: [-0.8, 0, 0.7], farmL: [-0.8, 0, 0], uarmR: [-0.7, 0, -0.7], farmR: [-0.8, 0, 0] }],
+  [0.72, { hy: H0 + 0.07, bodyPitch: 0.02, spine: [0.1, 0, 0], head: [0.12, 0, 0], thighL: [-0.3, 0, 0.07], shinL: [0.34, 0, 0], footL: [0.12, 0, 0], thighR: [-0.2, 0, -0.07], shinR: [0.32, 0, 0], footR: [0.12, 0, 0],
+    uarmL: [-0.35, 0, 0.6], farmL: [-0.5, 0, 0], uarmR: [-0.3, 0, -0.6], farmR: [-0.5, 0, 0] }],
+  [0.87, { hy: H0 - dropOf(0.7), bodyPitch: 0.12, spine: [0.3, 0, 0], head: [-0.12, 0, 0], thighL: [-0.7, 0, 0.06], shinL: [1.4, 0, 0], footL: [-0.7, 0, 0], thighR: [-0.7, 0, -0.06], shinR: [1.4, 0, 0], footR: [-0.7, 0, 0],
+    uarmL: [-0.1, 0, 0.35], farmL: [-0.35, 0, 0], uarmR: [-0.1, 0, -0.35], farmR: [-0.35, 0, 0] }],
+  [1, { hy: H0 - dropOf(0.25), bodyPitch: 0.03, spine: [0.08, 0, 0], thighL: [-0.25, 0, 0.03], shinL: [0.5, 0, 0], footL: [-0.25, 0, 0], thighR: [-0.25, 0, -0.03], shinR: [0.5, 0, 0], footR: [-0.25, 0, 0], uarmL: [0, 0, 0.12], farmL: [-0.2, 0, 0], uarmR: [0, 0, -0.12], farmR: [-0.2, 0, 0] }],
+];
+const HOP_R: Key[] = [
+  // (the take-off foot goes back under the body at the speed of the run: it stays where it stands)
+  [0, { hy: H0 - 0.08, bodyPitch: 0.16, spine: [0.14, 0, 0], thighL: [0.25, 0, 0.04], shinL: [1.0, 0, 0], footL: [0.5, 0, 0], thighR: [-0.62, 0, -0.04], shinR: [0.5, 0, 0], footR: [-0.05, 0, 0], uarmL: [0.4, 0, 0.12], farmL: [-1.3, 0, 0], uarmR: [-0.2, 0, -0.12], farmR: [-1.5, 0, 0] }],
+  [0.13, { hy: H0 - dropOf(0.52), bodyPitch: 0.2, spine: [0.22, 0, 0], head: [-0.25, 0, 0], thighL: [-0.35, 0, 0.04], shinL: [1.3, 0, 0], footL: [0.3, 0, 0], thighR: [-0.35, 0, -0.04], shinR: [0.85, 0, 0], footR: [-0.45, 0, 0],
+    uarmL: [0.7, 0, 0.12], farmL: [-1.3, 0, 0], uarmR: [-0.4, 0, -0.12], farmR: [-1.6, 0, 0] }],
+  [0.28, { hy: H0 + 0.1, bodyPitch: 0.26, spine: [0.1, 0.1, 0], head: [-0.25, -0.05, 0], thighL: [-1.25, 0, 0.05], shinL: [1.35, 0, 0], footL: [0.2, 0, 0], thighR: [0.45, 0, -0.05], shinR: [0.2, 0, 0], footR: [0.85, 0, 0],
+    uarmL: [0.95, 0, 0.3], farmL: [-1.0, 0, 0], uarmR: [-1.25, 0, -0.25], farmR: [-1.35, 0, 0] }],
+  [0.5, { hy: H0 + 0.27, bodyPitch: 0.2, spine: [0.14, 0.12, 0], head: [-0.15, -0.08, 0], thighL: [-1.15, 0, 0.06], shinL: [0.65, 0, 0], footL: [0.05, 0, 0], thighR: [0.6, 0, -0.06], shinR: [1.2, 0, 0], footR: [0.8, 0, 0],
+    uarmL: [0.55, 0, 0.75], farmL: [-0.7, 0, 0], uarmR: [-1.0, 0, -0.65], farmR: [-0.8, 0, 0] }],
+  [0.74, { hy: H0 + 0.04, bodyPitch: 0.1, spine: [0.12, 0.05, 0], head: [0, 0, 0], thighL: [-0.55, 0, 0.05], shinL: [0.25, 0, 0], footL: [0.1, 0, 0], thighR: [0.25, 0, -0.05], shinR: [1.35, 0, 0], footR: [0.6, 0, 0],
+    uarmL: [0.1, 0, 0.55], farmL: [-0.8, 0, 0], uarmR: [-0.4, 0, -0.5], farmR: [-0.8, 0, 0] }],
+  [0.88, { hy: H0 - dropOf(0.6), bodyPitch: 0.22, spine: [0.28, 0, 0], head: [-0.2, 0, 0], thighL: [-0.7, 0, 0.05], shinL: [1.15, 0, 0], footL: [-0.5, 0, 0], thighR: [-0.25, 0, -0.05], shinR: [1.7, 0, 0], footR: [0.4, 0, 0],
+    uarmL: [-0.3, 0, 0.25], farmL: [-1.2, 0, 0], uarmR: [0.2, 0, -0.25], farmR: [-1.2, 0, 0] }],
+  [1, { hy: H0 - dropOf(0.32), bodyPitch: 0.2, spine: [0.16, 0, 0], head: [-0.12, 0, 0], thighL: [-0.1, 0, 0.03], shinL: [0.65, 0, 0], footL: [-0.2, 0, 0], thighR: [-0.75, 0, -0.03], shinR: [1.3, 0, 0], footR: [0.1, 0, 0], uarmL: [-0.5, 0, 0.12], farmL: [-1.4, 0, 0], uarmR: [0.5, 0, -0.12], farmR: [-1.2, 0, 0] }],
+];
+registerPose('mo_hop', (t, dur, inp) => {
   const P: Pose = {};
-  const u = dur > 0 ? clamp(t / dur, 0, 1) : 1;
-  // hips height: dip, the spring (a short arc), the landing's give
-  const hy = u < 0.2 ? H0 - dropOf(0.55) * ease(u / 0.2)
-    : u < 0.78 ? lerp(H0 - dropOf(0.55), H0, ease((u - 0.2) / 0.12)) + Math.sin(clamp((u - 0.24) / 0.54, 0, 1) * Math.PI) * 0.3
-      : lerp(H0 - dropOf(0.6), H0, ease((u - 0.84) / 0.16) * (u > 0.84 ? 1 : 0));
-  const tuck = u < 0.2 ? 0.55 * ease(u / 0.2) : u < 0.3 ? lerp(0.55, 0.2, ease((u - 0.2) / 0.1)) : u < 0.55 ? lerp(0.2, 0.5, ease((u - 0.3) / 0.25)) : u < 0.8 ? lerp(0.5, 0.6, ease((u - 0.55) / 0.25)) : lerp(0.6, 0, ease((u - 0.8) / 0.2));
-  const air = u > 0.26 && u < 0.78 ? Math.sin((u - 0.26) / 0.52 * Math.PI) : 0;
-  hipsAt(P, hy, 0.08 * tuck);
-  crouchLeg(P, 'L', tuck + air * 0.25, 0.05); crouchLeg(P, 'R', tuck - air * 0.15, 0.05);
-  add(P, 'thighL', -air * 0.35); add(P, 'thighR', air * 0.2);
-  // arms: back for the dip, thrown forward and up for the spring, out for the landing
-  const sw = u < 0.2 ? ease(u / 0.2) * 0.55 : u < 0.4 ? lerp(0.55, -1.0, ease((u - 0.2) / 0.2)) : u < 0.8 ? lerp(-1.0, -0.55, ease((u - 0.4) / 0.4)) : lerp(-0.55, 0, ease((u - 0.8) / 0.2));
-  S(P, 'uarmL', sw, 0, 0.12 + air * 0.25); S(P, 'uarmR', sw * 0.9, 0, -0.12 - air * 0.25);
-  S(P, 'farmL', -0.35 - air * 0.3); S(P, 'farmR', -0.35 - air * 0.3);
-  S(P, 'spine', 0.22 * tuck); S(P, 'head', -0.15 * tuck);
+  const run = inp.speed > 2.4;
+  keysHips(run ? HOP_R : HOP_S, dur > 0 ? clamp(t / dur, 0, 1) : 1, P);
   P.gripL = 0.5; P.gripR = 0.5;
+  // it goes off whichever foot is on the ground
+  if (run && inp.lead === 'L') flip(P);
   return { pose: P, mask: ALL };
 }, { noIK: true, dur: 0.46 });
 
-// ------------------------------------------------------------------ slide: drop from the sprint onto one hip, feet first along the floor, sit up into a crouch
+// ------------------------------------------------------------------ slide: the feet shoot out from under the sprint, down onto one hip, the trunk thrown back against it, up through a crouch
+const SLIDE: Key[] = [
+  [0, { hy: H0 - 0.06, bodyPitch: 0.1, spine: [0.15, 0, 0], thighL: [-0.45, 0, 0.05], shinL: [0.8, 0, 0], footL: [0.1, 0, 0], thighR: [0.1, 0, -0.05], shinR: [0.9, 0, 0], footR: [0.4, 0, 0], uarmL: [0.4, 0, 0.1], farmL: [-1.2, 0, 0], uarmR: [-0.5, 0, -0.1], farmR: [-1.2, 0, 0] }],
+  // the feet go first, the hips fall after them, the arms fly up
+  [0.1, { hy: 0.56, bodyPitch: -0.36, bodyRoll: 0.06, spine: [0.3, 0, 0.03], head: [0.2, 0, 0], thighL: [-0.95, 0.1, 0.2], shinL: [1.75, 0, 0], footL: [0.3, 0, 0], thighR: [-0.95, 0, -0.04], shinR: [0.35, 0, 0], footR: [-0.25, 0, 0],
+    uarmL: [-0.5, 0, 0.85], farmL: [-0.5, 0, 0], uarmR: [-1.2, 0, -0.7], farmR: [-0.6, 0, 0] }],
+  // hip down: the lead leg long along the floor, the other folded under, the left hand out behind on the carpet
+  [0.2, { hy: 0.2, bodyPitch: -0.86, bodyRoll: 0.17, spine: [0.12, 0, 0.05], chest: [0.08, -0.12, 0], neck: [0.25, 0, 0], head: [0.36, -0.12, 0],
+    thighR: [-0.74, -0.08, -0.03], shinR: [0.1, 0, 0], footR: [-0.2, 0, 0], thighL: [-0.82, 0.25, 0.5], shinL: [2.1, 0, 0], footL: [0.45, 0, 0],
+    uarmL: [0.75, 0, 0.6], farmL: [-0.12, 0, 0], handL: [-0.8, 0, 0.2], uarmR: [-0.95, 0, -0.45], farmR: [-0.75, 0, 0], handR: [0.1, 0, 0] }],
+  [0.66, { hy: 0.19, bodyPitch: -0.74, bodyRoll: 0.13, spine: [0.26, 0, 0.05], chest: [0.16, -0.1, 0], neck: [0.2, 0, 0], head: [0.3, -0.1, 0],
+    thighR: [-0.84, -0.08, -0.03], shinR: [0.18, 0, 0], footR: [-0.22, 0, 0], thighL: [-0.94, 0.22, 0.45], shinL: [2.15, 0, 0], footL: [0.35, 0, 0],
+    uarmL: [0.65, 0, 0.55], farmL: [-0.2, 0, 0], handL: [-0.8, 0, 0.2], uarmR: [-1.15, 0, -0.35], farmR: [-0.65, 0, 0], handR: [0.1, 0, 0] }],
+  // the lead foot bites, the trunk is thrown forward over the folded leg
+  [0.83, { hy: 0.42, bodyPitch: 0.1, bodyRoll: 0.05, spine: [0.42, 0, 0], chest: [0.1, 0, 0], head: [-0.15, 0, 0], thighR: [-1.45, 0, -0.08], shinR: [1.45, 0, 0], footR: [-0.1, 0, 0], thighL: [-0.85, 0, 0.12], shinL: [2.2, 0, 0], footL: [0.35, 0, 0],
+    uarmL: [-0.2, 0, 0.35], farmL: [-0.5, 0, 0], uarmR: [-0.9, 0, -0.25], farmR: [-0.7, 0, 0] }],
+  [1, { hy: H0 - dropOf(0.92), bodyPitch: 0.14, spine: [0.36, 0, 0], head: [-0.14, 0, 0], thighL: [-0.92, 0, 0.1], shinL: [1.84, 0, 0], footL: [-0.92, 0, 0], thighR: [-0.92, 0, -0.1], shinR: [1.84, 0, 0], footR: [-0.92, 0, 0],
+    uarmL: [-0.45, 0, 0.18], farmL: [-0.9, 0, 0], uarmR: [-0.45, 0, -0.18], farmR: [-0.9, 0, 0] }],
+];
 registerPose('mo_slide', (t, dur, _inp, time) => {
   const P: Pose = {};
   const u = dur > 0 ? clamp(t / dur, 0, 1) : 1;
-  // 0 running -> 1 the slide (leaning back on one hip) -> 2 crouched
-  const a = u < 0.16 ? ease(u / 0.16) : 1;
-  const c = u < 0.72 ? 0 : ease((u - 0.72) / 0.28);
-  const lean = lerp(lerp(0.12, -0.92, a), 0.18, c);
-  const hy = lerp(lerp(H0 - 0.05, 0.25, a), H0 - dropOf(0.95), c);
-  hipsAt(P, hy, lean);
-  P.bodyRoll = 0.14 * a * (1 - c);
-  // the lead (right) leg straight out along the floor; the left folded under it, knee out
-  const L: Partial<Record<JointName, V>> = {
-    thighR: [-0.68, -0.08, -0.04], shinR: [0.08, 0, 0], footR: [-0.35, 0, 0],
-    thighL: [-0.3, 0.15, 0.32], shinL: [1.95, 0, 0], footL: [0.35, 0, 0],
-    spine: [0.42, 0, 0.05], chest: [0.18, -0.1, 0], neck: [0.2, 0, 0], head: [0.3, -0.12, 0],
-    // the left hand trails on the floor behind the hip, the right reaches forward for balance
-    uarmL: [0.45, 0, 0.62], farmL: [-0.15, 0, 0], handL: [-0.9, 0, 0.2],
-    uarmR: [-1.35, 0, -0.28], farmR: [-0.55, 0, 0], handR: [0.1, 0, 0],
-  };
-  const C: Partial<Record<JointName, V>> = {
-    thighL: [-0.95, 0, 0.1], shinL: [1.9, 0, 0], footL: [-0.95, 0, 0], thighR: [-0.95, 0, -0.1], shinR: [1.9, 0, 0], footR: [-0.95, 0, 0],
-    spine: [0.32, 0, 0], head: [-0.1, 0, 0], uarmL: [-0.55, 0, 0.2], farmL: [-0.6, 0, 0], uarmR: [-0.55, 0, -0.2], farmR: [-0.6, 0, 0],
-  };
-  const R: Partial<Record<JointName, V>> = {
-    thighL: [-0.55, 0, 0.05], shinL: [0.55, 0, 0], footL: [0.1, 0, 0], thighR: [0.35, 0, -0.05], shinR: [0.9, 0, 0], footR: [0.4, 0, 0],
-    spine: [0.15, 0, 0], uarmL: [0.4, 0, 0.1], farmL: [-1.2, 0, 0], uarmR: [-0.5, 0, -0.1], farmR: [-1.2, 0, 0],
-  };
-  for (const j of ALL) {
-    const r = R[j] ?? [0, 0, 0], l = L[j] ?? [0, 0, 0], cc = C[j] ?? [0, 0, 0];
-    const v0 = lerp(r[0], l[0], a), v1 = lerp(r[1], l[1], a), v2 = lerp(r[2], l[2], a);
-    S(P, j, lerp(v0, cc[0], c), lerp(v1, cc[1], c), lerp(v2, cc[2], c));
-  }
-  // the floor shakes the body a little as it skids
-  const sk = a * (1 - c) * Math.sin(time * 37) * 0.012;
-  add(P, 'chest', sk, 0, sk); add(P, 'head', -sk, 0, 0);
-  P.gripL = 0.2; P.gripR = 0.6;
+  keysHips(SLIDE, u, P);
+  // the floor shakes the body as it skids, less as it slows
+  const k = u > 0.12 && u < 0.78 ? Math.sin((u - 0.12) / 0.66 * Math.PI) : 0, sk = k * Math.sin(time * 37) * 0.016, s2 = k * Math.sin(time * 23 + 1) * 0.012;
+  add(P, 'chest', sk, 0, s2); add(P, 'head', -sk, 0, -s2); add(P, 'uarmL', s2 * 2); add(P, 'shinR', Math.abs(sk) * 1.5);
+  P.rootY = (P.rootY ?? 0) + Math.abs(s2) * 0.5;
+  P.gripL = 0.1; P.gripR = 0.6;
   return { pose: P, mask: ALL };
 }, { noIK: true, dur: 0.82 });
 

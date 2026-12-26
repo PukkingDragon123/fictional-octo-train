@@ -291,13 +291,16 @@ export interface GfxSettings {
   /** round 31: the camera's own direction (src/game/camDirector.ts): framing that leads, tightens and reveals, the
    *  first-sighting and zone-entry shots, the knockdown camera. Off keeps the plain follow camera. */
   camWork: 'off' | 'subtle' | 'cinematic';
+  /** round 42: how strongly the camera feels the body, 0..1.5 (src/game/camFeel.ts): the view opening at a run, dipping on
+   *  a landing, closing in fear, and the head in first person. 0 = none of it */
+  camMotion: number;
   /** Settings > Display: backing-store scale 0.5..1 and the frame cap (0 = off) */
   renderScale?: number; fpsCap?: number;
 }
 export function gfxSettings(): GfxSettings {
   let rm = false;
   try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* ignore */ }
-  const d: GfxSettings = { pixelHeight: 450, pixelFilter: 0.2, shake: true, grain: 1, quality: 'auto', shakeAmt: 1, peek: true, comfort: rm, keepOrbit: false, motionBlur: 'normal', camWork: 'subtle' };
+  const d: GfxSettings = { pixelHeight: 450, pixelFilter: 0.2, shake: true, grain: 1, quality: 'auto', shakeAmt: 1, peek: true, comfort: rm, keepOrbit: false, motionBlur: 'normal', camWork: 'subtle', camMotion: 1 };
   try { return { ...d, ...JSON.parse(localStorage.getItem('noclip.gfx') || '{}') }; } catch { return d; }
 }
 export function saveGfx(s: GfxSettings) { try { localStorage.setItem('noclip.gfx', JSON.stringify(s)); } catch { /* ignore */ } applyGfx(s); }
@@ -315,7 +318,7 @@ const GFX_LABELS: Record<string, [string, string]> = {
   comfort: ['Motion comfort', 'almost no shake or sway, gentler camera moves'],
   keepOrbit: ['Keep camera angle', 'after a free orbit, stay there instead of snapping back'],
 };
-const GFX_HANDLED = new Set(['pixelHeight', 'pixelFilter', 'shake', 'shakeAmt', 'grain', 'quality', 'peek', 'comfort', 'keepOrbit', 'motionBlur', 'camWork', 'renderScale', 'fpsCap']);
+const GFX_HANDLED = new Set(['pixelHeight', 'pixelFilter', 'shake', 'shakeAmt', 'grain', 'quality', 'peek', 'comfort', 'keepOrbit', 'motionBlur', 'camWork', 'camMotion', 'renderScale', 'fpsCap']);
 const humanizeKey = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 
 /** PICTURE: every field of GfxSettings gets a control (fields added later show up as generic switches / sliders) */
@@ -331,6 +334,7 @@ function picturePage(f: DocumentFragment) {
     (v) => { gs.shake = v > 0; if (v > 0) gs.shakeAmt = v; save(); }));
   f.append(seg<string>('Camera work', [['off', 'Off'], ['subtle', 'Subtle'], ['cinematic', 'Cinematic']], gs.camWork ?? 'subtle', (v) => { gs.camWork = v as GfxSettings['camWork']; save(); },
     { tip: (v) => ({ off: 'A plain follow camera', subtle: 'Leads, tightens and reveals gently; short shots for first sightings and new levels', cinematic: 'Bigger moves, longer reveal shots, a low camera when you go down' } as Record<string, string>)[v] || '' }));
+  f.append(slider('Camera motion', Math.round((gs.camMotion ?? 1) * 100), 0, 150, 10, (v) => (v === 0 ? 'off' : v < 60 ? 'light' : v <= 110 ? 'normal' : 'strong') + ` ${v}%`, (v) => { gs.camMotion = v / 100; save(); }));
   f.append(seg<string>('Motion blur', [['off', 'Off'], ['low', 'Low'], ['normal', 'Normal'], ['heavy', 'Heavy']], gs.motionBlur ?? 'normal', (v) => { gs.motionBlur = v as GfxSettings['motionBlur']; save(); },
     { tip: (v) => ({ off: 'A crisp picture at all times', low: 'A light streak on fast moves', normal: 'Pans, rolls, sprints and hits streak', heavy: 'Long streaks and trails' } as Record<string, string>)[v] || '' }));
   if ('grain' in gs && typeof gs.grain === 'number') f.append(seg<number>('Grain & lens', [[0, 'Off'], [0.5, 'Low'], [1, 'Normal']], gs.grain <= 0.25 ? 0 : gs.grain <= 0.75 ? 0.5 : 1, (v) => { gs.grain = v; save(); }, { tip: () => 'Film grain and dirt on the lens' }));

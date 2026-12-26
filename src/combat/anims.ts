@@ -88,9 +88,10 @@ registerPose('cb_charge', (t, dur, inp, time) => {
     // over the shoulder and back, the spine arching; two hands for the big ones
     const two = st === 'chop2';
     S(P, 'uarmR', lerp(-1.1, -2.85, k) + tr, lerp(0.3, 0.2, k), lerp(-0.7, -0.35, k)); S(P, 'farmR', lerp(-1.7, -1.55, k)); S(P, 'handR', lerp(-0.6, -0.9, k));
-    if (two) { S(P, 'uarmL', lerp(-1.05, -2.6, k) + tr, -0.55, 0.35); S(P, 'farmL', lerp(-1.5, -1.4, k)); S(P, 'handL', -0.7); }
+    if (two) { S(P, 'uarmL', lerp(-1.05, -2.5, k) + tr, -0.55, lerp(0.35, 0.55, k)); S(P, 'farmL', lerp(-1.5, -1.4, k)); S(P, 'handL', -0.7); }
     else { S(P, 'uarmL', lerp(-0.7, -1.1, k), -0.2, 0.4); S(P, 'farmL', -1.3); }
-    S(P, 'chest', lerp(0.04, -0.25, k), lerp(-0.3, -0.55, k) + tr, 0); S(P, 'spine', lerp(0.1, -0.18, k), lerp(0, -0.2, k), 0); S(P, 'head', lerp(0.05, -0.05, k), lerp(0.28, 0.5, k), 0);
+    // (the arch stays small and the chin comes forward over it: leaning any further hides the head behind the chest)
+    S(P, 'chest', lerp(0.04, -0.1, k), lerp(-0.3, -0.55, k) + tr, 0); S(P, 'spine', lerp(0.1, -0.06, k), lerp(0, -0.2, k), 0); S(P, 'head', lerp(0.05, 0.2, k), lerp(0.28, 0.5, k), 0);
   }
   braced(P, 0.7 + k * 0.6);
   P.rootY = (P.rootY ?? 0) - k * 0.05;
@@ -113,15 +114,15 @@ const HEAVY: Record<string, KF[]> = {
     [1, { uarmR: [-0.75, 0.1, -0.25], farmR: [-1.2, 0, 0], handR: [0.9, 0, 0], chest: [0.06, -0.2, 0], spine: [0.1, 0, 0], uarmL: [-0.9, -0.2, 0.35], farmL: [-1.5, 0, 0], rootY: -0.05 }],
   ],
   chop: [
-    [0, { uarmR: [-2.85, 0.2, -0.35], farmR: [-1.55, 0, 0], handR: [-0.9, 0, 0], chest: [-0.25, -0.55, 0], spine: [-0.18, -0.2, 0], head: [-0.05, 0.4, 0], uarmL: [-1.1, -0.2, 0.4], farmL: [-1.3, 0, 0], rootY: -0.08 }],
+    [0, { uarmR: [-2.85, 0.2, -0.35], farmR: [-1.55, 0, 0], handR: [-0.9, 0, 0], chest: [-0.1, -0.55, 0], spine: [-0.06, -0.2, 0], head: [0.2, 0.5, 0], uarmL: [-1.1, -0.2, 0.4], farmL: [-1.3, 0, 0], rootY: -0.08 }],
     [0.4, { uarmR: [-0.65, 0.1, -0.05], farmR: [-0.12, 0, 0], handR: [1.1, 0, 0], chest: [0.35, 0.3, 0], spine: [0.45, 0.15, 0], head: [0.3, -0.1, 0], uarmL: [-0.4, 0, 0.55], farmL: [-1.0, 0, 0], rootY: -0.22, rootZ: 0.1 }],
     [0.6, { uarmR: [-0.6, 0.1, -0.05], farmR: [-0.15, 0, 0], handR: [1.0, 0, 0], chest: [0.35, 0.3, 0], spine: [0.45, 0.15, 0], head: [0.3, -0.1, 0], uarmL: [-0.4, 0, 0.55], farmL: [-1.0, 0, 0], rootY: -0.21, rootZ: 0.1 }],
     [1, { uarmR: [-1.1, 0.25, -0.6], farmR: [-1.6, 0, 0], handR: [-0.4, 0, 0], chest: [0.05, -0.2, 0], spine: [0.1, 0, 0], head: [0.05, 0.2, 0], uarmL: [-0.7, -0.2, 0.35], farmL: [-1.4, 0, 0], rootY: -0.04 }],
   ],
   chop2: [
-    [0, { uarmR: [-2.85, 0.2, -0.35], farmR: [-1.55, 0, 0], handR: [-0.9, 0, 0], uarmL: [-2.6, -0.55, 0.35], farmL: [-1.4, 0, 0], handL: [-0.7, 0, 0], chest: [-0.25, -0.55, 0], spine: [-0.18, -0.2, 0], head: [-0.05, 0.45, 0], rootY: -0.08 }],
-    [0.42, { uarmR: [-0.55, 0.05, 0.05], farmR: [-0.1, 0, 0], handR: [1.2, 0, 0], uarmL: [-0.6, -0.1, 0.1], farmL: [-0.15, 0, 0], handL: [1.1, 0, 0], chest: [0.5, 0, 0], spine: [0.6, 0, 0], head: [0.35, 0, 0], rootY: -0.3, rootZ: 0.12 }],
-    [0.64, { uarmR: [-0.5, 0.05, 0.05], farmR: [-0.12, 0, 0], handR: [1.15, 0, 0], uarmL: [-0.55, -0.1, 0.1], farmL: [-0.15, 0, 0], handL: [1.05, 0, 0], chest: [0.5, 0, 0], spine: [0.6, 0, 0], head: [0.35, 0, 0], rootY: -0.29, rootZ: 0.12 }],
+    [0, { uarmR: [-2.85, 0.2, -0.35], farmR: [-1.55, 0, 0], handR: [-0.9, 0, 0], uarmL: [-2.5, -0.55, 0.55], farmL: [-1.4, 0, 0], handL: [-0.7, 0, 0], chest: [-0.1, -0.55, 0], spine: [-0.06, -0.2, 0], head: [0.2, 0.5, 0], rootY: -0.08 }],
+    [0.42, { uarmR: [-0.55, 0.05, 0.05], farmR: [-0.1, 0, 0], handR: [1.2, 0, 0], uarmL: [-0.6, -0.1, 0.1], farmL: [-0.15, 0, 0], handL: [1.1, 0, 0], chest: [0.42, 0, 0], spine: [0.5, 0, 0], head: [-0.12, 0, 0], rootY: -0.3, rootZ: 0.12 }],
+    [0.64, { uarmR: [-0.5, 0.05, 0.05], farmR: [-0.12, 0, 0], handR: [1.15, 0, 0], uarmL: [-0.55, -0.1, 0.1], farmL: [-0.15, 0, 0], handL: [1.05, 0, 0], chest: [0.42, 0, 0], spine: [0.5, 0, 0], head: [-0.12, 0, 0], rootY: -0.29, rootZ: 0.12 }],
     [1, { uarmR: [-0.6, 0.35, -0.55], farmR: [-2.0, 0.3, 0], handR: [-0.5, 0, 0], uarmL: [-1.05, -0.75, 0.45], farmL: [-1.5, 0, 0], handL: [-0.4, 0, 0], chest: [0.04, -0.4, 0], spine: [0.1, -0.1, 0], head: [0.05, 0.4, 0], rootY: -0.05 }],
   ],
 };

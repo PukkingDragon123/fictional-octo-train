@@ -1,3 +1,4 @@
+import { hopShift } from '../kit/bodyphys';
 import { horrify } from '../kit/horror';
 import { def, Rig } from '../species';
 import { makeRamp, mixHex } from '../../gfx/pixel';
@@ -127,7 +128,7 @@ function poseCalf(K: KitRig, d: CalfDrive) {
   const land = mv * Math.max(0, 1 - Math.abs(u - 0.85) / 0.12);
   ud.air = (ud.air ?? 0) + (air - (ud.air ?? 0)) * Math.min(1, d.dt * 10);
   const breathe = Math.sin(t * 0.9 + s7) * (1 - d.dead);
-  P.base.position.set(0, ud.air * 0.55, 0);
+  P.base.position.set(0, ud.air * 0.55, hopShift((u + 0.2) % 1, 0.2, 1.7) * mv);
   P.base.rotation.set(0, 0, 0);
   P.body.rotation.set((u < 0.5 ? -0.12 : 0.1) * mv + d.graze * 0.12, Math.sin(t * 0.4 + s7) * 0.04, Math.sin(t * 0.7 + s7) * 0.03);
   P.body.scale.set(1 + land * 0.08, 1 - land * 0.1 + breathe * 0.015, 1);

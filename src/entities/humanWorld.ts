@@ -1,4 +1,5 @@
 import { G } from '../game/G';
+import { bus } from '../core/events';
 import { resolve, objFootprint } from '../world/collision';
 import { objDef } from '../world/objects';
 import type { RagWorld } from './humanRagdoll';
@@ -59,6 +60,15 @@ function propTop(zoneKey: string, x: number, z: number, h: number): number {
   return top;
 }
 
+// round 42: what was just heard. A noise somebody (or something) else made turns the head for a couple of seconds.
+const heard = Array.from({ length: 4 }, () => ({ x: 0, z: 0, zone: '', by: '', t: -99, r: 0, n: 0 }));
+let heardI = 0, heardN = 0;
+bus.on('noise', (n: { x?: number; z?: number; zone?: string; by?: string; radius?: number; kind?: string } | undefined) => {
+  if (!n || typeof n.x !== 'number' || typeof n.z !== 'number' || (n.radius ?? 0) < 5) return;
+  const q = heard[heardI++ % heard.length];
+  q.x = n.x; q.z = n.z; q.zone = n.zone ?? ''; q.by = n.by ?? ''; q.r = n.radius ?? 8; q.t = G?.time ?? 0; q.n = ++heardN;
+});
+
 export interface LookTarget { x: number; y: number; z: number; w: number; until: number; kind: string; id: string }
 
 /**
@@ -68,10 +78,10 @@ export interface LookTarget { x: number; y: number; z: number; w: number; until:
 export function pickLook(p: Player, out: LookTarget, now: number): LookTarget | null {
   const fx = Math.cos(p.facing), fz = Math.sin(p.facing);
   let best = -1, bx = 0, by = 0, bz = 0, kind = '', id = '';
-  const consider = (x: number, y: number, z: number, score: number, k: string, i: string) => {
+  const consider = (x: number, y: number, z: number, score: number, k: string, i: string, back = -0.35) => {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 0.01;
     const front = (dx * fx + dz * fz) / d; // 1 straight ahead .. -1 behind
-    if (front < -0.35) return;               // would need to turn round
+    if (front < back) return;               // would need to turn round
     // hysteresis: keep looking at what we already watch
     const s = score * (0.55 + 0.45 * front) * (i === out.id ? 1.35 : 1);
     if (s > best) { best = s; bx = x; by = y; bz = z; kind = k; id = i; }
@@ -86,6 +96,14 @@ export function pickLook(p: Player, out: LookTarget, now: number): LookTarget | 
       if (d > 11) continue;
       const th = (c.sp?.threat ?? 2) + (c.state === 'chase' || c.state === 'attack' ? 3 : 0);
       consider(c.x, (c.y || 0) + (c.sp?.height ?? (c.radius ? c.radius * 2.2 : 1.4)) * 0.8, c.z, (2 + th) / (1 + d * 0.35), 'creature', 'c' + c.id);
+    }
+    // a noise that was not its own: over there, for a moment (even half behind it)
+    for (const q of heard) {
+      const age = (G?.time ?? 0) - q.t;
+      if (age > 2.4 || age < 0 || q.zone !== p.zoneKey || q.by === p.id) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < 0.8 || d > q.r) continue;
+      consider(q.x, p.y + 1.3, q.z, (2.6 - age * 0.7) * (1 - 0.5 * d / q.r), 'sound', 's' + q.n, -0.85);
     }
     // the handler hologram
     const h = G?.handler;

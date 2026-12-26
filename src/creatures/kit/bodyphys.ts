@@ -27,6 +27,18 @@ import { PK } from '../../gore/particles';
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const STEP = 1 / 120;
 
+/**
+ * Round 42: nothing glides. A body that creeps without real steps is drawn in hauls: it reaches (nose down, stretched
+ * ahead), grips, and drags the rest up to itself, so the part on the floor stands still for a moment every cycle.
+ * [metres per haul, how much the body pitches with it, how much it rises]. Drawn only; the real path stays even.
+ */
+const HAUL: Record<string, [number, number, number]> = {
+  carpet_grub: [0.07, 0.1, 0.006], paper_grazer: [0.055, 0.05, 0.003], salamander_larva: [0.1, 0.06, 0.004],
+  gulper_tadpole: [0.16, 0.1, 0.012], queen_bee: [0.16, 0.05, 0.03],
+};
+/** a hop with its feet on the ground for the first `g` of the cycle `u`: how far the drawn body is ahead of the even path (m) */
+export const hopShift = (u: number, g: number, travel: number) => travel * ((u < g ? g / 2 - u : (u - g) * g / (1 - g) - g / 2));
+
 interface Flop { o: THREE.Object3D; ax: THREE.Vector3; a: number; w: number }
 interface Saved { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }
 interface PH {
@@ -35,6 +47,7 @@ interface PH {
   /** body offset (creature space: x side, y up, z forward) and its velocity */
   ox: number; oy: number; oz: number; vx: number; vy: number; vz: number;
   acc: number; flash: number; imp: number; thud: number; deadT: number; stumbleCd: number; dustT: number;
+  haul: number; haulK: number;
   flops: Flop[] | null; saved: Saved[]; asleep: boolean;
 }
 const STATS = { applied: 0, slept: 0, hits: 0, stumbles: 0, flops: 0 };
@@ -45,7 +58,7 @@ const hashF = (s: string, k: number) => { let h = 2166136261 ^ k; for (let i = 0
 
 function stateOf(rig: Rig): PH {
   const ud = rig.root.userData;
-  return (ud._ph ??= { tp: 0, tr: 0, wp: 0, wr: 0, ox: 0, oy: 0, oz: 0, vx: 0, vy: 0, vz: 0, acc: 0, flash: 0, imp: 0, thud: 0, deadT: 0, stumbleCd: 0, dustT: 0, flops: null, saved: [], asleep: true }) as PH;
+  return (ud._ph ??= { tp: 0, tr: 0, wp: 0, wr: 0, ox: 0, oy: 0, oz: 0, vx: 0, vy: 0, vz: 0, acc: 0, flash: 0, imp: 0, thud: 0, deadT: 0, stumbleCd: 0, dustT: 0, haul: 0, haulK: 0, flops: null, saved: [], asleep: true }) as PH;
 }
 const save = (S: PH, o: THREE.Object3D) => { if (!S.saved.some((s) => s.o === o)) S.saved.push({ o, q: o.quaternion.clone(), p: o.position.clone() }); };
 
@@ -125,6 +138,17 @@ export function physApply(c: Creature, rig: Rig, dt: number, vm: VisMotion | nul
     if (e < 2e-4) { S.tp = S.tr = S.wp = S.wr = S.ox = S.oy = S.oz = S.vx = S.vy = S.vz = 0; S.asleep = true; STATS.slept++; }
   }
   const body = rig.body;
+  const hl = HAUL[c.sp.key];
+  if (hl && vm && !c.dead && distToLocal < 22) {
+    S.haulK += ((vm.v > 0.04 ? 1 : 0) - S.haulK) * Math.min(1, dt * 6);
+    if (S.haulK > 0.01) {
+      S.haul = (S.haul + (vm.v * dt / hl[0]) * Math.PI * 2) % (Math.PI * 2);
+      const s = Math.sin(S.haul), q = Math.cos(S.haul);
+      save(S, body);
+      body.position.z -= (hl[0] / (Math.PI * 2)) * s * S.haulK; body.position.y += Math.max(0, -q) * hl[2] * S.haulK;
+      body.quaternion.premultiply(_q.setFromEuler(_e.set(-q * hl[1] * S.haulK * 0.5, 0, 0)));
+    }
+  }
   if (!S.asleep && !c.dead) {
     save(S, body);
     body.quaternion.premultiply(_q.setFromEuler(_e.set(S.tp, 0, S.tr)));

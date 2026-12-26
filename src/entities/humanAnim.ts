@@ -1,7 +1,10 @@
 import type { Pose, JointName } from './humanRig';
 import { clamp, lerp } from '../core/math';
-import { Gait, GaitFrame, LegDims, legDimsFrom, legIK, chestFrame, chestPoint, hipsPoint, armPoint, armIK } from './humanGait';
+import { Gait, GaitFrame, LegDims, legDimsFrom, legIK, legFloor, chestFrame, chestPoint, hipsPoint, armPoint, armIK } from './humanGait';
 import { Reactions, Secondary } from './humanReact';
+import { FEEL } from './feel';
+
+const B = FEEL.body;
 import { spring, wrapPi } from './humanIK';
 import { rigDims } from './humanModel';
 import * as THREE from 'three';
@@ -136,6 +139,8 @@ export interface AnimInput {
   // ---- world placement (enables world-planted feet, stairs, look-at targets)
   /** rig root position in the world and its yaw (three.js rotation.y) */
   wx?: number; wy?: number; wz?: number; wyaw?: number;
+  /** a peer's unit, placed from network snapshots */
+  remote?: boolean;
   /** floor height (world y) under a world point: feet land on steps and ledges */
   ground?: (x: number, z: number) => number;
   /** move direction relative to facing (radians) when the rig walks without moving (previews) */
@@ -148,6 +153,14 @@ export interface AnimInput {
   clutch?: string;
   hunger?: number;        // 0..1
   sick?: number;          // 0..1 nausea
+  /** the foot that bore the weight when the current action began (set by the animator: a leap goes off that one) */
+  lead?: 'L' | 'R';
+  /** weight in each hand (kg) and whether it hangs by a handle: the arm goes straight and the body leans off it */
+  kgR?: number; kgL?: number; hangR?: boolean; hangL?: boolean;
+  /** 0..1 how loaded the back is (0 = up to a comfortable pack), and how wet the clothes are */
+  load?: number; wet?: number;
+  /** a wall the body is pressed against or brushing: which hand goes out, its spot in the world and how firmly (0..1) */
+  touchW?: number; touchL?: boolean; touchX?: number; touchY?: number; touchZ?: number;
   /** extra forward lean (radians) from the body's own acceleration and sprinting (src/entities/motion.ts) */
   lean?: number;
   /** lying down to sleep from standing: 'lie' / 'lie_side' play the getting-down first (src/game/sleep) */
@@ -164,7 +177,7 @@ const MIRROR_ACT: Record<string, ActionAnim> = { torn_arm_l: 'torn_arm_r', torn_
 function mirrorInput(i: AnimInput): AnimInput {
   const L = i.limbs!;
   return {
-    ...i, limpSide: i.limpSide === 'L' ? 'R' : i.limpSide === 'R' ? 'L' : undefined, armHurtL: i.armHurtR, armHurtR: i.armHurtL,
+    ...i, limpSide: i.limpSide === 'L' ? 'R' : i.limpSide === 'R' ? 'L' : undefined, armHurtL: i.armHurtR, armHurtR: i.armHurtL, kgR: i.kgL, kgL: i.kgR, hangR: i.hangL, hangL: i.hangR, touchL: !i.touchL,
     turn: -(i.turn ?? 0), lookYaw: -i.lookYaw, action: (MIRROR_ACT[i.action] ?? i.action) as ActionAnim,
     clutch: i.clutch ? i.clutch.replace(/_l$/, '_X').replace(/_r$/, '_l').replace(/_X$/, '_r') : i.clutch,
     limbs: { ...L, armL: L.armR, armR: L.armL, legL: L.legR, legR: L.legL, crutchL: L.crutchR, crutchR: L.crutchL, pegL: L.pegR, pegR: L.pegL, hookL: L.hookR, hookR: L.hookL, mirror: false },
@@ -205,7 +218,7 @@ const NO_IK = new Set(['torn_arm_l', 'torn_arm_r', 'torn_leg_l', 'torn_leg_r', '
 const LEG_EMOTES = new Set(['dance', 'jumping_jacks', 'sit_wait']);
 const AIM_ACTS = new Set(['aim_melee', 'aim_gun', 'aim_throw', 'swing', 'swing2h', 'stab', 'throw', 'shove', 'shoot']);
 
-type Fidget = 'look' | 'scratch' | 'watch' | 'stretch' | 'neck' | 'shift' | 'wipe' | 'rub' | 'support' | 'pack' | 'glance' | 'boot' | 'knuckles';
+type Fidget = 'look' | 'scratch' | 'watch' | 'stretch' | 'neck' | 'shift' | 'wipe' | 'rub' | 'support' | 'pack' | 'glance' | 'boot' | 'knuckles' | 'corner' | 'heels' | 'straps';
 
 let DEF_DIMS: LegDims | null = null;
 function defaultDims(): LegDims {
@@ -242,13 +255,13 @@ export class HumanAnimator {
   dims: LegDims | null = null;
   private time = 0;
   private seed = Math.random() * 1000;
-  private actW = 0; private lastAction: ActionAnim = '';
+  private actW = 0; private actV = 0; private lastAction: ActionAnim = '';
   private fullW = 0; private lastFull: FullBody = '';
   private walkW = 0; private runW = 0; private sneakW = 0; private crawlW = 0; private swimW = 0;
   private idleT = 0;
   private weight = 0; private weightTarget = 0; private weightT = 2;
   private fid: { k: Fidget; t: number; dur: number; side: number } | null = null;
-  private fidT = 4;
+  private fidT = 4; private lastFid: (Fidget | '')[] = ['', ''];
   private look = 0; private lookTarget = 0; private lookT = 2; private lookP = 0; private lookPT = 0;
   private blinkT = 2; private blink = 0;
   private fullT = 0; private prevFull: FullBody = '';
@@ -259,12 +272,15 @@ export class HumanAnimator {
   private attackT = 0;
   private out: Pose = {};
   private outM: Pose = {};
-  private gf: GaitFrame = { dt: 0, world: false, wx: 0, wy: 0, wz: 0, yaw: 0, speed: 0, moveYaw: 0, run: 0, sneak: 0, limp: 0, limpR: false, drunk: 0, tired: 0, stance: new Float32Array(6), hipX: 0, hipZ: 0, active: true, restless: 0 };
+  private gf: GaitFrame = { dt: 0, world: false, wx: 0, wy: 0, wz: 0, yaw: 0, speed: 0, moveYaw: 0, run: 0, sneak: 0, limp: 0, limpR: false, drunk: 0, tired: 0, stance: new Float32Array(6), hipX: 0, hipZ: 0, active: true, restless: 0, heavy: 0, stiff: 0 };
   private vyaw = 0;
   private ikL = 1; private ikR = 1; private ikTL = 1; private ikTR = 1; private ikRate = 8;
   private stiffL = false; private stiffR = false;
   private reachL = new Reach(); private reachR = new Reach();
-  private reachWL = 0; private reachWR = 0;
+  private reachWL = 0; private reachWR = 0; private movedW = 0;
+  /** how much the floor guard holds authored legs up (humanGait.ts legFloor) */
+  private floorW = 0;
+  private leadAct = ''; private leadF: 'L' | 'R' = 'R';
   // crossfades
   private xPrev = new Float32Array(NCH); private xOff = new Float32Array(NCH); private xCur = new Float32Array(NCH);
   private xT = 9; private xHas = false;
@@ -336,6 +352,7 @@ export class HumanAnimator {
     if (lod < 2) this.lookAt(p, dt, inp, D);
     this.react.apply(p, dt);
     this.balance(p, dt, inp);
+    if (lod === 0) { const f = (1 - this.fullW) * (1 - Math.max(this.swimW, this.crawlW)), a = 1 - 0.75 * this.actW; this.sec.apply(p, f, a * (1 - clamp((inp.kgL ?? 0) / 8, 0, 0.8)), a * (1 - clamp((inp.kgR ?? 0) / 8, 0, 0.8))); }
     if (inp.full === 'carried') this.hang(p, dt, inp);
     // ---------------- IK: feet on the ground, hands on things
     const kr = 1 - Math.exp(-this.ikRate * dt);
@@ -343,8 +360,11 @@ export class HumanAnimator {
     const kw = 1 - Math.exp(-10 * dt);
     this.reachWL += (this.reachL.w - this.reachWL) * kw; this.reachWR += (this.reachR.w - this.reachWR) * kw;
     if (lod === 0) {
+      // (a beat of memory: a hard reversal passes through a standstill, and must not sit down into its own wide stride)
+      this.movedW = Math.max(this.walkW, this.movedW * Math.exp(-2.6 * dt));
       // on the move the pelvis may only sink a little to reach (a stretched trailing foot peels off instead); standing it can drop down a step
-      legIK(p, this.gait, D, { wL: this.ikL, wR: this.ikR, stiffL: this.stiffL, stiffR: this.stiffR, dt, maxDrop: lerp(0.3, 0.07 + 0.03 * this.sneakW + 0.035 * this.runW, this.walkW) * D.s });
+      legIK(p, this.gait, D, { wL: this.ikL, wR: this.ikR, stiffL: this.stiffL, stiffR: this.stiffR, dt, maxDrop: lerp(0.3, 0.07 + 0.03 * this.sneakW + 0.035 * this.runW, this.movedW) * D.s });
+      if (this.floorW > 0.01) legFloor(p, D, this.floorW * (1 - Math.min(this.ikL, this.ikR)));
       if (this.reachWL > 0.01 || this.reachWR > 0.01) {
         chestFrame(p, D);
         this.doReach(p, D, 'L', this.reachL, this.reachWL);
@@ -374,7 +394,7 @@ export class HumanAnimator {
   private gaitFrame(dt: number, inp: AnimInput, D: LegDims) {
     const f = this.gf;
     f.dt = dt;
-    f.world = inp.wx !== undefined && inp.wz !== undefined;
+    f.world = inp.wx !== undefined && inp.wz !== undefined; f.soft = !!inp.remote;
     f.wx = inp.wx ?? 0; f.wy = inp.wy ?? 0; f.wz = inp.wz ?? 0;
     if (inp.wyaw !== undefined) { f.yaw = inp.wyaw; this.vyaw = inp.wyaw; } else { this.vyaw += (inp.turn ?? 0) * dt; f.yaw = this.vyaw; }
     f.speed = inp.stance === 'swim' || inp.stance === 'crawl' ? 0 : inp.speed;
@@ -387,6 +407,7 @@ export class HumanAnimator {
     f.hipX = this.lastHipX + this.react.hipX; f.hipZ = this.lastHipZ + this.react.hipZ;
     const g = inp.limbs?.gait;
     f.active = !inp.full && (inp.stance === 'stand' || inp.stance === 'sneak') && g !== 'hop' && g !== 'crutch' && g !== 'crawl' && !NO_IK.has(inp.action);
+    f.heavy = clamp(inp.load ?? 0, 0, 1); f.stiff = clamp((inp.cold - 0.2) * 0.9, 0, 0.7);
     f.restless = clamp((inp.panic - 0.4) * 1.2 + (inp.drunk ?? 0) * 0.6 + (inp.cold > 0.5 ? 0.3 : 0), 0, 1);
     // where the feet settle when standing (root space): x, z, yaw per foot
     const s = D.s, st = f.stance, a = inp.action;
@@ -466,10 +487,13 @@ export class HumanAnimator {
   private balance(p: Pose, dt: number, inp: AnimInput) {
     const up = (1 - this.fullW) * (1 - Math.max(this.swimW, this.crawlW)) * (this.oneLeg ? 0.5 : 1);
     const g = this.gait;
-    const leanT = (clamp(g.acc * 0.012, -0.07, 0.1) + clamp(inp.lean ?? 0, -0.12, 0.16)) * up;
-    const bankT = clamp(-g.v * g.turn * 0.02, -0.16, 0.16) * up;
-    this.bal[0] = spring(this.bal[0], this.balV, 0, leanT, 8, dt, 0.65);
-    this.bal[1] = spring(this.bal[1], this.balV, 1, bankT, 8, dt, 0.75);
+    // the lean that physics asks for: forward to drive off, back over the heels to brake, and at speed a steady lean ahead
+    // of the feet; into the turn by its sideways pull. Springs carry it there, a little past, and back.
+    const push = g.acc > 0 ? Math.min(B.driveMax, g.acc * B.drive) : -Math.min(B.brakeMax, -g.acc * B.brake) * (g.v > 0.4 ? 1 : 0);
+    const leanT = (push * (1 - 0.35 * this.runW) + (B.leanRun * this.runW + B.leanWalk * (1 - this.runW)) * this.walkW * (1 - this.sneakW) + clamp(inp.lean ?? 0, -0.1, 0.12) * 0.3) * up;
+    const bankT = clamp(-g.side * B.bank, -B.bankMax, B.bankMax) * up;
+    this.bal[0] = spring(this.bal[0], this.balV, 0, leanT, 11, dt, 0.6);
+    this.bal[1] = spring(this.bal[1], this.balV, 1, bankT, 11, dt, 0.7);
     p.bodyPitch = (p.bodyPitch ?? 0) + this.bal[0];
     p.bodyRoll = (p.bodyRoll ?? 0) + this.bal[1];
     // turning on the spot: the head leads into the turn, the chest follows it, the hips come last (the feet step round)
@@ -485,9 +509,10 @@ export class HumanAnimator {
     // nzSp: seconds since the body last moved at a sprint; nzRun: 1 while it stands still (armed for a start)
     this.nzSp = v > 3 ? 0 : this.nzSp + dt;
     if (up > 0.5 && dt > 0) {
-      if (v < 1.1 && this.nzSp < 0.45) { this.nudge(1.7, 0, -0.28); this.nzSp = 9; }
+      // (not when it is only passing through a stop on its way back: a reversal drives off, it does not pitch over)
+      if (v < 1.1 && this.nzSp < 0.45) { if (Math.abs(g.turn) < 2.5) this.nudge(1.7, 0, -0.28); this.nzSp = 9; }
       if (v < 0.12) this.nzRun = 1;
-      else if (this.nzRun && v > 0.45) { this.nzRun = 0; if (!inp.action) this.nudge(-0.6, 0, -0.1); }
+      else if (this.nzRun && v > 0.3) { this.nzRun = 0; if (!inp.action) this.nudge(-1.1, 0, -0.32); }
     }
     const st = inp.stance;
     if (st !== this.nzSt) {
@@ -544,16 +569,17 @@ export class HumanAnimator {
   private layers(dt: number, inp: AnimInput, mir: boolean): Pose {
     this.time += dt;
     const t = this.time;
-    const k8 = 1 - Math.exp(-8 * dt), k12 = 1 - Math.exp(-12 * dt);
+    const k8 = 1 - Math.exp(-8 * dt), kGo = 1 - Math.exp(-14 * dt), k12 = 1 - Math.exp(-12 * dt);
     const sp = inp.speed;
     const moving = sp > 0.15;
     this.reachL.w = 0; this.reachR.w = 0;
-    this.ikRate = 8;
+    // a foot taken by an authored move goes back to the ground quickly: it must not slide there
+    this.ikRate = 15;
 
     // ---------------- gait parameters
     const limp = clamp(inp.limp, 0, 1);
-    this.walkW = lerp(this.walkW, moving ? clamp(sp / 1.6, 0, 1) : 0, k8);
-    this.runW = lerp(this.runW, clamp((sp - 2.4) / 1.5, 0, 1), k8);
+    this.walkW = lerp(this.walkW, moving ? clamp(sp / 1.6, 0, 1) : 0, sp > 0.15 ? kGo : k8);
+    this.runW = lerp(this.runW, clamp((sp - 2.3) / 1.7, 0, 1), kGo);
     this.sneakW = lerp(this.sneakW, inp.stance === 'sneak' ? 1 : 0, k8);
     this.crawlW = lerp(this.crawlW, inp.stance === 'crawl' ? 1 : 0, k8);
     this.swimW = lerp(this.swimW, inp.stance === 'swim' ? 1 : 0, k8);
@@ -707,30 +733,43 @@ export class HumanAnimator {
       leg('L', sL, cL, ampL, injL);
       leg('R', -sL, -cL, ampR, injR);
       // pelvis: bob, yaw with the swinging leg, drop on the swing side, sway over the stance leg
-      const bob = (lerp(0.022, -0.05, r) * Math.cos(2 * ph)) * w;
-      add(p, 'hips', sn * 0.06, -sL * 0.11 * w * (1 - r * 0.35), -cL * 0.05 * w * (1 - r * 0.6));
-      p.rootX = (p.rootX ?? 0) + -cL * 0.016 * w * (1 - r);
-      // counter-rotate the trunk; lean into speed (and away from turns)
-      this.lean = lerp(this.lean, clamp((inp.turn ?? 0) * sp * 0.02, -0.12, 0.12), k8);
-      add(p, 'spine', r * 0.17 * w + sn * 0.32 + 0.03 * w, sL * 0.12 * w, cL * 0.03 * w + this.lean);
-      add(p, 'chest', r * 0.06 * w, sL * 0.09 * w, 0);
-      add(p, 'neck', 0, -sL * 0.06 * w, 0);
-      add(p, 'head', -r * 0.12 * w - sn * 0.15, -sL * 0.08 * w, -cL * 0.02 * w);
-      // arms swing opposite to the legs from the shoulder; the forearm follows through a beat later
-      const armA = (0.34 + r * 0.46) * w * (1 - sn * 0.6) * (1 - exh * 0.4);
-      const elbow = 0.2 + r * 1.15 * w + sn * 0.9;
-      const lag = Math.sin(ph - 0.7);
-      const hurtL = inp.armHurtL ?? 0, hurtR = inp.armHurtR ?? 0;
-      add(p, 'uarmL', sL * armA * (1 - hurtL) - sn * 0.35, sL * 0.06 * w, 0.05 * w + r * 0.08);
-      add(p, 'uarmR', -sL * armA * (1 - hurtR) - sn * 0.35, sL * 0.06 * w, -0.05 * w - r * 0.08);
-      add(p, 'farmL', -elbow + 0.16 - Math.max(0, -lag) * (0.3 - r * 0.15) * w, 0, 0);
-      add(p, 'farmR', -elbow + 0.16 - Math.max(0, lag) * (0.3 - r * 0.15) * w, 0, 0);
-      add(p, 'handL', lag * 0.12 * w, 0, 0); add(p, 'handR', -lag * 0.12 * w, 0, 0);
+      const G = this.gait, hv = clamp(inp.load ?? 0, 0, 1), brk = G.brake * w;
+      const bob = lerp(0.024, 0, r) * Math.cos(2 * ph) * w;
+      add(p, 'hips', sn * 0.06, -sL * (0.12 + r * 0.03) * w, -cL * (0.055 + hv * 0.03) * w * (1 - r * 0.55));
+      p.rootX = (p.rootX ?? 0) + -cL * (0.018 + hv * 0.016) * w * (1 - r);
+      // the trunk turns against the hips, more the faster it goes; it leans into speed (the whole body from the ankles in
+      // balance(), the spine on top of that here) and dips with every footfall of a run
+      this.lean = lerp(this.lean, clamp((inp.turn ?? 0) * sp * 0.012, -0.1, 0.1), k8);
+      add(p, 'spine', r * (B.spineRun + 0.035 * G.compress) * w + sn * 0.32 + 0.035 * w + hv * 0.2 * w, sL * (0.12 + r * 0.05) * w, cL * (0.03 + hv * 0.02) * w + this.lean);
+      add(p, 'chest', r * 0.05 * w, sL * (0.09 + r * 0.05) * w, 0);
+      add(p, 'neck', -r * 0.05 * w, -sL * 0.07 * w, 0);
+      add(p, 'head', -r * (0.17 + 0.03 * G.compress) * w - sn * 0.15 - hv * 0.16 * w, -sL * (0.09 + r * 0.05) * w, -cL * 0.02 * w);
+      // a sharp turn: the hips swing round first, the shoulders and arms come after, the eyes are already there
+      const tl = clamp(G.turn * B.hipsLead, -0.34, 0.34) * w * (1 - sn * 0.5);
+      add(p, 'hips', 0, tl, 0); add(p, 'spine', 0, -tl * 1.1, 0); add(p, 'chest', 0, -tl * 0.5, 0); add(p, 'neck', 0, tl * 0.5, 0); add(p, 'head', 0, tl * 1.1, 0);
+      // arms swing opposite to the legs from the shoulder. Running, the elbows are bent: tight in front (the fist comes up
+      // to the chin), opening behind the hip; walking they hang and the forearm follows through a beat later
+      const calm = (1 - sn * 0.6) * (1 - exh * 0.45) * (1 - brk * 0.55);
+      const armA = lerp(B.armWalk, B.armRun, r) * w * calm;
+      const lag = Math.sin(ph - 0.7), sA = Math.sin(ph - 0.18);
+      // a weight in the hand pulls that arm straight and still, and the trunk leans off it
+      const kR = clamp(((inp.kgR ?? 0) - 0.7) / 6, 0, 1), kL = clamp(((inp.kgL ?? 0) - 0.7) / 6, 0, 1), hR = inp.hangR ? 0.55 + 0.45 * kR : kR * 0.5, hL = inp.hangL ? 0.55 + 0.45 * kL : kL * 0.5;
+      const hurtL = Math.max(inp.armHurtL ?? 0, hL * 0.8), hurtR = Math.max(inp.armHurtR ?? 0, hR * 0.8);
+      const fL = 0.5 - 0.5 * Math.sin(ph - 0.35), fR = 1 - fL; // 1 = that hand is in front
+      const elb = (fr: number) => lerp(0.2 + 0.32 * fr * w, lerp(B.elbowBack, B.elbowFront, fr), r * w) + sn * 0.9 + brk * 0.25;
+      add(p, 'uarmL', sA * armA * (1 - hurtL) - sn * 0.35 + r * 0.1 * w - brk * 0.4, sL * 0.06 * w, 0.05 * w + r * (0.13 - 0.2 * fL) * w + brk * 0.22);
+      add(p, 'uarmR', -sA * armA * (1 - hurtR) - sn * 0.35 + r * 0.1 * w - brk * 0.4, sL * 0.06 * w, -0.05 * w - r * (0.13 - 0.2 * fR) * w - brk * 0.22);
+      add(p, 'farmL', (-elb(fL) + 0.16) * (1 - hL * 0.85), 0, 0);
+      add(p, 'farmR', (-elb(fR) + 0.16) * (1 - hR * 0.85), 0, 0);
+      add(p, 'handL', lag * 0.12 * w * (1 - r * 0.5), 0, 0); add(p, 'handR', -lag * 0.12 * w * (1 - r * 0.5), 0, 0);
       if (r > 0.3) { p.gripL = 0.85; p.gripR = 0.85; }
       if (sn > 0.3) { add(p, 'uarmL', 0, 0, 0.12 * sn); add(p, 'uarmR', 0, 0, -0.12 * sn); }
-      // body height (running: sink into each stance, float in flight)
-      let ry = bob - sn * 0.24 - limp * Math.max(0, injL ? -sL : sL) * 0.05 * w - 0.015 * w;
-      ry += (-0.04 * this.gait.compress + 0.025 * this.gait.flight - 0.015) * r;
+      // body height (running: it sinks into each stance and floats between them); braking sits down into the hips
+      let ry = bob - sn * 0.24 - limp * Math.max(0, injL ? -sL : sL) * 0.05 * w - 0.015 * w - hv * 0.03 * w;
+      ry += (-B.sink * G.compress + B.flight * G.flight - 0.012) * r * w;
+      ry -= B.brakeSit * brk;
+      p.rootZ = (p.rootZ ?? 0) - 0.05 * brk;
+      add(p, 'spine', 0.14 * brk, 0, 0); add(p, 'head', -0.08 * brk, 0, 0);
       if (inp.drunk) ry -= 0.02 * inp.drunk;
       p.rootY = (p.rootY ?? 0) * (1 - w) + ry;
       // limp: torso leans over the injured leg during its stance, the hip hikes on the other
@@ -738,6 +777,14 @@ export class HumanAnimator {
         add(p, 'spine', 0.05 * limp * w, 0, (injL ? 1 : -1) * Math.max(0, injL ? -sL : sL) * 0.14 * limp * w);
         add(p, 'hips', 0, 0, (injL ? -1 : 1) * Math.max(0, injL ? -sL : sL) * 0.06 * limp * w);
       }
+    }
+
+    // ---------------- a weight in one hand (standing or walking): shoulder down, hips and trunk off to the other side
+    if (!this.oneLeg && this.swimW < 0.01 && this.crawlW < 0.01 && !inp.full && !inp.action && (inp.hangR || inp.hangL)) {
+      const kR = inp.hangR ? clamp(((inp.kgR ?? 0) + 0.6) / 7, 0, 1) : 0, kL = inp.hangL ? clamp(((inp.kgL ?? 0) + 0.6) / 7, 0, 1) : 0, d = kR - kL;
+      add(p, 'spine', 0, 0, -d * 0.11); add(p, 'chest', 0, 0, -d * 0.07); add(p, 'head', 0, 0, d * 0.12); p.rootX = (p.rootX ?? 0) + d * 0.02;
+      if (inp.hangR) { add(p, 'uarmR', -0.04, 0, -0.13 - kR * 0.05); add(p, 'farmR', 0.1, 0, 0); add(p, 'uarmL', 0, 0, kR * 0.22); }
+      if (inp.hangL) { add(p, 'uarmL', -0.04, 0, 0.13 + kL * 0.05); add(p, 'farmL', 0.1, 0, 0); add(p, 'uarmR', 0, 0, -kL * 0.22); }
     }
 
     // ---------------- condition body language
@@ -756,8 +803,11 @@ export class HumanAnimator {
       p.bodyPitch = (p.bodyPitch ?? 0) + 0.06 * e;
     } else if (exh > 0.4 && moving) {
       // dead on your feet: head hangs, shoulders roll forward, the feet barely clear the floor
-      add(p, 'spine', 0.12 * exh, 0, 0); add(p, 'head', 0.15 * exh, 0, 0); add(p, 'chest', 0.08 * exh, 0, 0);
-      add(p, 'uarmL', 0, 0, -0.04 * exh); add(p, 'uarmR', 0, 0, 0.04 * exh);
+      // and the whole of it rolls from foot to foot, the arms hanging out of the shoulders
+      const rl = Math.sin(this.gait.armPh) * exh;
+      add(p, 'spine', B.tiredSpine * exh, 0, 0); add(p, 'neck', 0.1 * exh, 0, 0); add(p, 'head', B.tiredHead * exh, 0, rl * 0.05); add(p, 'chest', 0.12 * exh, 0, 0);
+      add(p, 'uarmL', -0.16 * exh, 0, -0.05 * exh); add(p, 'uarmR', -0.16 * exh, 0, 0.05 * exh); add(p, 'farmL', 0.14 * exh, 0, 0); add(p, 'farmR', 0.14 * exh, 0, 0);
+      p.bodyRoll = (p.bodyRoll ?? 0) + rl * 0.045; p.rootY = (p.rootY ?? 0) - 0.02 * exh;
     }
     if (panic > 0.35) {
       // hunched, arms drawn in, trembling, quick shallow breaths
@@ -768,6 +818,16 @@ export class HumanAnimator {
       add(p, 'chest', 0.1 * panic, 0, 0); add(p, 'spine', 0.06 * panic, 0, 0); add(p, 'neck', -0.08 * panic, 0, 0);
       if (!moving) p.rootY = (p.rootY ?? 0) - 0.03 * panic;
       p.gripL = 0.9; p.gripR = 0.9;
+      // on the move it goes low and small: bent knees, the trunk over them, the fists up by the collar, the head never still
+      const q = clamp((panic - 0.35) / 0.45, 0, 1) * (1 - r * 0.8) * (inp.stance === 'stand' ? 1 : 0.4);
+      if (moving && q > 0) {
+        p.rootY = (p.rootY ?? 0) - B.fearSink * q;
+        add(p, 'spine', B.fearSpine * q, 0, 0); add(p, 'neck', -0.1 * q, 0, 0); add(p, 'head', -0.12 * q, Math.sin(t * 1.9 + this.seed) * 0.34 * q, 0);
+        if (!inp.action && !inp.clutch) {
+          if (!inp.heldL) { p.uarmL = [lerp(p.uarmL?.[0] ?? 0, -0.62, q * 0.75), 0.1 * q, lerp(p.uarmL?.[2] ?? 0, 0.02, q * 0.7)]; p.farmL = [lerp(p.farmL?.[0] ?? 0, -1.95, q * 0.8), 0.35 * q, 0]; }
+          if (!inp.holding && !inp.holdingLight) { p.uarmR = [lerp(p.uarmR?.[0] ?? 0, -0.5, q * 0.75), -0.1 * q, lerp(p.uarmR?.[2] ?? 0, -0.02, q * 0.7)]; p.farmR = [lerp(p.farmR?.[0] ?? 0, -1.8, q * 0.8), -0.35 * q, 0]; }
+        }
+      }
     }
     if (this.attackT > 0) {
       this.attackT -= dt; this.attackDur += dt;
@@ -786,9 +846,15 @@ export class HumanAnimator {
     }
     if (inp.cold > 0.2) {
       const c = inp.cold, sh = Math.sin(t * 42) * 0.025 * c;
-      add(p, 'uarmL', -0.45 * c, 0, -0.32 * c + sh); add(p, 'farmL', -1.25 * c, 0.4 * c, 0);
-      add(p, 'uarmR', -0.45 * c, 0, 0.32 * c - sh); add(p, 'farmR', -1.25 * c, -0.4 * c, 0);
-      add(p, 'chest', 0.1 * c, 0, sh); add(p, 'head', 0.1 * c, 0, Math.sin(t * 37) * 0.02 * c); add(p, 'neck', 0.06 * c, 0, 0);
+      // arms wrapped round itself, each hand on the other arm, the shoulders shut and the chin down; at a run they come free
+      const hug = clamp((c - 0.2) / 0.35, 0, 1) * (1 - r) * (inp.action || inp.full || inp.stance === 'crawl' || inp.stance === 'swim' ? 0 : 1);
+      add(p, 'uarmL', 0, 0, sh); add(p, 'uarmR', 0, 0, -sh);
+      if (hug > 0.02) {
+        if (!inp.heldL && !this.reachL.w) { this.reachL.to(hug, -0.175, -0.04 + sh * 0.3, 0.125, 1).pole(0.55, -0.8, 0.25); p.gripL = lerp(p.gripL ?? 0.3, 0.55, hug); }
+        if (!inp.holding && !inp.holdingLight && !this.reachR.w) { this.reachR.to(hug, 0.175, -0.1 + sh * 0.3, 0.105, 1).pole(-0.55, -0.8, 0.25); p.gripR = lerp(p.gripR ?? 0.3, 0.55, hug); }
+      }
+      add(p, 'spine', 0.09 * c, 0, 0); add(p, 'chest', 0.17 * c, 0, sh); add(p, 'head', 0.12 * c, 0, Math.sin(t * 37) * 0.02 * c); add(p, 'neck', 0.12 * c, 0, 0);
+      p.rootY = (p.rootY ?? 0) - 0.014 * c;
     }
     // round 24: a fever or a chill shakes the body: a fine tremble, and every few seconds a hard shudder through the shoulders
     const chill = Math.max(inp.cold > 0.35 ? inp.cold : 0, (inp.sick ?? 0) > 0.45 ? (inp.sick ?? 0) * 0.8 : 0);
@@ -842,7 +908,7 @@ export class HumanAnimator {
     if (inp.heldL) p.gripL = 0.95;
     // a bat, pipe or axe hangs from the fist pointing at the floor rather than jutting out forwards
     const wk = inp.weapon;
-    if (inp.holding && !inp.holdingLight && (wk === 'blunt' || wk === 'axe' || wk === 'spear' || wk === 'tool') && !inp.twoHanded) {
+    if (inp.holding && !inp.holdingLight && (wk === 'blunt' || wk === 'axe' || wk === 'spear' || wk === 'tool') && !inp.twoHanded && !inp.hangR) {
       add(p, 'handR', 0.85, 0, 0); add(p, 'farmR', -0.25, 0, 0); add(p, 'uarmR', 0, 0, -0.06);
     }
     // a hand pressed to a bleeding wound (or a hungry stomach)
@@ -854,6 +920,37 @@ export class HumanAnimator {
       if (this.hungerT < 0) { clutch = 'torso_l'; add(p, 'spine', 0.12 * Math.sin(-this.hungerT / 2.2 * Math.PI), 0, 0); }
     }
     if (clutch) this.clutchWound(p, clutch, inp, moving);
+    // a heavy pack: bent under it, thumbs hooked in the straps to take the drag off the shoulders (walking, hands free)
+    const hvy = clamp(((inp.load ?? 0) - 0.35) / 0.5, 0, 1) * (1 - r);
+    if (free && hvy > 0.05 && !clutch && inp.hasPack !== false) {
+      const wS = hvy * (moving ? 0.9 : 0.35);
+      if (!inp.heldL) { this.reachL.to(wS, 0.095, 0.07, 0.115, 1).pole(0.6, -0.8, -0.1); p.gripL = 0.8; }
+      if (!inp.holding && !inp.holdingLight) { this.reachR.to(wS, -0.095, 0.07, 0.115, 1).pole(-0.6, -0.8, -0.1); p.gripR = 0.8; }
+      if (!moving) { add(p, 'spine', 0.1 * hvy, 0, 0); add(p, 'head', -0.06 * hvy, 0, 0); p.rootY = (p.rootY ?? 0) - 0.02 * hvy; }
+    }
+    // soaked: shoulders up round the ears, the arms held off the wet cloth, the head down, a shake of the hands now and then
+    const wet = clamp(((inp.wet ?? 0) - 0.3) / 0.7, 0, 1);
+    if (free && wet > 0 && r < 0.6) {
+      const k = wet * (1 - r), sh = Math.max(0, Math.sin(t * 0.7 + this.seed)) ** 14 * Math.sin(t * 34) * 0.22 * k;
+      add(p, 'uarmL', 0.04 * k, 0, 0.2 * k); add(p, 'uarmR', 0.04 * k, 0, -0.2 * k); add(p, 'farmL', -0.12 * k + sh, 0, 0); add(p, 'farmR', -0.12 * k - sh, 0, 0);
+      add(p, 'chest', 0.08 * k, 0, 0); add(p, 'neck', 0.1 * k, 0, 0); add(p, 'head', 0.1 * k, 0, 0);
+      if (!inp.holding) p.gripR = 0.05; if (!inp.heldL) p.gripL = 0.05;
+    }
+    // pushed up against a wall, or brushing one: the near hand goes out flat onto it and the trunk leans off it
+    const tw = inp.touchW ?? 0;
+    if (free && tw > 0.02 && inp.wx !== undefined) {
+      const S = inp.touchL ? 'L' : 'R', busy = S === 'L' ? !!inp.heldL : inp.holding || inp.holdingLight;
+      const c = Math.cos(inp.wyaw ?? 0), s = Math.sin(inp.wyaw ?? 0), ds = (this.dims ?? defaultDims()).s;
+      const dx = inp.touchX! - inp.wx, dz = inp.touchZ! - (inp.wz ?? 0), lx = (c * dx - s * dz) / ds, lz = (s * dx + c * dz) / ds, k = S === 'L' ? 1 : -1;
+      if (!busy) {
+        const rc = S === 'L' ? this.reachL : this.reachR;
+        rc.to(tw, lx, (inp.touchY! - (inp.wy ?? 0)) / ds, lz, 0).pole(k * 0.8, -0.55, -0.2);
+        if (S === 'L') p.gripL = 0.02; else p.gripR = 0.02;
+        add(p, ('hand' + S) as JointName, -0.9 * tw, 0, 0);
+      }
+      const f = clamp(lz / 0.25, -1, 1) * tw;
+      add(p, 'spine', -0.07 * f, 0, k * 0.05 * tw); add(p, 'chest', 0, -k * 0.12 * tw, 0);
+    }
 
     // ---------------- fidgets
     if (idle && inp.fidget !== false && exh < 0.25 && panic < 0.35 && inp.cold < 0.3 && !clutch) {
@@ -861,15 +958,18 @@ export class HumanAnimator {
       // worn out: a yawn and a stretch instead of a fidget now and then
       if (!this.fid && this.fidT <= 0 && this.idleT > 2.5 && tired > 0.45 && hash(t * 2.9 + this.seed) < 0.45) { this.playEmote('yawn'); this.fidT = 8 + hash(t) * 8; }
       if (!this.fid && this.fidT <= 0 && this.idleT > 2.5) {
-        const opts: Fidget[] = ['look', 'scratch', 'stretch', 'neck', 'shift', 'rub', 'glance', 'boot', 'knuckles', 'look'];
-        if (inp.hasPack !== false) opts.push('pack');
+        const opts: Fidget[] = ['look', 'scratch', 'stretch', 'neck', 'shift', 'rub', 'glance', 'boot', 'knuckles', 'corner', 'corner', 'heels'];
+        if (inp.hasPack !== false) opts.push('pack', 'straps');
         if (inp.holding) { const i = opts.indexOf('knuckles'); if (i >= 0) opts.splice(i, 1); }
         if (inp.hasWatch !== false) opts.push('watch', 'watch');
         if ((inp.hot ?? 0) > 0.3) opts.push('wipe', 'wipe');
         if (inp.holding) { const i = opts.indexOf('scratch'); if (i >= 0) opts.splice(i, 1); }
-        const k = opts[Math.floor(hash(t + this.seed * 3) * opts.length)];
-        this.fid = { k, t: 0, dur: k === 'stretch' ? 3.2 : k === 'watch' ? 2.4 : k === 'look' ? 3.5 : k === 'pack' ? 2.6 : k === 'glance' ? 2.4 : k === 'boot' ? 2.8 : 2.2, side: hash(t * 9) < 0.5 ? 1 : -1 };
-        this.fidT = 6 + hash(t * 4 + this.seed) * 10;
+        // never the same one twice running, nor the one before that
+        let k = opts[Math.floor(hash(t + this.seed * 3) * opts.length)];
+        for (let i = 1; (k === this.lastFid[0] || k === this.lastFid[1]) && i < 12; i++) k = opts[Math.floor(hash(t + this.seed * 3 + i * 1.7) * opts.length)];
+        this.lastFid[1] = this.lastFid[0]; this.lastFid[0] = k;
+        this.fid = { k, t: 0, dur: k === 'stretch' ? 3.2 : k === 'watch' ? 2.4 : k === 'look' ? 3.5 : k === 'pack' ? 2.6 : k === 'glance' ? 2.4 : k === 'boot' ? 2.8 : k === 'corner' ? 3 : k === 'straps' ? 3.4 : 2.2, side: hash(t * 9) < 0.5 ? 1 : -1 };
+        this.fidT = 7 + hash(t * 4 + this.seed) * 11;
       }
     } else if (!idle) { this.fid = null; this.fidT = Math.max(this.fidT, 3); }
     if (this.fid) {
@@ -891,9 +991,13 @@ export class HumanAnimator {
     let emoteName: EmoteName | null = null, emoteU = 0;
     if (act && act.startsWith('emote:')) { emoteName = act.slice(6) as EmoteName; emoteU = inp.actionT; act = ''; }
     if (act === 'panic') { this.attackT = Math.max(this.attackT, 1.4); act = ''; } // mirrored panic attack
+    if (act && act !== this.leadAct) { const g = this.gait; this.leadF = g.feet[0].sw === g.feet[1].sw ? (g.lastFoot === 0 ? 'L' : 'R') : g.feet[0].sw ? 'R' : 'L'; if (act === 'mo_hop') g.prefer = this.leadF === 'R' ? 1 : 0; }
+    this.leadAct = act; inp.lead = this.leadF;
     if (act) { this.lastAction = act; if (act !== this.lastSwingAct && (act === 'swing' || act === 'swing2h' || act === 'stab')) { this.swingN++; } }
     this.lastSwingAct = act;
-    this.actW = lerp(this.actW, act ? 1 : 0, 1 - Math.exp(-16 * dt));
+    // in and out on a critically damped spring: it moves on the first frame but never jumps (a plain fade starts at full speed)
+    { const go = act ? 1 : 0, w = act ? FEEL.body.actIn : FEEL.body.actOut, e = Math.exp(-w * dt), x = this.actW - go, j = (this.actV + w * x) * dt;
+      this.actW = clamp(go + (x + j) * e, 0, 1); this.actV = (this.actV - w * j) * e; }
     let ikT = 1;
     if (this.actW > 0.01 && this.lastAction) {
       const a = actionPose(this.lastAction, inp.actionT, inp.actionDur, inp, t, this.swingN);
@@ -959,6 +1063,9 @@ export class HumanAnimator {
     if (act !== 'kick_obj') this.ikTR = ikT;
     else if (ikT === 0) this.ikTR = 0;
     this.ikTL = ikT;
+    // authored legs (vault, slide, hop, a landing) keep their soles on the floor; not a get-up out of a ragdoll's pose
+    const fl = !ikT && !full && !!this.lastAction && (act ? act.startsWith('mo_') && !act.startsWith('mo_getup') && act !== 'mo_fall' : this.floorW > 0) ? 1 : 0;
+    this.floorW = fl || this.floorW < 0.02 ? fl : this.floorW * Math.exp(-10 * dt);
     // a boot scuffed against the floor (fidget): that foot lifts off its planted spot for a moment
     if (this.fid && this.fid.k === 'boot' && ikT) { if (this.fid.side > 0) this.ikTR = 0.2; else this.ikTL = 0.2; }
     if (ikT === 0) { this.reachL.w = 0; this.reachR.w = 0; }
@@ -1207,6 +1314,33 @@ function fidgetPose(p: Pose, k: Fidget, u: number, side: number, t: number, hold
       set(q, 'uarmR', -0.6 - pr * 0.25, 0.5, -0.05); set(q, 'farmR', -1.2 + pr * 0.5, 0, 0); set(q, 'handR', 0.3, 0, -0.4);
       set(q, 'head', 0.25, 0, 0); set(q, 'chest', 0.04, 0, 0);
       q.gripL = 0.5 + pr * 0.3; q.gripR = 0.5 + pr * 0.3;
+      break;
+    }
+    case 'corner': {
+      // something at the edge of the light: the weight goes onto one foot, the trunk leans out past it, the head tips to see
+      const g = u < 0.28 ? ease(u / 0.28) : u < 0.68 ? 1 : 1 - ease((u - 0.68) / 0.3), k = side * g;
+      p.rootX = (p.rootX ?? 0) + 0.075 * k; p.rootY = (p.rootY ?? 0) - 0.03 * g;
+      add(p, 'hips', 0, 0.06 * k, 0.05 * k);
+      set(q, 'spine', 0.14 * g, 0.1 * k, -0.17 * k); set(q, 'chest', 0.05 * g, 0.12 * k, -0.1 * k); set(q, 'neck', -0.05 * g, 0.12 * k, 0.05 * k); set(q, 'head', -0.05, 0.3 * k + Math.sin(u * 21) * 0.05 * g, 0.12 * k);
+      mask = ['spine', 'chest', 'neck', 'head'];
+      break;
+    }
+    case 'heels': {
+      // up on the toes, down onto the heels: the whole weight rocks through the feet
+      const r = Math.sin(clamp((u - 0.12) / 0.76, 0, 1) * Math.PI * 4) * e;
+      p.bodyPitch = (p.bodyPitch ?? 0) + r * 0.045; p.rootY = (p.rootY ?? 0) + Math.max(0, r) * 0.018;
+      set(q, 'spine', -r * 0.04, 0, 0); set(q, 'head', 0.06 - r * 0.03, 0, 0);
+      mask = ['spine', 'head'];
+      break;
+    }
+    case 'straps': {
+      // a thumb hooked in one strap, the pack rolled across to the other shoulder and dropped back
+      const h = Math.sin(clamp((u - 0.25) / 0.5, 0, 1) * Math.PI), S = holding || side > 0 ? 'L' : 'R', k = S === 'L' ? 1 : -1;
+      set(q, ('uarm' + S) as JointName, -0.5 - h * 0.1, -k * 0.35, k * 0.24); set(q, ('farm' + S) as JointName, -1.95 + h * 0.15, 0, 0); set(q, ('hand' + S) as JointName, 0.2, 0, k * 0.3);
+      set(q, 'chest', 0.02, 0, -k * 0.1 * h); set(q, 'spine', 0.05 * h, k * 0.05 * h, -k * 0.05 * h); set(q, 'head', 0.12, k * 0.35, 0);
+      if (S === 'L') q.gripL = 0.8; else q.gripR = 0.8;
+      p.packY = (p.packY ?? 0) + h * 0.02;
+      mask = [('uarm' + S) as JointName, ('farm' + S) as JointName, ('hand' + S) as JointName, 'chest', 'spine', 'head'];
       break;
     }
     case 'support': break;

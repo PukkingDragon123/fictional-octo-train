@@ -675,10 +675,12 @@ export class AudioEngine {
     const f = z?.floorAt(p.tileX(), p.tileY());
     let key = 'step_' + (f?.sound || 'concrete');
     if (key === 'step_carpet' && p.body.wetness > 60) key = 'step_wetcarpet';
-    const stance = p.sneaking ? 0.22 : p.running ? 0.95 : 0.55;
+    // as loud as it comes down: a careful step, a walk, a jog, a flat-out run; from where the foot really is
+    const v = p.speed ?? 0, stance = p.sneaking ? 0.22 : v > 2.2 ? 0.7 + Math.min(1, (v - 2.2) / 1.9) * 0.25 : 0.4 + Math.min(1, v / 2) * 0.15;
+    const g = p.anim?.gait, ft = g?.feet[g.lastFoot], fx = ft ? ft.px - (g.trkX - p.x) : p.x, fz = ft ? ft.pz - (g.trkZ - p.z) : p.z;
     const shoes = p.worn?.get?.('shoes') || p.worn?.get?.('feet') ? 1 : 0.6;
     if (p.isLocal) this.play(key, p.x, p.z, { vol: stance * shoes * 0.8, zone: p.zoneKey, flat: true, send: 0.6 });
-    else this.play(key, p.x, p.z, { vol: stance * shoes, zone: p.zoneKey });
+    else this.play(key, fx, fz, { vol: stance * shoes, zone: p.zoneKey });
   }
 
   private onCircuit(z: Zone, c: number, on: boolean) {

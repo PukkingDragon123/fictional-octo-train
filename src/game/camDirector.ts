@@ -104,7 +104,7 @@ export class CamDirector {
 
   // ---- eased channels
   private cBX = new Ch(); private cBZ = new Ch(); private cZoom = new Ch(); private cPitch = new Ch(); private cYaw = new Ch();
-  private cDesat = new Ch(); private cRun = new Ch(); private cHunt = new Ch(); private cPoi = new Ch(); private cDown = new Ch();
+  private cDesat = new Ch(); private cHunt = new Ch(); private cPoi = new Ch(); private cDown = new Ch();
   private cSim = new Ch(); private cLeave = new Ch(); private cLift = new Ch();
   private poiX = 0; private poiZ = 0;
   private huntX = 0; private huntZ = 0;
@@ -118,6 +118,8 @@ export class CamDirector {
   /** round 33: the Manager's eat (src/game/hotelHouse.ts): the knockdown shot, held on the unit as she lifts it to her mouth */
   private dv: { focus: () => { x: number; y: number; z: number }; t: number; dur: number; side: number } | null = null;
   private orbit = 0;
+  /** something is after the unit right now */
+  hunting = false;
   private deadT = 0;
   private leaving = 0;
   private t = 0;
@@ -190,12 +192,11 @@ export class CamDirector {
     const live = A > 0 && !o.scripted && !closeUp && !p.body.dead;
     // ---- lead and the sprint's pull-out
     const sp = Math.hypot(p.vx, p.vz);
-    const run = this.cRun.to(live && !o.inVeh && p.running && sp > 2.4 ? 1 : 0, p.running ? 0.7 : 1.1, dt);
     if (live && !o.inVeh && sp > 0.3) {
-      const lead = (0.3 + 0.85 * run) * A * clamp01((sp - 0.3) / 2);
+      // (the run's own pull-out and look ahead live in src/game/camFeel.ts)
+      const lead = 0.3 * A * clamp01((sp - 0.3) / 2);
       bx += (p.vx / sp) * lead; bz += (p.vz / sp) * lead;
     }
-    zoom += 0.055 * run * A;
     // ---- spotted: an inhabitant comes for the unit
     let hunter: Creature | null = null;
     if (live && !o.inVeh) {
@@ -213,6 +214,7 @@ export class CamDirector {
       }
       if (this.spotted.size > 24) for (const [id, at] of this.spotted) if (this.t - at > 40) this.spotted.delete(id);
     }
+    this.hunting = !!hunter;
     const hunt = this.cHunt.to(hunter ? 1 : 0, hunter ? 0.4 : 1.5, dt);
     if (hunter) {
       const dx = hunter.x - p.x, dz = hunter.z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(0.32 * d, 2.6) / d;
@@ -480,7 +482,7 @@ export class CamDirector {
   /** the Manager's eat: the knockdown shot held on focus() (world, its y the height to look at) for dur seconds */
   devour(focus: () => { x: number; y: number; z: number }, dur = 7) { this.endBeat(true); this.est = null; this.reveal = null; this.dv = { focus, t: 0, dur, side: Math.random() < 0.5 ? -1 : 1 }; }
 
-  get state() { return { devour: this.dv ? +this.dv.t.toFixed(2) : null, beat: this.beat ? { key: this.beat.key, t: +this.beat.t.toFixed(2) } : null, est: this.est ? +this.est.t.toFixed(2) : null, reveal: this.reveal ? +this.reveal.t.toFixed(2) : null, hunt: +this.cHunt.v.toFixed(2), poi: +this.cPoi.v.toFixed(2), down: +this.cDown.v.toFixed(2), run: +this.cRun.v.toFixed(2), zoom: +this.zoom.toFixed(3), sim: +this.simScale.toFixed(2) }; }
+  get state() { return { devour: this.dv ? +this.dv.t.toFixed(2) : null, beat: this.beat ? { key: this.beat.key, t: +this.beat.t.toFixed(2) } : null, est: this.est ? +this.est.t.toFixed(2) : null, reveal: this.reveal ? +this.reveal.t.toFixed(2) : null, hunt: +this.cHunt.v.toFixed(2), poi: +this.cPoi.v.toFixed(2), down: +this.cDown.v.toFixed(2), hunting: this.hunting, zoom: +this.zoom.toFixed(3), sim: +this.simScale.toFixed(2) }; }
 
   // ================================================================ the letterbox
   private paintBars(k: number) {

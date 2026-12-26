@@ -29,6 +29,7 @@ import { bus } from '../core/events';
 import { clamp, angleDiff, wrapAngle } from '../core/math';
 import { moveCircle, resolve, tileSolid, objFootprint } from '../world/collision';
 import { objDef } from '../world/objects';
+import { objMass } from '../world/debris';
 import type { Zone, TileObject } from '../world/zone';
 import { floorItemsNear } from '../items/worldItems';
 import { shake, punch, kick } from '../gfx/juice';
@@ -39,6 +40,9 @@ import { setVaultHeight } from './motionAnims';
 import { fallImpact } from '../survival/impacts';
 import { setDown, stopDrag } from '../interact/haul';
 import { partGroup } from './humanReact';
+import { FEEL } from './feel';
+
+const MV = FEEL.move;
 
 type MState = 'free' | 'slide' | 'vault' | 'hop' | 'stumble' | 'fallen' | 'getup' | 'stagger' | 'roll';
 /** how a get-up starts (which lying pose): src/entities/motionAnims.ts mo_getup_* */
@@ -53,11 +57,17 @@ declare module './player' {
     motion?: UnitMotion;
     /** forward lean the animator adds (radians, from acceleration and sprinting) */
     motionLean?: number;
+    /** a wall it is pushing against or brushing (local unit): a hand goes out to it (weight, which hand, world point) */
+    touch?: { w: number; left: boolean; x: number; y: number; z: number };
   }
 }
 
+const CORNER_D = [0.25, 0.5, 0.75, 1];
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _b = new THREE.Vector3();
+/** something the body did that the camera, the dust and the ears answer to (src/game/camFeel.ts, src/gfx/stepFx.ts) */
+const felt = (p: Player, what: string, k = 1, dx = 0, dz = 0) => { try { bus.emit('unitFeel', p, what, k, dx, dz); } catch (e) { console.error('unitFeel', e); } };
+const _pr = { x: 0, z: 0, radius: 0.2 } as { x: number; z: number; radius: number };
 const say = (p: Player, s: string) => bus.emit('think', p, s);
 const audio = (k: string, x: number, z: number, v: number) => { try { G.audio?.at?.(k, x, z, v); } catch { /* no audio */ } };
 
@@ -84,6 +94,8 @@ export class UnitMotion {
   private fallK = 0.6; private fallV = 0;
   /** the vault in progress */
   vault: VaultPlan | null = null;
+  /** speed it came in with, as a share of the crossing */
+  private vaultIn = 0;
   /** slide speed at the start (it bleeds off) */
   private slideV0 = 0;
   private tripCd = 0;
@@ -93,6 +105,11 @@ export class UnitMotion {
   private thudDone = false;
   private wasForced = false;
   private since = 0;
+  /** a press that came while the body was busy: played as soon as it is free (src/entities/feel.ts move.buffer) */
+  private bufK: '' | 'jump' | 'sneak' = ''; private bufT = -9; private soonT = -9;
+  /** which way it is sliding round a corner, and until when */
+  private cornerS = 0; private cornerT = 0;
+  private brushCd = 0; private touchW = 0;
   private pending: { dx: number; dz: number; k: number; dmg: number; part: string; grab: boolean } | null = null;
   /** round 24: the fall in progress was a faint (slack, longer down, slow up) */
   private fainted = false;
@@ -116,10 +133,24 @@ export class UnitMotion {
   input(p: Player, inp: Input, locked: boolean) {
     // never stuck: a state that outlived itself by seconds (the sim paused under it, a death and a revival) lets go
     if (this.st !== 'free' && G.time - this.since > this.dur + 4) this.reset(p);
+    if (!p.inVehicle) {
+      // too early by a moment: kept, and played the instant the body is free
+      const late = this.locked || this.st === 'hop' || (locked && !!p.actions.current);
+      if (late && inp.hit('jump')) { this.bufK = 'jump'; this.bufT = G.time; }
+      else if (late && inp.hit('sneak')) { this.bufK = 'sneak'; this.bufT = G.time; }
+    }
     if (locked || this.locked || p.inVehicle) return;
+    if (this.st === 'hop' && inp.hit('sneak')) return; // kept: a crouch or a slide out of the landing
+    let kept = this.bufK && G.time - this.bufT < MV.buffer && this.st !== 'hop' ? this.bufK : '';
+    if (this.soonT > 0 && kept === 'jump') {
+      // (waiting for the counter to come within reach)
+      const z = G.getZone(p.zoneKey), s = Math.hypot(p.vx, p.vz), pl = z && s > 1 ? this.vaultPlan(z, p, Math.atan2(p.vz, p.vx)) : null;
+      if (pl) { this.soonT = -9; this.bufK = ''; this.startVault(p, pl); return; }
+      if (G.time < this.soonT && s > 1) kept = ''; else { this.soonT = -9; this.bufK = ''; kept = ''; }
+    } else if (this.st !== 'hop') { this.bufK = ''; this.soonT = -9; }
     const swim = p.stance === 'swim';
     if (swim) { this.prone = false; return; }
-    const crouch = inp.hit('sneak'), crawl = inp.hit('crawl'), jump = inp.hit('jump');
+    const crouch = inp.hit('sneak') || kept === 'sneak', crawl = inp.hit('crawl'), jump = inp.hit('jump') || kept === 'jump';
     if (this.prone) {
       // up again: C onto the knees (crouched), Ctrl or Shift straight up
       const run = inp.hit('run');
@@ -241,8 +272,9 @@ export class UnitMotion {
     const exh = clamp(1 - p.body.endurance / 0.3, 0, 1);
     const load = clamp(p.heavyLoad(), 0, 1.5);
     const fit = (1 - 0.35 * exh) / (1 + load * 0.5);
-    const acc = (crawl ? 3 : swim ? 2.2 : p.running ? 7.5 : 11) * fit;
-    const dec = crawl ? 6 : swim ? 2.5 : s > 3 ? 8.5 : 13;
+    // the first step drives off hard, then it builds: an answer within a frame, without a jump to full speed
+    const acc = (crawl ? 3 : swim ? 2.2 : (p.running ? MV.accRun : MV.accWalk) * (s < MV.kickV ? MV.kick : 1)) * fit;
+    const dec = crawl ? 6 : swim ? 2.5 : s > 2.6 ? MV.decRun : MV.decWalk;
     if (S < 0.05) s = Math.max(0, s - dec * dt);
     else {
       const d = angleDiff(h, H);
@@ -264,8 +296,22 @@ export class UnitMotion {
     const ix = p.vx * dt, iz = p.vz * dt;
     moveCircle(z, p, ix, iz, { ignoreLow: false, under });
     const moved = Math.hypot(p.x - ox, p.z - oz), meant = Math.hypot(ix, iz);
+    // caught on a door frame or the edge of a counter with the way clear a hand's width to the side: slide round it
+    this.cornerT -= dt;
+    if (S > 0.3 && meant > 1e-4 && moved < meant * 0.75 && !swim) {
+      const side = this.wayRound(z, p, H, under);
+      if (side) {
+        if (this.cornerT <= 0 && s > 2.6) { p.anim.nudge(0.1, side * 1.5, -0.12); audio('cloth', p.x, p.z, 0.35); felt(p, 'graze', 0.5, -Math.sin(H) * side, Math.cos(H) * side); }
+        this.cornerS = side; this.cornerT = 0.2;
+        const k = Math.min(meant, Math.max(s, 1) * dt) * MV.cornerPush, ds = Math.min(s, S);
+        moveCircle(z, p, -Math.sin(H) * side * k, Math.cos(H) * side * k, { ignoreLow: false, under });
+        p.vx = Math.cos(H) * ds; p.vz = Math.sin(H) * ds;
+        return;
+      }
+    }
     // a wall (or furniture) square on at a full sprint: a slam
     if (s > 3.3 && meant > 1e-4 && moved < meant * 0.3 && this.tripCd <= 0) { this.slam(z, p, h, s); return; }
+    this.lean2(z, p, H, S, s, meant, moved, ox + ix - p.x, oz + iz - p.z, dt);
     // what is left of the velocity after the collision: the slide along the wall or round the corner it was pushed
     // into (round 19: the velocity follows where the body really went, so a glancing wall keeps its speed instead of
     // bleeding it off every frame and leaving the unit stuck against it)
@@ -287,6 +333,55 @@ export class UnitMotion {
       const risk = this.clutter + Math.max(0, exh - 0.45) * 0.35 + m.limp * 0.45 + (m.drunk ?? 0) * 0.4;
       if (risk > 0 && Math.random() < risk * dt) this.trip(p, h, s, exh > 0.6 || m.limp > 0.3 || (m.drunk ?? 0) > 0.5 || Math.random() < 0.4 + this.clutter * 0.2);
     }
+  }
+
+  /**
+   * Forgiving corners: blocked, but would it fit a little to the left (-1) or the right (+1)? 0 for a real wall.
+   * Tries the side it was already sliding to first, so it never dithers between two.
+   */
+  private wayRound(z: Zone, p: Player, h: number, under: boolean): number {
+    const c = Math.cos(h), sn = Math.sin(h), first = this.cornerT > 0 ? this.cornerS : 1;
+    const o = { ignoreLow: false, under };
+    _pr.radius = p.radius;
+    for (const d of CORNER_D) for (let k = 0; k < 2; k++) {
+      const side = k ? -first : first;
+      _pr.x = p.x - sn * side * d * MV.corner; _pr.z = p.z + c * side * d * MV.corner;
+      if (resolve(z, _pr as any, o)) continue;
+      _pr.x += c * 0.16; _pr.z += sn * 0.16;
+      if (resolve(z, _pr as any, o)) continue;
+      _pr.x += c * 0.2; _pr.z += sn * 0.2;
+      if (!resolve(z, _pr as any, o)) return side;
+    }
+    return 0;
+  }
+
+  /** pushing into a wall puts a hand on it; brushing past furniture gives the shoulder and shifts the light things a little */
+  private lean2(z: Zone, p: Player, H: number, S: number, s: number, meant: number, moved: number, ex: number, ez: number, dt: number) {
+    this.brushCd = Math.max(0, this.brushCd - dt);
+    const T = p.touch ??= { w: 0, left: false, x: 0, y: 0, z: 0 };
+    const el = Math.hypot(ex, ez), hitting = S > 0.3 && meant > 1e-4 && moved < meant * 0.96 && el > 1e-5 && p.stance === 'stand';
+    let w = 0;
+    if (hitting) {
+      // the wall lies the way the body was stopped going; which side of the body that is picks the hand
+      const nx = ex / el, nz = ez / el, c = Math.cos(p.facing), sn = Math.sin(p.facing);
+      const front = nx * c + nz * sn, right = -nx * sn + nz * c;
+      if (this.touchW < 0.05) T.left = Math.abs(right) > 0.25 ? right < 0 : !p.handL;
+      const lx = T.left ? sn : -sn, lz = T.left ? -c : c; // that hand's side
+      const reach = p.radius + 0.07;
+      T.x = p.x + nx * reach + lx * 0.13 * Math.max(0, front) + c * 0.1; T.z = p.z + nz * reach + lz * 0.13 * Math.max(0, front) + sn * 0.1;
+      T.y = p.y + 1.12;
+      w = front > 0.5 ? 1 : 0.75;
+      if (this.brushCd <= 0 && s > 1) {
+        this.brushCd = 0.7;
+        p.anim.nudge(-0.5 * front * Math.min(1, s / 3), right * 1.5 * Math.min(1.4, s / 2), -0.06);
+        audio('cloth', p.x, p.z, 0.22 + 0.1 * s); audio('thud_soft', T.x, T.z, 0.1 + 0.05 * s);
+        felt(p, 'bump', Math.min(1, s / 3), nx, nz);
+        const o = this.objectAhead(z, p, Math.atan2(nz, nx)), d = o && objDef(o.key);
+        if (o && d && objMass(d) < 60) { try { G.destruct?.props?.push?.(z, o, nx, nz, objMass(d) * 0.28 * s, 0.8, 0, 60); } catch { /* fixed */ } }
+      }
+    }
+    this.touchW += (w - this.touchW) * (1 - Math.exp(-(w > this.touchW ? 16 : 9) * dt));
+    T.w = this.touchW < 0.02 ? 0 : this.touchW;
   }
 
   /** what is underfoot just ahead (per second trip risk): loose junk, debris heaps, dropped things, a wet floor */
@@ -345,13 +440,13 @@ export class UnitMotion {
       p.vx *= 0.35; p.vz *= 0.35;
       audio('cb_grunt', p.x, p.z, 0.5);
       shake(0.25, 0.25);
-      this.last = 'barge';
+      this.last = 'barge'; felt(p, 'slam', 0.5, Math.cos(h), Math.sin(h));
       if (Math.random() < 0.35) this.trip(p, h, s * 0.5, false);
       return;
     }
     this.last = 'slam';
     audio('body_thud', p.x, p.z, 0.8); audio('debtor_grunt', p.x, p.z, 0.6);
-    shake(0.45, 0.3); kick(-Math.cos(h), -Math.sin(h), 0.25); punch(-0.03, 0.25);
+    shake(0.4, 0.25); felt(p, 'slam', 1, Math.cos(h), Math.sin(h));
     noise(p, p.x, p.z, 14, 'slam');
     p.body.endurance = Math.max(0, p.body.endurance - 0.04);
     if (Math.random() < 0.35) p.body.addInjury(Math.random() < 0.5 ? 'torso_u' : (Math.random() < 0.5 ? 'uarm_l' : 'uarm_r'), 'bruise', 0.15);
@@ -612,7 +707,7 @@ export class UnitMotion {
     this.lastGround = g; this.lastZone = p.zoneKey;
     if (Number.isNaN(prev) || Number.isNaN(g) || this.st !== 'free' || p.stance === 'swim') return;
     const drop = prev - g;
-    if (drop > 0.7) this.land(p, drop);
+    if (drop > 0.28) this.land(p, drop);
   }
 
   /**
@@ -624,7 +719,8 @@ export class UnitMotion {
     if (this.st !== 'free' && this.st !== 'stagger') return;
     const s = Math.hypot(p.vx, p.vz);
     const run = s > 2.4 || p.running;
-    if (h < 1.3) { p.anim.nudge(0.6, 0, -0.7); audio('thud_soft', p.x, p.z, 0.45); return; }
+    felt(p, 'land', h, s > 0.5 ? p.vx / s : Math.cos(p.facing), s > 0.5 ? p.vz / s : Math.sin(p.facing));
+    if (h < 1.3) { const k = Math.min(1, 0.35 + h * 0.6); p.anim.nudge(1.1 * k, 0, -1.9 * k); audio('thud_soft', p.x, p.z, 0.2 + 0.3 * k); return; }
     noise(p, p.x, p.z, 10, 'land');
     if (h > 4.5 && !run) { this.knockdown(p, Math.cos(p.facing), Math.sin(p.facing), 0.9, 'drop', 0); return; }
     if (run && p.body.endurance > 0.05) {
@@ -679,6 +775,7 @@ export class UnitMotion {
     p.facing = p.targetFacing = this.dir;
     audio('cloth', p.x, p.z, 0.8); audio('whoosh', p.x, p.z, 0.35);
     noise(p, p.x, p.z, 4, 'slide');
+    felt(p, 'slide', 1, Math.cos(this.dir), Math.sin(this.dir));
     return true;
   }
 
@@ -726,6 +823,14 @@ export class UnitMotion {
     const dir = s > 0.8 ? Math.atan2(p.vz, p.vx) : Math.hypot(mx, mz) > 0.1 ? Math.atan2(mz, mx) : p.facing;
     const plan = this.vaultPlan(z, p, dir);
     if (plan) return this.startVault(p, plan);
+    // running at something it can clear, a stride too early: the press is kept and it goes over when it gets there
+    if (s > 2) {
+      const ox = p.x, oz = p.z;
+      let soon = 0;
+      for (const d of [0.4, 0.8, 1.2]) { p.x = ox + Math.cos(dir) * d; p.z = oz + Math.sin(dir) * d; if (this.vaultPlan(z, p, dir)) { soon = d; break; } }
+      p.x = ox; p.z = oz;
+      if (soon) { this.bufK = 'jump'; this.bufT = G.time + soon / s; this.soonT = G.time + soon / s + 0.12; p.anim.nudge(0.35, 0, -0.35); return true; }
+    }
     // an open or broken window right in front, out of the vault's straight line: the old climb through
     if (G.interact?.tryVault?.(p)) return true;
     return this.hop(p, dir, s);
@@ -829,10 +934,12 @@ export class UnitMotion {
     setVaultHeight(plan.h);
     p.playAnim('mo_vault', dur);
     p.facing = p.targetFacing = plan.dir;
+    this.vaultIn = Math.min(0.85, Math.hypot(p.vx, p.vz) * dur / Math.max(0.6, span) * 0.5);
     p.vx = p.vz = 0;
     this.thudDone = false;
     audio(plan.what === 'window' ? 'climb' : 'cloth', p.x, p.z, 0.7);
     noise(p, p.x, p.z, 5, 'climb');
+    felt(p, 'vault', plan.h, Math.cos(plan.dir), Math.sin(plan.dir));
     return true;
   }
 
@@ -841,17 +948,20 @@ export class UnitMotion {
     if (!V) { this.st = 'free'; return; }
     const u = clamp(this.t / this.dur, 0, 1);
     // the run-up step, the swing over (fast), the drop and the catch
-    const e = u < 0.22 ? 0.12 * smooth(u / 0.22) : u < 0.78 ? 0.12 + 0.84 * smooth((u - 0.22) / 0.56) : 0.96 + 0.04 * smooth((u - 0.78) / 0.22);
+    // it arrives with the speed it had and leaves with some of it (no dead stop in front of the counter)
+    const e0 = u < 0.22 ? 0.12 * smooth(u / 0.22) : u < 0.78 ? 0.12 + 0.84 * smooth((u - 0.22) / 0.56) : 0.96 + 0.04 * smooth((u - 0.78) / 0.22);
+    const e = e0 + this.vaultIn * u * (1 - u) * (1 - u);
     const ox = p.x, oz = p.z;
     p.x = V.x0 + (V.x1 - V.x0) * e; p.z = V.z0 + (V.z1 - V.z0) * e;
     p.vx = (p.x - ox) / Math.max(dt, 1e-4); p.vz = (p.z - oz) / Math.max(dt, 1e-4);
     p.facing = p.targetFacing = V.dir;
-    if (!this.thudDone && u > 0.86) { this.thudDone = true; audio('thud_soft', p.x, p.z, 0.5); noise(p, p.x, p.z, 4, 'land'); p.anim.nudge(0.5, 0, -0.45 - V.h * 0.2); }
+    if (!this.thudDone && u > 0.86) { this.thudDone = true; audio('thud_soft', p.x, p.z, 0.5); noise(p, p.x, p.z, 4, 'land'); p.anim.nudge(0.5, 0, -0.45 - V.h * 0.2); felt(p, 'land', 0.45 + V.h * 0.5, Math.cos(V.dir), Math.sin(V.dir)); }
     if (u >= 1) {
       p.x = V.x1; p.z = V.z1;
       resolve(z, p, {});
       this.st = 'free'; this.t = 0; this.vault = null;
-      p.vx = Math.cos(V.dir) * 1.2; p.vz = Math.sin(V.dir) * 1.2;
+      const go = G.input?.down?.('run') ? 2.6 : 1.4;
+      p.vx = Math.cos(V.dir) * go; p.vz = Math.sin(V.dir) * go;
       p.body.addXp?.('nimble', 2);
       if (V.glass && Math.random() < 0.5) {
         const part = (['thigh_l', 'thigh_r', 'farm_l', 'farm_r'] as const)[Math.floor(Math.random() * 4)];
@@ -871,6 +981,7 @@ export class UnitMotion {
     p.playAnim('mo_hop', this.dur);
     this.thudDone = false;
     audio('cloth', p.x, p.z, 0.4);
+    felt(p, 'hop', 1, Math.cos(dir), Math.sin(dir));
     return true;
   }
   private stepHop(z: Zone, p: Player, tvx: number, tvz: number, dt: number) {
@@ -880,7 +991,7 @@ export class UnitMotion {
     p.vx += (tvx - p.vx) * k; p.vz += (tvz - p.vz) * k;
     moveCircle(z, p, p.vx * dt, p.vz * dt, { ignoreLow: false });
     if (Math.hypot(p.vx, p.vz) > 0.3) p.targetFacing = Math.atan2(p.vz, p.vx);
-    if (!this.thudDone && u > 0.78) { this.thudDone = true; audio('thud_soft', p.x, p.z, 0.35); noise(p, p.x, p.z, 4, 'land'); p.anim.nudge(0.35, 0, -0.4); }
+    if (!this.thudDone && u > 0.78) { this.thudDone = true; audio('thud_soft', p.x, p.z, 0.35); noise(p, p.x, p.z, 4, 'land'); p.anim.nudge(0.35, 0, -0.4); felt(p, 'land', 0.4, Math.cos(this.dir), Math.sin(this.dir)); }
     if (u >= 1) { this.st = 'free'; this.t = 0; }
   }
 

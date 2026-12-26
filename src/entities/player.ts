@@ -7,6 +7,7 @@ import { G } from '../game/G';
 import { groundFn, ragWorldFor, pickLook, lodFor, gameTime, LookTarget } from './humanWorld';
 import { ActionQueue } from '../actions/action';
 import { Container } from '../items/container';
+import { hangs } from './heldSwing';
 import { Item, itemDef, itemWeight, ItemDef, BODY_PARTS } from '../items/item';
 import { makeHeldMesh } from '../items/itemMeshes';
 import { uid } from '../core/rng';
@@ -471,7 +472,7 @@ export class Player {
     // what is being eaten / drunk shows in the free hand while the animation plays
     const main = this.handR ? this.handR.key : this.propKey, off = this.handL && this.handL !== this.handR ? this.handL.key : '';
     const kr = mirror ? off : main, kl = mirror ? main : off;
-    const grip = (k: string) => { const d = itemDef(k); return d.weapon?.kind === 'firearm' || d.light ? 'along' as const : d.weapon && d.weapon.kind !== 'thrown' || d.tags?.includes('tool') ? 'perp' as const : 'auto' as const; };
+    const grip = (k: string) => { const d = itemDef(k); return hangs(k) ? 'hang' as const : d.weapon?.kind === 'firearm' || d.light ? 'along' as const : d.weapon && d.weapon.kind !== 'thrown' || d.tags?.includes('tool') ? 'perp' as const : 'auto' as const; };
     const mesh = (k: string) => (isCrutchKey(k) ? crutchMesh(k, this.rig.s) : makeHeldMesh(k));
     if (kr !== this.heldKeyR) { this.heldKeyR = kr; this.rig.hold('R', kr ? mesh(kr) : null, kr ? (isCrutchKey(kr) ? 'raw' : grip(kr)) : 'auto'); }
     if (kl !== this.heldKeyL) { this.heldKeyL = kl; this.rig.hold('L', kl ? mesh(kl) : null, kl ? (isCrutchKey(kl) ? 'raw' : grip(kl)) : 'auto'); }
@@ -604,6 +605,15 @@ export class Player {
     I.cold = m.cold; I.aimPitch = 0; I.holdingLight = !!this.lightItem && this.flashlightOn && this.handR === this.lightItem;
     I.holding = !!this.handR || !!this.propKey; I.heldL = !!this.handL && this.handL !== this.handR; I.lookYaw = 0;
     I.weapon = w ? w.kind : this.handR ? 'tool' : 'unarmed'; I.limpSide = limpSide; I.armHurtL = armL; I.armHurtR = armR;
+    // the load on the back, the weight in each hand (a peer's: what the thing weighs), wet clothes
+    const kg = (it: typeof this.handR, k: string) => (it ? itemWeight(it) : k ? itemDef(k).weight ?? 0.3 : 0);
+    const mirR = !!LS?.mirror, kr = mirR ? this.handL : this.handR, kl = mirR ? this.handR : this.handL;
+    I.kgR = kg(kr, this.heldKeyR); I.kgL = kl && kl === kr ? 0 : kg(kl, this.heldKeyL);
+    I.hangR = !!this.heldKeyR && hangs(this.heldKeyR); I.hangL = !!this.heldKeyL && hangs(this.heldKeyL);
+    I.load = local ? clamp(this.heavyLoad() * 1.6 + Math.max(0, this.carriedWeight() / this.capacity() - 0.6) * 0.9, 0, 1) : 0;
+    I.wet = (this.rig.outfit.cond?.wet ?? 0) / 3;
+    const T = local ? this.touch : undefined;
+    I.touchW = T?.w ?? 0; if (T && T.w > 0) { I.touchL = T.left; I.touchX = T.x; I.touchY = T.y; I.touchZ = T.z; }
     I.lean = local ? this.motionLean ?? 0 : 0;
     I.exhausted = local ? Math.max(0, 1 - this.body.endurance / 0.3) : 0; I.drunk = m.drunk; I.hot = local && this.body.temp > 37.6 ? Math.min(1, (this.body.temp - 37.4) / 1.5) : 0;
     I.turn = dt > 0 ? wrapAngle(yaw - prevF) / dt : 0; I.hasWatch = !!this.rig.outfit.wrist && !(LS && LS.arm.l >= 2);
@@ -614,7 +624,7 @@ export class Player {
       crutchL: !!this.body.limbAids?.crutchL, crutchR: !!this.body.limbAids?.crutchR,
       pegL: LS.legProst.l === 'peg', pegR: LS.legProst.r === 'peg', hookL: LS.hook.l, hookR: LS.hook.r,
     } : undefined;
-    I.wx = this.x; I.wy = this.visY; I.wz = this.z; I.wyaw = yaw; I.ground = this.groundAt; I.lod = lod;
+    I.wx = this.x; I.wy = this.visY; I.wz = this.z; I.wyaw = yaw; I.ground = this.groundAt; I.lod = lod; I.remote = !local;
     I.moveYaw = 0;
     if (this.lookOn) { I.lookX = this.look.x; I.lookY = this.look.y; I.lookZ = this.look.z; I.lookW = this.look.w; } else I.lookW = 0;
     I.clutch = clutch;

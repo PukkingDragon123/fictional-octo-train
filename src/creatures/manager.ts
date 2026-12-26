@@ -613,10 +613,10 @@ export class CreatureSystem implements GameSystem {
     const a = c.sp.attack;
     if (!p || !a || p.body.dead || p.zoneKey !== c.zoneKey) return;
     const d = Math.hypot(p.x - c.x, p.z - c.z);
-    if (d > a.range + p.radius + 0.35) { if (p.isLocal) G.audio?.at?.('whoosh', c.x, c.z); return; }
+    if (d > a.range + p.radius + 0.35) { if (p.isLocal) { G.audio?.at?.('whoosh', c.x, c.z); bus.emit('unitFeel', p, 'miss', 1 - Math.min(1, (d - a.range) / 3), (p.x - c.x) / (d || 1), (p.z - c.z) / (d || 1)); } return; }
     // dodge chance for nimble survivors
     const dodge = 0.06 + p.body.skill('nimble') * 0.025 + (p.aiming ? 0.04 : 0);
-    if (this.rng.chance(dodge)) { if (p.isLocal) bus.emit('halo', p, 'Dodged!', 'good'); return; }
+    if (this.rng.chance(dodge)) { if (p.isLocal) { bus.emit('halo', p, 'Dodged!', 'good'); bus.emit('unitFeel', p, 'miss', 1, (p.x - c.x) / (d || 1), (p.z - c.z) / (d || 1)); } return; }
     const lf = limbFx(c);
     if (lf && lf.atk <= 0.05) { if (p.isLocal) bus.emit('think', p, 'It flails at me, but it cannot hurt me any more.'); return; }
     const hit: HitInfo = { dmg: this.rng.float(a.dmg[0], a.dmg[1]) * (lf ? lf.atk : 1), kinds: a.kinds, corrupt: a.corrupt, height: c.height, knock: a.knock ?? 0.6, from: [c.x, c.z] as [number, number], grab: !!a.grab, parts: a.parts, by: c.sp.key };
@@ -825,6 +825,8 @@ export class CreatureSystem implements GameSystem {
     const ox = c.x, oz = c.z;
     c.x += (c.net.x - c.x) * k; c.z += (c.net.z - c.z) * k;
     c.facing = dampAngle(c.facing, c.net.f, 10, dt);
+    // (many species step by their velocity: a peer's copy has one too, or they would glide on its screen)
+    if (dt > 0) { c.vx = (c.x - ox) / dt; c.vz = (c.z - oz) / dt; }
     c.phase += Math.hypot(c.x - ox, c.z - oz) / Math.max(0.3, c.radius * 2.2) * Math.PI;
   }
 

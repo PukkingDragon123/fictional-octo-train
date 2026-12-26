@@ -1,4 +1,5 @@
 import type { Pose, JointName } from './humanRig';
+import { FEEL } from './feel';
 
 /**
  * Procedural reactions layered on top of a survivor's pose (allocation-free):
@@ -137,9 +138,9 @@ export class Reactions {
 
 /** backpack and hair as pendulums on the chest / head */
 export class Secondary {
-  /** pack pitch, roll, bounce; hair pitch, yaw, roll */
-  private x = new Float32Array(6);
-  private v = new Float32Array(6);
+  /** pack pitch, roll, bounce; hair pitch, yaw, roll; head pitch, roll; both arms fore and aft, out, and the elbows */
+  private x = new Float32Array(11);
+  private v = new Float32Array(11);
   private pvx = 0; private pvy = 0; private pvz = 0;
   private py = 0; private px = 0; private pz = 0; private init = false;
   private headYaw = 0;
@@ -180,8 +181,25 @@ export class Secondary {
     step(3, 7, 0.3, az * 0.6 - ay * 0.25, -0.3, 0.35);
     step(4, 7.5, 0.28, -hyr * 6 - yawRate * 2.5, -0.5, 0.5);
     step(5, 7.5, 0.3, -ax * 0.8, -0.35, 0.35);
+    // round 42: the head and the loose arms are weights on the trunk too: they trail a start, carry on through a stop and
+    // sink into a landing
+    const Q = FEEL.lag;
+    step(6, Q.headW, Q.headZ, (-az * 0.9 + ay * 0.8) * Q.head, -Q.headMax, Q.headMax);
+    step(7, Q.headW, Q.headZ, (ax * 0.9 + yawRate * 0.8) * Q.head, -Q.headMax, Q.headMax);
+    step(8, Q.armW, Q.armZ, az * Q.arm, -Q.armMax, Q.armMax);
+    step(9, Q.armW, Q.armZ, (Math.abs(yawRate) * 1.4 - ay * 0.35) * Q.arm, -0.1, Q.armMax);
+    step(10, Q.armW * 1.3, Q.armZ, ay * 0.8 * Q.arm, -Q.armMax, Q.armMax);
     this.pack[0] = x[0]; this.pack[1] = 0; this.pack[2] = x[1];
     this.packY = x[2];
     this.hair[0] = x[3]; this.hair[1] = x[4]; this.hair[2] = x[5];
+  }
+
+  /** lay the head's and the arms' lag onto a pose (wR / wL: how free each arm is to swing) */
+  apply(p: Pose, w: number, wL: number, wR: number) {
+    const x = this.x;
+    if (w < 0.02) return;
+    add(p, 'neck', x[6] * 0.4 * w, 0, x[7] * 0.4 * w); add(p, 'head', x[6] * 0.6 * w, 0, x[7] * 0.6 * w);
+    add(p, 'uarmL', x[8] * w * wL, 0, x[9] * w * wL); add(p, 'uarmR', x[8] * w * wR, 0, -x[9] * w * wR);
+    add(p, 'farmL', (x[10] * 0.7 + x[8] * 0.4) * w * wL); add(p, 'farmR', (x[10] * 0.7 + x[8] * 0.4) * w * wR);
   }
 }

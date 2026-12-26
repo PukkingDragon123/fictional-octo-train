@@ -15,6 +15,7 @@ import { moveCircle } from '../world/collision';
 import { floorDef } from '../world/defs';
 import { Player } from '../entities/player';
 import { motionOf } from '../entities/motion';
+import { FEEL } from '../entities/feel';
 import { Clock } from './clock';
 import { setGame } from './G';
 import { gatePortal } from './gate';
@@ -23,6 +24,7 @@ import { CameraController } from './camera';
 import { SceneFx } from '../gfx/scenefx';
 import { gfxSettings } from '../ui/menus/common';
 import { timeScale } from '../gfx/juice';
+import { updateStepFx } from '../gfx/stepFx';
 import { camSimScale } from './camDirector';
 import { fpsCap } from '../gfx/frameCap';
 import { setPadAim, setPadMenuCheck } from '../core/gamepad';
@@ -410,7 +412,7 @@ export class Game {
     const autoWalk = !!(cur && cur.started && cur.name === 'Walk');
     const wantRun = inp.down('run') || inp.runLatch || (analog && mag >= 0.92);
     p.running = (moving || (autoWalk && inp.runLatch)) && wantRun && mods.canRun && p.stance === 'stand' && !p.aiming && !vf && M.canRun(p);
-    let speed = p.running ? 4.15 : p.stance === 'sneak' ? 1.15 : p.stance === 'swim' ? 1.05 * (p.body.perks.has('swimmer') ? 1.5 : 1) * (DIVE.swimMul?.(p) ?? 1) : p.stance === 'crawl' ? M.crawlSpeed(p, mods.limp) : 2.0;
+    let speed = p.running ? FEEL.move.run : p.stance === 'sneak' ? FEEL.move.sneak : p.stance === 'swim' ? FEEL.move.swim * (p.body.perks.has('swimmer') ? 1.5 : 1) * (DIVE.swimMul?.(p) ?? 1) : p.stance === 'crawl' ? M.crawlSpeed(p, mods.limp) : FEEL.move.walk;
     speed *= mods.move * (f?.slow ?? 1) * (p.packSlow?.() ?? 1) * M.speedMul(p);
     // a small stick deflection creeps
     if (analog && !p.running) speed *= 0.4 + 0.6 * clamp((mag - 0.15) / 0.65, 0, 1);
@@ -532,6 +534,7 @@ export class Game {
     const p = this.local;
     // camera: follow + look-ahead + aim peek, orbit, shake, punches, photo mode
     this.camera.update(dt);
+    updateStepFx(this.dtSim);
     this.pr.updatePlayerView(this.tmpPlayerPos.set(p.x, p.y, p.z));
     this.sceneFx.update(dt);
     const viewR = (this.pr.lowW * this.pr.pxSize) * 0.75 + 4;

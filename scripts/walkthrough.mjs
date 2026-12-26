@@ -561,8 +561,8 @@ if (!mainOnly) {
     await until(() => V.shown.get(b.id), 30000, 'the body in the level');
     const c = V.bring(b.id); if (!c) throw new Error('nothing came');
     await until(() => c.state === 'eat' && Math.hypot(c.x - b.x, c.z - b.y) < 1.8, 20000, 'at the body');
-    c.awareness.set(p.id, 1);
-    await until(() => c.state !== 'eat', 20000, 'it noticed');
+    // held, as real noticing is: one nudge can fade under the threshold in a think tick before the body view reads it
+    await until(() => { c.awareness.set(p.id, 1.2); return c.state !== 'eat'; }, 20000, 'it noticed');
     g.creatures.remove(c);
     return { what: c.sp.key };
   });

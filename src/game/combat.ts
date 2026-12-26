@@ -87,6 +87,8 @@ export class CombatSystem implements GameSystem {
   /** the physical attack button: when it went down, whether it is still held */
   private btn: { t0: number; up: boolean; upT: number } | null = null;
   private owned = false;
+  /** 0..1 how far a heavy swing is held back, -1 when none is (the camera tightens on it) */
+  get chargeLevel() { return this.state === 'charge' ? Math.min(1, this.charge.lvl) : -1; }
   private charge = { t: 0, lvl: 0, fullT: -1, snd: 0, perfectShown: false };
   private lastFight = -99;
   private touchSys: any = undefined;
@@ -876,7 +878,7 @@ export class CombatSystem implements GameSystem {
     this.combo.counter = { until: G.time + 1.4, id };
     p.body.endurance = Math.min(1, p.body.endurance + 0.05);
     punch(-0.03, 0.3);
-    void from;
+    { const dx = p.x - from[0], dz = p.z - from[1], l = Math.hypot(dx, dz) || 1; bus.emit('unitFeel', p, 'miss', 1, dx / l, dz / l); }
   }
 
   // ================================================================ struggles (victim side)

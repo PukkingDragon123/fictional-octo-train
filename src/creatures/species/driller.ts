@@ -289,7 +289,7 @@ function poseD(R: DrillerRig, d: DrillerDrive) {
   const ud = R.m as Record<string, number>, t = d.t, dt = Math.min(0.05, Math.max(0, d.dt));
   const warn = sm(ud, 'wn', d.md === 'warn' ? 1 : 0, 6, dt), eat = sm(ud, 'ea', d.md === 'eat' ? 1 : 0, 4, dt), bite = sm(ud, 'bt', d.bite, 14, dt);
   const walk = d.walk, out = d.out, dead = d.md === 'dead' ? 1 : 0;
-  ud.ph = (ud.ph ?? 0) + dt * (d.speed / 0.55) * Math.PI;
+  ud.ph = (ud.ph ?? 0) + dt * (d.speed / 0.4) * Math.PI;
   let P = mixP(holePose(t, d, warn, eat, bite), crawlPose(t, d, ud.ph), walk);
   if (dead) { P = holePose(0, d, 0, 1, 0); P.bodyPitch = 1.35; set(P, 'head', 0.2, 0.4, 0.2); set(P, 'uarmL', -1.8, 0.5, 0.9); set(P, 'uarmR', -0.4, -0.2, -0.6); P.gripL = 0.2; P.gripR = 0.4; }
   if (d.flinch > 0) { P.rootX = (P.rootX ?? 0) + Math.sin(t * 70) * 0.03 * d.flinch; }

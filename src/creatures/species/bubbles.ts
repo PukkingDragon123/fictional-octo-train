@@ -249,7 +249,8 @@ function animateRabbit(rig: Rig, c: Creature, t: number, dt: number) {
   const cower = n.pose === 'cower' ? 1 : 0;
   ud.cw = lerp(ud.cw ?? 0, cower, damp(5, dt));
   const shake = inf > 0.05 ? Math.sin(t * 60) * 0.02 * inf : 0;
-  core.position.set(shake, 0.2 + hop * (c.state === 'flee' ? 0.22 : 0.12) - ud.cw * 0.05, 0);
+  // (it travels through the air: nearly still while it is squashed on the floor)
+  core.position.set(shake, 0.2 + hop * (c.state === 'flee' ? 0.22 : 0.12) - ud.cw * 0.05, moving ? -Math.max(0.3, c.radius * 2.2) / Math.PI * Math.sin(ph * 2) * 0.85 : 0);
   const sq = 1 + land * 0.12;
   const big = 1 + inf * 0.8;
   core.scale.set(sq * big, (1 - land * 0.15 - ud.cw * 0.15) * big, big);

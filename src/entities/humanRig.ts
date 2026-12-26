@@ -19,6 +19,7 @@ import { HumanAnimator, AnimInput, EMOTES } from './humanAnim';
 import { legDimsFrom } from './humanGait';
 import { Ragdoll, RagWorld } from './humanRagdoll';
 import './humanTextures';
+import { HeldSwing } from './heldSwing';
 
 export type JointName =
   | 'hips' | 'spine' | 'chest' | 'neck' | 'head'
@@ -408,7 +409,7 @@ const WOUND_AT: Record<string, [BoneName, number, number, number]> = {
   shin_l: ['shinL', 0, -0.2, 0.05], shin_r: ['shinR', 0, -0.2, 0.05], foot_l: ['footL', 0, -0.03, 0.07], foot_r: ['footR', 0, -0.03, 0.07],
 };
 export interface WoundPoint { part: string; pos: THREE.Vector3; rate: number }
-export type HeldGrip = 'perp' | 'along' | 'auto' | 'raw';
+export type HeldGrip = 'perp' | 'along' | 'auto' | 'raw' | 'hang';
 
 /** Re-seat an item mesh (e.g. from makeHeldMesh) so it sits in a closed fist. */
 function orientHeld(obj: THREE.Object3D, grip: HeldGrip, k: number): THREE.Object3D {
@@ -438,6 +439,16 @@ function seatHeld(holder: THREE.Group, mesh: THREE.Mesh, grip: HeldGrip, k: numb
   const size = new THREE.Vector3(); bb.getSize(size);
   const L = Math.max(size.x, size.y, size.z);
   const long = size.x >= size.y && size.x >= size.z ? 'x' : size.z >= size.y ? 'z' : 'y';
+  if (grip === 'hang') {
+    // by the handle: upright under the fist, its long side fore and aft (src/entities/heldSwing.ts turns the group)
+    const c = bb.getCenter(new THREE.Vector3()), turn = size.x > size.z * 1.15;
+    mesh.position.set(turn ? -c.z : -c.x, -bb.max.y + 0.012, turn ? c.x : -c.z);
+    mesh.rotation.set(0, turn ? -Math.PI / 2 : 0, 0); mesh.scale.set(1, 1, 1);
+    holder.position.set(0, 0, 0);
+    holder.userData.len = size.y * 0.6;
+    return;
+  }
+  holder.userData.len = L * 0.45;
   if (grip === 'auto') grip = L > 0.22 ? 'perp' : 'small' as HeldGrip;
   // 1. bring the long axis onto +x (handle end at -x)
   const toX = new THREE.Matrix4();
@@ -892,12 +903,16 @@ export class HumanRig {
    */
   hold(side: 'R' | 'L', mesh: THREE.Object3D | null, grip: HeldGrip = 'auto') {
     const g = side === 'R' ? this.heldR : this.heldL;
-    g.clear();
+    g.clear(); g.quaternion.identity();
+    (side === 'R' ? this.swR : this.swL).reset();
     if (!mesh) return;
     g.add(grip === 'raw' ? mesh : orientHeld(mesh, grip, side === 'R' ? -1 : 1));
   }
 
   setVisible(v: boolean) { this.root.visible = v; }
+
+  /** what the hands hold swings by its weight (src/entities/heldSwing.ts) */
+  private swR = new HeldSwing(-1); private swL = new HeldSwing(1);
 
   /** Apply a pose (Euler angles per joint, radians) */
   applyPose(p: Pose) {
@@ -938,6 +953,11 @@ export class HumanRig {
     const pose = this.anim.update(dt, input);
     this.fx.value.y += dt;
     this.applyPose(pose);
+    if ((input.lod ?? 0) === 0 && !this.ragdoll?.active) {
+      const yaw = this.root.rotation.y, len = (g: THREE.Group) => (g.children[0]?.userData.len as number | undefined) ?? 0.2;
+      this.swR.update(dt, this.heldR, !!input.hangR, input.kgR ?? 0.3, len(this.heldR), yaw);
+      this.swL.update(dt, this.heldL, !!input.hangL, input.kgL ?? 0.3, len(this.heldL), yaw);
+    }
     const T = this.tilt;
     if (T[0] || T[1]) {
       T[2] += dt;

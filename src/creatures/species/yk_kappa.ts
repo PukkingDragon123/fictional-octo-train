@@ -300,7 +300,7 @@ function animateKappa(rig: Rig, c: Creature, t: number, dt: number) {
   const R = rig as KRig, n = netOf(c) as { md?: string; full?: number }, m = R.m;
   const md = n.md ?? 'idle';
   const sp = Math.hypot(c.vx, c.vz);
-  m.ph = (m.ph ?? 0) + dt * (sp * 4.5 + 0.2);
+  m.ph = (m.ph ?? 0) + dt * (sp * 6.5 + 0.2);
   const go = Math.min(1, sp / 0.8);
   const bowT = md === 'bow' ? 0.5 : md === 'spill' ? 0.8 : md === 'sit' ? 0.2 : 0;
   m.bow = (m.bow ?? 0) + (bowT - (m.bow ?? 0)) * Math.min(1, dt * 2.5);
@@ -324,7 +324,7 @@ function animateKappa(rig: Rig, c: Creature, t: number, dt: number) {
   for (const [sd, sg] of [['L', -1], ['R', 1]] as const) {
     const sw = sg * s * go, lift = Math.max(0, sg * cc) * go;
     // squatting: knees up by the chest, shins back, feet flat
-    const tt = -0.88 + sw * 0.35 - lift * 0.25;
+    const tt = -0.88 - sw * 0.5 - lift * 0.25;   // (forward while it is lifted, back while it carries)
     rot(R, 'thigh' + sd, tt - hp, 0, sg * 0.3);
     rot(R, 'shin' + sd, 0.25 - tt + lift * 0.4, 0, 0);
     rot(R, 'foot' + sd, -0.25 - lift * 0.4, 0, 0);

@@ -8,6 +8,7 @@ import { itemDef } from '../items/item';
 import { PhotoMode } from './photo';
 import { Viewfinder } from '../photo/finder';
 import { CamDirector } from './camDirector';
+import { CamFeel } from './camFeel';
 import { punch as juicePunch, kick as juiceKick } from '../gfx/juice';
 
 const DEG = Math.PI / 180;
@@ -28,6 +29,9 @@ function smoothDamp(cur: number, target: number, vel: { v: number }, time: numbe
   return target + (change + temp) * e;
 }
 /** smooth band-limited noise, roughly -1..1 */
+/** a zoom punch over its life u (0..1): in fast, out slow, no corner anywhere */
+function punchEnv(u: number) { const s = u < 0.22 ? u / 0.22 : 1 - (u - 0.22) / 0.78; return s * s * (3 - 2 * s); }
+
 function wobble(t: number, seed: number) {
   return Math.sin(t * 1.0 + seed) * 0.5 + Math.sin(t * 2.37 + seed * 1.7 + 1.3) * 0.3 + Math.sin(t * 5.13 + seed * 2.9 + 2.1) * 0.2;
 }
@@ -54,6 +58,8 @@ export class CameraController {
   readonly finder: Viewfinder;
   /** the direction layer (round 31): framing offsets, shots, letterbox, desaturation, the beat's slow-down */
   readonly dir = new CamDirector();
+  /** round 42: how the camera feels the unit's body (sprint, stop, landing, blows...) */
+  readonly feel = new CamFeel();
   // ---- settings (Options -> PICTURE, GfxSettings in src/ui/menus/common.ts)
   shakeOn = true;
   shakeAmt = 1;
@@ -79,13 +85,15 @@ export class CameraController {
   private shakes: Shake[] = Array.from({ length: 6 }, () => ({ amp: 0, t: 1, dur: 1, freq: 1, seed: 0 }));
   private kickP = new THREE.Vector2();
   private kickV = new THREE.Vector2();
-  private punchAmt = 0; private punchT = 1; private punchDur = 1;
+  private punches = Array.from({ length: 4 }, () => ({ amt: 0, t: 1, dur: 1 }));
+  /** what the feel springs added to the yaw and pitch last frame (on top of the damped rig) */
+  private addYaw = 0; private addPitch = 0;
   private push = 0; private pushGoal = 0; private pushRate = 0.2;
   /** a push-in requested from outside (intro, cutscenes) is held until pushIn(0) */
   private pushManual = false;
   private pushPitch = 0; private pushPitchGoal = 0;
   private pushYaw = 0;
-  private stress = 0;
+  private stress = 0; private stressRaw = 0;
   private breathT = 0;
   private t = 0;
   private tmp = new THREE.Vector3();
@@ -108,12 +116,13 @@ export class CameraController {
     this.wireEvents();
   }
 
-  applySettings(s: { shake?: boolean; shakeAmt?: number; peek?: boolean; comfort?: boolean; keepOrbit?: boolean; camWork?: string }) {
+  applySettings(s: { camMotion?: number; shake?: boolean; shakeAmt?: number; peek?: boolean; comfort?: boolean; keepOrbit?: boolean; camWork?: string }) {
     this.dir.applySettings(s);
+    if (typeof s.camMotion === 'number') this.feel.amt = clamp(s.camMotion, 0, 1.5);
     if (typeof s.shake === 'boolean') this.shakeOn = s.shake;
     if (typeof s.shakeAmt === 'number') this.shakeAmt = clamp(s.shakeAmt, 0, 1.5);
     if (typeof s.peek === 'boolean') this.peekOn = s.peek;
-    if (typeof s.comfort === 'boolean') this.comfort = s.comfort;
+    if (typeof s.comfort === 'boolean') this.comfort = this.feel.comfort = s.comfort;
     if (typeof s.keepOrbit === 'boolean') this.keepOrbit = s.keepOrbit;
   }
 
@@ -135,16 +144,21 @@ export class CameraController {
 
   /** zoom punch: positive pushes in (0.05 = 5% closer), negative pulls out; snaps in fast, eases back over `seconds` */
   punch(zoomAmount: number, seconds = 0.25) {
-    if (this.comfort) zoomAmount *= 0.3;
-    if (Math.abs(zoomAmount) < Math.abs(this.punchAmt * this.punchEnv())) return;
-    this.punchAmt = clamp(zoomAmount, -0.4, 0.4); this.punchT = 0; this.punchDur = Math.max(0.06, seconds);
+    zoomAmount *= (this.comfort ? 0.3 : 1) * Math.min(1, this.feel.amt);
+    if (!zoomAmount) return;
+    // each punch runs its own course and they add up: a second one never cuts the first short
+    // (two from the same moment are one blow told twice: the stronger counts)
+    for (const q of this.punches) if (q.t === 0 && q.amt * zoomAmount > 0) { if (Math.abs(zoomAmount) > Math.abs(q.amt)) { q.amt = clamp(zoomAmount, -0.4, 0.4); q.dur = Math.max(0.06, seconds); } return; }
+    let slot = this.punches[0], least = 9;
+    for (const q of this.punches) { const left = 1 - q.t / q.dur; if (left < least) { least = left; slot = q; } }
+    slot.amt = clamp(zoomAmount, -0.4, 0.4); slot.t = 0; slot.dur = Math.max(0.06, seconds);
   }
 
   /** recoil / knock: shove the view along world (dirX, dirZ); amount ~0.1 (pistol) .. 0.6 (body slam); springs back */
   kick(dirX: number, dirZ: number, amount: number) {
     const l = Math.hypot(dirX, dirZ);
     if (l < 1e-5) return;
-    const k = amount * 4.2 * (this.comfort ? 0.3 : 1) * (this.shakeOn ? 1 : 0.5);
+    const k = amount * 4.2 * (this.comfort ? 0.3 : 1) * (this.shakeOn ? 1 : 0.5) * Math.min(1, this.feel.amt);
     this.kickV.x += (dirX / l) * k; this.kickV.y += (dirZ / l) * k;
   }
 
@@ -193,9 +207,9 @@ export class CameraController {
   /** instantly drop all transient motion (zone change, teleports) */
   settle() {
     this.kickP.set(0, 0); this.kickV.set(0, 0);
-    this.look.set(0, 0); this.peek.set(0, 0);
+    this.look.set(0, 0); this.peek.set(0, 0); this.feel.settle();
     for (const s of this.shakes) s.t = s.dur;
-    this.punchT = this.punchDur;
+    for (const q of this.punches) q.t = q.dur;
   }
 
   // ================================================================ input (called from Game.controlLocal)
@@ -290,6 +304,7 @@ export class CameraController {
     const panic = clamp01((b.panic - 20) / 80), hurt = clamp01((55 - b.health) / 55);
     const stressGoal = b.dead ? 0 : Math.max(panic, hurt * 0.85, b.downed ? 0.7 : 0);
     this.stress = damp(this.stress, stressGoal, 1.5, dt);
+    this.stressRaw = stressGoal;
     // ---- cinematic push: death / downed / lying down (waking up, sleeping)
     if (!this.pushManual) {
       // automatic pushes: dead and downed hold theirs; lying down (waking up, sleeping) leans in, standing up releases
@@ -305,8 +320,6 @@ export class CameraController {
     if (inVeh) {
       const sp = inVeh.speed ?? 0;
       lx = Math.cos(inVeh.yaw) * sp * 0.45; lz = Math.sin(inVeh.yaw) * sp * 0.45;
-    } else if (!scripted) {
-      lx = p.vx * 0.42 + Math.cos(p.facing) * 0.3; lz = p.vz * 0.42 + Math.sin(p.facing) * 0.3;
     }
     const ll = Math.hypot(lx, lz), lmax = inVeh ? 6 : 2.2;
     if (ll > lmax) { lx *= lmax / ll; lz *= lmax / ll; }
@@ -316,8 +329,11 @@ export class CameraController {
     // ---- direction (round 31): framing offsets, the beats' override point
     const D = this.dir;
     D.update(dt, p, { scripted, inVeh: !!inVeh });
+    // ---- the camera's own body (round 42, src/game/camFeel.ts): sprint, stop, crouch, aim, fear, blows, landings
+    const F = this.feel;
+    F.update(dt, p, { scripted, inVeh: !!inVeh, hunted: D.hunting, panic: this.stressRaw });
     // ---- follow
-    let tx = p.x + this.look.x + this.peek.x + D.biasX, tz = p.z + this.look.y + this.peek.y + D.biasZ;
+    let tx = p.x + this.look.x + this.peek.x + D.biasX + F.leadX, tz = p.z + this.look.y + this.peek.y + D.biasZ + F.leadZ;
     if (D.ovW > 0) { tx += (D.ovX - tx) * D.ovW; tz += (D.ovZ - tz) * D.ovW; }
     // the establishing shot starts on its wide view: a cut, not a swoop
     if (D.snap) { D.snap = false; pr.target.x = tx; pr.target.z = tz; }
@@ -327,23 +343,19 @@ export class CameraController {
     // ---- zoom multiplier: driving pulls out, stress tightens, punches and push-ins
     let mul = 1;
     if (inVeh) mul *= 1 + clamp01(Math.abs(inVeh.speed ?? 0) / 14) * (this.comfort ? 0.2 : 0.42);
-    mul *= 1 - this.stress * (this.comfort ? 0.03 : 0.1);
+    mul *= 1 + F.zoom;
     mul *= 1 - this.push;
-    mul *= 1 - this.punchAmt * this.punchEnv();
+    let pun = 0;
+    for (const q of this.punches) if (q.t < q.dur) { pun += q.amt * punchEnv(q.t / q.dur); q.t += dt; }
+    mul *= 1 - clamp(pun, -0.4, 0.4);
     mul *= D.zoom;
-    this.punchT += dt;
     this.applyRig(dt, mul, false);
     // ---- transient offsets: shake, recoil, breathing sway
     this.updateOffsets(dt);
+    pr.lens = F.lens;
     // the knockdown / death camera drains the colour (the survival system sets the floor of it each frame)
     if (D.desat > 0.002) pr.fx.desat = Math.max(pr.fx.desat, D.desat);
     pr.updateCamera(dt);
-  }
-
-  private punchEnv() {
-    const t = this.punchT / this.punchDur;
-    if (t >= 1) return 0;
-    return t < 0.18 ? t / 0.18 : Math.pow(1 - (t - 0.18) / 0.82, 2);
   }
 
   private updatePeek(dt: number, off: boolean) {
@@ -384,12 +396,18 @@ export class CameraController {
     if (Math.abs(pr.yawTarget - this.yawGoal) > 1e-6) this.yawGoal = pr.yawTarget;
     const yawTime = this.orbiting || free ? 0.08 : this.comfort ? 0.32 : 0.24;
     const yawTo = this.yawGoal + this.pushYaw + (free ? 0 : this.dir.yaw);
-    pr.yaw = smoothDamp(pr.yaw, yawTo, this.yawVel, yawTime, dt);
-    if (Math.abs(pr.yaw - yawTo) < 1e-4 && Math.abs(this.yawVel.v) < 1e-3) pr.yaw = yawTo;
+    let yw = smoothDamp(pr.yaw - this.addYaw, yawTo, this.yawVel, yawTime, dt);
+    if (Math.abs(yw - yawTo) < 1e-4 && Math.abs(this.yawVel.v) < 1e-3) yw = yawTo;
+    this.addYaw = free ? 0 : this.feel.yaw * DEG;
+    pr.yaw = yw + this.addYaw;
     const pitchGoal = free ? clamp(this.pitchGoal, 16 * DEG, 78 * DEG) : clamp(this.pitchGoal + this.pushPitch + this.dir.pitch, PITCH_MIN - 6 * DEG, PITCH_MAX + 6 * DEG);
-    pr.pitch = smoothDamp(pr.pitch, pitchGoal, this.pitchVel, 0.18, dt);
+    let pt = smoothDamp(pr.pitch - this.addPitch, pitchGoal, this.pitchVel, 0.18, dt);
+    if (Math.abs(pt - pitchGoal) < 1e-4 && Math.abs(this.pitchVel.v) < 1e-3) pt = pitchGoal;
+    this.addPitch = free ? 0 : this.feel.pitch * DEG;
+    pr.pitch = pt + this.addPitch;
     pr.pitchTarget = pitchGoal;
     this.pxBase = damp(this.pxBase, pr.pxSizeTarget, 12, dt);
+    if (Math.abs(this.pxBase - pr.pxSizeTarget) < pr.pxSizeTarget * 1e-5) this.pxBase = pr.pxSizeTarget;
     pr.pxSize = this.pxBase * zoomMul;
   }
 
@@ -410,7 +428,7 @@ export class CameraController {
       sx += wobble(tt, s.seed) * e; sy += wobble(tt * 1.09, s.seed + 11) * e;
     }
     // breathing sway: barely there when calm, heaving when panicking or badly hurt
-    const swayAmp = this.comfort ? 0 : 0.45 + this.stress * 3.2;
+    const swayAmp = this.comfort ? 0 : (0.45 + this.stress * 3.2) * Math.min(1, this.feel.amt);
     this.breathT += dt * (0.32 + this.stress * 0.75) * Math.PI * 2;
     sx += Math.sin(this.breathT * 0.5 + 0.7) * swayAmp * 0.55;
     sy += Math.sin(this.breathT) * swayAmp;
@@ -423,7 +441,7 @@ export class CameraController {
     const cam = pr.camera;
     const R = this.tmp.setFromMatrixColumn(cam.matrixWorld, 0), U = this.tmp2.setFromMatrixColumn(cam.matrixWorld, 1);
     pr.camOffset.set(0, 0, 0).addScaledVector(R, sx * ps).addScaledVector(U, sy * ps);
-    pr.camOffset.x += this.kickP.x; pr.camOffset.z += this.kickP.y;
+    pr.camOffset.x += this.kickP.x; pr.camOffset.z += this.kickP.y; pr.camOffset.y += this.feel.y;
   }
 
   /** dev / photo: current state */

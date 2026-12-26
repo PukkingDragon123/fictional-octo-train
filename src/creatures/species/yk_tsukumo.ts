@@ -15,6 +15,7 @@ import type { Player } from '../../entities/player';
 import { CS, zoneOf, stop, faceTo, partMat } from '../behaviors_a';
 import { net, netOf, playAt, walkable } from '../behaviors_b';
 import { hitPlayer } from '../kit/oddkit';
+import { hopShift } from '../kit/bodyphys';
 import { bus } from '../../core/events';
 import { ksOffend, ksPhase, ksDarkFor, ksSay, KS_HOOKS, KS_ZONE } from '../../game/kisaragi';
 import '../../world/kisaragiFx';
@@ -190,7 +191,8 @@ function animateKasa(rig: Rig, c: Creature, t: number, dt: number) {
   const sp = Math.hypot(c.vx, c.vz);
   m.ph = (m.ph ?? Math.random() * 6) + dt * (3 + sp * 7);
   const hop = Math.max(0, Math.sin(m.ph)) * (0.06 + Math.min(1, sp) * 0.22);
-  const hopO = R.parts.hop; if (hopO) hopO.position.y = hop;
+  // it goes forward through the air only: the foot stands where it came down (first half of the cycle here is the floor)
+  const hopO = R.parts.hop; if (hopO) { hopO.position.y = hop; hopO.position.z = hopShift((m.ph / (Math.PI * 2) + 0.5) % 1, 0.5, sp * Math.PI * 2 / (3 + sp * 7)); }
   // squash on landing, stretch in the air
   if (hopO) { const sq = 1 - Math.max(0, -Math.sin(m.ph)) * 0.06 * Math.min(1, sp + 0.3); hopO.scale.set(2 - sq, sq, 2 - sq); }
   rot(R, 'canopy', Math.sin(m.ph) * 0.08, Math.sin(t * 0.7) * 0.2, Math.cos(m.ph * 0.5) * 0.08);
@@ -576,7 +578,7 @@ function animateZori(rig: Rig, c: Creature, t: number, dt: number) {
   // the hop: on the ground it sinks into a crouch and springs; in the air the leg hangs straight, toes pointed
   const Hs = ah + Ls * 0.93, hopH = 0.035 + go * 0.2;
   const ground = u < 0.42, H = ground ? Hs - Math.sin((u / 0.42) * Math.PI) * (0.08 + go * 0.06) : Hs + Math.sin(((u - 0.42) / 0.58) * Math.PI) * hopH;
-  const hop = R.parts.hop; if (hop) { hop.position.y = H; hop.rotation.set(go * 0.15 * (ground ? 1 : -0.5), Math.sin(t * 0.8) * 0.25 * (1 - go), Math.sin(m.ph * Math.PI) * 0.08); }
+  const hop = R.parts.hop; if (hop) { hop.position.y = H; hop.position.z = hopShift(u, 0.42, sp / (0.9 + go * 1.6)); hop.rotation.set(go * 0.15 * (ground ? 1 : -0.5), Math.sin(t * 0.8) * 0.25 * (1 - go), Math.sin(m.ph * Math.PI) * 0.08); }
   const D = Math.min(Ls - 0.004, Math.max(0.12, H - ah));
   const al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
   const be = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))));
