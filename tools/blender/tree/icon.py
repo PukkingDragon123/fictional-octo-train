@@ -1,6 +1,6 @@
 # THE SKILL TREE'S OWN ICON (round 43): one small tree in its clay pot (Poly Haven potted_plant_01, CC0), thinned piece by
 # piece, a colour a facet, for the menus' little 3D icons; and the same thing photographed at 32 pixels, at rest, hot and
-# pressed, for the keys that are pixel art.
+# pressed, for the keys that are pixel art. Its crown is made fuller and its pot smaller, so that it reads as a tree at 20 pixels.
 #   python icon.py <potted_plant_01.gltf> <out .ts>
 import bpy, sys, math, io, base64, os, tempfile
 import numpy as np
@@ -15,7 +15,7 @@ def px(m):
     i = l.image; a = np.array(i.pixels[:], dtype=np.float32).reshape(i.size[1], i.size[0], 4); tex[m.name] = a; return a
 P, I, C, n0 = [], [], [], 0
 for o in sorted(ms, key=lambda o: -max(o.dimensions)):
-    lv = 'leaves' in o.data.materials[0].name; n = len(o.data.polygons); o.data = o.data.copy(); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    lv = 'leaves' in o.data.materials[0].name; n = len(o.data.polygons); o.data = o.data.copy(); o.data.transform(o.matrix_world); o.matrix_world = Matrix(); up = 'leaves' in o.name or 'stem' in o.name; o.data.transform(Matrix.Translation((0, 0, .425)) @ Matrix.Diagonal((1.3, 1.3, 1.12, 1)) @ Matrix.Translation((0, 0, -.53)) if up else Matrix.Diagonal((.84, .84, .80, 1))); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     hi = o.data.copy(); goal = 2300 if lv else {7008: 260, 56878: 200, 5440: 420}.get(n, 300)
     l = o.copy(); l.data = o.data.copy(); bpy.context.collection.objects.link(l); bpy.context.view_layer.objects.active = l; bpy.ops.object.select_all(action='DESELECT'); l.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0002); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
     m = l.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, goal / len(l.data.polygons)); bpy.ops.object.modifier_apply(modifier='d'); l.data.calc_loop_triangles(); uv = l.data.uv_layers[0].data; a = px(o.data.materials[0]); h, w = a.shape[:2]
