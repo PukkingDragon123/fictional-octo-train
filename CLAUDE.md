@@ -5,6 +5,10 @@
   (compact output level 2, a one-line topic at the top of replies, layered snapshots when the conversation gets long,
   Q&A archived by concept). Data lives in `~/.claude/token-saver/` (config `~/.token-saver/config.json`).
 
+- **One sub-agent at a time, and only when it is worth its cost** (the user, 2026-12-26: "chill on sub agent dude why u so waste
+  full and shit work"). Small things are done directly. Finish one thing to a standard the user would like, show it, then start
+  the next.
+
 ## Project
 - Isometric pixel-art survival horror for the browser: Vite 8, TypeScript, three r186.
 - Checks: `npx tsc --noEmit -p .`, `node scripts/zonecheck.mjs`, `node scripts/walkthrough.mjs http://127.0.0.1:5199`
