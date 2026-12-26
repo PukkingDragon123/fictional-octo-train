@@ -255,14 +255,14 @@ if (!buildOnly) {
   });
   // round 45: the wrist terminal, the projector and the control cabinet
   await step(page, 'watch: Tab raises it, 1 to 7 are its pages, the lamp key works, Tab puts it away', async () => {
-    const T = window.T, w = T.g.bandos, key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); }, seen = [];
+    const T = window.T, w = T.g.bandos, key = (code) => { for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); }, seen = [];
     key('Tab'); await T.until(() => w.open && w.body && w.pages, 90000, 'the arm up');
     for (let i = 7; i >= 1; i--) { key('Digit' + i); await T.until(() => w.at === i - 1, 20000, 'page ' + i); await T.sleep(250); seen.push(w.at); }
-    const L = T.g.suitLamp, was = L.on; key('KeyF'); await T.sleep(400); const lamp = L.on !== was; key('KeyF'); if (!lamp) throw new Error('the lamp key does nothing'); key('Tab'); await T.until(() => !w.open, 20000, 'the arm down');
+    const light = () => JSON.stringify([T.g.suitLamp.on, T.p.flashlightOn, T.p.lightItem?.key ?? '']), was = light(); key('KeyF'); await T.sleep(400); const lamp = light() !== was; key('KeyF'); if (!lamp) throw new Error('the lamp key does nothing'); key('Tab'); await T.until(() => !w.open, 20000, 'the arm down');
     return { pages: seen.length, lamp };
   });
   await step(page, 'map: M throws the level up; flat, home, a pin in and out, Esc puts it away', async () => {
-    const T = window.T, m = T.g.surveyMap, P = await import('/src/ui/map/plot.ts'), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); };
+    const T = window.T, m = T.g.surveyMap, P = await import('/src/ui/map/plot.ts'), key = (code) => { for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); };
     m.toggle(true); await T.until(() => m.open && m.holo && m.view, 90000, 'the level in light');
     key('KeyF'); await T.until(() => m.flat, 20000, 'laid flat'); key('KeyF'); key('KeyC');
     const n = P.pinsOf(m.view).length; key('Enter'); await T.until(() => P.pinsOf(m.view).length !== n, 20000, 'a pin'); key('Enter'); await T.until(() => P.pinsOf(m.view).length === n, 20000, 'the pin out');
