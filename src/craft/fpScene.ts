@@ -16,6 +16,10 @@ export function inkMesh(geo: THREE.BufferGeometry, w = 0.003): THREE.Mesh {
   m.name = 'ink';
   m.raycast = () => {};
   m.castShadow = false; m.receiveShadow = false;
+  // an item's real model landing in this geometry later (src/items/itemMeshes.ts): the line is drawn round that one
+  const ref = new WeakRef(m), g = geo as unknown as THREE.EventDispatcher<{ swapped: object }>;
+  const again = () => { const h = ref.deref(); if (!h) { g.removeEventListener('swapped', again); return; } h.geometry.dispose(); h.geometry = hull(geo, w); };
+  g.addEventListener('swapped', again);
   return m;
 }
 /** outline every mesh under root (skips glowing / transparent / already inked parts) */

@@ -105,9 +105,11 @@ async function load(id: string): Promise<Model | null> {
   for (let i = 0; i < (j.images?.length ?? 0); i++) {
     const im = j.images![i], v = j.bufferViews[im.bufferView];
     const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, bin + (v.byteOffset ?? 0), v.byteLength)], { type: im.mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as ImageBitmapOptions);
-    const w = bmp.width >= bmp.height ? T : Math.max(8, Math.round((T * bmp.width) / bmp.height));
-    const h = bmp.width >= bmp.height ? Math.max(8, Math.round((T * bmp.height) / bmp.width)) : T;
+    const w1 = bmp.width >= bmp.height ? T : Math.max(8, Math.round((T * bmp.width) / bmp.height));
+    const h1 = bmp.width >= bmp.height ? Math.max(8, Math.round((T * bmp.height) / bmp.width)) : T;
     const name = `glb_${bl ? 'bl_' : ''}${key}_${i}`;
+    // the atlas nearly full (a long run that has met every item): it goes in smaller rather than not at all
+    const s = A.has(name) ? 1 : [1, 0.75, 0.5].find((k) => A.canFit(Math.ceil(w1 * k), Math.ceil(h1 * k))) ?? 1, w = Math.ceil(w1 * s), h = Math.ceil(h1 * s);
     if (!A.has(name)) {
       if (!A.canFit(w, h)) { console.warn('[items] atlas full: keeping the procedural model of', id); return null; }
       const px = pixels(bmp, w, h);
@@ -155,15 +157,19 @@ const PAR = 4;
 const noBl = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobl');
 let landed: string[] = [];
 let landT: ReturnType<typeof setTimeout> | null = null;
+/** settles when the arrivals now waiting have been told (the cached geometry is the real model from then on) */
+let told: Promise<void> = Promise.resolve();
 /** arrivals close together are told in one go (one atlas upload, one round of rebuilds) */
 function announce(key: string) {
   landed.push(key);
   if (landT) return;
+  let tell!: () => void; told = new Promise((r) => { tell = r; });
   landT = setTimeout(() => {
     landT = null;
     const keys = landed; landed = [];
     try { atlas().flush(); } catch (e) { console.warn('[items] atlas', e); }
     for (const fn of listeners) try { fn(keys); } catch (e) { console.warn(e); }
+    tell();
   }, 30);
 }
 function pump() {
@@ -205,12 +211,13 @@ function itemIds(key: string): string[] {
  * has is in, false when it has none or it failed
  */
 export async function loadItemModel(key: string): Promise<boolean> {
-  for (const id of itemIds(key)) if (await request(id)) return true;
+  for (const id of itemIds(key)) if (await request(id)) { await told; return true; }
   return false;
 }
 /** is item `key`'s model on its way (listed, not in yet, not failed)? */
 export function itemModelPending(key: string): boolean {
   const ids = itemIds(key);
+  if (landed.includes(key)) return true;   // in, but what is on show still wears the stand-in
   return ids.length > 0 && !ids.some((id) => ready.has(id)) && ids.some((id) => !failed.has(id));
 }
 

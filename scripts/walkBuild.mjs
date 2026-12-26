@@ -2,7 +2,7 @@
 // a site fed from the pack by hand, the joining checks, taking down, a wall run, the mat, a piece of handwork at every
 // table, a find taken apart, and a save whose only tables are the old workbenches.
 //   node scripts/walkthrough.mjs [baseUrl] --build-only   runs these alone
-export const BUILD_STEPS = 14;
+export const BUILD_STEPS = 15;
 
 /** in the page: hands for the crafting table (they do each move the way a player's pointer would), and small helpers */
 function helpers() {
@@ -35,14 +35,16 @@ function helpers() {
   };
   /** run the table on by itself until `f` (its clock is stepped: a loaded machine draws too slowly for handwork) */
   T.hands = (f, what, sec = 90) => { for (let i = 0; i < sec * 20; i++) { play(); v.last = performance.now() - 50; upd(); if (f()) return i / 20; } throw new Error(`${what}: stuck in ${v.phase} ${v.acts[v.ai]?.move ?? ''} ${v.acts[v.ai]?.k ?? ''}`); };
+  /** one slot hangs there for each thing: turn the one that has this way among its own to it (as the wheel or R does) */
+  T.way = (id) => { const q = v.rack.prods.find((d) => d.id === id || d.ways.some((e) => e.r.key === id)); if (q && q.e && q.id !== id) for (let i = 0; i < q.ways.length && q.e.r.key !== id; i++) v.rack.turn(q); return q; };
   /** choose a thing on the rack and make it by hand; what came of it */
   T.make = (pick) => {
-    v.dirty = true; v.phase === 'idle' && T.hands(() => v.rack.prods.length > 0, 'the rack', 5); T.hands(() => v.rise.x < 0.05, 'the table coming up', 10); const q = v.rack.prods.find(pick); if (!q) throw new Error('not on the rack; has ' + v.rack.prods.map((d) => d.id + (d.ok ? '+' : '')).join(' '));
+    v.dirty = true; v.phase === 'idle' && T.hands(() => v.rack.prods.length > 0, 'the rack', 5); T.hands(() => v.rise.x < 0.05, 'the table coming up', 10); const q = typeof pick === 'string' ? T.way(pick) : v.rack.prods.find(pick); if (!q) throw new Error('not on the rack; has ' + v.rack.prods.map((d) => d.id + (d.ok ? '+' : '')).join(' '));
     v.choose(q); const moves = []; T.hands(() => { const a = v.acts[v.ai]; if (a && moves.at(-1) !== a.move) moves.push(a.move); return v.phase === 'show'; }, q.id); v.down = false; const word = v.nameEl.textContent, rp = v.rpEl.textContent; T.hands(() => v.phase === 'idle', 'the end of ' + q.id, 10); return { made: q.key, moves, word, rp };
   };
   /** the same again by holding, once the hands know it */
   T.again = (id) => {
-    v.dirty = true; try { T.hands(() => v.rack.prods.some((d) => d.id === id && d.ok), id, 5); } catch { throw new Error(`${id} is not on the rack again; has ${v.rack.prods.map((d) => d.id + (d.ok ? '+' : '')).join(' ')}; pack ${T.p.allItems().map((i) => i.key).join(' ')}`); } v.choose(v.rack.prods.find((d) => d.id === id)); let quick = false, t = 0;
+    v.dirty = true; try { T.hands(() => T.way(id)?.ok, id, 5); } catch { throw new Error(`${id} is not on the rack again; has ${v.rack.prods.map((d) => d.id + (d.ok ? '+' : '')).join(' ')}; pack ${T.p.allItems().map((i) => i.key).join(' ')}`); } v.choose(T.way(id)); let quick = false, t = 0;
     v.down = true; T.hands(() => { quick ||= v.phase === 'quick'; t++; return v.phase === 'show'; }, 'holding for ' + id, 20); v.down = false; T.hands(() => v.phase === 'idle', 'the end of ' + id, 10); if (!quick) throw new Error('no quick work for ' + id); return t / 20;
   };
   return true;
@@ -79,11 +81,11 @@ export async function buildSteps(step, page) {
   });
   await S('N on the bare floor unrolls the mat: something is made by hand; N rolls it up', async () => {
     const T = window.T, v = T.g.craft.benchV; T.standBy(T.p.tileX(), T.p.tileY()); T.empty(); T.give('twigs', 9); T.give('rag', 9); T.give('cut_grass', 12); T.give('rope', 2); T.p.knownRecipes ??= new Set(); await T.press('KeyN'); await T.until(() => v.open, 20000, 'the mat'); if (v.kind !== 'mat') throw new Error('not the mat: ' + v.kind);
-    let id = ''; const r = T.make((q) => q.ok && q.e && (id = q.id)); r.held = T.again(id); await T.press('KeyN'); await T.until(() => !v.open, 20000, 'rolled up'); return r;
+    let id = ''; const r = T.make((q) => q.ok && q.e && (id = q.e.r.key)); r.held = T.again(id); await T.press('KeyN'); await T.until(() => !v.open, 20000, 'rolled up'); return r;
   });
   await S('an old save: a camp with only the old workbenches still makes everything it could', async () => {
     const T = window.T, v = T.g.craft.benchV, z = T.g.getZone(T.p.zoneKey), K = await import('/src/craft/tables/kinds.ts'), out = {}; T.empty(); T.give('scissors'); T.give('needle'); T.give('thread', 2); T.give('cloth', 6); T.give('screwdriver');
-    for (const key of ['workbench', 'bld_mech_bench', 'bld_machine_bench']) { const O = await import('/src/world/objects.ts'); if (!O.objDef(key)) { out[key] = 'no such object'; continue; } const o = { uid: 'w_' + key, key, x: T.p.tileX() + 1, y: T.p.tileY(), rot: 0, state: {} }; z.addObject(o); await T.press('KeyN'); await T.until(() => v.open, 20000, key); if (v.kind !== 'wood') throw new Error(key + ' opened ' + v.kind); T.hands(() => v.rack.prods.length > 0, 'the rack', 5); const homes = new Set(v.rack.prods.filter((q) => q.ok).map((q) => K.homeOf(q.e.r))); if (!homes.has('sew')) throw new Error(`${key} lost the sewing: ${[...homes]}`); out[key] = [...homes]; v.close(); await T.sleep(300); z.removeObject(o); }
+    for (const key of ['workbench', 'bld_mech_bench', 'bld_machine_bench']) { const O = await import('/src/world/objects.ts'); if (!O.objDef(key)) { out[key] = 'no such object'; continue; } const o = { uid: 'w_' + key, key, x: T.p.tileX() + 1, y: T.p.tileY(), rot: 0, state: {} }; z.addObject(o); await T.press('KeyN'); await T.until(() => v.open, 20000, key); if (v.kind !== 'wood') throw new Error(key + ' opened ' + v.kind); T.hands(() => v.rack.prods.length > 0, 'the rack', 5); const homes = new Set(v.rack.prods.flatMap((q) => q.ways.filter((e) => e.ok).map((e) => K.homeOf(e.r)))); if (!homes.has('sew')) throw new Error(`${key} lost the sewing: ${[...homes]}`); out[key] = [...homes]; v.close(); await T.sleep(300); z.removeObject(o); }
     return out;
   });
   await S('one piece of work at every table, each opened with N beside it', async () => {
@@ -91,7 +93,19 @@ export async function buildSteps(step, page) {
     for (const [key, kind, rec] of [['workbench', 'wood', 'make_bat_nailed'], ['bld_sew_table', 'sew', 'make_cloth'], ['bld_med_table', 'med', 'make_poultice'], ['bld_elec_bench', 'elec', 'jury_rig_fuse']]) {
       const r = R.recipe(rec) ?? R.allRecipes().find((q) => K.homeOf(q) === kind && !q.needs?.length); T.p.knownRecipes.add(r.key); T.empty(); for (const i of r.inputs) { const k = i.item[0] === '#' ? I.allItemDefs().find((d) => (d.tags || []).includes(i.item.slice(1)))?.key : i.item; T.give(k, i.keep ? 1 : i.count ?? 1); }
       const o = { uid: 't_' + key, key, x: T.p.tileX() + 1, y: T.p.tileY(), rot: 0, state: {} }; z.addObject(o); await T.press('KeyN'); await T.until(() => v.open, 20000, key); if (v.kind !== kind) throw new Error(`${key} opened ${v.kind}`);
-      const n0 = T.count(r.outputs[0].item), m = T.make((q) => q.id === r.key); if (!(T.count(r.outputs[0].item) > n0)) throw new Error(r.key + ' made nothing'); out[kind] = [r.key, ...m.moves]; v.close(); await T.sleep(300); z.removeObject(o);
+      const n0 = T.count(r.outputs[0].item), m = T.make(r.key); if (!(T.count(r.outputs[0].item) > n0)) throw new Error(r.key + ' made nothing'); out[kind] = [r.key, ...m.moves]; v.close(); await T.sleep(300); z.removeObject(o);
+    }
+    return out;
+  });
+  await S('a thing hangs once on the rack; turning it reaches every way to make it', async () => {
+    const T = window.T, v = T.g.craft.benchV, z = T.g.getZone(T.p.zoneKey), K = await import('/src/craft/tables/kinds.ts'), out = {}; T.empty(); for (const k of ['scissors', 'needle', 'pliers', 'knife_kitchen', 'hammer', 'saw', 'screwdriver']) try { T.give(k); } catch { /* not in this build */ }
+    for (const k of ['tshirt', 'jeans', 'bedsheet', 'towel_item', 'leather_strips', 'belt', 'rag', 'rag', 'twigs', 'cloth', 'radio_portable', 'thread', 'hoodie', 'chlorine_tablets']) T.give(k); const worn = T.p.allItems().find((i) => i.key === 'hoodie'); for (const i of T.p.allItems()) i.cond = 1; worn.cond = 0.3; T.standBy(T.p.tileX(), T.p.tileY());
+    for (const [key, kind] of [['bld_sew_table', 'sew'], ['bld_med_table', 'med'], ['bld_elec_bench', 'elec'], ['workbench', 'wood'], ['', 'mat']]) {
+      const o = key && { uid: 'y_' + key, key, x: T.p.tileX() + 1, y: T.p.tileY(), rot: 0, state: {} }; if (o) z.addObject(o); await T.press('KeyN'); await T.until(() => v.open, 20000, kind); if (v.kind !== kind) throw new Error(`${key} opened ${v.kind}`); T.hands(() => v.rack.prods.length > 0 && v.rise.x < 0.05, 'the rack', 10);
+      const keys = v.rack.prods.map((q) => q.key), all = K.listFor(kind, T.p).map((e) => e.r.key), got = new Set(); if (new Set(keys).size !== keys.length) throw new Error(kind + ' hangs a thing twice: ' + keys);
+      for (const q of v.rack.prods) { v.keyed = v.hov = q; for (const e of q.ways) { got.add(q.e.r.key); if (q.ok !== q.e.ok) throw new Error(q.id + ' does not follow its way'); if (q.ways.length > 1) v.turn(1); } } const lost = all.filter((k) => !got.has(k)); if (lost.length) throw new Error(`${kind} cannot reach ${lost}`);
+      out[kind] = `${keys.length} things, ${got.size} ways`; if (kind === 'sew') { const q = v.rack.prods.find((d) => d.key === 'rag'); if (!q || q.ways.filter((e) => e.ok).length < 3) throw new Error('rags have ' + q?.ways.length); const m = T.make('patch_clothing'); if (!(worn.cond > 0.8)) throw new Error('the hoodie is still worn: ' + worn.cond); out.mended = m.moves; worn.cond = 1; v.dirty = true; T.hands(() => !v.dirty, 'the rack filled anew', 5); if (v.rack.prods.some((d) => d.ways.some((e) => e.r.key === 'patch_clothing'))) throw new Error('nothing is worn, yet it offers to patch'); }
+      v.close(); await T.sleep(300); if (o) z.removeObject(o);
     }
     return out;
   });
