@@ -9,21 +9,23 @@ import { defOp, op } from '../ops';
 import { serializeObj } from '../worldOps';
 import { hasNode } from '../research';
 import { objDef } from '../../world/objects';
+import { CART_KEY } from '../../world/destruction';
 import type { Zone, TileObject } from '../../world/zone';
 import type { Player } from '../../entities/player';
 
 export const CART_KG = 80;
-const CART = /(^|_)(cart|trolley)$/, FAR = 2.8;
-export const isCart = (o: TileObject | null | undefined): o is TileObject => !!o?.inv && CART.test(o.key);
+const FAR = 2.8;
+export const isCart = (o: TileObject | null | undefined): o is TileObject => !!o?.inv && CART_KEY.test(o.key);
 export const loadOf = (o: TileObject): number => (isCart(o) ? o.inv!.contentWeight() * 0.35 : 0);
 defOp('cartLoad', (a: { z: string; uid: number }) => { const o = G.zones.get(a.z)?.objects.get(a.uid); if (isCart(o)) o.inv!.capacity = CART_KG; });
 
 let last: { z: string; uid: number; t: number } | null = null, rolled = 0, tick = 0, comes: { z: string; uid: number } | null = null;
-const push = () => (G.destruct as { push?: { st: { o: TileObject; mode: string; vx: number; vz: number; z: Zone } | null } } | null)?.push?.st ?? null;
+const push = () => (G.destruct as { push?: { st: { o: TileObject; mode: string; vx: number; vz: number; cx: number; cz: number; z: Zone } | null } } | null)?.push?.st ?? null;
 /** the cart this unit was just pushing, within reach of it */
 export function cartBy(p: Player): TileObject | null {
   const o = last && last.z === p.zoneKey ? G.zones.get(last.z)?.objects.get(last.uid) : null; if (!isCart(o)) return null;
-  const d = objDef(o.key)!; return Math.hypot(o.x + (d.w ?? 1) / 2 - p.x, o.y + (d.d ?? 1) / 2 - p.z) < FAR ? o : null;
+  const d = objDef(o.key)!, st = push(), [x, y] = st?.o === o ? [st.cx, st.cz] : [o.x + (d.w ?? 1) / 2, o.y + (d.d ?? 1) / 2]; // (in hand: where it has rolled to)
+  return Math.hypot(x - p.x, y - p.z) < FAR ? o : null;
 }
 /** a free spot for its footprint beside the unit */
 function spot(z: Zone, p: Player, w: number, d: number): [number, number] | null {

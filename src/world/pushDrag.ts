@@ -95,7 +95,7 @@ export class PushDrag {
   carryMax(p: Player, power = false): number {
     const L = p.body.severed?.length ? p.body.limbs() : null;
     const hands = L ? (L.twoHand ? 1 : 0.4) : 1;
-    // (a servo arm lifts alone what takes two: a fridge, a sofa, a vending machine)
+    // (a servo arm lifts alone what takes two: a piano, a washer, an ice machine)
     return (78 + p.body.skill('strength') * 7 + (p.body.has?.('strong') ? 18 : 0) + (limbDoes(p, 'servo_arm') ? 190 : 0)) * (power ? 1.25 : 1) * hands;
   }
   /** carry tier by mass: 0 light, 1 medium, 2 heavy (two-handed haul) */

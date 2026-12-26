@@ -80,8 +80,10 @@ export function breakable(d: ObjDef | undefined, o?: TileObject): boolean {
   if (d.height < 0.18 && !d.onWall) return false;
   return true;
 }
+/** a cart or a trolley: it is there to be pushed, though it is drawn on its own */
+export const CART_KEY = /(^|_)(cart|trolley)$/;
 export function pushable(d: ObjDef | undefined, o?: TileObject): boolean {
-  if (!d || d.ceiling || d.onWall || d.dynamic || d.foliage || fixedObj(d, o)) return false;
+  if (!d || d.ceiling || d.onWall || (d.dynamic && !CART_KEY.test(d.key)) || d.foliage || fixedObj(d, o)) return false;
   if (d.height < 0.25 || (d.block ?? 'solid') === 'none' && d.height < 0.5) return false;
   if (o?.state?.held) return false;
   return true;

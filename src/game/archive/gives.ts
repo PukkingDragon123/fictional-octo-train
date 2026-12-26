@@ -46,7 +46,7 @@ export const GIVES: Record<string, Give> = {
   socket_three: { say: NOT_YET, soon: true },
   scrap_leg: { say: 'A steel leg that never limps and kicks like a car door, and a vice that never drops what it holds.', rec: 'make_scrap_leg' },
   tool_hand: { say: 'A hand that is a driver, pliers, a blade and a tin opener wherever a tool is asked for. And a trap for a jaw.', fn: true },
-  servo_arm: { say: 'An arm that lifts what takes two: a fridge, a sofa, a vending machine, whole, to a door or to the press.', fn: true },
+  servo_arm: { say: 'An arm that lifts what takes two: a piano, a washer, an ice machine, whole, to a door or to the press.', fn: true },
   plate_dermis: { say: 'Plate under the skin. The first hold of a fight slips off it with a shriek.', fn: true },
   gantry_spine: { say: 'A body, or something still breathing, over the shoulder at a walk.', fn: true },
   coil_leg: { say: NOT_YET, soon: true },

@@ -13,7 +13,7 @@
 // round 50: what each node of the skill tree does, on a page of its own (scripts/walkProgress.mjs).
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only | --progress-only]
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { BUILD_STEPS, buildSteps, siteSteps } from './walkBuild.mjs';
 import { PROGRESS_STEPS, progressSteps } from './walkProgress.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173';
@@ -27,14 +27,18 @@ let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
 const EXPECT = 58 + BUILD_STEPS + PROGRESS_STEPS;
 
+/** --blind: the picture is not drawn (the rules are what is tried): half the time on a loaded machine */
+const blind = process.argv.includes('--blind');
 async function session(q = '') {
-  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
+  const page = await (await browser.newContext({ viewport: blind ? { width: 480, height: 270 } : { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
+  page.on('crash', () => { console.log('the page crashed (out of memory?)'); process.exit(2); });
   page.on('console', (m) => { if (m.type() === 'error') console.log('  <error>', m.text().slice(0, 200)); });
   // (?unlockall: every room of the facility is open, src/game/labUnlocks.ts)
   await page.goto(base + '/?quick&unlockall' + q);
   await page.waitForFunction(() => window.__game?.local && window.__game.view, null, { polling: 1000 });
+  if (blind) await page.evaluate(() => { window.__game.pr.render = () => {}; });
   await page.evaluate(async () => {
     const ev = await import('/src/core/events.ts');
     const wi = await import('/src/items/worldItems.ts');
@@ -114,13 +118,20 @@ async function session(q = '') {
   return page;
 }
 
+/** --resume=<file>: what already passed is not played again (a page killed for memory): the progression steps one by one, the rest page by page */
+const resume = process.argv.find((a) => a.startsWith('--resume='))?.slice(9), before = new Set(resume && existsSync(resume) ? readFileSync(resume, 'utf8').split('\n').filter(Boolean) : []);
 const step = async (page, name, fn, arg) => {
-  try { const r = await page.evaluate(fn, arg); passed++; log('OK  ', name, r !== undefined ? JSON.stringify(r) : ''); return true; }
+  if (before.has(name)) { passed++; return true; }
+  try { const r = await page.evaluate(fn, arg); passed++; if (resume && name.startsWith('node: ')) appendFileSync(resume, name + '\n'); log('OK  ', name, r !== undefined ? JSON.stringify(r) : ''); return true; }
   catch (e) { failed++; log('FAIL', name, e.message.split('\n')[0]); return false; }
 };
 
+let at = { id: '', passed: 0, failed: 0 };
+const part = (id) => { const d = [...before].find((l) => l.startsWith(`part:${id}:`)); if (d) { passed += Number(d.split(':')[2]); log('SKIP', id); return false; } at = { id, passed, failed }; return true; };
+const partDone = () => { if (resume && failed === at.failed) appendFileSync(resume, `part:${at.id}:${passed - at.passed}\n`); };
+
 // ================================================================ main chain: the contract
-if (!buildOnly) {
+if (!buildOnly && part('contract')) {
   const page = await session();
   await step(page, 'intake: band fitted, contract running', async () => {
     const T = window.T;
@@ -354,11 +365,11 @@ if (!buildOnly) {
     if (M.dollars() !== cash + 60) throw new Error('a cell cost dollars');
     return { opened: path.length, fatigue: [bare, +after.toFixed(3)] };
   });
-  await page.context().close();
+  await page.context().close(); partDone();
 }
 
 // ================================================================ side chain: the way out they don't want you to find
-if (!mainOnly && !buildOnly) {
+if (!mainOnly && !buildOnly && part('side')) {
   const page = await session();
   await page.evaluate(() => { for (const k of ['screwdriver', 'fuse', 'fuse', 'fuse']) window.T.p.inv.add(window.__dev.newItem(k)); });
   await step(page, 'side: First Haul done (the side chain hangs off it)', async () => {
@@ -503,11 +514,11 @@ if (!mainOnly && !buildOnly) {
   await S('stairwell landing 13 → corrupt: root key', async () => { const T = window.T; await T.go('stairwell'); await T.through('p_stair_13', 'corrupt'); const r = T.takeFloor('corrupt', 'root_key') || T.take('corrupt', 'root_key'); if (!r) throw new Error('root_key not found'); await T.sleep(1500); return [r, T.has('got:root_key')]; });
   await S('lab → core: disable SRV-3, the bands go dead', async () => { const T = window.T; await T.go('lab'); await T.through('p_lab_core', 'server'); const o = T.obj('server', (o) => o.state.node === 'SRV-3', 'SRV-3'); await T.use(o, 'Disable node SRV-3'); await T.until(() => T.has('node:SRV-3')); await T.until(() => T.has('band:removed'), 60000, 'band:removed'); return { band: T.g.band.get(T.p.id), cut: T.p.allItems().some((i) => i.key === 'bailiff_band_cut') }; });
   await S('server → exit → the ending (no band, no detonation)', async () => { const T = window.T; await T.through('p_core_exit', 'exit'); const pt = T.portal('p_exit_final'); T.g.usePortal(T.p, pt); await T.sleep(1500); return { escaped: T.has('escaped'), overlay: !!document.querySelector('.k-ending'), band: T.g.band.get(T.p.id) }; });
-  await page.context().close();
+  await page.context().close(); partDone();
 }
 
 // ================================================================ round 40: death and the body (src/game/body)
-if (!buildOnly) {
+if (!buildOnly && part('death')) {
   // (a seed of its own: waking in the same world is only proved where the default one would not do)
   const page = await session('&seed=4242');
   /** the same page after a reload: the helper object again */
@@ -610,11 +621,11 @@ if (!buildOnly) {
     if (window.__body.bodies().length !== 1) throw new Error('bodies: ' + window.__body.bodies().length);
     return { at: [Math.round(p.x), Math.round(p.z)], bed };
   });
-  await page.context().close();
+  await page.context().close(); partDone();
 }
 
 // ================================================================ round 29: the hub (src/game/labUnlocks.ts, src/ui/menus/lab/doors.ts, title.ts)
-if (!mainOnly && !buildOnly) {
+if (!mainOnly && !buildOnly && part('hub')) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
@@ -697,11 +708,11 @@ if (!mainOnly && !buildOnly) {
     await until(() => !L.pendingReveal().length && !T.revealing && keys().includes('fac:archive'), 300000, 'the reveal');
     return { after: L.openRooms().join(), keysAfter: keys().join() };
   });
-  await page.context().close();
+  await page.context().close(); partDone();
 }
 
 // ================================================================ round 29: the opening film starts, and a held key skips it
-if (!mainOnly && !buildOnly) {
+if (!mainOnly && !buildOnly && part('film')) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
@@ -715,17 +726,19 @@ if (!mainOnly && !buildOnly) {
     await until(() => window.__title?.mode === 'hub' && window.__title.view === 'research', 60000, 'the lab');
     return { started: t0, seen: localStorage.getItem('lp.opening.seen') };
   }, before);
-  await page.context().close();
+  await page.context().close(); partDone();
 }
 
 // ================================================================ round 43: building and crafting
-if (!mainOnly && !progOnly) {
+if (!mainOnly && !progOnly && part('build')) {
   const page = await session();
   await buildSteps(step, page);
-  await page.context().close();
+  await page.context().close(); partDone();
+}
+if (!mainOnly && !progOnly && part('sites')) {
   const page2 = await session('&seed=4343');
   await siteSteps(step, page2);
-  await page2.context().close();
+  await page2.context().close(); partDone();
 }
 
 // ================================================================ round 50: what the nodes do

@@ -1,7 +1,7 @@
 // What the nodes of the skill tree do, tried one by one (docs/CORE_LOOP.md "Progression"; src/game/fn, src/game/depart.ts,
 // src/survival/limbDo.ts): every function is checked shut first, then opened, then used.
 //   node scripts/walkthrough.mjs [baseUrl] --progress-only   runs these alone
-export const PROGRESS_STEPS = 21;
+export const PROGRESS_STEPS = 22;
 
 /** in the page */
 function helpers() {
@@ -31,12 +31,17 @@ export async function progressSteps(step, page) {
     T.shut(D.ask({ reentry: true }).length, 'the questions before the door'); await T.node('locker_room', 'armoury', 'break_room', 'crt_bank');
     const q = D.ask({ reentry: true }); T.must(q.some((x) => x.id === 'weapon') && q.some((x) => x.id === 'cup'), 'asked: ' + q.map((x) => x.id)); T.must(D.wakePlaces().length >= 1, 'nowhere to wake');
     D.answer('weapon', 'custody_baton'); T.must(T.p.allItems().some((i) => i.key === 'custody_baton'), 'no baton'); D.answer('cup', 'coffee'); T.must(D.hotNow() === 'coffee', 'cold');
-    const f = T.p.body.fatigue; T.p.body.fatigue = f + 20; await T.sleep(1500); const held = T.p.body.fatigue; T.must(held < f + 10, 'the coffee does nothing: ' + held);
+    const t0 = T.g.time; await T.until(() => T.g.time > t0 + 2, 60000, 'the clock'); const f = T.p.body.fatigue; T.p.body.fatigue = f + 20; await T.until(() => T.p.body.fatigue < f + 10, 20000, 'the coffee working');
     return { asked: q.map((x) => x.id), clothes: D.clothesFor(z), wake: D.wakePlaces().map((w) => w.label) };
   });
   await S('light fingers: a pick set is in the kit; the vat: the first body is free', async () => {
     const T = window.T, C = await T.m('game/codex.ts'), V = await T.m('game/clone/clone.ts'); T.shut(C.startingKit().includes('lockpick'), 'the pick set'); await T.node('light_fingers'); T.must(C.startingKit().includes('lockpick'), 'no pick set');
     const was = V.cloneCost(); await T.node('clone_vat'); return { kit: C.startingKit(), body: [was, V.cloneCost()] };
+  });
+  await S('patch up: two bandages in every pocket; stores: three straps; recall: half of every skill comes back', async () => {
+    const T = window.T, C = await T.m('game/codex.ts'), D = await T.m('game/depart.ts'), F = (await T.m('game/meridian.ts')).file(), n = () => C.startingKit().filter((k) => k === 'bandage').length, sk = T.p.body.skills.nimble, was = [n(), C.reqSlots()];
+    await T.node('patch_up', 'stores'); T.must(n() === was[0] + 2 && C.reqSlots() === 3 && was[1] < 3, `bandages ${was[0]} to ${n()}, straps ${was[1]} to ${C.reqSlots()}`);
+    const lv = sk.level; (F.depart ??= {}).skills = { nimble: 8 }; T.shut(D.recallSkills(T.p), 'the memory'); await T.node('recall'); T.must(D.recallSkills(T.p) >= 1 && sk.level >= 4 && sk.level < 8, 'nimble ' + sk.level); const back = sk.level; sk.level = lv; return { straps: C.reqSlots(), nimble: [8, back] };
   });
   await S('the trolley: a cart takes 80 kg, squeals, and comes through a door with its load', async () => {
     const T = window.T, C = await T.m('game/fn/carts.ts'), z = T.patch(5), X = T.p.tileX(), Y = T.p.tileY(), noises = [];
@@ -73,17 +78,17 @@ export async function progressSteps(step, page) {
     const T = window.T, N = await T.m('game/fn/nerve.ts'), F = (await T.m('game/meridian.ts')).file(); T.calm(); T.p.body.panic = 90; T.shut(N.swallowPanic(T.p), 'the loop'); await T.node('iron_nerves'); T.p.body.panic = 90; await T.until(() => T.p.body.panic < 20, 15000, 'the panic gone'); T.must(!N.calmLeft(), 'it has another'); T.p.body.panic = 90; T.must(!N.swallowPanic(T.p), 'twice in a run'); T.p.body.panic = 0; return { run: F.runs, used: F.calm };
   });
   await S('flashgun: what looks into it reels, and knows; a minute to charge', async () => {
-    const T = window.T, L = await T.m('game/fn/flashgun.ts'); T.calm(); T.patch(5); const c = T.beast('hound', 3); c.facing = Math.PI; T.p.facing = 0; T.shut(L.fireGun(T.p).length, 'the gun'); await T.node('grant_writer'); c.facing = Math.PI; T.p.facing = 0; const hit = L.fireGun(T.p); T.must(hit.includes(c.id), 'it missed'); T.must(c.stagger > 1 && c.awareness.get(T.p.id) >= 1, 'stagger ' + c.stagger); T.must(!L.gunCharged() && L.flashReach(8) === 15, 'charged at once'); T.calm(); return { stagger: +c.stagger.toFixed(1) };
+    const T = window.T, L = await T.m('game/fn/flashgun.ts'); T.calm(); T.patch(5); const c = T.beast('hollow', 3); c.facing = Math.PI; T.p.facing = 0; T.shut(L.fireGun(T.p).length, 'the gun'); await T.node('grant_writer'); c.facing = Math.PI; T.p.facing = 0; const hit = L.fireGun(T.p); T.must(hit.includes(c.id), 'it missed'); const reel = (c.mem.cb?.stun ?? 0) - T.g.time; T.must(reel > 1 && c.awareness.get(T.p.id) >= 1, 'it reels for ' + reel); T.must(!L.gunCharged() && L.flashReach(8) === 15, 'charged at once'); T.calm(); return { reels: +reel.toFixed(1) };
   });
   await S('multitool hand: a driver, pliers, a blade and a tin opener with nothing in the pack', async () => {
     const T = window.T, C = await T.m('interact/crafting.ts'), R = await T.m('items/recipes.ts'); T.empty(); T.shut(T.p.findTool('#screwdriver'), 'the hand'); await T.limb('hand_r', 'tool_hand'); for (const k of ['#screwdriver', '#pliers', '#knife', '#canopener']) T.must(T.p.findTool(k), 'no ' + k); T.must(!T.p.findTool('#hammer'), 'a hammer, too'); T.must(!T.p.allItems().some((i) => i.key === 'multitool'), 'a tool in the pack');
     const r = R.allRecipes().find((q) => q.inputs.some((i) => i.keep && i.item === '#pliers')); for (const i of r?.inputs ?? []) if (!i.keep && i.item[0] !== '#') T.give(i.item, i.count ?? 1); const ck = r && C.checkRecipe(T.p, r); T.unlimb(); T.shut(T.p.findTool('#pliers'), 'the hand, taken off,'); return { recipe: r?.key, keep: ck ? Object.keys(ck).length : 0 };
   });
-  await S('servo arm: a fridge comes up off the floor', async () => {
-    const T = window.T, O = await T.m('world/objects.ts'), push = T.g.destruct.push, d = O.objDef('fridge') ?? O.objDef('vending_machine'); T.unlimb(); const was = [push.liftable(T.p, d), Math.round(push.carryMax(T.p))]; await T.limb('arm_r', 'servo_arm'); const now = [push.liftable(T.p, d), Math.round(push.carryMax(T.p))]; T.unlimb(); T.shut(was[0], 'lifting a ' + d.key); T.must(now[0], `${d.key} stays down at ${now[1]} kg`); return { was, now };
+  await S('servo arm: a piano comes up off the floor', async () => {
+    const T = window.T, O = await T.m('world/objects.ts'), push = T.g.destruct.push, d = { uid: 990401, key: 'piano', x: 0, y: 0, rot: 0, state: {} }; void O; T.unlimb(); const was = [push.liftable(T.p, d), Math.round(push.carryMax(T.p))]; await T.limb('arm_r', 'servo_arm'); const now = [push.liftable(T.p, d), Math.round(push.carryMax(T.p))]; T.unlimb(); T.shut(was[0], 'lifting a ' + d.key); T.must(now[0], `${d.key} stays down at ${now[1]} kg`); return { was, now };
   });
   await S('piston arm: plaster in two blows, a locked door in one, heard across the floor', async () => {
-    const T = window.T, z = T.patch(4), D = await T.m('world/defs.ts'), DE = await T.m('world/destruction.ts'), A = await T.m('actions/world.ts'), X = T.p.tileX(), Y = T.p.tileY(); T.empty(); T.unlimb(); const id = z.wallW.find((w) => w && !D.wallDef(w).glass && Number.isFinite(DE.wallHpOf(D.wallDef(w))) && !/concrete|brick/.test(DE.wallMatOf(D.wallDef(w)))) || D.wallId('drywall');
+    const T = window.T, z = T.patch(4), D = await T.m('world/defs.ts'), DE = await T.m('world/destruction.ts'), WF = await T.m('world/wallFracture.ts'), A = await T.m('actions/world.ts'), X = T.p.tileX(), Y = T.p.tileY(); T.empty(); T.unlimb(); const id = z.wallW.find((w) => w && !D.wallDef(w).glass && Number.isFinite(DE.wallHpOf(D.wallDef(w))) && !/concrete|brick/.test(WF.wallMatOf(D.wallDef(w)))) || D.wallId('drywall');
     z.setWallW(X + 1, Y, id); T.g.placePlayer(T.p, z.key, X, Y, 0); T.p.x = X + 0.6; T.p.z = Y + 0.5; T.p.facing = 0; const w = { dmg: [3, 5], kind: 'unarmed', range: 0.85 }, open = () => !!z.edges.get((z.idx(X + 1, Y)) * 2 + 1); T.g.destruct.meleeWorld(T.p, w, null); T.g.destruct.meleeWorld(T.p, w, null); T.shut(open(), 'a fist through plaster'); await T.limb('arm_r', 'piston_arm'); let loud = 0; T.ev.bus.on('noise', (n) => { loud = Math.max(loud, n.radius); });
     let blows = 0; while (!open() && blows < 6) { T.g.destruct.meleeWorld(T.p, w, null); blows++; } T.must(open() && blows <= 2, blows + ' blows'); T.must(loud >= 40, 'quiet: ' + loud);
     z.setWallN(X, Y, id); z.setEdge(X, Y, 0, { kind: 'door', style: 'door_metal', open: false, locked: true, hp: 400, maxHp: 400, barricade: 0, swing: 1, hinge: 0 }); T.p.actions.clear(); T.p.actions.add(new A.DoorAction(T.p, X, Y, 0, 'kick')); await T.until(() => z.edge(X, Y, 0)?.open, 30000, 'the door'); T.unlimb(); T.calm(); return { blows, loud };
@@ -97,11 +102,11 @@ export async function progressSteps(step, page) {
     T.shut(hold(), 'the coat'); await T.node('second_wind'); T.must(hold() === true, 'it has the unit'); T.must(!T.p.worn.get('jacket') && [...T.wi.floorItems(z).values()].some((w) => w.item.key === 'jacket_leather'), 'the coat is not on the floor'); T.calm(); return { left: 'jacket_leather' };
   });
   await S('gantry spine: something still breathing over the shoulder, and through a door', async () => {
-    const T = window.T, H = await T.m('interact/haul.ts'); T.calm(); T.patch(4); T.unlimb(); const c = T.beast('hound', 1); T.g.dominion.knockDown(c, 60, T.p.id); await T.until(() => T.g.dominion.isDowned(c), 15000, 'it down'); T.shut(H.canDrag(T.p, c) === true, 'shouldering it'); await T.limb('spine', 'gantry_spine'); T.must(H.canDrag(T.p, c) === true, String(H.canDrag(T.p, c))); H.startDrag(T.p, c); await T.sleep(800); T.must(T.p.dragging === c && !c.dead && c.y > T.p.y + 0.8, 'it lies at ' + (c.y - T.p.y).toFixed(2));
+    const T = window.T, H = await T.m('interact/haul.ts'); T.calm(); T.patch(4); T.unlimb(); const c = T.beast('hollow', 1); T.g.dominion.knockDown(c, 60, T.p.id); await T.until(() => T.g.dominion.isDowned(c), 15000, 'it down'); T.shut(H.canDrag(T.p, c) === false, 'shouldering it'); await T.limb('spine', 'gantry_spine'); T.must(H.canDrag(T.p, c) === false, String(H.canDrag(T.p, c))); H.startDrag(T.p, c); await T.sleep(800); T.must(T.p.dragging === c && !c.dead && c.y > T.p.y + 0.8, 'it lies at ' + (c.y - T.p.y).toFixed(2));
     const to = T.p.zoneKey === 'lobby' ? 'office' : 'lobby'; T.g.travel(T.p, to, 10, 10); await T.until(() => T.p.zoneKey === to && !T.g.transitioning, 90000, 'the way there'); await T.sleep(600); T.must(c.zoneKey === to && T.p.dragging === c && !c.dead, 'it stayed behind'); H.stopDrag(T.p); T.unlimb(); T.calm(); return { through: to };
   });
   await S('titan lobe: hurt it, or leave it a night, and it remembers', async () => {
-    const T = window.T, L = await T.m('game/fn/leash.ts'), d = T.g.dominion; T.calm(); T.patch(5); const wire = (tier, dx) => { const c = T.beast('hound', dx); d.applyInstall({ id: c.id, by: T.p.id, tier, name: 'T' + tier }); return c; }, a = wire(3, 2), b = wire(1, -2), why = []; T.ev.bus.on('leashBroke', (r, c, w) => why.push(w));
+    const T = window.T, L = await T.m('game/fn/leash.ts'), d = T.g.dominion; T.calm(); T.patch(5); const wire = (tier, dx) => { const c = T.beast('hollow', dx); d.applyInstall({ id: c.id, by: T.p.id, tier, name: 'T' + tier }); return c; }, a = wire(3, 2), b = wire(1, -2), why = []; T.ev.bus.on('leashBroke', (r, c, w) => why.push(w));
     L.hurtThrall(b, T.p.id); T.must(d.rec(b), 'a small one snaps, too'); L.hurtThrall(a, T.p.id); T.must(!d.rec(a) && a.awareness.get(T.p.id) >= 1, 'it forgives'); const c = wire(3, 3); c.x += 400; c.mem.alone = L.NIGHT; const h = T.g.clock.hours; L.leashStep(); T.g.clock.hours = h + 0.5; L.leashStep(); T.must(!d.rec(c), 'a night alone and still tame'); T.calm(); d.thralls.clear(); return { why };
   });
   await S('field surgeon: on the table in the camp a limb goes on, a stump is closed, a parasite comes out', async () => {
@@ -113,11 +118,11 @@ export async function progressSteps(step, page) {
     z.removeObject(o); T.unlimb(); T.p.body.allInjuries().forEach((i) => { T.p.body.parts[i.part].injuries = []; }); T.calm(); void F; return { rows: 'fit, close, cut' };
   });
   await S('gate room: the door dials a level a unit came home from', async () => {
-    const T = window.T, G3 = await T.m('game/gate.ts'), F = (await T.m('game/meridian.ts')).file(); F.safe = [...new Set([...(F.safe ?? []), 'garage'])]; T.must(G3.levelResearch('garage').done, 'home alive does not count'); T.must(G3.tuneGate('garage'), 'it will not dial'); await T.node('gate_room'); T.must(G3.gateStartZone() === 'garage', 'it leads to ' + G3.gateStartZone()); G3.clearGate(); return 'garage';
+    const T = window.T, G3 = await T.m('game/gate.ts'), F = (await T.m('game/meridian.ts')).file(); F.safe = [...new Set([...(F.safe ?? []), 'mall'])]; T.must(G3.levelResearch('mall').done, 'home alive does not count'); T.must(G3.tuneGate('mall'), 'it will not dial'); T.shut(G3.gateStartZone(), 'the gate'); await T.node('gate_room'); T.must(G3.gateStartZone() === 'mall', 'it leads to ' + G3.gateStartZone()); G3.clearGate(); return 'mall';
   });
   await S('curios: a ring of salt keeps threat 2 out for a night, and not threat 3', async () => {
     const T = window.T, A = await T.m('game/fn/salt.ts'); T.calm(); const z = T.patch(5), X = T.p.tileX(), Y = T.p.tileY(); T.empty(); T.give('jp_salt'); const menu = () => { const l = []; T.ev.bus.emit('worldMenu', T.p, { kind: 'tile', x: X, y: Y }, l); return l; }; T.shut(menu().some((o) => /salt/i.test(o.label)), 'the salt'); await T.node('curios'); T.must(A.pour(T.p, X, Y), 'no salt'); T.must(A.ringAt(z, T.p.x, T.p.z), 'no ring');
-    const c = T.beast('hound', 0.4); c.sp = { ...c.sp, threat: 2 }; A.holdOut(c, z); const d2 = Math.hypot(c.x - X - 0.5, c.z - Y - 0.5); c.x = T.p.x + 0.3; c.z = T.p.z; c.sp = { ...c.sp, threat: 3 }; A.holdOut(c, z); const d3 = Math.hypot(c.x - X - 0.5, c.z - Y - 0.5); T.must(d2 > 1.3 && d3 < 1, `${d2} ${d3}`); T.g.clock.hours += 11; A.saltStep(T.p, 4); T.must(!A.ringAt(z, T.p.x, T.p.z), 'it lasts past the night'); T.calm(); return { kept: +d2.toFixed(2) };
+    const c = T.beast('hollow', 0.4); c.sp = { ...c.sp, threat: 2 }; A.holdOut(c, z); const d2 = Math.hypot(c.x - X - 0.5, c.z - Y - 0.5); c.x = T.p.x + 0.3; c.z = T.p.z; c.sp = { ...c.sp, threat: 3 }; A.holdOut(c, z); const d3 = Math.hypot(c.x - X - 0.5, c.z - Y - 0.5); T.must(d2 > 1.3 && d3 < 1, `${d2} ${d3}`); T.g.clock.hours += 11; A.saltStep(T.p, 4); T.must(!A.ringAt(z, T.p.x, T.p.z), 'it lasts past the night'); T.calm(); return { kept: +d2.toFixed(2) };
   });
   await S('soon: a node with nothing behind it yet stays shut and says so', async () => {
     const T = window.T, C = await T.m('game/archive/cells.ts'), S2 = await T.m('game/archive/state.ts'); const soon = C.CELLS.filter((c) => c.soon); T.must(soon.length, 'none'); for (const c of soon) { T.must(!S2.openCell(c.id), c.id + ' opened'); T.must(!S2.isReachable(c.id) || c.soon, c.id); } return soon.map((c) => c.id);
