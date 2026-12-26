@@ -2,9 +2,9 @@
 // draw a saw, bring a hammer down on the beat, turn a screw, run cloth under a needle, tip a flask, touch solder to a
 // joint. A move shows itself (the tool goes through its motion until it is taken up); how well it goes is kept as `marks`.
 import * as THREE from 'three';
-import { makeItemObj, fitItemObj, fpMat, fpGlow, clamp01, type ItemObj } from '../fpKit';
+import { makeItemObj, fitItemObj, standUp, fpMat, fpGlow, clamp01, type ItemObj } from '../fpKit';
 import { itemGeometry } from '../../items/itemMeshes';
-import { partsOf } from '../../build/bp/parts';
+import { itemParts } from '../../build/bp/parts';
 import { pixMat } from '../fpTex';
 import { ink } from '../fpScene';
 import { Shape } from '../shapes';
@@ -23,13 +23,13 @@ export interface Ctx {
   snd(k: string, v?: number): void; kick(v: number): void;
   hand(side: 1 | -1, p: THREE.Vector3, pose: HandPose, roll?: number): void;
 }
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), TAU = Math.PI * 2;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _e = new THREE.Euler(), Y = V(0, 1, 0), TAU = Math.PI * 2;
 const near = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const mesh = (s: Shape, k: Parameters<typeof pixMat>[0], o?: Parameters<typeof pixMat>[1], line = true) => { const m = new THREE.Mesh(s.build(), pixMat(k, o)); m.castShadow = m.receiveShadow = true; const g = new THREE.Group(); g.add(m); if (line) ink(g, 0.0022); return g; };
 
 /** a tool of the unit's own kind, its working point at the origin (see the aligned item frame in fpKit: handle at -z) */
 class Tool {
-  g = new THREE.Group(); private o: ItemObj; private grip: THREE.Vector3;
+  g = new THREE.Group(); private o: ItemObj; grip: THREE.Vector3;
   constructor(key: string, pt: [number, number, number], e: [number, number, number], s = 1, grip = -0.11) {
     this.o = makeItemObj(key); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0], e[1], e[2], 'YXZ')); this.o.outer.quaternion.copy(q); this.o.outer.scale.setScalar(s); this.o.outer.position.copy(V(...pt).multiplyScalar(-s).applyQuaternion(q));
     this.grip = V(0, 0, grip * s).applyQuaternion(q).add(this.o.outer.position); this.g.add(this.o.outer); this.g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
@@ -38,11 +38,11 @@ class Tool {
   hold() { this.g.updateMatrix(); return this.grip.clone().applyMatrix4(this.g.matrix); }
 }
 const TOOLS: Record<string, () => Tool> = {
-  saw: () => new Tool('saw', [-0.055, 0, 0.0], [0, -Math.PI / 2, Math.PI / 2], 0.82, -0.3), hammer: () => new Tool('hammer', [-0.07, 0, 0.145], [0, Math.PI, Math.PI / 2], 0.95, -0.1), knife: () => new Tool('knife_hunting', [-0.012, 0, 0.07], [0.12, -Math.PI / 2 + 0.35, Math.PI / 2], 1.05, -0.09),
+  saw: () => new Tool('saw', [-0.055, 0, 0.0], [0, -Math.PI / 2, Math.PI / 2], 0.82, -0.3), hammer: () => new Tool('hammer', [-0.07, 0, 0.145], [0, Math.PI, Math.PI / 2], 0.95, -0.138), knife: () => new Tool('knife_hunting', [-0.012, 0, 0.07], [0.12, -Math.PI / 2 + 0.35, Math.PI / 2], 1.05, -0.09),
   scissors: () => new Tool('scissors', [0, 0, 0.085], [0, -Math.PI / 2, 0], 1.25, -0.07), driver: () => new Tool('screwdriver', [0, 0, 0.115], [Math.PI / 2 - 0.22, 0.25, 0], 0.95, -0.06), stone: () => new Tool('whetstone', [0, -0.02, 0], [0, Math.PI / 2, 0], 0.7, 0),
 };
 /** the piece the first move is made on */
-function stock(c: Ctx, size: number, yaw = 0) { const o = makeItemObj(c.main); fitItemObj(o, 0, size, size, size * 0.7, 3); const g = new THREE.Group(); g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y; g.rotation.y = yaw; g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; }); return { g, h: b.max.y - b.min.y, w: b.max.x - b.min.x, d: b.max.z - b.min.z }; }
+function stock(c: Ctx, size: number, yaw = 0) { const o = makeItemObj(c.main); fitItemObj(o, 0, size, size, size * 0.7, 3); standUp(o); const g = new THREE.Group(); g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y; g.rotation.y = yaw; g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; }); return { g, h: b.max.y - b.min.y, w: b.max.x - b.min.x, d: b.max.z - b.min.z }; }
 
 export abstract class Act {
   k = 0; done = false; marks: number[] = []; g = new THREE.Group(); protected t = 0;
@@ -89,30 +89,35 @@ class Stroke extends Act {
 }
 
 // ---------------------------------------------------------------- the hammer: on the beat
+const HAMMER_YAW = 0.62;
 class Hammer extends Act {
-  private tool = TOOLS.hammer(); private nails: { g: THREE.Group; d: number }[] = []; private i = 0; private ph = 0; private sw = 0; private hitT = 0; private miss = 0; private glint!: THREE.Mesh; private lean = 0;
+  private tool = TOOLS.hammer(); private nails: { g: THREE.Group; d: number }[] = []; private i = 0; private ph = 0; private sw = 0; private hitT = 0; private miss = 0; private glint!: THREE.Mesh; private lean = 0; private at = V(); private from = 0.84; private side = 0; private back = 1;
   begin(c: Ctx) {
-    this.g.position.copy(c.at); const n = 3, w = Math.max(0.07, 0.085); for (let i = 0; i < n; i++) { const s = new Shape(9); s.cyl(0, -0.045, 0, 0.0028, 0.05, 0xffffff, 6); s.cyl(0, 0.004, 0, 0.0085, 0.004, 0xffffff, 8); const g = mesh(s, 'chrome'); g.position.set((i - 1) * w, c.work.h + 0.035, 0.0 + (i === 1 ? 0.03 : -0.015)); this.nails.push({ g, d: 0 }); this.g.add(g); }
+    this.g.position.copy(c.at); const n = 3, deep = c.work.d > c.work.w * 1.4, w = Math.min(0.085, (deep ? c.work.d : c.work.w) * 0.3); this.side = deep ? 0 : w;   // the nails go in along the piece
+    for (let i = 0; i < n; i++) { const s = new Shape(9); s.cyl(0, -0.045, 0, 0.0028, 0.05, 0xffffff, 6); s.cyl(0, 0.004, 0, 0.0085, 0.004, 0xffffff, 8); const g = mesh(s, 'chrome'); g.position.set(deep ? 0 : (i - 1) * w, c.work.h + 0.035, deep ? (i - 1) * w : Math.min(0.03, c.work.d * 0.2) * (i === 1 ? 1 : -0.5)); this.nails.push({ g, d: 0 }); this.g.add(g); }
     this.g.add(this.tool.g); this.glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.012), fpGlow()); (this.glint.material as THREE.Material) = new THREE.MeshBasicMaterial({ color: 0xfff6c8, toneMapped: false }); this.g.add(this.glint);
   }
   step(c: Ctx) {
     this.t += c.dt; const nl = this.nails[this.i]; if (!nl) { this.hitT += c.dt; if (this.hitT > 0.25) this.done = true; return; }
     const T = 0.92, was = this.ph; this.ph = (this.ph + c.dt / T) % 1; const lift = 0.5 - 0.5 * Math.cos(this.ph * TAU);  // 0 down .. 1 at the top of the swing
     if (was < 0.5 && this.ph >= 0.5) c.snd('tc_clack', 0.16);
-    if (c.hit && this.sw <= 0 && c.taken) { this.sw = 0.13; const a = Math.abs(this.ph - 0.5); this.miss = clamp01((a - 0.07) / 0.3); }
-    let up = 0.05 + lift * 0.085, tilt = -0.25 - lift * 0.65;
+    if (c.hit && this.sw <= 0 && c.taken) { this.sw = 0.13; this.from = Math.max(0.5, 0.22 + lift * 0.62); const a = Math.abs(this.ph - 0.5); this.miss = clamp01((a - 0.07) / 0.3); }
+    this.back = Math.min(1, this.back + c.dt / 0.2); const b = this.back * this.back;   // the head sits on the nail for a moment, then bounces off it
+    let up = (0.02 + lift * 0.035) * b, tilt = (0.22 + lift * 0.62) * b;   // the wrist hardly rises: the head swings up from it, in plain sight
     if (this.sw > 0) {
-      this.sw -= c.dt; const k = clamp01(this.sw / 0.13); up = 0.09 * k; tilt = -0.9 * k;
+      this.sw -= c.dt; const k = clamp01(this.sw / 0.13); up = 0.05 * k; tilt = this.from * k;
       if (this.sw <= 0) {
         const g = 1 - this.miss; this.marks.push(g); nl.d += 0.24 + g * 0.3; this.lean += this.miss * 0.35 * (Math.random() < 0.5 ? -1 : 1); nl.g.position.y = c.work.h + 0.035 * (1 - Math.min(1, nl.d)); nl.g.rotation.z = this.lean;
-        const w = this.g.localToWorld(_a.copy(nl.g.position)); c.spark(w, 6 + g * 16, 0xffd070, 0.6 + g * 0.5); c.snd('hammer', 0.35 + g * 0.35); c.kick(0.25 + g * 0.55); c.work.hit(0.5 + g * 0.6); this.ph = 0.05;
+        const w = this.g.localToWorld(_a.copy(nl.g.position)); c.spark(w, 6 + g * 16, 0xffd070, 0.6 + g * 0.5); c.snd('hammer', 0.35 + g * 0.35); c.kick(0.25 + g * 0.55); c.work.hit(0.5 + g * 0.6); this.ph = 0.05; this.back = 0;
         if (nl.d >= 1) { this.i++; this.lean = 0; c.snd('wood_hit', 0.4); } this.k = Math.min(1, (this.i + (this.i < 3 ? Math.min(1, nl.d >= 1 ? 0 : nl.d) : 0)) / 3);
       }
     }
-    const t = this.nails[Math.min(this.i, 2)].g.position; this.tool.g.position.set(near(this.tool.g.position.x, t.x, 14, c.dt), t.y + 0.008 + up, near(this.tool.g.position.z, t.z, 14, c.dt)); this.tool.g.rotation.x = tilt;
+    const t = this.nails[Math.min(this.i, 2)].g.position, o = this.at, go = 16 * this.back * this.back; o.set(near(o.x, t.x, go, c.dt), near(o.y, t.y + 0.008, go, c.dt), near(o.z, t.z, go, c.dt));   // off to the next nail only once it has bounced
+    // the hand holds the end of the handle, off to the right and nearer, and the head turns about it
+    const q = this.tool.g.quaternion, gr = this.tool.grip; _b.copy(gr).applyAxisAngle(Y, HAMMER_YAW).add(o); _b.y += up; q.setFromEuler(_e.set(tilt, HAMMER_YAW, 0, 'YXZ')); this.tool.g.position.copy(_b).sub(_a.copy(gr).applyQuaternion(q));
     // the head catches the light at the top of the swing: now
-    const gl = Math.max(0, 1 - Math.abs(this.ph - 0.5) / 0.09) * (this.sw > 0 ? 0 : 1); this.glint.visible = gl > 0.02; this.glint.scale.setScalar(gl * 1.5); this.glint.rotation.set(this.t * 4, this.t * 6, 0); this.glint.position.copy(this.tool.g.position).add(_b.set(0.03, 0.07, 0.02));
-    c.hand(1, c.top.worldToLocal(this.g.localToWorld(this.tool.hold())), 'grip'); c.hand(-1, _b.copy(c.at).add(V(-0.17, c.work.h * 0.6, 0.05)), 'brace');
+    const gl = Math.max(0, 1 - Math.abs(this.ph - 0.5) / 0.09) * (this.sw > 0 ? 0 : 1); this.glint.visible = gl > 0.02; this.glint.scale.setScalar(gl * 1.5); this.glint.rotation.set(this.t * 4, this.t * 6, 0); this.glint.position.copy(this.tool.g.position).add(_b.set(-0.02, 0.05, 0.0));
+    c.hand(1, c.top.worldToLocal(this.g.localToWorld(this.tool.hold())), 'grip'); c.hand(-1, _b.copy(c.at).add(V(-0.125 - this.side, c.work.h * 0.6, 0.05)), 'brace');
   }
 }
 
@@ -241,7 +246,7 @@ class Pull extends Act {
     this.g.position.copy(c.at); const m = this.move; this.glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.011), new THREE.MeshBasicMaterial({ color: 0xfff6c8, toneMapped: false }));
     if (m === 'pry') {
       const o = makeItemObj(c.main, fpMat()), g = itemGeometry(c.main); fitItemObj(o, 0, 0.28, 0.28, 0.2, 3); this.g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y;
-      if (g && o.mesh) { const ps = partsOf('item:' + c.main, () => itemGeometry(c.main), 11).slice().sort((a, q) => q.c.y - a.c.y); o.mesh.visible = false; for (const p of ps) { const q = new THREE.Mesh(p.geo, fpMat()); q.position.copy(o.mesh.position); q.castShadow = true; o.mesh.parent!.add(q); this.parts.push({ m: q, home: p.c, base: q.position.clone(), v: null, r: p.r }); } }
+      if (g && o.mesh) { const ps = itemParts(c.main).slice().sort((a, q) => q.c.y - a.c.y); o.mesh.visible = false; for (const p of ps) { const q = new THREE.Mesh(p.geo, fpMat()); q.position.copy(o.mesh.position); q.castShadow = true; o.mesh.parent!.add(q); this.parts.push({ m: q, home: p.c, base: q.position.clone(), v: null, r: p.r }); } }
       if (this.parts.length < 2) { this.move = 'rip'; this.parts = []; this.g.clear(); this.begin(c); return; } this.g.add(this.glint); return;
     }
     if (m === 'knot') { const s = new Shape(9); s.ring(0, 0.02, 0, 0.03, 0.011, 0xffffff, 10, [Math.PI / 2, 0, 0]); s.ring(0.012, 0.03, 0, 0.024, 0.011, 0xf0e0c0, 10, [1.1, 0.4, 0]); s.ring(-0.012, 0.028, 0.004, 0.024, 0.011, 0xf8e8c8, 10, [1.9, -0.5, 0]); this.g.add(mesh(s, 'burlap')); for (const [q, sg] of [[this.L, -1], [this.R, 1]] as const) { const r = new Shape(9); r.capsule(sg * 0.11, 0.014, 0.0, 0.011, 0.2, 0xffffff, [0, 0, Math.PI / 2]); r.capsule(sg * 0.22, 0.013, 0.02 * sg, 0.011, 0.08, 0xffffff, [0, 0.5 * sg, Math.PI / 2]); q.add(mesh(r, 'burlap')); } }

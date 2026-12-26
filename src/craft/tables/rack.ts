@@ -2,36 +2,46 @@
 // swinging. The makeable ones are real; the ones that still want for something are the drawing of the thing. The one
 // under the pointer comes off its hook and turns to be looked at.
 import * as THREE from 'three';
-import type { Item } from '../../items/item';
+import { allItemDefs, type Item } from '../../items/item';
 import type { Player } from '../../entities/player';
 import { itemModelPending, loadItemModel } from '../../items/glbModels';
 import { Spring } from '../../build/bp/held';
-import { makeItemObj, fitItemObj, type ItemObj } from '../fpKit';
-import { listFor, type Entry, type Kind } from './kinds';
+import { makeItemObj, fitItemObj, standUp, type ItemObj } from '../fpKit';
+import { listFor, partKey, type Entry, type Kind } from './kinds';
 import type { SetUp } from './sets';
 import { inkItem } from './work';
 import { findsOf } from './find';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _v = V(), BOX = 0.168;
+/** several ways to the same thing: what sets this one apart is the material tied to it (a rag and the shirt it is torn from) */
+function tell(e: Entry, others: Entry[]): string {
+  const use = (q: Entry) => q.r.inputs.filter((i) => !i.keep), own = use(e).find((i) => !others.some((o) => o !== e && use(o).some((j) => j.item === i.item))) ?? use(e)[0]; if (!own) return '';
+  return e.chk.picks.find((k) => k.inp === own)?.items[0]?.key ?? partKey(own.item, [], () => allItemDefs());
+}
 /** one thing hanging there */
-export interface Prod { id: string; key: string; e: Entry | null; find: Item | null; o: ItemObj; g: THREE.Group; x: Spring; y: Spring; z: Spring; s: Spring; ry: Spring; rz: Spring; ok: boolean; ph: number; stale: boolean }
+export interface Prod { id: string; key: string; e: Entry | null; find: Item | null; o: ItemObj; g: THREE.Group; x: Spring; y: Spring; z: Spring; s: Spring; ry: Spring; rz: Spring; ok: boolean; ph: number; stale: boolean; tag: string }
 
 export class Rack {
   readonly g = new THREE.Group(); prods: Prod[] = []; to = 0; private want = 0;
   constructor(private set: () => SetUp) {}
   /** fill it from what the unit knows and has: what hung there keeps its order, the makeable come first */
   fill(kind: Kind, p: Player, changed: () => void) {
-    const r = this.set().rack, list: { id: string; key: string; e: Entry | null; find: Item | null; ok: boolean }[] = kind === 'research'
-      ? findsOf(p).map((it) => ({ id: 'f:' + it.key, key: it.key, e: null, find: it, ok: true }))
-      : listFor(kind, p).slice(0, 60).map((e) => ({ id: e.r.key, key: e.r.outputs.find((o) => !o.item.startsWith('#'))?.item ?? '', e, find: null, ok: e.ok })).filter((l) => l.key);
+    const r = this.set().rack, list: { id: string; key: string; e: Entry | null; find: Item | null; ok: boolean; tag: string }[] = kind === 'research'
+      ? findsOf(p).map((it) => ({ id: 'f:' + it.key, key: it.key, e: null, find: it, ok: true, tag: '' }))
+      : listFor(kind, p).slice(0, 60).map((e) => ({ id: e.r.key, key: e.r.outputs.find((o) => !o.item.startsWith('#'))?.item ?? '', e, find: null, ok: e.ok, tag: '' })).filter((l) => l.key);
+    for (const l of list) if (l.e) { const same = list.filter((q) => q.key === l.key && q.e).map((q) => q.e!); if (same.length > 1) l.tag = tell(l.e, same); }
     const was = new Map(this.prods.map((q, i) => [q.id, i])), old = new Map(this.prods.map((q) => [q.id, q])); list.sort((a, b) => Number(b.ok) - Number(a.ok) || (was.get(a.id) ?? 99) - (was.get(b.id) ?? 99));
     this.prods = list.map((l) => {
-      const q0 = old.get(l.id); if (q0 && q0.ok === l.ok && !q0.stale) { old.delete(l.id); q0.e = l.e; q0.find = l.find; return q0; }
+      const q0 = old.get(l.id); if (q0 && q0.ok === l.ok && q0.tag === l.tag && !q0.stale) { old.delete(l.id); q0.e = l.e; q0.find = l.find; return q0; }
       const o = l.ok ? makeItemObj(l.key) : inkItem(l.key), g = new THREE.Group(), axis = r.lie ? V(0, 1, 0) : V(0, 0, 1); fitItemObj(o, 0, BOX, BOX, BOX, 2.6);
-      if (!r.lie) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, r.lie ? -0.55 : -0.42));
-      const b = new THREE.Box3().setFromObject(o.outer), bw = b.max.x - b.min.x, bh = r.lie ? b.max.z - b.min.z : b.max.y - b.min.y, k = Math.min(2.4, (BOX + 0.05 * Math.min(1, Math.abs(bw - bh) / 0.08)) / Math.max(bw, bh, 0.01)); o.outer.scale.multiplyScalar(k); g.add(o.outer); if (l.ok) g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); this.g.add(g);
+      // what stands on a foot hangs upright, tipped to show its top; the rest hangs by one end, its face out
+      if (standUp(o)) { o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -0.35)); if (!r.lie) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.42)); }
+      else { if (!r.lie) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, r.lie ? -0.55 : -0.42)); }
+      const b = new THREE.Box3().setFromObject(o.outer), bw = b.max.x - b.min.x, bh = r.lie ? b.max.z - b.min.z : b.max.y - b.min.y, k = Math.min(2.4, (BOX + 0.05 * Math.min(1, Math.abs(bw - bh) / 0.08)) / Math.max(bw, bh, 0.01)); o.outer.scale.multiplyScalar(k); g.add(o.outer);
+      if (l.tag) { const c = l.ok ? makeItemObj(l.tag) : inkItem(l.tag); fitItemObj(c, 0, 0.082, 0.082, 0.07, 2.6); if (!standUp(c) && !r.lie) c.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)); c.outer.position.copy(r.lie ? V(0.062, 0.05, 0.052) : V(0.06, -0.058, 0.06)); g.add(c.outer); }
+      if (l.ok) g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); this.g.add(g);
       const n = () => Math.random(), q: Prod = { ...l, o, g, ph: n() * 7, stale: false, ...(q0 ? { x: q0.x, y: q0.y, z: q0.z, s: q0.s, ry: q0.ry, rz: q0.rz } : { x: new Spring(NaN, 150, 15), y: new Spring(0.1 + n() * 0.1, 190, 9), z: new Spring(0, 200, 14), s: new Spring(0, 210, 13), ry: new Spring(0, 120, 9), rz: new Spring((n() - 0.5) * 0.9, 85, 4) }) };
-      if (itemModelPending(l.key)) void loadItemModel(l.key).then((ok) => { if (ok) { q.stale = true; changed(); } }); return q;
+      for (const k2 of [l.key, l.tag]) if (k2 && itemModelPending(k2)) void loadItemModel(k2).then((ok) => { if (ok) { q.stale = true; changed(); } }); return q;
     });
     for (const q of [...old.values()]) if (!this.prods.some((n) => n.g === q.g)) this.g.remove(q.g); this.page(0);
   }

@@ -6,6 +6,7 @@ import { fbox } from '../ui/touch/facet';
 import { worldMaterial } from '../gfx/materials';
 import { itemGeometry, itemCloseGeometry } from '../items/itemMeshes';
 import { itemCloseMat } from '../items/itemLook';
+import { onItemModels, itemModelPending } from '../items/glbModels';
 import type { Item } from '../items/item';
 import { ORIENT, type Rot } from '../items/grid';
 import { G } from '../game/G';
@@ -48,8 +49,16 @@ export class Tweens {
 }
 
 // ---------------------------------------------------------------- item meshes fitted into cells
-interface Align { q: THREE.Quaternion; center: THREE.Vector3; base: [number, number, number] }
+interface Align { q: THREE.Quaternion; center: THREE.Vector3; base: [number, number, number]; /** it stands on its own foot (a bottle, a jar, a box) */ tall: boolean }
 const alignCache = new Map<string, Align | null>();
+/** things already on show whose real model was still on its way: they are lined up again when it lands */
+const waiting = new Map<string, Set<WeakRef<THREE.Mesh>>>();
+onItemModels((keys) => {
+  for (const k of keys) {
+    alignCache.delete(k); const ws = waiting.get(k), a = ws && itemAlign(k); waiting.delete(k);
+    if (a) for (const w of ws!) { const m = w.deref(); if (m) { m.position.copy(a.center).negate(); m.parent?.quaternion.copy(a.q); } }
+  }
+});
 const AX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 
 /**
@@ -72,7 +81,7 @@ export function itemAlign(key: string): Align | null {
   const m = new THREE.Matrix4().makeBasis(img[0], img[1], img[2]);
   if (m.determinant() < 0) { img[M].negate(); m.makeBasis(img[0], img[1], img[2]); }
   const q = new THREE.Quaternion().setFromRotationMatrix(m);
-  a = { q, center: b.getCenter(new THREE.Vector3()), base: [size[M], size[L], size[S]] };
+  a = { q, center: b.getCenter(new THREE.Vector3()), base: [size[M], size[L], size[S]], tall: size[1] > 0.45 * Math.max(size[0], size[2]) };
   alignCache.set(key, a);
   return a;
 }
@@ -110,6 +119,7 @@ export function makeItemObj(key: string, mat?: THREE.Material, it?: Item | null)
     mesh = new THREE.Mesh(g, mat || (g.attributes.aSurf ? itemCloseMat(it) : fpMat()));
     mesh.position.copy(a.center).negate();
     mid.quaternion.copy(a.q);
+    if (itemModelPending(key)) { let ws = waiting.get(key); if (!ws) waiting.set(key, (ws = new Set())); ws.add(new WeakRef(mesh)); }
   } else {
     mesh = new THREE.Mesh(fallbackGeo, mat || new THREE.MeshLambertMaterial({ color: 0x9a9080, flatShading: true }));
     mesh.scale.set(0.1, 0.05, 0.14);
@@ -128,6 +138,9 @@ export function fitItemObj(o: ItemObj, rot: Rot, bx: number, by: number, bz: num
   const sx = bx / a.base[ori[0]], sz = by / a.base[ori[1]], sy = bz / a.base[ori[2]];
   o.outer.scale.setScalar(Math.min(maxScale, Math.min(sx, sy, sz) * 0.88));
 }
+
+/** a thing that stands on its own foot, set upright, its front to the viewer; false (and left as it is) for the rest */
+export function standUp(o: ItemObj): boolean { const a = itemAlign(o.key); if (!a?.tall) return false; o.outer.quaternion.copy(a.q).invert(); return true; }
 
 // ---------------------------------------------------------------- forearms and hands
 /**

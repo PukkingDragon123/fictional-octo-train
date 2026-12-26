@@ -2,6 +2,8 @@
 // built part by part and a demolished one can come apart. Triangles that share a corner are one component; the small
 // ones ride with whatever they touch. Parts are ordered as they would be raised: from the ground up.
 import * as THREE from 'three';
+import { itemGeometry } from '../../items/itemMeshes';
+import { itemModelPending } from '../../items/glbModels';
 
 export interface Part { geo: THREE.BufferGeometry; c: THREE.Vector3; r: number }
 const cache = new Map<string, Part[]>();
@@ -11,6 +13,8 @@ export function partsOf(key: string, make: () => THREE.BufferGeometry | null, wa
   const g = make(); if (!g) return [];
   const out = split(g, want); cache.set(key, out); return out;
 }
+/** an item's model in pieces (its own model: not the stand-in it shows until that has loaded) */
+export const itemParts = (key: string) => partsOf('item:' + key + (itemModelPending(key) ? '~' : ''), () => itemGeometry(key), 11);
 
 function split(g: THREE.BufferGeometry, want: number): Part[] {
   const pos = g.getAttribute('position'), idx = g.getIndex()!, n = pos.count, up = new Int32Array(n);

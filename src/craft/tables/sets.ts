@@ -42,6 +42,7 @@ class Dress {
     for (const { s, k, o } of this.sh.values()) this.g.add(new THREE.Mesh(s.build(), pixMat(k, o)));
     ink(this.g, 0.0024); shade(this.g);
     const lamps = r.lamp.map(([a, b, c, i], n) => new WorkLamp(this.g, a, b, { color: c, intensity: i, angle: 1.05, dist: 4, shadow: n === 0, mapSize: 1024 }));
+    for (const l of lamps) l.spot.decay = 0.6; // (a soft fall-off: what hangs close to the lamp is not burnt out by it)
     return { g: this.g, kind, lamps, at: r.at ?? {}, part: this.part, rack: r.rack ?? { y: 0.415, dy: 0.2, dx: 0.19, z: -0.29, nx: 6, ny: 2 }, tick: r.tick };
   }
 }
@@ -89,7 +90,7 @@ function sew(): SetUp {
 }
 
 function med(): SetUp {
-  const d = new Dress(); const en = d.s('enamelCream', 3); en.jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xd4dcd6, 0.001, 3); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
+  const d = new Dress(); const en = d.s('enamelTop', 1.5); en.jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xb0bac8, 0.001, 3); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
   frame(d, 'stainless', 0xffffff, 'tile', 0x6fb8a8, 4); pegs(d, 'chrome', 0.08, 0.185);
   d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); d.tool('set_burner', [], 0.0, 0, -0.16, 0.5, 1.25, 0.22); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.2, 0.2, 'glow');
   d.part.pestle.position.set(0.02, 0.02, 0); d.part.pestle.rotation.z = -0.5;
@@ -103,7 +104,7 @@ function med(): SetUp {
   // the flame
   const fl = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.012, 0.012], [0.014, 0.026], [0.006, 0.058], [0, 0.072]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   const fi = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.006, 0.008], [0.007, 0.018], [0, 0.04]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: 0.95, depthWrite: false })); const f = new THREE.Group(); f.add(fl, fi); f.position.set(0.03, 0.118, 0.02); d.part.set_burner.add(f); d.part.flame = f; f.userData.noInk = fl.userData.noInk = fi.userData.noInk = true;
-  return d.done('med', { rack: { x: 0.08, y: 0.415, dy: 0.2, dx: 0.185, z: -0.29, nx: 6, ny: 2 }, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(0.66, 0.66, 0.05), V(-0.05, 0, 0.05), 0xf2f8ff, 5.6], [V(-0.8, 0.8, 0.3), V(-0.2, 0, -0.1), 0xffdcae, 4]] });
+  return d.done('med', { rack: { x: 0.08, y: 0.415, dy: 0.2, dx: 0.185, z: -0.29, nx: 6, ny: 2 }, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(0.66, 0.66, 0.05), V(-0.05, 0, 0.05), 0xf2f8ff, 4.6], [V(-0.8, 0.8, 0.3), V(-0.2, 0, -0.1), 0xffe6c8, 3.4]] });
 }
 
 function elec(): SetUp {

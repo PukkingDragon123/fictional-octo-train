@@ -62,6 +62,8 @@ export class Stock {
   private scan = 0; private seen = 0; private gap = 0; private pace = 0; private sites: TileObject[] = []; private told = 0; private held = false;
   constructor(private float: Floats, private hooks: { build(o: TileObject, warm?: boolean): boolean; toolFor(pc: Piece): { key: string; have: boolean } }) {}
 
+  /** a key went down: see what is under the hands this very frame (a site laid or walked up to a moment ago counts) */
+  look() { this.scan = 0; }
   private pouring = 0; private px = 0; private pz = 0;
   /** a click on a site stands in for the key: everything the pack has for it goes in */
   pour(o: TileObject) { this.pouring = o.uid; this.site = o; this.held = true; const p = G.local; if (p) { this.px = p.x; this.pz = p.z; } }
