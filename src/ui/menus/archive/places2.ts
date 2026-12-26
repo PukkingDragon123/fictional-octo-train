@@ -96,7 +96,7 @@ export const PLACES2: Record<string, Place> = {
   camp: {
     air: { up: 0xe8c898, down: 0x7a5230, amb: 0.9, fill: 0.85, haze: 0x382818, hazeK: 0.045 }, key: { at: [-2.2, 3.2, 3.0], to: [0, 0.8, -0.3], color: 0xffe0b0, k: 25 }, grade: { hazeColor: 0xc88a50 },
     make(c) {
-      const { m } = c, v = c.v % 3, H = 3.1, B: Bands = [[0, 'planks', 0xb0a08c], [1.9, 'insulation', 0xd8c4b8]];
+      const { m } = c, v = c.v % 3, H = 3.1, B: Bands = [[0, 'planks', 0xb0a08c], [1.9, 'insulation', 0xa0e0a8]];
       c.slab(['planks', 0xa8937a], null, H, -1.9); m.deck(-0.12, 1, -8.5, 7, -16, -1.8, 'concrete', 0x8a8478); const holes: H4[] = v === 0 ? [[-4.6, -2.0, 0, 2.5], [-1.0, 0.7, 1.0, 2.2]] : v === 1 ? [[-5.8, -3.8, 0.9, 2.3], [-2.6, -1.2, 0, 2.4], [0.0, 1.0, 1.0, 2.1]] : [[-3.4, -0.6, 0.95, 2.4]]; c.back(B, H, holes, { trim: ['planks', 0xd8a868], core: ['planks', 0xc09468], t: 0.14 });
       for (let x = -8; x < 1.5; x += 0.8) { const z = W + 0.05; if (!holes.some((h) => x > h[0] - 0.05 && x < h[1] + 0.05)) m.box(x - 0.045, x + 0.045, 0, H, W, z, 'planks', 0xd8a868); } m.box(-8.5, 1.5, H, H + 0.12, W - 0.2, W + 0.1, 'planks', 0xc89058);
       // outside: the huge dark hall, its columns, other people's fires, a watchtower of scaffolding

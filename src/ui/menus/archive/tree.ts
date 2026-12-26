@@ -103,7 +103,7 @@ export class Tree {
         if (n.price) { n.price.visible = rc && f > 0.6; n.price.u.uLit.value = 1; }
       }
     }
-    if (!this.busy && C && (this.idle += dt) > 1.2) { this.idle = 0.9; const n = C.ns.find((q) => !q.load) ?? undefined; if (n) this.fill(n); }
+    if (!this.busy && C && (this.idle += dt) > 1.2) { this.idle = 0.9; const n = C.ns.find((q) => !q.load) ?? [...this.nodes.values()].find((q) => !q.load && q.row < 4); if (n) { if (!this.views.has(n.b)) { const v = this.view(n.b); v.goal = v.turn = 1; } this.fill(n); } }
     // the emblems over it
     this.tabs.forEach((q, i) => { const on = q.k === this.emb.on, hv = q.k === this.emb.hover, ca = this.emb.call.has(q.k); q.x = cx + (i - 3) * 71; q.vh += (-q.hop * 120 - q.vh * 7) * dt; q.hop += q.vh * dt; if (ca && Math.sin(t * 2 + i) > 0.86) q.vh += Math.sin(t * 60) * 700 * dt; q.big += ((on ? 1.2 : hv ? 1.12 : 0.94) - q.big) * (1 - Math.exp(-10 * dt)); q.yaw += on ? dt * 0.9 : (Math.round(q.yaw / 6.2832) * 6.2832 - q.yaw) * (1 - Math.exp(-6 * dt)); q.g.position.set(q.x, -112, 10); q.in.position.y = q.hop + (on ? 3 : 0); q.in.scale.setScalar(q.big); q.in.rotation.set(0, on ? Math.sin(q.yaw) * 0.6 : Math.sin(t * 0.6 + i) * 0.1, 0); q.look.uLit.value += ((on ? 1.15 : hv ? 1 : 0.58) - q.look.uLit.value) * (1 - Math.exp(-9 * dt)); q.look.uGrey.value += ((on || hv ? 0 : 0.35) - q.look.uGrey.value) * (1 - Math.exp(-9 * dt)); q.look.uRim.value.copy(COL[q.k]).multiplyScalar(on ? 0.9 : ca ? 0.6 + 0.4 * Math.sin(t * 4) : 0.15); q.name.ramp(on ? RAMP.gold : hv || ca ? RAMP.cream : RAMP.steel); });
   }

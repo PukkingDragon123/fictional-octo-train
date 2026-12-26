@@ -14,10 +14,11 @@ type V3 = [number, number, number];
 export interface Lamp { at: V3; color: number; k: number; r: number; h?: V3; dir?: V3; cos?: number; lv: number; tag: 'tube' | 'prac' | 'back' | 'hall' | 'glim'; at0?: V3 }
 /** the air and the bounce of a scene */
 export interface Air { up: number; down: number; amb: number; fill: number; haze: number; hazeK: number }
-const COL = new THREE.Color();
+const MOON = new THREE.Color(), COL = new THREE.Color();
 
 export class Slot {
-  lamps: Lamp[] = []; emis = 1; amb = 1; private air: Air = { up: 0, down: 0, amb: 0, fill: 0, haze: 0, hazeK: 0 };
+  private hue(hex: number) { COL.setHex(hex); if (this.cold > 0.01) { const y = COL.r * 0.3 + COL.g * 0.55 + COL.b * 0.15; COL.lerp(MOON.setRGB(y * 0.66, y * 0.98, y * 1.62), this.cold); } return COL; }
+  lamps: Lamp[] = []; emis = 1; amb = 1; /** a room without its power is lit by the moon: 0 its own colours, 1 cold */ cold = 0; private air: Air = { up: 0, down: 0, amb: 0, fill: 0, haze: 0, hazeK: 0 };
   constructor(private L: Lamps, readonly i: number) {}
   private w(row: number, a: number, b: number, c: number, d: number) { const o = (row * SLOTS + this.i) * 4, q = this.L.data; if (q[o] !== a || q[o + 1] !== b || q[o + 2] !== c || q[o + 3] !== d) { q[o] = a; q[o + 1] = b; q[o + 2] = c; q[o + 3] = d; this.L.dirty = true; } }
   /** a scene moves in: its bounds in the world, its air, its lamps (in the scene's own metres, from `o`) */
@@ -31,11 +32,11 @@ export class Slot {
   /** the levels as they are now */
   write() {
     const { air } = this, d = this.L.data, n = this.lamps.length; d[(0 * SLOTS + this.i) * 4 + 3] = n; this.w(1, d[(SLOTS + this.i) * 4], d[(SLOTS + this.i) * 4 + 1], d[(SLOTS + this.i) * 4 + 2], this.emis);
-    COL.setHex(air.up).multiplyScalar(air.amb * this.amb); this.w(2, COL.r, COL.g, COL.b, air.fill * (0.25 + 0.75 * this.amb));
-    COL.setHex(air.down).multiplyScalar(air.amb * this.amb); this.w(3, COL.r, COL.g, COL.b, 0);
-    COL.setHex(air.haze).multiplyScalar(0.12 + 0.88 * this.amb); this.w(4, COL.r, COL.g, COL.b, air.hazeK);
+    this.hue(air.up).multiplyScalar(air.amb * this.amb); this.w(2, COL.r, COL.g, COL.b, air.fill * (0.25 + 0.75 * this.amb));
+    this.hue(air.down).multiplyScalar(air.amb * this.amb); this.w(3, COL.r, COL.g, COL.b, 0);
+    this.hue(air.haze).multiplyScalar(0.12 + 0.88 * this.amb); this.w(4, COL.r, COL.g, COL.b, air.hazeK);
     this.lamps.forEach((l, i) => {
-      const r = 5 + i * 3; this.w(r, l.at[0], l.at[1], l.at[2], l.dir ? 1 : 0); COL.setHex(l.color); const k = l.k * l.lv; this.w(r + 1, COL.r * k, COL.g * k, COL.b * k, l.r);
+      const r = 5 + i * 3; this.w(r, l.at[0], l.at[1], l.at[2], l.dir ? 1 : 0); this.hue(l.color); const k = l.k * l.lv; this.w(r + 1, COL.r * k, COL.g * k, COL.b * k, l.r);
       const v = l.dir ?? l.h ?? [0, 0, 0]; this.w(r + 2, v[0], v[1], v[2], l.cos ?? 0);
     });
     this.L.dirty = true;
