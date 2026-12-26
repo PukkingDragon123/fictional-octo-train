@@ -36,9 +36,7 @@
 /* ---- mechanisms */
 @keyframes mx-arrive { 0% { transform: var(--mx-from); opacity: 0; } 55% { transform: none; opacity: 1; } 68% { transform: translate(0, -3px); } 80% { transform: none; } 88% { transform: translate(0, -1px); } 100% { transform: none; opacity: 1; } }
 .mx-arrive { animation: mx-arrive .5s cubic-bezier(.3,.9,.4,1) both; }
-@keyframes mx-swing { 0% { transform: perspective(900px) rotateX(-78deg); opacity: 0; } 58% { transform: perspective(900px) rotateX(5deg); opacity: 1; } 76% { transform: perspective(900px) rotateX(-2deg); } 100% { transform: none; opacity: 1; } }
-.mx-swing { transform-origin: 50% 0; animation: mx-swing .55s cubic-bezier(.3,.9,.4,1) both; }
-.reduce-flash .mx-arrive, .reduce-flash .mx-swing { animation: none; }
+.reduce-flash .mx-arrive { animation: none; }
 
 /* ---- CRT glass inside a housing's window: dark green phosphor, scanlines, a sheen */
 .mx-crt { background: radial-gradient(ellipse 120% 100% at 50% 45%, #0c1a10 0%, #06100a 60%, #030805 100%); color: #8dffa6; position: relative; }

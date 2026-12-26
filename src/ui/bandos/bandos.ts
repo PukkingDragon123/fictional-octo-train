@@ -164,6 +164,8 @@ export class BandOS implements WatchHost {
     b.step(dt, { page: this.at, vit: v ? [v.heart / 100, v.mind / 100, v.food / 100] : [1, 1, 1], lamp: !!p.flashlightOn, msg: mailNew() && page.key !== 'mail', alarm: th, static_: clamp(this.surge * 0.75 + th * 0.34 * (Math.sin(t * 7) > 0.2 ? 1 : 0.25) + (Math.sin(t * 0.7) > 0.9 ? wrong : wrong * 0.25)), crack: this.crack, wet: clamp((body?.wetness ?? 0) / 90), amber: this.amber });
     // never lost in a dark room: the tube and the lamp are light enough to read by
     if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 0.92); }
+    // and the room gets a little of the tube
+    const lit = (u.uOn.value as number) * (u.uWarm.value as number) * r * (0.5 + this.bright * 0.5) * (1 - this.surge * 0.4); if (lit > 0.05) G.pointLight?.(p.x + Math.cos(p.facing) * 0.55, (p.y ?? 0) + 1.25, p.z + Math.sin(p.facing) * 0.55, this.amber ? 0xffb050 : 0x7dff9a, lit * 0.75, 3.2);
   };
   /** the forearm under the case, and the hand that works it */
   private arms(dt: number, d: number, r: number) {

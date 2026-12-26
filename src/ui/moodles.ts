@@ -1,13 +1,10 @@
 // Pixel-art status ("moodle") icons and the body silhouette used by the
-// health views. Moodles come in three forms: the 12x12 art itself (moodleArt,
-// drawn on severity plates by the HUD's pop-up tray, src/ui/body/tray.ts), a
-// 16x16 coloured badge for DOM panels (pause status, watch strip) and a 7x7
-// one-colour glyph for the phosphor screens (scanner, watch LCD). The body map is a front-view
+// health views. A moodle is 12x12 art (moodleArt, drawn on severity plates by the
+// HUD's pop-up tray, src/ui/body/tray.ts). The body map is a front-view
 // survivor built from simple shapes, one label per pixel, so every body part
 // can be shaded by its own state, including limbs that are gone (Body.severed).
 import { PixelCanvas, mixHex, bayer } from '../gfx/pixel';
-import { Screen } from './font5x7';
-import { art, toUrl, kitTheme, PkTheme } from './pixelkit';
+import { kitTheme } from './pixelkit';
 import type { BodyPart } from '../items/item';
 
 // ------------------------------------------------------------------ 12x12 badge art ('.' clear, k outline)
@@ -86,78 +83,10 @@ ART.injured.pal.b = 0xe8c898;
 // the hands (src/survival/impacts.ts): a fist seen from the back, the knuckles bruised and split
 ART.hands = { rows: ['............', '..kkkkkkkk..', '.kpskpskpsk.', '.kpsrpsspsk.', '.kssrsssssk.', 'kkssssssssk.', 'kskssssssk..', 'kssksssssk..', '.kssssssk...', '..kssssk....', '..kcccck....', '..kkkkkk....'], pal: { k: 0x2a140a, s: 0xe8b98f, p: 0x8a4ab0, r: 0xc8201a, c: 0xe8e2cc } };
 
-// ------------------------------------------------------------------ 7x7 phosphor glyphs ('#' lit)
-const MONO: Record<string, string[]> = {
-  hunger: ['...###.', '..#####', '..#####', '...###.', '..#....', '.#.....', '##.....'],
-  thirst: ['...#...', '..###..', '..###..', '.#####.', '.##.##.', '.#####.', '..###..'],
-  fatigue: ['.##..##', '#.....#', '#...##.', '#......', '#......', '.#...#.', '..###..'],
-  endurance: ['....##.', '...##..', '..####.', '.####..', '...##..', '..##...', '.##....'],
-  panic: ['.#####.', '#.#.#.#', '#######', '#.....#', '#..#..#', '#.....#', '.#####.'],
-  stress: ['#.#.#.#', '.#.#.#.', '.......', '#.#.#.#', '.#.#.#.', '.......', '#.#.#.#'],
-  unhappy: ['.#####.', '#.....#', '#.#.#.#', '#.....#', '#.###.#', '##...##', '.#####.'],
-  boredom: ['.#####.', '#.....#', '##.#..#', '#.....#', '#.###.#', '#.....#', '.#####.'],
-  pain: ['#..#..#', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '#..#..#'],
-  bleeding: ['..#....', '.###...', '.###.#.', '#####..', '#####..', '.###...', '.....#.'],
-  injured: ['....##.', '...###.', '..#.##.', '.##.#..', '.###...', '###....', '.#.....'],
-  sick: ['.#####.', '#.....#', '#.#.#.#', '#.....#', '##.#.##', '#.#.#.#', '.#####.'],
-  fever: ['...##..', '..#..#.', '..#.##.', '..#..#.', '..#.##.', '.#####.', '.#####.'],
-  cold: ['#..#..#', '.#.#.#.', '..###..', '###.###', '..###..', '.#.#.#.', '#..#..#'],
-  hot: ['#..#..#', '.#####.', '.##.##.', '###.###', '.##.##.', '.#####.', '#..#..#'],
-  wet: ['.####..', '######.', '#######', '.......', '#.#.#..', '.#.#.#.', '#.#.#..'],
-  drunk: ['#######', '#.....#', '.#...#.', '..#.#..', '...#...', '...#...', '.#####.'],
-  lucidity: ['.......', '.#####.', '#..#..#', '#.###.#', '#..#..#', '.#####.', '.......'],
-  corruption: ['##.#..#', '.#..##.', '#.##..#', '..#.##.', '##..#.#', '.##.#..', '#..##.#'],
-  heavy: ['..###..', '..#.#..', '.#####.', '#######', '#######', '#######', '.#####.'],
-  stuffed: ['.#####.', '#######', '#.#.#.#', '#######', '.#####.', '.......', '...##..'],
-  lonely: ['.#.....', '###....', '.#.....', '###..#.', '###....', '#.#..#.', '#.#....'],
-  attack: ['.##.##.', '#######', '#######', '.#####.', '#.###.#', '.#.#.#.', '...#...'],
-  hands: ['.#.#.#.', '#######', '#######', '##.####', '.######', '..####.', '..####.'],
-};
 
 /** order the moodles are shown in when several are up (worst first is done by the caller) */
-export const MOODLE_KEYS = Object.keys(ART);
 /** the 12x12 icon art of a moodle ('.' clear, palette letters; 'k' is its outline) */
 export function moodleArt(key: string): { rows: string[]; pal: Record<string, number> } { return ART[key] || ART.injured; }
-
-// ------------------------------------------------------------------ badges
-const badgeCache = new Map<string, string>();
-/** severity colour for a moodle badge rim */
-export function moodleColor(level: number, good = false, t: PkTheme = kitTheme()): number {
-  if (good) return t.ph;
-  return [t.mid, 0xd8d060, 0xffb040, 0xff7a3a, 0xff3a2a][Math.max(0, Math.min(4, level))];
-}
-/** 16x16 badge: bevelled tray tinted by severity with the icon art on it */
-export function moodleIcon(key: string, level = 1, good = false): string {
-  const t = kitTheme();
-  const ck = key + level + (good ? 'g' : '') + t.ph;
-  const hit = badgeCache.get(ck);
-  if (hit) return hit;
-  const a = ART[key] || ART.injured;
-  const pc = new PixelCanvas(16, 16); pc.wrap = false;
-  const rim = moodleColor(level, good, t);
-  const fill = mixHex(rim, 0x000000, 0.72);
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const corner = (x === 0 || x === 15) && (y === 0 || y === 15);
-    if (corner) continue;
-    const d = Math.min(x, y, 15 - x, 15 - y);
-    if (d === 0) pc.set(x, y, 0x050505);
-    else if (d === 1) pc.set(x, y, y === 1 || x === 1 ? mixHex(rim, 0xffffff, 0.3) : mixHex(rim, 0x000000, 0.35));
-    else pc.set(x, y, (x + y) % 2 === 0 && y > 9 ? mixHex(fill, 0x000000, 0.25) : fill);
-  }
-  // severity pips along the bottom rim
-  for (let i = 0; i < 4; i++) if (i < level) pc.set(4 + i * 2 + (i > 1 ? 1 : 0), 15, rim);
-  art(pc, 2, 2, a.rows, a.pal);
-  const url = toUrl(pc);
-  badgeCache.set(ck, url);
-  return url;
-}
-export function clearMoodleCache() { badgeCache.clear(); }
-
-/** draw a 7x7 glyph onto a phosphor screen */
-export function drawMoodleGlyph(s: Screen, key: string, x: number, y: number, c: number) {
-  const g = MONO[key] || MONO.injured;
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (g[j][i] === '#') s.px(x + i, y + j, c);
-}
 
 // ------------------------------------------------------------------ body silhouette
 export const BODY_W = 40, BODY_H = 88;

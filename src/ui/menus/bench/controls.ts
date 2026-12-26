@@ -19,8 +19,8 @@ export interface Dial extends Base { k: 'dial'; opts: [string, string][]; get():
 export interface Switch extends Base { k: 'switch'; get(): boolean; set(v: boolean): void }
 export interface Push extends Base { k: 'push'; run(): void | Promise<unknown> }
 export type Ctl = Fader | Dial | Switch | Push;
-export type PageId = 'sound' | 'display' | 'picture' | 'interface' | 'game' | 'controls';
-export interface BenchPage { id: PageId; name: string; icon: string; ctls(): Ctl[]; /** fixed facts for the tube while nothing is touched */ facts?(): [string, string][] }
+export type PageId = 'sound' | 'display' | 'picture' | 'interface' | 'game' | 'controls' | 'film';
+export interface BenchPage { id: PageId; name: string; icon: string; ctls(): Ctl[]; /** fixed facts for the tube while nothing is touched */ facts?(): [string, string][]; /** a key that does one thing and has no page */ run?(): void }
 
 let info: DisplayInfo | null = null;
 /** the title's settings may reload the window (borderless needs a new one); a run never does */
@@ -86,5 +86,5 @@ const TERM: Record<string, string> = { dayLength: 'Day length (min)', creatures:
 const terms = (): [string, string][] => Object.entries((G?.sandbox ?? {}) as Record<string, unknown>).filter(([k, v]) => typeof v === 'number' && !['gore', 'limbLoss', 'friendlyFire'].includes(k)).map(([k, v]) => [TERM[k] ?? words(k), String(Math.round((v as number) * 100) / 100)]);
 
 export function pages(again: () => void): BenchPage[] {
-  return [{ id: 'sound', name: 'Sound', icon: 'speaker', ctls: sound }, { id: 'display', name: 'Display', icon: 'crt', ctls: () => display(again) }, { id: 'picture', name: 'Picture', icon: 'camera', ctls: picture }, { id: 'interface', name: 'Interface', icon: 'switches', ctls: () => face(again) }, ...(G?.sandbox && inRun() ? [{ id: 'game', name: 'Rules', icon: 'skull', ctls: rules, facts: terms } as BenchPage] : []), { id: 'controls', name: 'Controls', icon: 'keycap', ctls: () => [] }];
+  return [{ id: 'sound', name: 'Sound', icon: 'speaker', ctls: sound }, { id: 'display', name: 'Display', icon: 'crt', ctls: () => display(again) }, { id: 'picture', name: 'Picture', icon: 'camera', ctls: picture }, { id: 'interface', name: 'Interface', icon: 'switches', ctls: () => face(again) }, ...(G?.sandbox && inRun() ? [{ id: 'game', name: 'Rules', icon: 'skull', ctls: rules, facts: terms } as BenchPage] : []), { id: 'controls', name: 'Controls', icon: 'keycap', ctls: () => [] }, ...(inRun() ? [] : [{ id: 'film', name: 'Opening film', icon: 'reel', ctls: () => [], run: () => void import('../../../game/opening').then((m) => m.replayOpening()) } as BenchPage])];
 }

@@ -161,7 +161,10 @@ def scale():
 @icon
 def flask(): return [lt(GLASS, [(0, -18), (15, -18), (16.4, -15.6), (5, 6), (5, 17), (6.4, 18.6), (0, 18.6)], 28), lt(GOO, [(0, -16), (14, -16), (14.6, -14.6), (8, -2), (0, -2)], 24), bl(GLOWG, 3, -9, 6, 2), bl(GLOWG, -5, -12, 6, 1.5), tor(BRASS, 5.4, 1.1, 0, 7, 0, False), cy(LEATH, 0, 19, 0, 4.6, 5)]
 @icon
-def spool(): return [cy(YEL, 0, 0, -6.4, 19, 2.4, 'z', 0.6, 36), cy(YEL, 0, 0, 6.4, 19, 2.4, 'z', 0.6, 36), cy(GREEN, 0, 0, 0, 14.4, 11, 'z', 0.4, 32), tn(BLACK, [(0, 7.2), (5, 7.2), (5, 8.2), (0, 8.2)], 24)] + [tn(BLACK, [(0, 7.2), (2.2, 7.2), (2.2, 8), (0, 8)], 12, T(11 * math.cos(a), 11 * math.sin(a), 0)) for a in (0.5, 2.07, 3.64, 5.2)] + [tb(GREEN, [(14, 4, 2), (18, 10, 4), (21, 12, 6)], 1.0, 14, 6)]
+def spool():  # filament: black flanges, the green wound between them, its loose end
+    o = [cy(BLACK, 0, 0, z, 19, 2.2, 'z', 0.6, 36) for z in (-7.4, 7.4)] + [cy(GREEN, 0, 0, 0, 16, 12.8, 'z', 0.4, 36)] + [tor(GREEN, 16, 1.15, z=z) for z in (-5, -2.5, 0, 2.5, 5)] + [tor(YEL, 17.4, 0.7, z=8.4), tor(STEEL, 5.6, 1.6, z=8.4), cy(PAPER, 0, 0, 8.5, 4.4, 0.6, 'z', 0.1, 24)]
+    o += [sl(GREEN, [(math.cos(a) * r, math.sin(a) * r) for r, a in ((8.4, q - 0.34), (14.6, q - 0.42), (14.6, q), (14.6, q + 0.42), (8.4, q + 0.34))], 8.3, 8.9, 0.1) for q in (0.5, 2.6, 4.7)] + [tb(GREEN, [(14, 8, 2), (19, 13, 4), (22, 11, 6), (21, 6, 7)], 1.1, 18, 8)]
+    return rot(o, RY(-0.62))
 @icon
 def cabinet():
     o = [sl(OLIVE, chamfer(26, 40, 1.4), -11, 8, 1.0)]
@@ -261,7 +264,10 @@ def bandage_(): return [cy(PAPER, 0, 0, 0, 13, 15, 'z', 1.4), tor(CLOTH, 9, 0.8,
 @icon
 def moon(): return rot([sl(YEL, circ(18, 40), -3.6, 3.6, 1.2, [(circ(15, 36, 10, 5), None)])], RZ(0.2))
 @icon
-def hand(): return rot([bx(YEL, 0, -9, 0, 17, 17, 8, 3), cy(DARK, 0, -19, 0, 8, 5, b=1.0)] + [bx(YEL, -6 + i * 4.1, 4 + (9 if i == 0 else 1.4), 0.4, 3.8, 24 if i == 0 else 9, 5.6, 1.6) for i in range(4)] + [bx(YEL, 9.6, -5, 1.4, 4.4, 14, 5.4, 1.8, RZ(-0.7))], RZ(0.15))
+def hand():  # a stiff leather work glove
+    F = [(-7.4, 3, 11, 0.14), (-2.6, 4.6, 13.5, 0.04), (2.4, 4.4, 12.6, -0.05), (7.0, 2.4, 9.4, -0.16)]
+    o = [bx(LEATH, 0, -4, 0, 18.6, 14, 7.6, 3), bx(LEATH, 0, 1, 2.6, 15, 1, 3, 0.4)] + [xform(cy(LEATH, 0, L / 2, 0, 2.7, L, 'y', 2.4, 16, 2.3), M(T(x, y - 1, 0), RZ(r))) for x, y, L, r in F]
+    return rot(o + [bx(LEATH, 11.6, -3.6, 1.2, 5.2, 13, 5.6, 2.3, RZ(-0.62)), cy(CLOTH, 0, -15, 0, 9.6, 9, 'y', 0.8, 28, 8.2), cy(RED, 0, -11.8, 0, 9.0, 1.8, 'y', 0.4, 28), cy(BLACK, 0, -19.4, 0, 8.4, 0.6, 'y', 0.1, 28)] + [bx(PAPER, x, -5.4, 4.0, 0.7, 6.4, 0.6, 0.1) for x in (-4.6, 0, 4.6)], RZ(0.12))
 @icon
 def bell(): return [lt(BRASS, [(0, -11), (17, -13), (17.6, -10), (12, -5), (10, 6), (5, 12), (0, 13)], 30), bl(STEEL, 0, -14, 0, 3.6), tor(BRASS, 3, 1.1, 0, 15.6, 0)]
 @icon

@@ -354,15 +354,6 @@ export function mxArrive(el: HTMLElement, from: 'left' | 'right' | 'top' | 'bott
   const snd = o.sound ?? 'clamp';
   if (snd) setTimeout(() => sfx(snd, 0.45), (o.delay ?? 0) + 230);
 }
-/** a hinged flap swings down into place (dialogs) */
-export function mxSwing(el: HTMLElement, o: { delay?: number } = {}) {
-  if (reduce()) return;
-  el.classList.remove('mx-swing'); void el.offsetWidth;
-  el.style.animationDelay = (o.delay ?? 0) + 'ms';
-  el.classList.add('mx-swing');
-  setTimeout(() => sfx('clamp', 0.4), (o.delay ?? 0) + 260);
-}
-
 export { setLamp, DPR };
 
 /** skin every reply / choice button in a host as 3D keys (re-run after the host's buttons are replaced) */

@@ -77,7 +77,7 @@ export class BenchMachine implements StageRoom {
   private tex() { this.tube?.dirty(); }
   /** the page as it is now (a preset moved the others) */
   again() { if (!this.m) return; const id = this.sel?.c.id; this.fill(false); const l = this.live.find((q) => q.c.id === id); if (l) this.pick(l); }
-  go(i: number, quiet = false) { const n = this.pages.length; i = (i + n) % n; if (i === this.cur || !this.m) return; const d = i > this.cur ? 1 : -1; this.cur = i; this.drop(); this.look.to = this.page.id === 'controls' ? 1 : 0; this.turning = true; this.turn.set(0); this.turn.to = d; if (!quiet) { snd('switch'); snd('turn', 1.2); } this.keys[i]?.dn.kick(18); if (this.page.id === 'controls') this.paintCaps(); this.onPage?.(this.page); }
+  go(i: number, quiet = false) { const n = this.pages.length; i = (i + n) % n; if (this.pages[i].run) i = (i + (i > this.cur ? 1 : -1) + n) % n; if (i === this.cur || !this.m) return; const d = i > this.cur ? 1 : -1; this.cur = i; this.drop(); this.look.to = this.page.id === 'controls' ? 1 : 0; this.turning = true; this.turn.set(0); this.turn.to = d; if (!quiet) { snd('switch'); snd('turn', 1.2); } this.keys[i]?.dn.kick(18); if (this.page.id === 'controls') this.paintCaps(); this.onPage?.(this.page); }
   onPage: ((p: BenchPage) => void) | null = null;
   // ---------------------------------------------------------------- touching things
   private pick(l: Live | null) { if (this.sel === l) return; this.sel = l; this.touch = this.t; this.paintPlate(); }
@@ -100,7 +100,7 @@ export class BenchMachine implements StageRoom {
   }
   private keyHot = -1;
   down(x: number, y: number): boolean {
-    const u = this.under(x, y); if (typeof u === 'number') { this.keys[u].dn.kick(24); this.go(u); return true; } if (!u) return this.mouseHot >= 0; if ('code' in u) { this.pressCap(u); return true; } const c = u.c; this.pick(u); u.push.kick(10); if (c.off) { snd('no'); return true; }
+    const u = this.under(x, y); if (typeof u === 'number') { this.keys[u].dn.kick(24); const run = this.pages[u].run; if (run) { snd('switch'); run(); } else this.go(u); return true; } if (!u) return this.mouseHot >= 0; if ('code' in u) { this.pressCap(u); return true; } const c = u.c; this.pick(u); u.push.kick(10); if (c.off) { snd('no'); return true; }
     if (c.k === 'fader') { const r = this.at(x, y)!, h = r.intersectObject(u.hit, false)[0], p = this.bank.worldToLocal(h.point.clone()), v = clamp((p.x / K - u.x) / 94 + 0.5); if (Math.abs(v - u.s.v) > 0.09) this.put(u, c.min + v * (c.max - c.min)); this.drag = { l: u, x, v: c.get(), moved: false }; } else this.drag = { l: u, x, v: 0, moved: false }; return true;
   }
   release() { const d = this.drag; this.drag = null; if (d && !d.moved && d.l.c.k !== 'fader') this.use(d.l); }
@@ -142,7 +142,7 @@ export class BenchMachine implements StageRoom {
   /** the tube: the page while nothing is touched; the thing itself, showing what it does, while something is */
   private draw(dt: number) {
     const p = this.scr, am = uiSettings().theme === 'amber', A = am ? '#ffb648' : '#8dff9a', D = am ? '#7a4c14' : '#2c7a44', W = '#fff6d8', t = this.t, l = this.sel, mo = motion(); p.clear(am ? '#120a02' : '#04120a'); for (let x = 0; x < p.w; x += 12) p.box(x, 0, 1, p.h, am ? '#20140a' : '#0a2416'); for (let y = 6; y < p.h; y += 12) p.box(0, y, p.w, 1, am ? '#20140a' : '#0a2416');
-    const pg = this.page, ctl = pg.id === 'controls', w = this.word; const big = (kind: string, x: number, y: number, k = 1) => { p.c.save(); p.c.translate(Math.round(x), Math.round(y)); p.c.scale(k, k); iconFrame(p.c, kind, 72, -38, -38, Math.floor(t * 9) % ICON_FRAMES); p.c.restore(); };
+    const pg = this.page, ctl = pg.id === 'controls', w = this.word; const big = (kind: string, x: number, y: number, k = 1) => { p.c.save(); p.c.translate(Math.round(x), Math.round(y)); p.c.scale(k, k); iconFrame(p.c, kind, 72, -38, -38, Math.round(Math.sin(t * 1.4) * 2.3 + ICON_FRAMES) % ICON_FRAMES); p.c.restore(); };
     if (!l || ctl) {
       const ic = ctl ? w?.icon ?? 'keycap' : pg.icon; big(ic, 106, 62); p.text(ctl ? w?.s ?? 'Controls' : pg.name, 106, 112, W, { align: 'c', max: 196 }); const f = pg.facts?.(); if (f?.length) { p.box(0, 0, p.w, p.h, am ? '#120a02' : '#04120a'); f.slice(0, 8).forEach(([a, b], i) => { p.text(a, 10, 6 + i * 17, A, { max: 150 }); p.text(b, 202, 6 + i * 17, W, { align: 'r' }); }); }
     } else {
