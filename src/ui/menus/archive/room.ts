@@ -14,6 +14,7 @@ import { pose, type Pose } from './frame';
 import type { Tree } from './tree';
 import { Draft } from './draft';
 import { Post } from './post';
+import { thingsGone } from './things';
 import { Flight, placeNext, wayOf } from './flight';
 import { LEN, Tunnel, type Kind } from './tunnel';
 
@@ -66,5 +67,5 @@ export class TreeRoom implements StageRoom {
   private stand(s: LiveSet, t: number) { const P = pose(s.shot(), s.o, this.aspect, this.P), c = this.cam, dx = Math.sin(t * 0.13) * 0.09 + this.ex * 0.16, dy = Math.sin(t * 0.17 + 1) * 0.04 + this.ey * 0.07, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); c.position.set(P.p.x + dx * cy - sy * this.push * 0.55, P.p.y + dy, P.p.z - dx * sy - cy * this.push * 0.55); c.rotation.set(P.pitch - dy * 0.17, P.yaw + dx * 0.17, P.roll + Math.sin(t * 0.11) * 0.003, 'YXZ'); c.fov = P.fov - this.push * 2.5; c.updateProjectionMatrix(); }
   /** far from the origin the numbers grow coarse: the whole world steps back */
   private rebase() { const s = this.cur!; O.copy(s.o); s.move(V.set(0, 0, 0)); this.cam.position.sub(O); this.last.copy(this.cam.position); }
-  dispose() { this.post.dispose(); this.draft.dispose(); for (const s of [...this.sets]) this.drop(s); for (const n of this.tun.values()) n.dispose(); this.fx.dispose(); disposeTwins(); this.lamps.dispose(); for (const k of this.keys) k.dispose(); this.scene.clear(); setLampUniforms(null); disposeSkinMats(this.mats); disposeFacetMats(); }
+  dispose() { this.post.dispose(); this.draft.dispose(); for (const s of [...this.sets]) this.drop(s); for (const n of this.tun.values()) n.dispose(); this.fx.dispose(); disposeTwins(); thingsGone(); this.lamps.dispose(); for (const k of this.keys) k.dispose(); this.scene.clear(); setLampUniforms(null); disposeSkinMats(this.mats); disposeFacetMats(); }
 }

@@ -59,6 +59,6 @@ console.log(JSON.stringify({ page: 'dist/artifact.html', kb: Math.round(page.len
 // (round 38: the converted item models in models/items and the Blender models in models/bl the same way,
 // src/items/glbModels.ts; round 43: the skill tree's in models/tree, src/ui/menus/archive/nodes.ts; round 44: the UI's
 // own in models/ui, src/ui/kit/uiModel.ts)
-for (const pd of [path.join(dist, 'props', 'lab'), ...['items', 'bl', 'tree', 'ui'].map((d) => path.join(dist, 'models', d))]) {
+for (const pd of [path.join(dist, 'props', 'lab'), ...['items', 'bl', 'tree', 'tree/set', 'ui'].map((d) => path.join(dist, 'models', d))]) {
   if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd)) if (f.endsWith('.glb')) fs.writeFileSync(path.join(pd, f + '.txt'), fs.readFileSync(path.join(pd, f)).toString('base64'));
 }

@@ -43,7 +43,7 @@ export class LiveSet {
   move(to: THREE.Vector3) { const o = this.o.copy(to); this.at0[0] = o.x; this.at0[1] = o.y; this.at0[2] = o.z; this.kit.g.position.copy(o); this.shafts = this.base.slice(0, 3).map((s) => s.clone().add(o)); this.grade.shafts = this.shafts; this.slot.set([o.x - 12, o.y - 6, o.z - 19], [o.x + 9, o.y + 9, o.z + 10], [o.x, o.y, o.z], this.place.air, this.lamps); }
   private prac: Lamp | null = null; /** an inhabitant is alive whether its file is full or not */ get met() { return this.c.kind === 'creature' && isMet(this.c); }
   get stands() { return this.built; }
-  get ready() { return this.built && !this.kit.jobs.length; }
+  get ready() { return this.built && !this.kit.jobs.length && !this.kit.waits; }
   shot(): Shot { return this.scene.shot ?? {}; }
   /** what every lamp does now */
   private power(t: number) {
