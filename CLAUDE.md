@@ -25,6 +25,13 @@
   something is wrong (furniture grown into the walls, liminal, like the Backrooms film), and on down. The old menu scenes,
   the corridor film, the old lab icons and the old wrist device are to be removed once their replacements work: the user
   finds them ugly. The unit creator and the opening film get the same industrial, realistic standard.
+- **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
+  Blender (Cycles bakes) or its equal, lamps that make pools and fall off, soft shadows that touch what casts them, dark in the
+  corners, true reflections on metal, glass and lacquer. First-person scenes, crafting tables, the watch, the unit room and the
+  levels alike. Flat, even light, hard cut-out shadows and a cartoon ink outline over a scene were rejected on 2026-12-26
+  ("lighting aint like that, make lighting realistic"). The black outline is for icons and 2D pieces only.
+- **No camouflage or blotch pattern on anything**: gloves, sleeves, backpack, metal, concrete, cloth. Wear follows use: edges,
+  folds, grips, drips. No backpack leaning at a crafting table.
 - **Sound is always a real recording** (CC0, found on the web, credited), never synthesised, in every part of the game.
 - Always in the game's own look (its pixel pipeline, lab lighting, the CRT skin). Never a generic smooth 3D render, never
   low-res mush, placeholder-flat, or simple shapes put together. This goes for furniture, props and first-person scenes too.
