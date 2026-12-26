@@ -25,6 +25,7 @@ import { BarricadeAction, DoorAction, WindowAction, UseObjectAction, SitAction, 
 import { queueTransfers } from '../actions/transfer';
 import { itemPrimaryVerb, itemMenuOptions } from './itemMenu';
 import { openHooked } from './openHooks';
+import { kindOf } from '../craft/tables/kinds';
 
 /** a target, or the survivor themself (a right click on your own body) */
 export type VerbTarget = PickTarget | { kind: 'self'; point: THREE.Vector3 };
@@ -90,7 +91,7 @@ export function verbsFor(p: Player, t: VerbTarget | null): Verb[] {
     const craft: any = (G as any).craft;
     if (craft && t.kind === 'object') {
       const o = (t as any).obj, od = objDef(o.key);
-      if (od?.tags?.includes('workbench')) base.unshift({ label: 'Work at the bench', run: () => craft.bench(o) });
+      if (kindOf(o)) base.unshift({ label: `Work at the ${(od?.name ?? 'bench').toLowerCase()}`, run: () => craft.bench(o) });
       else if (craft.workObject) base.push({ label: 'Look closer', late: true, run: () => craft.workObject(o) });
     }
     if (craft && t.kind === 'item' && craft.inspect) {

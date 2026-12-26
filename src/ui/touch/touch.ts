@@ -592,7 +592,7 @@ export class TouchControls implements GameSystem {
     if (ui.readerEl) { ui.closeReader(); return; }
     inp.mouseX = x; inp.mouseY = y;
     if (g.items?.placing) return; // the ghost follows the finger; PLACE confirms
-    // build mode owns the finger: a tap places / welds / picks on the clipboard
+    // build mode owns the finger: a tap places, works a site, or picks from the tray
     const bld = (g as any).build;
     if (bld?.captures?.()) { const bt = this.pickAt(x, y); if (bt) bld.click(bt, 0); return; }
     const gr = (g as any).grab;

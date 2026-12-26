@@ -18,6 +18,13 @@ export interface Grade {
   grain: number;
 }
 
+/** what a world redraw (PixelRenderer.redraw) is given: the composite, the scene's buffers, the pass runner */
+export interface RedrawCtx {
+  pass: (m: THREE.ShaderMaterial, rt: THREE.WebGLRenderTarget) => void;
+  post: THREE.Texture; color: THREE.Texture; normal: THREE.Texture; depth: THREE.DepthTexture; ao: THREE.Texture;
+  cam: THREE.Camera; w: number; h: number;
+}
+
 export const DEFAULT_GRADE: Grade = {
   lift: [0.0, 0.0, 0.0], gain: [1, 1, 1], gamma: 1, sat: 1, tint: [1, 1, 1], vignette: 0.35, levels: 64, grain: 0.012,
 };
@@ -59,6 +66,7 @@ uniform float uScale;
 uniform float uMargin;
 uniform vec3 uLift, uGain, uTint;
 uniform float uGamma, uSat, uLevels, uGrain, uTime, uLight, uVignette, uDark;
+uniform vec4 uEdge;
 float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer4(vec2 p) {
   ivec2 ip = ivec2(mod(p, 4.0));
@@ -76,7 +84,7 @@ void main() {
     vec2 o = 1.0 / uLowRes;
     float n = max(max(texture2D(tSrc, uv + vec2(o.x, 0.0)).a, texture2D(tSrc, uv - vec2(o.x, 0.0)).a),
                   max(texture2D(tSrc, uv + vec2(0.0, o.y)).a, texture2D(tSrc, uv - vec2(0.0, o.y)).a));
-    gl_FragColor = (n < 0.5 || uDark < 0.01) ? vec4(0.0) : vec4(vec3(0.035, 0.03, 0.024), 0.85);
+    gl_FragColor = (n < 0.5 || uDark < 0.01) ? vec4(0.0) : uEdge;
     return;
   }
   vec3 l = max(c.rgb, 0.0);
@@ -127,6 +135,10 @@ export class PixelRenderer {
   overlayLight = 1;
   /** 0 = clean overlay (menus), 1 = the full dark film like the world */
   overlayFilm = 1;
+  /** what is up brings its own light: the room's does not dim it */
+  overlayLit = false;
+  /** the one-pixel line round whatever is held up: near black, or the blueprint's white (src/build/bp/tray.ts) */
+  readonly overlayEdge = new THREE.Vector4(0.035, 0.03, 0.024, 0.85);
   /** photo mode hides the held devices without touching overlayEnabled */
   hideOverlay = false;
 
@@ -274,7 +286,7 @@ export class PixelRenderer {
         tSrc: { value: null }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uMargin: { value: 2 },
         uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) },
         uGamma: { value: 1 }, uSat: { value: 1 }, uLevels: { value: 30 }, uGrain: { value: 0.03 }, uTime: { value: 0 },
-        uLight: { value: 1 }, uVignette: { value: 0.35 }, uDark: { value: 1 },
+        uLight: { value: 1 }, uVignette: { value: 0.35 }, uDark: { value: 1 }, uEdge: { value: this.overlayEdge },
       },
     });
     const nsd = new THREE.DepthTexture(1, 1);
@@ -660,9 +672,12 @@ export class PixelRenderer {
     pu.tAO.value = fxo.ao; pu.tVol.value = fxo.vol; pu.tBloom.value = fxo.bloom; pu.tBloomWide.value = fxo.wide;
     pu.uRes.value.set(RW, RH);
     this.pass(this.postMat, this.rtPost);
-    // 3b. motion blur and the mind's eye (skipped when off and the mind is calm)
     let shown: THREE.Texture = this.rtPost.texture;
-    if (!this.postfx.bypass && this.motion.active()) {
+    // 3a. the world redrawn (the blueprint, src/build/bp/ink.ts): its picture takes the place of the composite
+    const redrawn = eye ? null : this.redraw?.({ pass: this.pass, post: shown, color: this.rtScene.textures[0], normal: this.rtScene.textures[1], depth: this.rtScene.depthTexture!, ao: fxo.ao, cam: this.camera, w: RW, h: RH });
+    if (redrawn) shown = redrawn;
+    // 3b. motion blur and the mind's eye (skipped when off and the mind is calm)
+    if (!redrawn && !this.postfx.bypass && this.motion.active()) {
       this.motion.quality = this.qualityOverride ?? this.quality;
       shown = this.motion.run(this.pass, this.rtPost.texture, this.rtScene.depthTexture!, eye ?? this.camera, dt, eye ? eye.position : this.target, this.postfx);
     }
@@ -702,6 +717,8 @@ export class PixelRenderer {
     // 6. small screen-space layers drawn with this same context (the body HUD): no second WebGL context
     for (const f of this.afterRender) f(r);
   }
+  /** a screen-space redraw of the finished world picture (null: the picture as it is); the isometric camera only */
+  redraw: ((c: RedrawCtx) => THREE.Texture | null) | null = null;
   /** called at the end of every render with the renderer, default framebuffer bound */
   readonly afterRender: ((r: THREE.WebGLRenderer) => void)[] = [];
 

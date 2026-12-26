@@ -1,18 +1,20 @@
-// G.craft: hands-on crafting. Owns the close-up (inspect.ts) and the
-// workbench (bench.ts), and opens them from a double-click in the world:
-// an item on the floor or a chair comes up close, a workbench puts you at
-// the bench. Other systems call inspect(it, c) / workObject(o) / bench(o)
-// (the interaction layer's primary verb, touch props).
+// G.craft: hands-on crafting. Owns the close-up (inspect.ts) and the crafting
+// tables (tables/table.ts), and opens them from a double-click in the world:
+// an item on the floor or a chair comes up close, a table puts you at the
+// table. The crafting key opens the nearest table, or unrolls the mat. Other
+// systems call inspect(it, c) / workObject(o) / bench(o) (the interaction
+// layer's primary verb, touch props).
 import { G } from '../game/G';
 import { bus } from '../core/events';
 import type { Item } from '../items/item';
 import type { Container } from '../items/container';
 import type { TileObject } from '../world/zone';
-import { objDef } from '../world/objects';
 import { pick } from '../game/picking';
 import { floorContainer } from '../items/worldItems';
 import { Inspect } from './inspect';
-import { Bench } from './bench';
+import { TableView } from './tables/table';
+import { kindOf } from './tables/kinds';
+import { consume } from '../build/keys';
 import { openItemPanel, closeItemPanel } from '../ui/itemPanel';
 import { opsForObject, HAND_OPS } from './handOps';
 import { syncKnowledge } from './knowledge';
@@ -22,7 +24,7 @@ const REACH = 2.0;
 
 export class CraftSystem {
   readonly insp = new Inspect();
-  readonly benchV = new Bench();
+  readonly benchV = new TableView();
   private synced = false;
 
   constructor() {
@@ -55,20 +57,27 @@ export class CraftSystem {
     this.insp.show({ kind: 'obj', o });
     return true;
   }
-  /** stand at a workbench */
+  /** stand at a crafting table (null = unroll the mat) */
   bench(o: TileObject | null) { this.benchV.show(o); }
-  /** is there a workbench in reach? */
+  /** the nearest crafting table in reach */
   benchNear(): TileObject | null {
-    const p = G.local;
-    if (!p) return null;
-    for (const o of G.interact?.objectsNear?.(p, 1.8) || []) if (objDef(o.key)?.tags?.includes('workbench')) return o;
-    return null;
+    const p = G.local; if (!p) return null; let best: TileObject | null = null, bd = 1e9;
+    for (const o of G.interact?.objectsNear?.(p, 1.8) || []) { const d = Math.hypot(o.x + 0.5 - p.x, o.y + 0.5 - p.z); if (kindOf(o) && d < bd) { bd = d; best = o; } }
+    return best;
+  }
+  /** the crafting key: the table (or stove) at hand, else the mat on the floor */
+  openNear() {
+    const p = G.local; if (!p || p.body.dead || this.busy()) return; const t = this.benchNear();
+    if (t) { this.bench(t); return; }
+    const st = (G.interact?.objectsNear?.(p, 1.6) || []).find((o: TileObject) => G.cook?.stations?.().includes(o)); if (st && G.cook.useObject(p, st)) return;
+    this.bench(null);
   }
   /** every hand step (for the watch / codex) */
   steps() { return HAND_OPS; }
 
   update() {
     if (!this.synced && G.local) { this.synced = true; try { syncKnowledge(); } catch { /* no player yet */ } }
+    const u = G.ui; if (G.local && G.input.hit('craft') && !this.busy() && !u?.menuEl && !u?.modal && !u?.readerEl && !G.cook?.active) { consume('craft'); if (G.build?.active) G.build.toggle(false); this.openNear(); }
     this.insp.update();
     this.benchV.update();
   }
@@ -86,9 +95,8 @@ export class CraftSystem {
     }
     if (t.kind === 'object' && t.obj) {
       const o = t.obj as TileObject;
-      const d = objDef(o.key);
       if (!near(o.x + 0.5, o.y + 0.5)) { bus.emit('think', p, 'Too far to get my hands on it.'); return; }
-      if (d?.tags?.includes('workbench')) { this.bench(o); return; }
+      if (kindOf(o)) { this.bench(o); return; }
       this.workObject(o);
     }
   }

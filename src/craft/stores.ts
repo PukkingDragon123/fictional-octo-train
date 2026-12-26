@@ -21,6 +21,7 @@ import { allRecipes, type Recipe } from '../items/recipes';
 import { resolveContainer } from '../game/worldOps';
 import { grantNode, hasUnlock, researchNode } from '../game/research';
 import { profMul, profXp } from '../game/professions';
+import { homeOf } from './tables/kinds';
 import type { Container } from '../items/container';
 import type { Player } from '../entities/player';
 import type { TileObject } from '../world/zone';
@@ -86,7 +87,7 @@ export const GRADES = ['Crude', 'Sound', 'Fine', 'Masterwork'] as const;
 export function craftQuality(p: Player, r: Recipe, tools: Item[]): number {
   const tcond = tools.length ? tools.reduce((a, t) => a + (itemDef(t.key).durability ? t.cond : 0.85), 0) / tools.length : 0.55;
   const near = (tag: string) => !!G.interact?.nearTag?.(p, tag);
-  const bench = near('bench3') ? 3 : near('bench2') ? 2 : near('workbench') ? 1 : 0;
+  const bench = near('bench3') ? 3 : near('bench2') ? 2 : near('craft_' + homeOf(r)) ? 2 : near('workbench') ? 1 : 0;
   const sk = r.xp ? p.body.skill(r.xp[0] as never) : 0;
   const score = tcond * 1.4 + bench * 0.32 + sk * 0.08 - 0.2;
   return score < 0.75 ? 0 : score < 1.35 ? 1 : score < 1.85 ? 2 : 3;
@@ -111,6 +112,9 @@ const DISCOVER_BP: [RegExp, string, string][] = [
   [/cable|wire|fuse|breaker/, 'bp_wiring', 'Wiring'],
   [/compactor|press/, 'bp_compactor', 'Scrap Compactor'],
 ];
+
+/** would taking this apart teach a build piece's blueprint? */
+export const teachesPiece = (key: string) => DISCOVER_BP.some(([re, node]) => re.test(key) && !hasUnlock(node) && !!researchNode(node));
 
 /**
  * Something was looked at closely, taken apart or (round 25) found: grown, picked, milked, sheared, collected, an

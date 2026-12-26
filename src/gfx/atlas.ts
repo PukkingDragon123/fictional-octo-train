@@ -92,8 +92,9 @@ export class TextureAtlas {
   readonly data: Uint8Array;
   readonly texture: THREE.DataTexture;
   private rects = new Map<string, AtlasRect>();
-  private shelves: { y: number; h: number; x: number }[] = [];
-  private nextShelfY = 0;
+  /** the space left, as rectangles (round 43: textures come in small lots, and a shelf a lot left half the sheet empty) */
+  private free: { x: number; y: number; w: number; h: number }[] = [];
+  private used = 0;
   private pending: Pending[] = [];
   private defs = new Map<string, Pending>();
   private dbgCanvas: HTMLCanvasElement | null = null;
@@ -153,6 +154,7 @@ export class TextureAtlas {
   constructor(size = ATLAS_SIZE) {
     this.size = size;
     this.data = new Uint8Array(size * size * 4);
+    this.free.push({ x: 0, y: 0, w: size, h: size });
     const t = new THREE.DataTexture(this.data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.onUpdate = () => { this.onGpu = true; };
     t.magFilter = THREE.NearestFilter;
@@ -193,33 +195,35 @@ export class TextureAtlas {
 
   /** would a w x h texture still fit (counting what is already queued)? */
   canFit(w: number, h: number): boolean {
-    // by area, with some slack for shelf packing (an estimate: the queue is packed tallest-first at flush)
-    let free = (this.size - this.nextShelfY) * this.size;
-    for (const s of this.shelves) free += s.h * (this.size - s.x);
+    // by area, with some slack, and with one hole it goes in
+    let left = 0, hole = false;
+    for (const f of this.free) { left += f.w * f.h; if (f.w >= w + 2 && f.h >= h + 2) hole = true; }
     let need = (w + 2) * (h + 2);
     for (const p of this.pending) need += (p.w + 2) * (p.h + 2);
-    return need * 1.2 < free;
+    return hole && need * 1.2 < left;
   }
 
-  private alloc(w: number, h: number): [number, number] {
-    const pw = w + 2, ph = h + 2; // 1px gutter
-    for (const s of this.shelves) {
-      if (ph <= s.h && s.x + pw <= this.size) { const x = s.x; s.x += pw; return [x + 1, s.y + 1]; }
-    }
-    if (this.nextShelfY + ph > this.size) throw new Error('Texture atlas full');
-    const shelf = { y: this.nextShelfY, h: ph, x: pw };
-    this.shelves.push(shelf);
-    this.nextShelfY += ph;
-    return [1, shelf.y + 1];
+  /** the hole it fits tightest; what is left of the hole is cut in two along the shorter side */
+  private alloc(w: number, h: number): [number, number] | null {
+    const pw = w + 2, ph = h + 2; let bi = -1, best = 1e9;
+    this.free.forEach((f, i) => { if (f.w < pw || f.h < ph) return; const d = Math.min(f.w - pw, f.h - ph) * 4096 + Math.max(f.w - pw, f.h - ph); if (d < best) { best = d; bi = i; } });
+    if (bi < 0) return null;
+    const f = this.free[bi], rw = f.w - pw, rh = f.h - ph; this.free.splice(bi, 1);
+    const right = { x: f.x + pw, y: f.y, w: rw, h: rw < rh ? ph : f.h }, below = { x: f.x, y: f.y + ph, w: rw < rh ? f.w : pw, h: rh };
+    for (const r of [right, below]) if (r.w > 5 && r.h > 5) this.free.push(r);
+    this.used += pw * ph; return [f.x + 1, f.y + 1];
   }
 
   /** Draw all pending textures into the atlas buffer. */
   flush() {
     if (!this.pending.length) return;
-    // tallest first packs shelves better
+    // tallest first packs better
     this.pending.sort((a, b) => b.h - a.h);
     for (const p of this.pending) {
-      const [x, y] = this.alloc(p.w, p.h);
+      const at = this.alloc(p.w, p.h);
+      // no room at all: it wears the plain white block, nothing breaks
+      if (!at) { console.warn('[atlas] full: no room for', p.name); const w = this.rects.get('white'); if (w) this.rects.set(p.name, { ...w, name: p.name }); continue; }
+      const [x, y] = at;
       this.paint(p, x, y);
       this.queueRows(x, y, p.w, p.h);
     }
@@ -301,7 +305,7 @@ export class TextureAtlas {
     return r;
   }
 
-  usage(): number { return this.nextShelfY / this.size; }
+  usage(): number { return this.used / (this.size * this.size); }
 }
 
 let _atlas: TextureAtlas | null = null;

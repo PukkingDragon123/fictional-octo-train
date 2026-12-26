@@ -25,7 +25,7 @@ const any = (m: unknown, ...keys: string[]) => keys.some((k) => marked(m, 'piece
 
 defQuest({
   key: 'fc_salvage', title: 'Salvage', giver: CALDER, category: 'build', auto: true, requires: ['cq_cube'],
-  desc: 'The Institute sent you down with a build kit and a box of nails, which is more than the last unit got. The kit only knows a few drawings; the rest you learn: rolled blueprints in tool rooms, derelict pieces you can scan, and what I send you. Furniture is lumber. Break some, keep the planks, tear a rag or two off whatever is soft.',
+  desc: 'The Institute sent you down with a box of nails, which is more than the last unit got. You know a few drawings by heart; the rest you learn: rolled blueprints in tool rooms, derelict pieces you can scan, and what I send you. Furniture is lumber. Break some, keep the planks, tear a rag or two off whatever is soft.',
   objectives: [
     { id: 'planks', text: 'Carry 3 Planks (smash wooden furniture)', check: have('plank', 3) },
     { id: 'rags', text: 'Carry 2 Rags (tear up cloth)', check: have('rag', 2) },
@@ -34,13 +34,13 @@ defQuest({
 });
 defQuest({
   key: 'fc_flag', title: 'Plant a Flag', giver: CALDER, category: 'build', auto: true, requires: ['fc_salvage'],
-  desc: 'Pick a room with one way in. Take the build kit in hand (it sits on hotbar 1): the ghost shows where things go, the words under it show what they cost. Tab turns the shelf to LIVING. Click to tack the Camp Flag up, then hold the button on it until the nails are in. Do this and I will send you the plank wall drawings.',
-  objectives: [{ id: 'flag', text: 'Build a Camp Flag (B, LIVING shelf)', check: (m) => any(m, 'camp_flag', 'beacon') }],
+  desc: 'Pick a room with one way in. Press B and the floor turns to drafting paper. Pick the Camp Flag, click to draw it where it should stand, walk up and hold E to put in what it wants, then drive the nails home on the beat. Do this and I will send you the plank wall drawings.',
+  objectives: [{ id: 'flag', text: 'Build a Camp Flag (B)', check: (m) => any(m, 'camp_flag', 'beacon') }],
   reward: { rp: 2, items: [['plank', 2]] },
 });
 defQuest({
   key: 'fc_store', title: 'Somewhere to Put Things', giver: CALDER, category: 'build', auto: true, requires: ['fc_flag'],
-  desc: 'A crate inside the flag\'s ring is part of your hands: what is in it counts when you build or craft anywhere in the camp. Nail one together and the door drawings are yours.',
+  desc: 'A crate inside the flag\'s ring is part of your hands: what is in it counts when you craft anywhere in the camp. To build, you still carry it over yourself. Nail one together and the door drawings are yours.',
   objectives: [{ id: 'crate', text: 'Build a Storage Crate', check: (m) => any(m, 'crate', 'locker') }],
   reward: { rp: 2, items: [['nails', 1]] },
 });
@@ -52,7 +52,7 @@ defQuest({
 });
 defQuest({
   key: 'fc_bench', title: 'A Bench', giver: CALDER, category: 'build', auto: true, requires: ['fc_walls'],
-  desc: 'A Carpenter\'s Workbench (MACH shelf). Hinges, harnesses, nails cut from scrap: the parts that the metal pieces want are made on benches, and a better bench makes better parts.',
+  desc: 'A Carpenter\'s Workbench. Hinges, harnesses, nails cut from scrap: the parts that the metal pieces want are made on benches, and a better bench makes better parts.',
   objectives: [
     { id: 'bench', text: 'Build a Carpenter\'s Workbench', check: (m) => any(m, 'worktable', 'mech_bench', 'machine_bench') },
     { id: 'part', text: 'Make something that needs a workbench', check: (m) => !!m?.flags?.has('craft:benchpart') || !!m?.flags?.has('craft:bench') },
@@ -79,7 +79,7 @@ defQuest({
 });
 defQuest({
   key: 'fc_upgrade', title: 'Scrap to Steel', giver: 'MERIDIAN R&D', category: 'build', requires: ['fc_walls', 'q_bld_scrap'],
-  desc: 'R&D wants to see a wooden camp turn into a metal one. With the build kit in hand, point at a plank wall or a crate and press U: the next tier goes on over it, in place (you will need its blueprint; R&D sends the scrap-plate wall and the locker when you are done).',
+  desc: 'R&D wants to see a wooden camp turn into a metal one. In the blueprint (B), point at a plank wall or a crate and press U: the next tier goes on over it, in place (you will need its blueprint; R&D sends the scrap-plate wall and the locker when you are done).',
   objectives: [{ id: 'up', text: 'Upgrade 2 pieces (U in build mode)', check: (m) => Math.min(1, countIn(m, 'bld_upgrade') / 2) }],
   reward: { rp: 5, items: [['sheet_metal', 2]] },
 });

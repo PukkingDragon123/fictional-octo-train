@@ -12,7 +12,7 @@
 //
 // Pure data and arithmetic: no imports, so any system can ask.
 //   stat        what it scales (where the hook is)
-//   craft       crafting time            (interact/crafting.ts, craft/bench.ts)
+//   craft       crafting time            (interact/crafting.ts, craft/tables)
 //   build       building / welding / nailing / barricading time (build/weld.ts, actions/world.ts)
 //   butcher     butchering time          (cook/butchery.ts)
 //   noise       footstep noise radius     (creatures/manager.ts)

@@ -12,8 +12,6 @@ export type UiTheme = 'green' | 'amber';
 export interface UiSettings { theme: UiTheme; scale: number; reduceFlash: boolean; /** 0 = auto, else art-pixel scale 2..4 */ px?: number;
   /** quick-time assists (round 17): hold a key instead of hammering it; slower needles, wider bands, longer struggles */
   qteHold?: boolean; qteSlow?: boolean;
-  /** round 17: keep the build ghost's key caps (they retire after the first few times the kit comes out) */
-  buildHints?: boolean;
   /** round 18: spoken lines in the subtitle strip at the bottom instead of as world text beside the speaker */
   subStrip?: boolean;
   /** round 23: losing the window (alt-tab, the Steam overlay) opens the pause (default on) */

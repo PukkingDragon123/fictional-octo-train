@@ -351,7 +351,7 @@ export class GrabSystem implements GameSystem {
     } else if (this.edge?.started) {
       at = this.anchor(this.edge.tgt);
       html = this.edge.kind === 'lever' ? seg(key('S'), 'haul it down') : `${seg(key('W'), 'push')}${seg(key('S'), 'pull')}`;
-    } else if (hv.t && !inp.pointerOverUI && !G.ui?.menuEl) {
+    } else if (hv.t && !inp.pointerOverUI && !G.ui?.menuEl && !G.build?.active) {
       // E does the first verb; the right button opens the rest (no word: the menu says it)
       if (hv.prim) html += seg(key(G.input.keyName('interact')) + glyph(verbGlyph(hv.prim.label)), verbWord(hv.prim));
       if (hv.prim || hv.t.kind === 'self') html += `<span class="gx-seg">${glyph('mouseR')}</span>`;

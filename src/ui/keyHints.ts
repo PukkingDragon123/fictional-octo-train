@@ -1,8 +1,8 @@
 // FIRST-RUN KEY HINTS (round 18): the core keys, each shown once, at the moment it is needed, small and low over
 // the hotbar: pixel key caps (src/ui/menus/guide/tourArt.ts; the cap sinks when the key is pressed) and a word or
 // two in floating type. Move at the start; E the first time something can be used; Q when the first new thing
-// that can be scanned is near; F the first time it is dark round the unit; the build kit the first time the unit
-// picks something up (there is now something to build with); Tab for the wrist terminal a while in; round 19: B the
+// that can be scanned is near; F the first time it is dark round the unit; B (build) the first time the unit
+// picks something up (there is now something to build with); Tab for the wrist terminal a while in; round 19: I the
 // first pickup, Space in front of something to vault, Ctrl in front of a table, C after a while. Each goes
 // when its key is pressed (or after a few seconds) and never comes back (localStorage). Not on touch (the pad has
 // its own), not while a cinematic, the tutorial or a menu has the screen.
@@ -16,7 +16,7 @@ import { eyeActive } from '../fp/eye';
 
 // round 21: no words: each hint is its key caps and a little 3D model of what the key does (a boot to walk, the lens
 // to scan, the lamp...), or for the moves a pixel pictogram (over a bar, under a bar, down), the model swaying
-const HINT_IC: Record<string, IconKind> = { use: 'gear', scan: 'lens', lamp: 'lamp', build: 'wrench', watch: 'radio', pack: 'crate' };
+const HINT_IC: Record<string, IconKind> = { use: 'gear', scan: 'lens', lamp: 'lamp', build: 'wrench', craft: 'gear', watch: 'radio', pack: 'crate' };
 const PICTO: Record<string, string[]> = {
   vault: ['....kkkk.....', '..kkyyyykk...', '.kyk....kyk..', 'kyk......kyk.', 'kyk.....kyyyk', '.......kkyyyk', 'kkkkkkkkkyk..', 'kbbbbbbbkk...', 'kkkkkkkkk....'],
   crawl: ['kkkkkkkkkkkk.', 'kbbbbbbbbbbk.', 'kkkkkkkkkkkk.', 'k.........k..', '.........kk..', 'kkkkkkkkkyyk.', 'kyyyyyyyyyyyk', 'kkkkkkkkkyyk.', '.........kk..'],
@@ -46,10 +46,11 @@ const HINTS: Hint[] = [
   { id: 'use', keys: ['E'], word: 'use', done: ['KeyE'], when: () => !!document.querySelector('#wprompt .wp-tag.prim.vis') },
   { id: 'scan', keys: ['Q'], word: 'hold: scan', done: ['KeyQ'], when: () => /Scan/.test(tagText()) },
   { id: 'lamp', keys: ['F'], word: 'lamp', done: ['KeyF'], when: () => dark() },
-  { id: 'build', keys: ['1'], word: 'build kit', done: ['Digit1'], when: () => pickedUp && !!G.local?.allItems?.().some((i) => i.key === 'build_kit') && !(G.build as { active?: boolean } | undefined)?.active },
+  { id: 'build', keys: ['B'], word: 'build', done: ['KeyB'], when: () => pickedUp && !(G.build as { active?: boolean } | undefined)?.active },
+  { id: 'craft', keys: ['N'], word: 'craft', done: ['KeyN'], when: (t) => pickedUp && t > 60 },
   { id: 'watch', keys: ['Tab'], word: 'wrist terminal', done: ['Tab'], when: (t) => t > 90 },
   // round 19: the new movement and the backpack key, each the first time it would help
-  { id: 'pack', keys: ['B'], word: 'backpack', done: ['KeyB', 'KeyI'], when: () => pickedUp },
+  { id: 'pack', keys: ['I'], word: 'backpack', done: ['KeyI'], when: () => pickedUp },
   { id: 'vault', keys: ['Space'], word: 'vault', done: ['Space'], when: () => vaultAhead() },
   { id: 'crawl', keys: ['Ctrl'], word: 'crawl under', done: ['ControlLeft', 'ControlRight'], when: () => tableAhead() },
   { id: 'crouch', keys: ['C'], word: 'crouch · sprinting: slide', done: ['KeyC'], when: (t) => t > 45 },

@@ -81,7 +81,7 @@ export const SPOTU = {
   tSunShadow: { value: null as THREE.Texture | null },
 };
 
-const COMMON = /* glsl */`
+export const FX_COMMON = /* glsl */`
 precision highp float;
 uniform vec3 uCamPos;
 uniform vec3 uCamR;
@@ -143,7 +143,7 @@ vec3 unpackFlags(float a) {
 `;
 
 // ---------------------------------------------------------------- SSAO + blob contact shadows
-const AO_FRAG = COMMON + /* glsl */`
+const AO_FRAG = FX_COMMON + /* glsl */`
 uniform sampler2D tDepth;
 uniform sampler2D tNormal;
 uniform float uRadius;
@@ -291,7 +291,7 @@ void main() {
 }
 `;
 
-const AO_BLUR_FRAG = COMMON + /* glsl */`
+const AO_BLUR_FRAG = FX_COMMON + /* glsl */`
 uniform sampler2D tAO;
 uniform sampler2D tDepth;
 uniform vec2 uTexel;
@@ -311,7 +311,7 @@ void main() {
 `;
 
 // ---------------------------------------------------------------- bloom (dual filter)
-const BRIGHT_FRAG = COMMON + /* glsl */`
+const BRIGHT_FRAG = FX_COMMON + /* glsl */`
 uniform sampler2D tColor;
 uniform sampler2D tNormal;
 uniform vec2 uSrcTexel;
@@ -398,7 +398,7 @@ void main() {
 `;
 
 // ---------------------------------------------------------------- volumetric light (half res)
-const LIGHT_PARS = /* glsl */`
+export const FX_LIGHT = /* glsl */`
 uniform sampler2D uLightTex;
 uniform vec4 uLightInfo;
 uniform float uGridScale;
@@ -430,7 +430,7 @@ float visAt(vec2 xz) {
 }
 `;
 
-const VOL_FRAG = COMMON + LIGHT_PARS + /* glsl */`
+const VOL_FRAG = FX_COMMON + FX_LIGHT + /* glsl */`
 uniform sampler2D tDepth;
 uniform float uDens;
 uniform float uFall;
@@ -544,7 +544,7 @@ void main() {
 `;
 
 // ---------------------------------------------------------------- composite (outline, AO, SSR, haze, mist, bloom, grade, dither)
-export const POST_FRAG = COMMON + LIGHT_PARS + /* glsl */`
+export const POST_FRAG = FX_COMMON + FX_LIGHT + /* glsl */`
 uniform sampler2D tColor;
 uniform sampler2D tNormal;
 uniform sampler2D tDepth;

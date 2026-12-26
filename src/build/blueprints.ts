@@ -1,4 +1,4 @@
-// BLUEPRINTS (round 17): what the build kit knows how to put up. Every piece starts
+// BLUEPRINTS (round 17): what a unit knows how to put up. Every piece starts
 // locked except a small basic set (camp flag, crate, barricade, bunk, fire pit,
 // carpenter's bench). The rest are learned, per unit, and saved with the unit like
 // recipes (the 'bp:<piece>' entries ride in p.knownRecipes, src/game/save.ts):
@@ -7,7 +7,7 @@
 //     ordinary furniture it is copied from (a locker, a stove, a generator...)
 //   - Dr. Calder's First Camp tasks (src/build/firstCamp.ts teaches on completion)
 //   - research in the lab (a piece's research node still unlocks it)
-// The shelf shows a locked piece greyed with BLUEPRINT NEEDED and where to find it.
+// The tray (src/build/bp/tray.ts) shows only what is known, and what is next in the Archive as a faint ink outline.
 import { G } from '../game/G';
 import { bus } from '../core/events';
 import { Rng } from '../core/rng';
@@ -15,22 +15,30 @@ import { hasUnlock, grantResearch } from '../game/research';
 import { objDef } from '../world/objects';
 import { itemDef, type Item } from '../items/item';
 import { lootTable } from '../items/loot';
+import './shelves';
 import { defPiece, PIECES, piece, pieceForObj, type Piece } from './pieces';
 import type { Player } from '../entities/player';
 import type { TileObject } from '../world/zone';
 
 // the fire pit: a basic piece (the ordinary Fire Pit object, lit with the usual verbs)
-defPiece({ key: 'campfire', name: 'Fire Pit', cat: 'living', kind: 'obj', obj: 'campfire_unlit', h: 0.4, cost: [['plank', 2], ['rag', 1]], weld: 2.5, join: 'nail', stats: { comfort: 2, food: 1 }, desc: 'A ring of broken tile round a nest of split planks. Light it, cook on it, sit by it.' });
+defPiece({ key: 'campfire', name: 'Fire Pit', cat: 'kitchen', kind: 'obj', obj: 'campfire_unlit', h: 0.4, cost: [['plank', 2], ['rag', 1]], weld: 2.5, join: 'nail', stats: { comfort: 2, food: 1 }, desc: 'A ring of broken tile round a nest of split planks. Light it, cook on it, sit by it.' });
 
 /** known from the start */
 export const BASIC = new Set(['camp_flag', 'crate', 'barricade', 'bunk', 'campfire', 'worktable']);
 /** what a rolled blueprint can be (common, early) and what a sealed tube can be (machines, metal) */
-const SHEET_POOL = ['plank_wall', 'plank_door', 'lantern', 'tripwire', 'rain_barrel', 'table', 'cot', 'locker', 'stove', 'strip_light', 'planter', 'rain', 'pipe_rail', 'deck', 'steps', 'plate_wall', 'metal_barricade', 'spikes', 'jaw_trap', 'beacon', 'fungus_bed'];
-const TUBE_POOL = ['hatch', 'mech_bench', 'compactor', 'gen_rig', 'pole', 'work_lamp', 'condenser', 'still', 'siren', 'radio', 'hydro', 'pen', 'turret', 'flail', 'steel_wall', 'steel_door', 'machine_bench'];
+const SHEET_POOL = ['plank_wall', 'plank_door', 'lantern', 'tripwire', 'rain_barrel', 'table', 'cot', 'locker', 'stove', 'strip_light', 'planter', 'rain', 'pipe_rail', 'deck', 'steps', 'plate_wall', 'metal_barricade', 'spikes', 'jaw_trap', 'beacon', 'fungus_bed',
+  'plank_floor', 'plank_chair', 'floor_lamp', 'lamp_pole', 'shelving', 'counter', 'dining_table', 'potted_plant', 'poster', 'pallet', 'filing_cabinet', 'painting', 'tool_chest', 'rug', 'armchair', 'bookshelf', 'tall_plant', 'scarecrow', 'wall_clock', 'sofa', 'television', 'piano',
+  'sew_table', 'med_table', 'research_table'];
+const TUBE_POOL = ['hatch', 'mech_bench', 'compactor', 'gen_rig', 'pole', 'work_lamp', 'condenser', 'still', 'siren', 'radio', 'hydro', 'pen', 'turret', 'flail', 'steel_wall', 'steel_door', 'machine_bench', 'elec_bench', 'portable_gen', 'floodlight'];
 /** derelict pieces an earlier unit left in the levels (src/build/gather.ts places them): scan one to learn it */
 export const DERELICT = ['locker', 'stove', 'planter', 'cot', 'table', 'strip_light', 'still', 'condenser', 'rain', 'hydro', 'compactor', 'gen_rig', 'radio', 'mech_bench', 'metal_barricade'];
 /** ordinary furniture a piece is copied from (object key pattern -> piece) */
 const COPIED: [RegExp, string][] = [
+  // (round 43: the things that are the thing itself come first)
+  [/^shelf_metal$/, 'shelving'], [/^tool_chest$/, 'tool_chest'], [/^filing_cabinet$/, 'filing_cabinet'], [/^(table_dining|table_round)$/, 'dining_table'], [/counter_kitchen|counter_sink/, 'counter'],
+  [/^generator$/, 'portable_gen'], [/lamp_floor|lamp_table/, 'floor_lamp'], [/lamp_post|street_light|camp_lamp/, 'lamp_pole'], [/floodlight|surgical_light/, 'floodlight'], [/^chair_|_chair$/, 'plank_chair'], [/armchair|wingchair/, 'armchair'], [/sofa/, 'sofa'],
+  [/bookshelf|library_shelf/, 'bookshelf'], [/^painting$/, 'painting'], [/poster/, 'poster'], [/clock/, 'wall_clock'], [/^tv_/, 'television'], [/piano/, 'piano'], [/plant_tall/, 'tall_plant'], [/^plant_potted$|potted_plants/, 'potted_plant'],
+  [/rug$|carpet$/, 'rug'], [/^pallet/, 'pallet'], [/scarecrow/, 'scarecrow'], [/sewing/, 'sew_table'], [/medical_cabinet|operating_table/, 'med_table'], [/lab_bench|microscope/, 'research_table'], [/electrical_cabinet|breaker_panel/, 'elec_bench'],
   [/locker/, 'locker'], [/(^|_)(bed|cot|bunk)(_|$)/, 'cot'], [/(^|_)table(_|$)|desk/, 'table'], [/stove|oven|range/, 'stove'],
   [/generator/, 'gen_rig'], [/radio/, 'radio'], [/workbench/, 'mech_bench'], [/water_barrel|rain_barrel|drum/, 'rain'],
   [/planter|flower_box/, 'planter'], [/barricade/, 'metal_barricade'], [/light_fluoro|strip_light|work_light/, 'strip_light'],

@@ -7,11 +7,12 @@ import { TimedAction } from '../actions/action';
 import { createItem } from '../items/factory';
 import { bus } from '../core/events';
 import { SkillKey } from '../survival/traits';
+import { homeOf } from '../craft/tables/kinds';
 import { storeItems, storeOf, takeFromStore, craftQuality, applyQuality, GRADES } from '../craft/stores';
 import { craftSpeed } from '../build/speed';
 import { talentMul } from '../survival/talents';
 
-function matches(it: Item, key: string): boolean {
+export function matches(it: Item, key: string): boolean {
   if (key.startsWith('#')) { const d = itemDef(it.key); return (d.tags || []).includes(key.slice(1)) || d.key === key.slice(1); }
   return it.key === key;
 }
@@ -42,10 +43,12 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
   if (r.skill) { const lvl = p.body.skill(r.skill[0] as SkillKey); if (lvl < r.skill[1]) missing.push(`${r.skill[0]} ${r.skill[1]}`); }
   if (r.learned) { const known: Set<string> | undefined = (p as any).knownRecipes; if (!known?.has(r.key)) missing.push('unknown schematic'); }
   const needs = (Array.isArray(r.needs) ? r.needs : r.needs ? [r.needs as any] : []) as string[];
+  // round 43: a recipe's own table (src/craft/tables/kinds.ts) does for a bench, and the medical table's burner for a fire
+  const home = homeOf(r), own = () => !!G.interact?.nearTag?.(p, 'craft_' + home);
   for (const n of needs) {
-    if (n === 'fire' || n === 'stove') { if (!G.interact?.nearHeat?.(p)) missing.push('heat source'); }
-    else if (n === 'workbench') { if (!G.interact?.nearTag?.(p, 'workbench')) missing.push('workbench'); }
-    else if (n === 'bench2') { if (!G.interact?.nearTag?.(p, 'bench2')) missing.push('powered workbench'); }
+    if (n === 'fire' || n === 'stove') { if (!G.interact?.nearHeat?.(p) && !(home === 'med' && own())) missing.push('heat source'); }
+    else if (n === 'workbench') { if (!G.interact?.nearTag?.(p, 'workbench') && !own()) missing.push('workbench'); }
+    else if (n === 'bench2') { if (!G.interact?.nearTag?.(p, 'bench2') && !own()) missing.push('powered workbench'); }
     else if (n === 'bench3') { if (!G.interact?.nearTag?.(p, 'bench3')) missing.push("machinist's bench"); }
     else if (n === 'water') { if (!G.interact?.nearWater?.(p)) missing.push('water source'); }
     else if (n === 'power') { if (!G.interact?.hasPower?.(p)) missing.push('electricity'); }
@@ -55,7 +58,13 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
 }
 
 export class CraftAction extends TimedAction {
-  /** items to use first (laid out on the workbench, src/craft/bench.ts) */
+  /** made by hand at a table (src/craft/tables): a step on the grade for good or clumsy work, or one part saved */
+  hand = 0; spare = false;
+  /** the grade it came out at (-1 = not a thing that is graded) */
+  graded = -1;
+  /** the table shows what was made itself: no floating line */
+  quiet = false;
+  /** items to use first (laid out on the table) */
   prefer: Item[] | null = null;
   constructor(p: Player, public r: Recipe, public times = 1) {
     super(p);
@@ -78,7 +87,8 @@ export class CraftAction extends TimedAction {
     const kept = new Map<string, Item[]>();
     // the grade of what comes out: the tools' condition, the bench, the skill (src/craft/stores.ts)
     const tools = chk.picks.filter((pk) => pk.inp.keep && !inPlace.has(pk.inp.item) && !pk.inp.fluid).flatMap((pk) => pk.items);
-    const q = craftQuality(this.p, this.r, tools);
+    const q = Math.max(0, Math.min(3, craftQuality(this.p, this.r, tools) + this.hand));
+    if (this.spare) { const pk = chk.picks.find((k) => !k.inp.keep && !k.inp.uses && !k.inp.fluid && k.items.length > 1); if (pk) pk.items = pk.items.slice(0, -1); }
     for (const pk of chk.picks) {
       for (const it of pk.items) {
         // out of a camp store: it leaves through the store's op
@@ -132,10 +142,11 @@ export class CraftAction extends TimedAction {
       }
       label = label || `+${out.count ?? 1} ${itemDef(out.item).name}`;
       const od = itemDef(out.item);
+      if ((od.durability || od.weapon) && !condFrom) this.graded = q;
       if ((od.durability || od.weapon) && !condFrom && q !== 1) label += ` (${GRADES[q]})`;
     }
     if (this.r.xp) this.p.body.addXp(this.r.xp[0] as SkillKey, this.r.xp[1]);
-    if (label) bus.emit('halo', this.p, label, 'good');
+    if (label && !this.quiet) bus.emit('halo', this.p, label, 'good');
     bus.emit('crafted', this.p, this.r);
     bus.emit('inventoryChanged', this.p);
     // the craft queue: the next one goes to the front of the line while it still can be made

@@ -216,7 +216,8 @@ export function itemModelPending(key: string): boolean {
 
 /** fetch and decode the boot set: the Blender models that are not items; resolves when all are in or have failed */
 export async function preloadItemModels(): Promise<void> {
-  const ids = noBl ? [] : Object.keys(BL_MODELS).filter((k) => !k.startsWith('item_')).map((k) => BL + k);
+  // (round 43: the tray's emblems come in when it first opens)
+  const ids = noBl ? [] : Object.keys(BL_MODELS).filter((k) => !/^(item|emb)_/.test(k)).map((k) => BL + k);
   await Promise.all(ids.map((id) => request(id)));
   try { atlas().flush(); } catch (e) { console.warn('[items] atlas', e); }
 }

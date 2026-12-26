@@ -29,45 +29,73 @@ export type Action =
 export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'], sneak: ['KeyC'], crawl: ['ControlLeft', 'ControlRight'], jump: ['Space'],
-  shove: ['KeyV'], interact: ['KeyE'], inventory: ['KeyB', 'KeyI'],
+  shove: ['KeyV'], interact: ['KeyE'], inventory: ['KeyI'],
   flashlight: ['KeyF'], scanner: [], map: [], reload: [], shout: [],
   camLeft: ['KeyZ'], camRight: ['KeyX'], talk: ['KeyT'], chat: ['Enter'], pause: ['Escape'],
   hot1: ['Digit1'], hot2: ['Digit2'], hot3: ['Digit3'], hot4: ['Digit4'], hot5: ['Digit5'],
-  rotate: ['KeyR'], grab: ['KeyG'], walkToggle: ['CapsLock'], craft: [], sleep: [],
+  rotate: ['KeyR'], grab: ['KeyG'], walkToggle: ['CapsLock'], craft: ['KeyN'], sleep: [],
   // power is the same push as sprinting (every reader checks run too): no key of its own
-  power: [], breathe: ['KeyH'], whistle: ['Comma'], build: [], emote: ['Period'], watch: [],
+  power: [], breathe: ['KeyH'], whistle: ['Comma'], build: ['KeyB'], emote: ['Period'], watch: [],
   hold: [], primary: [],
   toolDraw: ['Backquote', 'KeyY'],
   scan: ['KeyQ'], command: ['KeyK'],
   roll: [],
 };
-/** bump when the defaults move: saved bindings from an older layout are dropped (round 19 moved most keys) */
-export const BINDINGS_VERSION = 19;
+/** bump when the defaults move: saved bindings older than round 19 (which moved most keys) are dropped, later ones are migrated */
+export const BINDINGS_VERSION = 43;
+const OLDEST = 19;
+/**
+ * Round 43: B builds, N crafts, the bag is on I alone. A player who bound something else to B or N keeps it: building
+ * or crafting then takes the first free key of its row, and a bag that lived only on B moves to I (or keeps B if I is taken).
+ */
+export function migrateBindings(b: Record<Action, string[]>, saved: Partial<Record<Action, string[]>>, ver: number) {
+  if (ver >= 43) return b;
+  const used = (c: string, but: Action[] = []) => c in RESERVED_KEYS || (Object.keys(b) as Action[]).some((a) => !but.includes(a) && b[a]?.includes(c));
+  if (saved.inventory) {
+    const rest = saved.inventory.filter((c) => c !== 'KeyB');
+    b.inventory = rest.length ? rest : used('KeyI', ['inventory']) ? ['KeyB'] : ['KeyI'];
+  }
+  for (const [a, row] of [['build', ['KeyB', 'Digit7', 'Digit8', 'Digit9']], ['craft', ['KeyN', 'Digit8', 'Digit9', 'Digit0']]] as [Action, string[]][]) {
+    if (saved[a]?.length) { b[a] = [...saved[a]!]; continue; }
+    b[a] = [];
+    const free = row.find((c) => !used(c, [a]));
+    if (free) b[a] = [free];
+  }
+  return b;
+}
+function readSaved(b: Record<Action, string[]>) {
+  try {
+    const saved = localStorage.getItem('noclip.bindings');
+    const ver = Number(localStorage.getItem('noclip.bindings.v') || 0);
+    if (saved && ver >= OLDEST) {
+      const old = JSON.parse(saved) as Partial<Record<Action, string[]>>;
+      Object.assign(b, old);
+      for (const k of Object.keys(DEFAULT_BINDINGS) as Action[]) if (!Array.isArray(b[k])) b[k] = [...DEFAULT_BINDINGS[k]];
+      if (ver < BINDINGS_VERSION) { migrateBindings(b, old, ver); storeBindings(b); }
+    }
+  } catch { /* storage unavailable */ }
+  for (const k of Object.keys(DEFAULT_BINDINGS) as Action[]) if (!Array.isArray(b[k])) b[k] = [...DEFAULT_BINDINGS[k]];
+  return b;
+}
 
 /** keys other screens read directly (not rebindable): binding an action to one is a conflict */
 export const RESERVED_KEYS: Record<string, string> = {
   KeyJ: 'task board', KeyM: 'survey map', KeyO: 'inspect yourself', KeyP: 'camera', KeyL: 'resync the link', KeyU: 'second thing in reach',
   Tab: 'wrist terminal', PageUp: 'camera pitch', PageDown: 'camera pitch', Delete: 'build: take down', BracketLeft: 'build: piece', BracketRight: 'build: piece',
-  Backspace: 'back', F11: 'fullscreen', MetaLeft: 'system', MetaRight: 'system', AltLeft: 'orbit', AltRight: 'orbit',
+  Backspace: 'build: undo', F11: 'fullscreen', MetaLeft: 'system', MetaRight: 'system', AltLeft: 'orbit', AltRight: 'orbit',
 };
 /** the actions the Controls page lets the player rebind, in the order shown, with their names */
 export const REBINDABLE: [Action, string][] = [
   ['up', 'walk up'], ['down', 'walk down'], ['left', 'walk left'], ['right', 'walk right'], ['run', 'sprint'], ['sneak', 'crouch'], ['crawl', 'crawl'], ['jump', 'vault · hop'],
   ['interact', 'use'], ['grab', 'carry · grip'], ['rotate', 'turn'], ['shove', 'shove · throw'], ['toolDraw', 'draw tool'],
   ['hot1', 'hotbar 1'], ['hot2', 'hotbar 2'], ['hot3', 'hotbar 3'], ['hot4', 'hotbar 4'], ['hot5', 'hotbar 5'],
-  ['inventory', 'backpack'], ['flashlight', 'suit lamp'], ['scan', 'scan'], ['breathe', 'lung pump'], ['command', 'order thralls'],
+  ['inventory', 'backpack'], ['build', 'build'], ['craft', 'craft'], ['flashlight', 'suit lamp'], ['scan', 'scan'], ['breathe', 'lung pump'], ['command', 'order thralls'],
   ['camLeft', 'camera left'], ['camRight', 'camera right'], ['whistle', 'whistle'], ['emote', 'emotes'], ['talk', 'talk'], ['chat', 'chat'], ['walkToggle', 'walk toggle'], ['pause', 'pause'],
 ];
 /** the saved bindings (defaults for anything missing), for screens that run without a game (the title) */
 export function savedBindings(): Record<Action, string[]> {
   const b: Record<Action, string[]> = JSON.parse(JSON.stringify(DEFAULT_BINDINGS));
-  try {
-    const saved = localStorage.getItem('noclip.bindings');
-    const ver = Number(localStorage.getItem('noclip.bindings.v') || 0);
-    if (saved && ver >= BINDINGS_VERSION) Object.assign(b, JSON.parse(saved));
-  } catch { /* storage unavailable */ }
-  for (const k of Object.keys(DEFAULT_BINDINGS) as Action[]) if (!Array.isArray(b[k])) b[k] = [...DEFAULT_BINDINGS[k]];
-  return b;
+  return readSaved(b);
 }
 export function storeBindings(b: Record<Action, string[]>) { try { localStorage.setItem('noclip.bindings', JSON.stringify(b)); localStorage.setItem('noclip.bindings.v', String(BINDINGS_VERSION)); } catch { /* ignore */ } }
 
@@ -135,12 +163,7 @@ export class Input {
       this.mouseDown[b] = false;
     });
     el.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
-    try {
-      const saved = localStorage.getItem('noclip.bindings');
-      const ver = Number(localStorage.getItem('noclip.bindings.v') || 0);
-      if (saved && ver >= BINDINGS_VERSION) Object.assign(this.bindings, JSON.parse(saved));
-      for (const k of Object.keys(DEFAULT_BINDINGS) as Action[]) if (!Array.isArray(this.bindings[k])) this.bindings[k] = [...DEFAULT_BINDINGS[k]];
-    } catch { /* storage unavailable */ }
+    readSaved(this.bindings);
   }
 
   saveBindings() { storeBindings(this.bindings); }

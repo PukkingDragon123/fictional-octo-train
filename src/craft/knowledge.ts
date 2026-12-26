@@ -32,11 +32,6 @@ export function nodeForRecipe(r: Recipe): string {
   if (r.category === 'medical') return 'rc_field_medic';
   return 'rc_schematics';
 }
-export function recipeHint(r: Recipe): string {
-  if (!r.learned) return '';
-  const n = nodeForRecipe(r);
-  return hasUnlock(n) ? '' : 'research it in the lab between runs, or find it in print';
-}
 
 /** research you own teaches the survivor the schematics it covers */
 export function syncKnowledge() {
