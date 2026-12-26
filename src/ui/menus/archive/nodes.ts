@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { isMet, type CreatureCell } from '../../../game/archive';
 import { JARS, JN } from './jars.data';
+import { SN, SPAN, STILLS } from './stills.data';
 
 const EXT = import.meta.env.VITE_SANDBOXED ? '.glb.txt' : '.glb', B = import.meta.env.BASE_URL;
 export interface Look { [k: string]: { value: unknown }; uLit: { value: number }; uGrey: { value: number }; uFade: { value: number }; uHot: { value: number }; uRim: { value: THREE.Color } }
@@ -41,7 +42,13 @@ const cache = new Map<string, Promise<Model>>();
 export const grab = (key: string): Promise<ArrayBuffer> => fetch(`${B}models/tree/${key}${EXT}`).then(async (r) => { if (!r.ok) throw new Error(r.status + ' ' + key); if (!EXT.endsWith('.txt')) return r.arrayBuffer(); const s = atob((await r.text()).trim()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; });
 /** fetched and read once, for as long as the screen is up */
 export function nodeModel(key: string): Promise<Model> { let p = cache.get(key); if (!p) { p = grab(key).then(read); cache.set(key, p); p.catch(() => cache.delete(key)); } return p; }
-export function nodesGone() { for (const p of cache.values()) p.then((m) => { m.geo.dispose(); m.map.dispose(); m.mr.dispose(); }).catch(() => undefined); cache.clear(); flat?.dispose(); flat = null; sheet = null; }
+let stills: Promise<THREE.Texture> | null = null; const cards: THREE.BufferGeometry[] = [];
+/** a node's still, to hang in its ring until the model is in (one picture holds them all) */
+export async function still(key: string): Promise<Model | null> {
+  const i = STILLS[key]; if (i === undefined) return null; const map = await (stills ??= new THREE.TextureLoader().loadAsync(`${B}models/tree/stills.png`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }));
+  const g = new THREE.PlaneGeometry(1, 1), u = g.getAttribute('uv'), x = i % SN, y = Math.floor(i / SN); for (let j = 0; j < 4; j++) u.setXY(j, (x + u.getX(j)) / SN, 1 - (y + 1 - u.getY(j)) / SN); cards.push(g); return { r: 0.5, k: SPAN, geo: g, map, mr: paperMr() };
+}
+export function nodesGone() { stills?.then((t) => t.dispose()).catch(() => undefined); stills = null; for (const g of cards.splice(0)) g.dispose(); for (const p of cache.values()) p.then((m) => { m.geo.dispose(); m.map.dispose(); m.mr.dispose(); }).catch(() => undefined); cache.clear(); flat?.dispose(); flat = null; sheet = null; }
 
 // ---------------------------------------------------------------- an inhabitant's print
 let flat: THREE.DataTexture | null = null, sheet: Promise<HTMLImageElement> | null = null;
