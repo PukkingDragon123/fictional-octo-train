@@ -6,7 +6,7 @@ import { Atlas, atlas } from '../../kit/atlas';
 import RECTS from '../../../../public/art/ui/system.json';
 import type { PanelView } from '../../kit/panelView';
 import { Page, textWidth } from '../../kit/px';
-import { iconFrame, iconCv, warmIcons, ICON_FRAMES } from '../../kit/icons';
+import { iconFrame, iconCv, warmIcons, iconTurn } from '../../kit/icons';
 import { Spring, clamp, damp, motion, snd } from '../../kit/feel';
 import { phosphor, LIT, LIT_DIM, BONE, INKD, REDL } from '../../kit/phosphor';
 import { sfx } from '../sfx';
@@ -123,7 +123,7 @@ export class Cabinet {
   /** the page keys, the card, the way back */
   private header(dt: number) {
     const v = this.v, p = v.page, c = p.c, A = this.a;
-    this.pages.forEach((q, i) => { const s = this.keyS[i], on = i === this.cur, hov = this.hot?.k === 'page' && this.hot.i === i; s.to = on ? 1 : 0; const d = s.step(dt), dn = d > 0.5, x = v.X(KEY_X(i)), y = v.Y(KEY_Y); A.draw(c, on ? 'sel2' : dn ? 'sel1' : 'sel0', x, y + 3, 0, hov && !on ? 0.14 : 0); iconFrame(c, q.icon, 32, x - 18, y - 18 + (dn ? 2 : 0) - (hov && !dn ? 1 : 0), hov ? Math.floor(this.t * 12) % ICON_FRAMES : 0); if (on) this.halo(x, y, 40, 0.28); });
+    this.pages.forEach((q, i) => { const s = this.keyS[i], on = i === this.cur, hov = this.hot?.k === 'page' && this.hot.i === i; s.to = on ? 1 : 0; const d = s.step(dt), dn = d > 0.5, x = v.X(KEY_X(i)), y = v.Y(KEY_Y); A.draw(c, on ? 'sel2' : dn ? 'sel1' : 'sel0', x, y + 3, 0, hov && !on ? 0.14 : 0); iconFrame(c, q.icon, 32, x - 18, y - 18 + (dn ? 2 : 0) - (hov && !dn ? 1 : 0), hov ? iconTurn(this.t) : 0); if (on) this.halo(x, y, 40, 0.28); });
     const s = this.card.step(dt), cy = v.Y(CARD.y), cx = v.X(CARD.x); c.save(); c.beginPath(); c.rect(cx - 82, cy - 11, 165, 22); c.clip(); const name = this.page.name, w = textWidth(name); p.text(name, cx - w / 2 + 9 + Math.round((1 - s) * 120), cy - 10, '#2a2019', { shade: null }); const ic = iconCv(this.page.icon, 20); if (ic) c.drawImage(ic, Math.round(cx - w / 2 - 20 + (1 - s) * 120), cy - 12); c.restore();
     if (!this.keysPage) A.draw(c, 'wide1', v.X(RESET.x), v.Y(RESET.y) + 3); ([['Back', BACK, 0, 'back'], ...(this.keysPage ? [['Reset', RESET, 1, 'reset']] : [])] as [string, { x: number; y: number }, number, string][]).forEach(([n, at, i, k]) => { const d = this.wide[i].step(dt), dn = d > 0.4, hov = this.hot?.k === k, x = v.X(at.x), y = v.Y(at.y); A.draw(c, dn ? 'wide1' : 'wide0', x, y + 3, 0, hov ? 0.14 : 0); p.text(n, x, y - 5 + (dn ? 2 : 0), hov ? '#8a2014' : '#241c16', { align: 'c', shade: null }); });
   }
@@ -135,14 +135,14 @@ export class Cabinet {
       A.draw(c, `k${own ? 'd' : 'b'}${d}_${k.u}`, x, y + 3, 0, hov ? 0.18 : from ? 0.3 : 0); const s = k.code === 'Backspace' ? '<' : k.code.startsWith('Meta') ? '' : k.code === 'Delete' ? 'Del' : k.code === 'PageUp' ? 'Pg' : k.code === 'PageDown' ? 'Pn' : k.code === 'End' ? 'En' : k.code === 'ControlRight' ? 'Ct' : keyLabel(k.code), ar = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }[k.code], col = own ? '#c9c4b6' : INKD;
       if (ar !== undefined) for (let i = 0; i < 4; i++) for (let j = -i; j <= i; j++) { const [a, b] = ar === 0 ? [j, i - 2] : ar === 2 ? [j, 2 - i] : ar === 1 ? [2 - i, j] : [i - 2, j]; p.dot(fx + 5 + a, fy + 6 + b, col); } else if (s) p.text(s, fx, fy - 4, col, { max: k.w - 9 });
       if (u?.icon && !from) { const ic = iconCv(u.icon, 20); if (ic) { if (own) c.globalAlpha = 0.75; c.drawImage(ic, Math.round(x + k.w / 2 - 27), y - 4 + d * 2); c.globalAlpha = 1; } }
-      if (from && h) iconFrame(c, ACTION_ICON[h.a] ?? 'gear', 32, x - 18, y - 34 + Math.round(Math.sin(this.t * 6) * 2), Math.floor(this.t * 10) % ICON_FRAMES);
+      if (from && h) iconFrame(c, ACTION_ICON[h.a] ?? 'gear', 32, x - 18, y - 34 + Math.round(Math.sin(this.t * 6) * 2), iconTurn(this.t));
     }
     const mh = this.hot?.k === 'mouse' ? this.hot.i : -1, mx = v.X(MOUSE.x), my = v.Y(MOUSE.y) - Math.round(off); A.draw(c, 'mouse', mx, my - 18, 0, mh >= 0 ? 0.08 : 0); if (mh >= 0) { c.globalAlpha = 0.35; p.box(mh === 2 ? mx - 4 : mh === 0 ? mx - 20 : mx + 6, my - 26, mh === 2 ? 8 : 14, 26, '#ffb95a'); c.globalAlpha = 1; }
   }
   // ---------------------------------------------------------------- the tube
   private tube(dt: number) {
     const P = phosphor(), p = this.scr, W = p.w, H = p.h, t = this.t, mo = motion(), l = this.sel, q = l?.c; p.clear(P.bg); for (let x = 9; x < W; x += 20) p.box(x, 0, 1, H, P.deep); for (let y = 4; y < H; y += 20) p.box(0, y, W, 1, P.deep);
-    const big = (kind: string, x: number, y: number, size = 48) => iconFrame(p.c, kind, size, Math.round(x - size / 2 - 2), Math.round(y - size / 2 - 2), Math.round(Math.sin(t * 1.4) * 2.3 + ICON_FRAMES) % ICON_FRAMES), w = this.keysPage ? this.word() : null, two = (s: string, y: number) => { const L = p.para(s, 0, 0, W - 8, null); L.slice(0, 2).forEach((r, i) => p.text(r, W / 2, y + i * 14 - (L.length > 1 ? 7 : 0), P.text, { align: 'c' })); };
+    const big = (kind: string, x: number, y: number, size = 48) => iconFrame(p.c, kind, size, Math.round(x - size / 2 - 2), Math.round(y - size / 2 - 2), iconTurn(t * 0.25)), w = this.keysPage ? this.word() : null, two = (s: string, y: number) => { const L = p.para(s, 0, 0, W - 8, null); L.slice(0, 2).forEach((r, i) => p.text(r, W / 2, y + i * 14 - (L.length > 1 ? 7 : 0), P.text, { align: 'c' })); };
     if (this.keysPage) { big(w?.icon ?? 'keycap', W / 2, 28 + (w?.held ? Math.sin(t * 6) * 2 : 0)); two(w?.s ?? 'Controls', 62); }
     else if (!q || !l) { const f = this.page.facts?.(); if (f?.length) f.slice(Math.floor(t / 4) * 5 % Math.max(5, Math.ceil(f.length / 5) * 5)).slice(0, 5).forEach(([a, b], i) => { p.text(a, 5, 1 + i * 16, P.mid, { max: 88 }); p.text(b, W - 5, 1 + i * 16, P.text, { align: 'r', max: 26 }); }); else { big(this.page.icon, W / 2, 32); p.text(this.page.name, W / 2, 62, P.text, { align: 'c' }); } }
     else {

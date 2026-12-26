@@ -23,6 +23,8 @@ const ready = (s: number, fn: () => void) => { const im = sheet(s); if (im.compl
 export function warmIcons(): Promise<unknown> { return Promise.all(SIZES.map((s) => new Promise<void>((r) => ready(s, r)))); }
 /** the true size nearest a wanted one, never larger than it unless it is the smallest */
 export function iconSize(want: number): number { let b = SIZES[0]; for (const s of SIZES) if (s <= want + 3) b = s; return b; }
+/** the turn of an icon under the finger: from side to side, never edge on */
+export const iconTurn = (t: number) => Math.round(1 + Math.sin(t * 5.5) * 2);
 /** one frame of the turntable (0..ICON_FRAMES) with its cell's top left at x, y; false while the sheet is loading */
 export function iconFrame(c: CanvasRenderingContext2D, kind: string, size: number, x: number, y: number, frame = 0): boolean {
   const s = iconSize(size), im = sheet(s), row = ROW.get(ALIAS[kind] ?? kind), w = s + 4;
@@ -51,8 +53,7 @@ function loop(now: number) {
   for (const s of live) {
     if (!s.cv.isConnected) { if (++s.gone > 300) live.delete(s); continue; }
     s.gone = 0; s.t += dt;
-    if (s.hot && m > 0.2) s.a += dt * F * 0.75;
-    else { const goal = Math.sin(s.t * 0.8) * 1.15 * m, r = ((s.a + F / 2) % F + F) % F - F / 2; s.a = r + (goal - r) * Math.min(1, dt * 5); }
+    { const on = s.hot && m > 0.2, goal = on ? 1 + Math.sin(s.t * 5.5) * 2 : Math.sin(s.t * 0.8) * 1.15 * m, r = ((s.a + F / 2) % F + F) % F - F / 2; s.a = r + (goal - r) * Math.min(1, dt * (on ? 14 : 5)); }
     const f = ((Math.round(s.a) % F) + F) % F; if (f === s.cur) continue;
     s.c.clearRect(0, 0, s.cv.width, s.cv.height); if (iconFrame(s.c, s.kind, s.size, 0, 0, f)) s.cur = f;
   }

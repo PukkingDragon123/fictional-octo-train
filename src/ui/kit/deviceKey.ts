@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { UiModel } from './uiModel';
 import { Spring, clamp } from './feel';
-import { ICON_FRAMES, iconFrame } from './icons';
+import { iconFrame, iconTurn } from './icons';
 import { inkText } from './px';
 
 const K = 0.001;
@@ -23,7 +23,7 @@ export class DeviceKey {
   press() { this.s.set(1.5); } shake(k: number) { this.s.kick((Math.random() - 0.5) * k * 10); }
   step(dt: number, on: boolean, hot: boolean, z0: number) {
     this.t += dt; this.s.to = on ? 1 : 0; const d = this.s.step(dt); this.g.position.z = z0 - clamp(d, -0.3, 1.6) * 1.7 * K + (hot && !on ? 0.5 * K : 0); this.lit.visible = this.halo.visible = on; this.off.visible = !on; (this.halo.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.05 * Math.sin(this.t * 13);
-    const f = hot ? Math.floor(this.t * 12) % ICON_FRAMES : 0, k = f + (on ? 'l' : hot ? 'h' : ''); if (k === this.was) return; const c = this.cv.getContext('2d')!; c.clearRect(0, 0, 36, 36); if (typeof this.icon === 'number') { const n = inkText(String(this.icon), on ? '#2a1808' : hot ? '#1a1c1e' : '#33383a', 32); c.drawImage(n, Math.round(18 - n.width / 2), Math.round(18 - n.height / 2)); this.was = k; this.tex.needsUpdate = true; } else if (iconFrame(c, this.icon, 32, 0, 0, f)) { this.was = k; this.tex.needsUpdate = true; }
+    const f = hot ? iconTurn(this.t) : 0, k = f + (on ? 'l' : hot ? 'h' : ''); if (k === this.was) return; const c = this.cv.getContext('2d')!; c.clearRect(0, 0, 36, 36); if (typeof this.icon === 'number') { const n = inkText(String(this.icon), on ? '#2a1808' : hot ? '#1a1c1e' : '#33383a', 32); c.drawImage(n, Math.round(18 - n.width / 2), Math.round(18 - n.height / 2)); this.was = k; this.tex.needsUpdate = true; } else if (iconFrame(c, this.icon, 32, 0, 0, f)) { this.was = k; this.tex.needsUpdate = true; }
   }
   dispose() { this.tex.dispose(); this.g.removeFromParent(); }
 }

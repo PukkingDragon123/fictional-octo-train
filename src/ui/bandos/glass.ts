@@ -2,7 +2,7 @@
 // A page draws and names its live places in the same breath (`zone`), so what is drawn is what can be pressed. A place
 // springs up under the pointer and sinks when pressed; the arrows walk between places, Enter presses the lit one.
 import { Page } from '../kit/px';
-import { iconFrame, iconSize, ICON_FRAMES } from '../kit/icons';
+import { iconFrame, iconSize, iconTurn } from '../kit/icons';
 import { Spring, motion, snd } from '../kit/feel';
 import type { PageKey } from './faces';
 
@@ -65,7 +65,7 @@ export class Glass {
   // ---------------------------------------------------------------- the pieces pages share
   /** an object from the icon set, standing at cx, cy; it turns while it is lit */
   ico(kind: string, cx: number, cy: number, size: number, o: { up?: number; hit?: number; dim?: boolean; spin?: boolean } = {}) {
-    const w = iconSize(size) + 4, f = o.spin ? Math.floor(this.t * 12) % ICON_FRAMES : 0, y = cy - w / 2 - Math.round((o.up ?? 0) * 3) + Math.round((o.hit ?? 0) * 3);
+    const w = iconSize(size) + 4, f = o.spin ? iconTurn(this.t) : 0, y = cy - w / 2 - Math.round((o.up ?? 0) * 3) + Math.round((o.hit ?? 0) * 3);
     this.p.c.globalAlpha = o.dim ? 0.32 : 1; iconFrame(this.p.c, kind, size, cx - w / 2, y, f); this.p.c.globalAlpha = 1;
   }
   /** a floating icon that does something, its short name under it */
