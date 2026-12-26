@@ -33,6 +33,8 @@ async function read(name: string): Promise<UiModel> {
   // crisp texels up close, clean mips when the object is small on screen
   map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.anisotropy = 4; map.needsUpdate = true;
   const mats = (j.materials ?? [{}]).map((m) => {
+    // a part that wears its own picture, light and all (tools/blender/ui/platekit.py: project)
+    if (/_baked$/.test(m.name ?? '')) return new THREE.MeshBasicMaterial({ map }) as unknown as THREE.MeshStandardMaterial;
     const s = LOOK[(m.name ?? '').replace(/^.*_/, '').replace(/d$/, '')] ?? LOOK[(m.name ?? '').replace(/^.*_/, '')] ?? LOOK.matte;
     return new THREE.MeshStandardMaterial({ map, roughness: s.r, metalness: s.m, envMapIntensity: s.e, side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide });
   });
@@ -67,4 +69,4 @@ export function uiEnv(r: THREE.WebGLRenderer): THREE.Texture {
   envs.set(r, t); return t;
 }
 /** give a model's steel something to reflect */
-export function uiLit(m: UiModel, r: THREE.WebGLRenderer) { const e = uiEnv(r); for (const x of m.mats) if (x.envMap !== e) { x.envMap = e; x.needsUpdate = true; } }
+export function uiLit(m: UiModel, r: THREE.WebGLRenderer) { const e = uiEnv(r); for (const x of m.mats) if (x.isMeshStandardMaterial && x.envMap !== e) { x.envMap = e; x.needsUpdate = true; } }

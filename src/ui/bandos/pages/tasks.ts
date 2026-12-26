@@ -23,9 +23,9 @@ export function tasksPage(): WatchPage {
     open() { t = 1; }, wheel(d) { pick(Math.sign(d)); return true; },
     draw(g, dt) {
       const p = g.p; t += dt; if (t > 0.5) { t = 0; list = goals(); if (!list.some((v) => v.id === sel)) { const c = tracked(), f = Q()?.focus?.(); sel = list.find((v) => (f && v.id === 'j' + f) || (c && v.id === 'c' + c.id))?.id ?? list[0]?.id ?? ''; pick(0); } }
-      p.box(126, 0, 1, 180, INK.line); p.box(127, 0, 125, 180, '#08130c');
+      p.box(126, 0, 1, 180, INK.line); p.box(127, 0, 125, 180, '#070d10');
       list.slice(top, top + ROWS).forEach((v, i) => {
-        const y = i * 30, on = v.id === sel, a = g.zone(v.id, 0, y, 126, 30, () => { sel = v.id; }); if (on) { p.box(0, y, 127, 29, '#143a20'); p.box(0, y, 2, 29, INK.gold); }
+        const y = i * 30, on = v.id === sel, a = g.zone(v.id, 0, y, 126, 30, () => { sel = v.id; }); if (on) { p.box(0, y, 127, 29, '#16323c'); p.box(0, y, 2, 29, INK.gold); }
         g.ico(v.icon, 15, y + 14, 20, { up: Math.max(a.up, on ? 0.6 : 0), hit: a.hit }); p.text(v.title, 28, y + 2, v.ready ? INK.hot : on || a.up > 0.4 ? INK.text : INK.mid, { max: 95, shade: INK.shade });
         if (v.offer) p.text('NEW', 29, y + 19, Math.sin(g.t * 5) > 0 ? INK.hot : INK.dim, { size: 7 }); else g.bar(29, y + 20, 90, v.done, v.ready ? INK.hot : INK.mid, 5);
       });

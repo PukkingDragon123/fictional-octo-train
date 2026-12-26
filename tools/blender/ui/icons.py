@@ -1,46 +1,57 @@
 """
-THE UI'S ICONS (round 44): every floating icon, notice, quest mark and prompt is one of the small objects in ./iconset.py,
-lit from the top left and rendered with Cycles on a turntable at four times its true size, then brought down through a
-pixel pass: few colours (one palette per icon, shared by its frames), hard edges, a dark outline, a light rim above.
+THE UI'S ICONS (rounds 44, 45): every floating icon, button picture, notice, quest mark and prompt is one of the small
+objects in ./iconset.py, made and lit like the crafted items (docs/style/ui-style.png): real worn materials, seen a little
+from above and from the side, dark lines between its parts, a black outline, a dithered shadow at its foot. Rendered on a
+turntable at four times its largest size and brought down to four true sizes through the pixel pass of ./platekit.py.
 Writes public/art/icons/i<size>.png (a row per icon, FRAMES across, each cell size + 4) and icons.json (the rows' names).
 src/ui/kit/icons.ts draws them. ONLY=heart,map renders just those and puts them in the sheets there are; STILL=1 with
 ICO_TEST=<dir> writes one-frame test sheets there instead.
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from uikit import *
-import uikit
-reset(24); uikit.LIT[0] = True; uikit.LOCAL = False
-from iconset import I, ROOT_
-SIZES = (20, 32, 48, 72); FRAMES = 16; TEST = os.environ.get('ICO_TEST')
-OUT_ = os.path.join(ROOT_, 'public', 'art', 'icons')
-
-only = [x for x in os.environ.get('ONLY', '').split(',') if x]
-names = [n for n in I if n != 'tree'] if not only else only
-from iconcam import *
-from iconcam import cam, sc, tmp, Image
 import time as _t
-sheets = {s: [] for s in SIZES}; t0 = _t.time()
+reset(24)
+import platekit as pk
+from PIL import Image
+from iconset import I, ROOT_
+SIZES = (20, 32, 48, 72); FRAMES = 16; TEST = os.environ.get('ICO_TEST'); COL = {20: 20, 32: 28, 48: 36, 72: 44}; R_ = 288; ELV, YAW = 0.42, -0.42
+OUT_ = os.path.join(ROOT_, 'public', 'art', 'icons'); FLAT = {'back', 'play', 'coin', 'credit', 'map', 'letter', 'clipboard', 'bolt'}
+only = [x for x in os.environ.get('ONLY', '').split(',') if x]; names = [n for n in I if n != 'tree'] if not only else only
+pk.studio(int(os.environ.get('SPP', '6')), key=3.9, fill=0.6); sc = bpy.context.scene; cam = link(bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.clip_end = 2000; cam.data.clip_start = 1
+cam.location = V(0, math.sin(ELV) * 1160, math.cos(ELV) * 1160); cam.rotation_euler = (math.pi / 2 - ELV, 0, 0); sc.render.resolution_x = sc.render.resolution_y = R_; sc.render.resolution_percentage = 100
+
+def down(a, s):
+    """area average to s x s (alpha weighted)"""
+    P = a.copy(); P[..., :3] *= a[..., 3:]; A = np.zeros((R_ + 1, R_ + 1, 4), np.float64); A[1:, 1:] = P.cumsum(0).cumsum(1); g = np.round(np.linspace(0, R_, s + 1)).astype(int); D = A[g][:, g]; b = D[1:, 1:] - D[:-1, 1:] - D[1:, :-1] + D[:-1, :-1]; n = np.diff(g)[:, None, None] * np.diff(g)[None, :, None]
+    out = np.zeros((s, s, 4), np.float32); out[..., :3] = b[..., :3] / np.maximum(1e-6, b[..., 3:]); out[..., 3] = (b[..., 3:] / n)[..., 0]; return out
+def cells(F, D, s):
+    """the frames of one icon at one size: one palette, a dark outline, a shadow in every other pixel at the lower right"""
+    k = {20: 0.35, 32: 0.75, 48: 1.0, 72: 1.0}[s]; Q = []
+    for a, d in zip(F, D): b = down(a, s); m = b[..., 3] > 0.42; r = pk.tone(b, m, sharp=0.95 if s < 40 else 0.8, contrast=1.18, sat=1.24, lift=0.03); Q.append((r * (1 - (1 - pk.lines(d)) * k), m))
+    P = pk.palette(np.concatenate([r[m] for r, m in Q]), COL[s]); out = np.zeros((s + 4, (s + 4) * len(Q), 4), np.float32); yy, xx = np.mgrid[0:s + 4, 0:s + 4]
+    for i, (r, m) in enumerate(Q):
+        o = np.zeros((s + 4, s + 4, 4), np.float32); M_ = np.zeros((s + 4, s + 4), bool); M_[2:-2, 2:-2] = m; o[2:-2, 2:-2, :3] = pk.snap(r, m, P, 0.03); o[M_, 3] = 1; ol = ~M_ & (np.roll(M_, 1, 0) | np.roll(M_, -1, 0) | np.roll(M_, 1, 1) | np.roll(M_, -1, 1)); o[ol] = (*pk.OUTL, 1)
+        T_ = M_ | ol; S = (np.roll(T_, (1, 1), (0, 1)) | np.roll(T_, 1, 0)) & ~T_; S[0] = S[:, 0] = False; o[S & ((xx + yy) % 2 == 0)] = (*pk.OUTL, 0.8); out[:, i * (s + 4):(i + 1) * (s + 4)] = o
+    return out
+rows = {s: [] for s in SIZES}; t0 = _t.time()
 for n in names:
-    keep = set(bpy.data.objects)
-    try: obs = [o for o in I[n]() if o is not None]
-    except Exception as e: print('[icons] FAILED', n, repr(e), flush=True); raise
-    ob = join(obs, n) if len(obs) > 1 else obs[0]; g = get_co(ob); lo, hi = g.min(0), g.max(0); c = (lo + hi) / 2; rad = max(np.hypot(g[:, 0] - c[0], (g[:, 2] - c[2])).max() * 0.94, (hi[1] - lo[1]) / 2 * 1.02, (hi[0] - lo[0]) / 2 * 1.04)
+    keep = set(bpy.data.objects); obs = [o for o in I[n]() if o is not None]; bpy.context.view_layer.update(); g = np.concatenate([get_co(o) for o in obs])
     if not np.isfinite(g).all(): raise RuntimeError('[icons] %s has NaN' % n)
-    set_co(ob, g - c); cam.data.ortho_scale = rad * 2.06; e0 = ob.rotation_euler.copy()
-    fr = []
-    for f in range(FRAMES if not os.environ.get('STILL') else 1): ob.rotation_euler = (0, 0, f / FRAMES * 2 * math.pi); fr.append(shoot())
-    for s in SIZES: sheets[s].append(pixel(fr, s, {20: 14, 32: 18, 48: 22, 72: 28}[s]))
+    lo, hi = g.min(0), g.max(0); c = (lo + hi) / 2; y0 = YAW * (0.35 if n in FLAT else 1.0); e = ELV; rad = 0.0; piv = link(bpy.data.objects.new('piv', None))
+    for o in obs: set_co(o, get_co(o) - c); o.parent = piv; o.pass_index = pk.nid()
+    g = g - c; a = y0; x = g[:, 0] * math.cos(a) + g[:, 2] * math.sin(a); z = -g[:, 0] * math.sin(a) + g[:, 2] * math.cos(a); y = g[:, 1] * math.cos(e) - z * math.sin(e); wide = max(np.hypot(g[:, 0], g[:, 2]).max() * 0.92, (x.max() - x.min()) / 2, (y.max() - y.min()) / 2); mx, my = (x.max() + x.min()) / 2, (y.max() + y.min()) / 2
+    wide = max((x.max() - x.min()) / 2, (y.max() - y.min()) / 2, wide * 0.86); cam.data.ortho_scale = wide * 2.04; cam.location = V(0, math.sin(e) * 1160 + my * math.cos(e), math.cos(e) * 1160 - my * math.sin(e)); F = []; D = {s: [] for s in SIZES}
+    for f in range(1 if os.environ.get('STILL') else FRAMES):
+        piv.rotation_euler = (0, 0, y0 + f / FRAMES * 2 * math.pi); bpy.context.view_layer.update(); F.append(pk._render())
+        for s in SIZES: D[s].append(pk.ids(s, s))
+    for s in SIZES: rows[s].append(cells(F, D[s], s))
     for o in [o for o in bpy.data.objects if o not in keep]: bpy.data.objects.remove(o, do_unlink=True)
     print('[icons] %s %.0fs' % (n, _t.time() - t0), flush=True)
-if os.path.exists(tmp): os.remove(tmp)
-out_ = TEST or OUT_; rows = {s: [np.concatenate(list(fr), 1) for fr in sheets[s]] for s in SIZES}
+out_ = TEST or OUT_
 if only and not TEST:
     old = json.load(open(os.path.join(out_, 'icons.json'))); at = {n: i for i, n in enumerate(names)}; all_ = old['names'] + [n for n in names if n not in old['names']]
-    for s in SIZES:
-        im = np.asarray(Image.open(os.path.join(out_, 'i%d.png' % s)).convert('RGBA'), np.float32) / 255; c = s + 4
-        rows[s] = [rows[s][at[n]] if n in at else im[i * c:(i + 1) * c] for i, n in enumerate(all_)]
+    for s in SIZES: im = np.asarray(Image.open(os.path.join(out_, 'i%d.png' % s)).convert('RGBA'), np.float32) / 255; c = s + 4; rows[s] = [rows[s][at[n]] if n in at else im[i * c:(i + 1) * c] for i, n in enumerate(all_)]
     names = all_
 os.makedirs(out_, exist_ok=True)
-for s in SIZES:
-    im = np.concatenate(rows[s], 0); Image.fromarray((im * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(out_, 'i%d.png' % s), optimize=True)
+for s in SIZES: im = np.concatenate(rows[s], 0); Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(out_, 'i%d.png' % s), optimize=True)
 with open(os.path.join(out_, 'icons.json'), 'w') as f: json.dump({'names': names, 'frames': FRAMES, 'sizes': SIZES}, f)

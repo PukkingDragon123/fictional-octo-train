@@ -18,7 +18,7 @@ export function mailPage(): WatchPage {
       p.box(92, 0, 1, 180, INK.line);
       if (tab === 'say') {
         const m = LINES[at], talk = !!m && typed < m.text.length, o: PortraitOpts = { who: 'calder', key: 'calder', frame: 'bust', light: 'warm', bg: null, ink: true, yaw: -0.25, w: 84, h: 92 };
-        p.box(4, 4, 84, 92, '#1b3524'); for (let y = 6; y < 96; y += 4) p.box(5, y, 82, 1, '#214330'); if (portraitReady(o)) p.c.drawImage(portraitCanvas(o), 4, 4 + (talk ? Math.round(Math.sin(g.t * 9) * 0.6) : 0)); else portraitLater(o, () => { /* next draw */ }); p.frame(3, 3, 86, 94, INK.line, 3);
+        p.box(4, 4, 84, 92, '#17303a'); for (let y = 6; y < 96; y += 4) p.box(5, y, 82, 1, '#1f3f4a'); if (portraitReady(o)) p.c.drawImage(portraitCanvas(o), 4, 4 + (talk ? Math.round(Math.sin(g.t * 9) * 0.6) : 0)); else portraitLater(o, () => { /* next draw */ }); p.frame(3, 3, 86, 94, INK.line, 3);
         // her voice
         for (let i = 0; i < 27; i++) { const h = talk ? 2 + Math.abs(Math.sin(g.t * 13 + i * 1.7) * Math.sin(g.t * 5 + i * 0.6)) * 14 : 1; p.box(6 + i * 3, 113 - h / 2, 2, h, talk ? INK.hot : INK.line); }
         if (!m) { g.ico('letter', 172, 80, 72, { dim: true }); return; }

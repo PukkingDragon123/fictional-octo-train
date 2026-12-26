@@ -1,62 +1,57 @@
 """
-THE SURVEY BOARD (round 44, src/ui/map): the field board the unit holds up to read the level. An olive steel tray with brass
-corners, a sprung clip, a yellow rule along its foot, a brass compass sunk in one corner, a gooseneck lamp clipped on the
-top, a rail that index cards slide out of; and the small things that stand on the sheet. Front view in mm, the sheet at
-z = -3, its window 260 x 176 at (-10, -4). The sheet itself, the paper walls and the cards' faces are made in the game.
+THE FIELD PROJECTOR (round 45; src/ui/map): the survey's old portable screen, carried by two rubber grips. A black tube laid
+flat in a steel hood with a lens at each corner, which throw the level up over the glass; under it, in the near rail, the
+levels' keys, the one that brings the unit back, the one that lays the walls flat, and a knob to come closer. Millimetres,
+x right, y away from the unit, z up; it lies tilted back, so it is seen (and was rendered) from E below its own front.
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from uikit import *
-reset(24)
-import iconset as K
-objs = []
-def P(o): objs.append(o); return o
-k = dict(ao=6, grain=0.03)
-OLIVE = mat('olive', 0x6b7a38, 0xb8b488, chips=0.6, chip_w=1.2, blotch=0.2, scratch=0.35, grime=0.6, rust=0.12, streak=0.2, two=0x59692f, surf='paint', **k)
-OLIVE2 = mat('olive2', 0x505f2a, 0xa09c70, chips=0.6, blotch=0.2, scratch=0.3, grime=0.7, surf='paint', **k)
-YELLOW = mat('yellow', 0xe0a818, 0xfff0a8, chips=0.55, blotch=0.14, scratch=0.3, grime=0.5, surf='paint', **k)
-BRASS = mat('brass', 0xc88a2c, 0xffe08a, chips=0.5, blotch=0.22, scratch=0.4, grime=0.55, surf='steel', **k)
-STEEL = mat('steel', 0x9aa6aa, 0xf4fbff, chips=0.6, blotch=0.16, scratch=0.5, grime=0.5, rust=0.1, surf='steel', **k)
-DARK = mat('dark', 0x33372b, 0x84887a, chips=0.5, blotch=0.15, grime=0.4, surf='paint', **k)
-WOOD = mat('wood', 0x8a5a2c, 0xc08a50, chips=0.3, blotch=0.4, scratch=0.4, grime=0.6, surf='wood', **k)
-LEATHER = mat('leather', 0x6a3f22, 0xb07a48, chips=0.4, blotch=0.35, scratch=0.4, grime=0.6, surf='leather', **k)
-CARD = mat('card', 0xe6d6a4, 0xfff6d8, chips=0.0, blotch=0.14, scratch=0.1, grime=0.35, surf='paper', **k)
-RED = mat('red', 0xc03a22, 0xff9a80, chips=0.4, blotch=0.12, grime=0.4, surf='plastic', **k)
-WHITE = mat('white', 0xf4ecd4, 0xffffff, chips=0.2, blotch=0.08, grime=0.3, surf='paper', **k)
-BULB = mat('bulb', 0xfff2c0, None, chips=0, scratch=0, grime=0, blotch=0, glow=1.0, surf='glass', **k)
-WX, WY, CX, CY = 260, 176, -10, -4
-b = []
-b.append(slab('tr', chamfer(306, 214, 13), -14, 3.4, OLIVE, 2.4, holes=[(chamfer(WX, WY, 5, CX, CY), None)], segs=3))
-b.append(slab('lip', chamfer(WX + 7, WY + 7, 7, CX, CY), 1.8, 4.8, DARK, 0.9, holes=[(chamfer(WX - 1, WY - 1, 5, CX, CY), None)]))
-b.append(slab('bk', rect(WX + 6, WY + 6, CX, CY), -9, -4.4, WOOD, 0))
+from platekit import *
+reset(12); studio(int(os.environ.get('SPP', 8)), key=3.9); K = KIT; E_ = 0.5
+W, H = 312, 218; SX, SY, SW, SH = 0, 14, 252, 156; RY_ = -88; LK = [-44 + i * 22 for i in range(5)]; HX, FX, NX = -96, 96, 133
+LEG0 = pm('leg0', 0x9b988c, rough=0.3, grime=0.45, mottle=0.08, coat=0.6); LEG1 = pm('leg1', 0xd2bd98, rough=0.3, grime=0.5, mottle=0.08, glow=0.10)
+FACE = K('enamel', 'face', base=0x6f7779, chips=0.7, wear=0.8, wear_w=1.4, pebble=0.14, streak=0.3); BODY = K('gun', 'body', wear=0.8); BLK = pm('blk', 0x17171a, rough=0.6, grime=0.0, mottle=0.1); RED = pm('redp', 0xb03022, rough=0.6, grime=0.0, mottle=0.1); YEL = pm('yelp', 0xc4a04a, rough=0.6, grime=0.3, mottle=0.2, chips=0.6)
+B = []
+def P(*o):
+    for q in o: B.append(q)
+def grab(fn, *a, **k): n = set(bpy.context.scene.objects); fn(*a, **k); P(*[o for o in bpy.context.scene.objects if o not in n and o.type == 'MESH'])
+P(pl(chamfer(W + 5, H + 5, 24), -38, -18, BODY, 3.0)); P(pl(chamfer(W + 2, H + 2, 23), -18.4, -16, K.rubber, 0.4))
+P(pl(chamfer(W, H, 22), -16.6, 0, FACE, 2.0, [(chamfer(SW + 16, SH + 16, 14, SX, SY), None), (chamfer(116, 24, 3, 0, RY_), -7), (chamfer(26, 24, 3, HX, RY_), -7), (chamfer(26, 24, 3, FX, RY_), -7)]))
+# the hood: steel, rubber sloping in, the black glass
+P(frame(SW + 24, SH + 24, 17, 7.5, SX, SY, -3, 4.6, K.steel, 2.0)); P(frame(SW + 13, SH + 13, 12, 6.9, SX, SY, -13, 2.6, K.rubber, 3.0)); P(num(slab('gl', rect(SW + 6, SH + 6, SX, SY), -14, -12, K.crt)))
+for x in (-100, -50, 0, 50, 100):
+    for s in (-1, 1): P(scr(x, SY + s * (SH / 2 + 8.2), 4.6, 2.4, K.steel))
+for y in (-34, 20, 70):
+    for s in (-1, 1): P(scr(s * (SW / 2 + 8.2), y, 4.6, 2.4, K.steel))
+# the four that throw the picture up: a brass turret, a deep lens
 for sx in (-1, 1):
     for sy in (-1, 1):
-        o = [(153.6, 107 - 40), (153.6, 107 - 12), (153.6 - 12, 107.4), (153.6 - 40, 107.4), (153.6 - 34, 99), (153.6 - 15, 99), (145, 107 - 15), (145, 107 - 34)]
-        pts = [(sx * a, sy * c) for a, c in o]
-        if sx * sy < 0: pts = pts[::-1]
-        b.append(slab('cg', pts, -14.6, 5.2, BRASS, 1.3)); b.append(screw('cs', sx * 149.4, sy * 78, 5.0, 2.4, STEEL, sx + sy)); b.append(screw('cs', sx * 122, sy * 103.2, 5.0, 2.4, STEEL, sx * 2 + sy))
-# the rule along the foot: yellow enamel, cut ticks, a black figure every ten
-b.append(slab('ru', chamfer(212, 9.4, 1.6, -4, -100), 3, 6.2, YELLOW, 0.8))
-for i in range(41): h = 5.4 if i % 10 == 0 else 3.8 if i % 5 == 0 else 2.4; b.append(slab('tk', rect(0.75, h, -104 + i * 5, -95.8 - h / 2), 6.0, 6.7, DARK, 0))
-# the clip: a sprung steel jaw on a brass roller, its lever riveted
-b.append(slab('cl', chamfer(96, 20, 5, -10, 104), 3, 8.4, STEEL, 1.8, holes=[(chamfer(34, 7, 3, -10, 107), None)], segs=3)); b.append(slab('jw', chamfer(110, 8, 2, -10, 91.5), 1.2, 7.4, DARK, 1.6)); b.append(tube('rl', [(-60, 96.8, 8.4), (40, 96.8, 8.4)], 2.5, BRASS, 8, 12))
-for sx in (-1, 1): b.append(turn('rk', [(0, 0), (4.6, 0), (4.6, 5), (0, 5)], BRASS, 20, M(T(-10 + sx * 50 - 2.5, 96.8, 8.4), RY(math.pi / 2)))); b.append(screw('cl2', -10 + sx * 38, 105, 8.2, 3.0, BRASS, sx))
-# the card rail down the right side
-b.append(slab('ra', chamfer(9, 176, 2, 146, -4), 3, 7.4, BRASS, 1.1, holes=[(rect(2.2, 31, 147.4, 66 - i * 35), None) for i in range(5)]))
-for y in (87, 48, 13, -22, -57, -92 + 2): b.append(screw('rs', 144.6, y - 4 + 4, 7.2, 1.6, STEEL, y))
-# the compass well
-b.append(turn('cw', [(16.5, 2), (21, 2), (21, 6.5), (19, 9.4), (17, 9), (16.5, 6)], BRASS, 44, T(-137, -91, 0))); b.append(turn('cf', [(0, 4.2), (16.8, 4.2)], WHITE, 40, T(-137, -91, 0)))
-for i in range(24): a = i / 24 * 2 * math.pi; b.append(slab('kn', [(20.6, -0.9), (22.0, -0.6), (22.0, 0.6), (20.6, 0.9)], 2.4, 6.4, BRASS, 0, at=M(T(-137, -91, 0), RZ(a))))
-# leather grips either side
-for sy in (-1, 1): b.append(slab('gp', chamfer(13, 46, 4, -147.4, sy * 26), 2.6, 6.4, LEATHER, 1.8, segs=3))
-P(weld(b, 'board'))
-n = [slab('n1', [(0, 14), (-2.4, 0), (2.4, 0)], 0, 1.3, RED, 0.3), slab('n2', [(0, -14), (2.4, 0), (-2.4, 0)], 0, 1.3, STEEL, 0.3), turn('n3', [(0, 0), (2.4, 0), (2.2, 2.4), (0, 3)], BRASS, 16)]; P(weld(n, 'needle'))
-# the lamp: a clip, a gooseneck, an enamel shade with its bulb, pointing down over the sheet
-l = [slab('lc', chamfer(20, 16, 3, -104, 104), 2, 13, DARK, 1.4), screw('lcs', -104, 104, 13, 3.6, BRASS, 0.4), tube('gn', [(-104, 104, 12), (-108, 116, 26), (-118, 130, 44), (-118, 128, 62), (-106, 117, 72)], 2.6, STEEL, 60, 10)]
-R = M(T(-106, 117, 72), RY(0.62), RX(0.86)); l += [turn('sh', [(4, 6), (6, 4), (16, -12), (17.4, -13), (17.4, -14.4), (15.4, -13), (5, 2), (4, 6)], OLIVE, 32, R), turn('sr', [(16.6, -15.2), (18.4, -15.2), (18.4, -12.8), (16.6, -12.8)], BRASS, 32, R), turn('bu', [(0, -13), (5, -11), (7, -6), (4, 1), (0, 2)], BULB, 20, R), turn('nk', [(0, 12), (4.6, 12), (5.2, 6), (4.2, 4)], BRASS, 20, R)]; P(weld(l, 'lamp'))
-# an index card with its tab (its face is painted in the game), a round stand, the unit's own marker
-P(weld([slab('cd', [(-20, -15), (17, -15), (20, -12), (20, 12), (17, 15), (-20, 15)], -0.7, 0.7, CARD, 0.2), slab('ct', chamfer(5, 20, 1.2, 18.5, 0), 0.4, 1.3, RED, 0.3)], 'card'))
-P(weld([turn('st', [(0, 0), (8, 0), (8.4, 1.0), (7.4, 2.2), (0, 2.2)], BRASS, 24)], 'stand'))
-P(weld([slab('ar', [(13, 0), (-9, 9.5), (-4.5, 0), (-9, -9.5)], 0, 5, YELLOW, 1.5, segs=3), slab('ar2', [(14.6, 0), (-10.8, 11.6), (-5.6, 0), (-10.8, -11.6)], -1.2, 0.6, DARK, 0.5)], 'arrow'))
-for nm in ('pin', 'flag', 'camp', 'door', 'coin', 'siren', 'bolt', 'radio', 'key', 'skull', 'crate'):
-    o = weld([q for q in K.I[nm]() if q is not None], nm); g = get_co(o); lo, hi = g.min(0), g.max(0); s = 1.0 / max(hi[1] - lo[1], (hi[0] - lo[0]) * 0.9) * 20; g = (g - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * s; set_co(o, g); P(o)
-finish_ui(objs, 'map', 1024, fam=18, levels=7, density={'board': 0.62, 'lamp': 0.8, 'card': 0.8, 'needle': 1.2, 'arrow': 1.2, 'stand': 1.0, **{n: 1.5 for n in ('pin', 'flag', 'camp', 'door', 'coin', 'siren', 'bolt', 'radio', 'key', 'skull', 'crate')}})
+        x, y = sx * (SW / 2 + 5.5), SY + sy * (SH / 2 + 5.5)
+        P(cyl(x, y, 0, [(0, 0), (12.5, 0), (12.5, 5), (11.5, 6.4), (0, 6.4)], K.gun, 8, 0.8)); P(cyl(x, y, 6, [(0, 0), (9.6, 0), (9.6, 4.6), (8.2, 6.2), (7.0, 6.2), (6.4, 3.0), (0, 3.0)], K.brass, 32)); P(cyl(x, y, 6, [(0, 3.2), (6.2, 3.2), (4.8, 4.8), (0, 5.8)], pm('lens%d%d' % (sx, sy), 0x9fdcec, rough=0.06, grime=0.2, mottle=0.0, coat=1.0, glow=0.45), 24))
+        for a in range(4): t = a * math.pi / 2 + 0.785; P(scr(x + math.cos(t) * 11, y + math.sin(t) * 11, 5.4, 1.3, K.steel))
+# the cheeks: cooling slots, printed plates
+for s in (-1, 1): grab(vent, s * 147.5, 12, 9, 62, 11, -4, FACE); P(frame(13.5, 70, 4, 1.4, s * 147.5, 12, -1.5, 1.2, K.gun, 0.5))
+# the near rail: the keys' trays, the knob's collar, a hatch, plates and print
+for x, w in ((0, 116), (HX, 26), (FX, 26)): P(num(slab('t', chamfer(w + 1, 25, 3, x, RY_), -9, -6.8, K.void))); P(frame(w + 4, 28, 4.5, 2.2, x, RY_, -2, 1.8, K.gun, 0.8))
+for i in range(4): P(num(slab('tb', rect(1.6, 24, LK[i] + 11, RY_), -7, -1.0, K.gun, 0.3)))
+P(cyl(NX, RY_, 0, [(0, 0), (13.4, 0), (13.4, 1.6), (12, 2.6), (0, 2.6)], K.steel, 40, 0.3)); ik = nid()
+for i in range(11): a = math.pi * (1.25 - i * 0.15); P(ink(NX + math.cos(a) * 14.6, RY_ + math.sin(a) * 14.6, NX + math.cos(a) * (17.4 if i % 5 == 0 else 16.4), RY_ + math.sin(a) * (17.4 if i % 5 == 0 else 16.4), 0.7, 0.03, BLK, ik))
+P(tag(-133, RY_ + 1, 24, 15, 0, 3, seed=4)); P(tag(70, RY_ + 5, 18, 9, 0, 1, seed=8, bar=False)); P(cyl(-70, RY_, 0, [(0, 0), (4.6, 0), (4.6, 1.4), (3.7, 2.6), (0, 2.6)], K.chrome, 24)); P(cyl(-70, RY_, 2.4, [(0, 0), (3, 0), (2.2, 1.6), (0, 2.2)], pm('jw', 0x7ad0e4, rough=0.1, glow=0.35, grime=0.1, coat=1.0), 20))
+for x in (-152, 152):
+    for y in (-60, -108, 98): P(scr(math.copysign(min(abs(x), 150 if abs(y) < 90 else 128), x), max(-101.5, min(101.5, y)), 0, 2.8, K.brass))
+# rubber over the corners, and the two grips: a bar in sleeves on steel brackets
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        o = [(W / 2 + 4, H / 2 - 42), (W / 2 + 4, H / 2 - 20), (W / 2 - 20, H / 2 + 4), (W / 2 - 46, H / 2 + 4), (W / 2 - 38, H / 2 - 5), (W / 2 - 23, H / 2 - 5), (W / 2 - 5, H / 2 - 23), (W / 2 - 5, H / 2 - 35)]; o = [(x * sx, y * sy) for x, y in o]; o = o if sx * sy > 0 else o[::-1]; P(pl(o, -40, 4.4, K.rubber, 3.0, segs=3))
+    s = sx; g = tube('grip', [(s * 150, 58, -20), (s * 168, 56, -20), (s * 178, 44, -20), (s * 180, 12, -20), (s * 178, -24, -20), (s * 168, -36, -20), (s * 150, -38, -20)], 5.2, K.steel, 60, 16); P(num(g)); r_ = tube('rub', [(s * 178.6, 40, -20), (s * 180, 12, -20), (s * 178.6, -20, -20)], 8.2, K('rubber', 'gr%d' % s, rib=('y', 3.6, 0.6)), 30, 18); P(num(r_))
+    for y in (57, -37): P(pl(chamfer(16, 18, 3, s * 158, y), -30, -9, K.gun, 1.4)); P(scr(s * 158, y, -9, 2.8, K.steel))
+B = [o for o in B if o is not None]
+def key(leg, w=18.6): b = pl(chamfer(w, w, 2.8), -7, 3.4, K.bake, 1.6, [(chamfer(w - 3.2, w - 3.2, 2), 2.2)]); t = pl(chamfer(w - 3.6, w - 3.6, 1.9), 0, 3.0, leg, 0.8); return [b, t]
+k0 = key(LEG0); k1 = key(LEG1)
+for o in k0: xform(o, T(LK[0], RY_, 0))
+for o in k1: xform(o, T(LK[1], RY_, 0))
+for x in LK[2:] + [HX, FX]:
+    for o in key(LEG0): xform(o, T(x, RY_, 0)); o.visible_camera = False
+kn = [cyl(NX, RY_, 2.6, [(0, 0), (10.4, 0), (10.4, 1.4), (9.2, 2.2), (8.8, 9.4), (8, 10.2), (0, 10.2)], K.bake, 40), cyl(NX, RY_, 12.6, [(0, 0), (6.8, 0), (6.8, 0.6), (6.2, 1.0), (0, 1.0)], K.steel, 36)]; i_ = nid()
+for i in range(14): a = i / 14 * 2 * math.pi; t = box('th', (NX + math.cos(a) * 9.2, RY_ + math.sin(a) * 9.2, 8), (1.6, 1.6, 7.6), None, 0.4); kn.append(num(give(shade(t, 0.5), K.bake), i=i_))
+kn.append(num(slab('mk', rect(1.4, 6.4, NX, RY_ + 4.4), 13.2, 14.2, pm('mk', 0xe8e0cc, rough=0.5, grime=0.2, glow=0.1), 0.2)))
+project('map', [('case', B, None, 72), ('key0', k0, (LK[0], RY_, 0), 20), ('key1', k1, (LK[1], RY_, 0), 20), ('knob', kn, (NX, RY_, 0), 22)], e=-E_, k=float(os.environ.get('PXK', 2.0)), width=760)

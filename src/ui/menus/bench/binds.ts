@@ -9,12 +9,12 @@ const NAME = new Map(REBINDABLE);
 export const actionName = (a: Action) => (NAME.get(a) ?? String(a)).replace(/^./, (c) => c.toUpperCase());
 /** the pictures of what a key does */
 export const ACTION_ICON: Partial<Record<Action, string>> = { up: 'boot', down: 'boot', left: 'boot', right: 'boot', run: 'bolt', sneak: 'crouch', crawl: 'crawl', jump: 'vault', interact: 'hand', grab: 'lift', rotate: 'reel', shove: 'push', toolDraw: 'wrench', inventory: 'pack', flashlight: 'lamp', scan: 'lens', breathe: 'lungs', command: 'siren', camLeft: 'camera', camRight: 'camera', whistle: 'bell', emote: 'mug', talk: 'walkie', chat: 'letter', walkToggle: 'boot', pause: 'clock', hot1: 'tin', hot2: 'tin', hot3: 'tin', hot4: 'tin', hot5: 'tin', build: 'hammer', craft: 'wrench' };
-const OWN_ICON: Record<string, string> = { KeyJ: 'clipboard', KeyM: 'map', KeyO: 'heart', KeyP: 'camera', KeyL: 'radio', KeyU: 'hand', Tab: 'crt', BracketLeft: 'blueprint', BracketRight: 'blueprint', Backspace: 'back', AltLeft: 'camera', AltRight: 'camera' };
+const OWN_ICON: Record<string, string> = { PageUp: 'camera', PageDown: 'camera', Delete: 'bin', KeyJ: 'clipboard', KeyM: 'map', KeyO: 'heart', KeyP: 'camera', KeyL: 'radio', KeyU: 'hand', Tab: 'crt', BracketLeft: 'blueprint', BracketRight: 'blueprint', Backspace: 'back', AltLeft: 'camera', AltRight: 'camera' };
 export interface KeyUse { a: Action | null; slot: number; name: string; icon: string; own: boolean }
 /** what a key does: an action that can move, a use that is another screen's own, or nothing */
 export function useOf(code: string): KeyUse | null {
   const b = binds(); for (const [a, n] of REBINDABLE) { const i = (b[a] ?? []).indexOf(code); if (i >= 0) return { a, slot: i, name: n.replace(/^./, (c) => c.toUpperCase()), icon: ACTION_ICON[a] ?? 'gear', own: false }; }
-  const r = RESERVED_KEYS[code]; return r ? { a: null, slot: 0, name: r.replace(/^./, (c) => c.toUpperCase()), icon: OWN_ICON[code] ?? 'lattice', own: true } : null;
+  const r = RESERVED_KEYS[code]; return r ? { a: null, slot: 0, name: r.replace(/^./, (c) => c.toUpperCase()), icon: OWN_ICON[code] ?? '', own: true } : null;
 }
 function commit(b: Binds) { const inp = G?.input; if (inp) { Object.assign(inp.bindings, b); inp.saveBindings(); } else storeBindings(b); }
 /** put an action on another key; false: that key belongs to another screen */

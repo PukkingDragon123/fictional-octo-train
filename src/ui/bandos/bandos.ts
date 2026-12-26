@@ -16,12 +16,14 @@ import { panicLocks, panicFumble, huntedBy } from '../../game/panic';
 import { isLoading } from '../loading';
 import { warmIcons } from '../kit/icons';
 import { Spring, clamp, damp, motion, snd } from '../kit/feel';
-import { WatchBody, PW, PH, type Part } from './body3d';
-import { Glass, type WatchHost, type WatchPage } from './glass';
-import { FACES, PAGES, type PageKey } from './faces';
+import { WatchBody, PW, PH, TILT, type Part } from './body3d';
+import { Glass, INK, type WatchHost, type WatchPage } from './glass';
+import { PAGES, type PageKey } from './faces';
 import { appInstalled, hookAppInstalls } from './installed';
 import { hookMail, mailNew } from './mail';
-import { statusPage, warmFace, vitals } from './pages/status';
+import { statusPage, clockText } from './pages/status';
+import { dollars } from '../../game/economy/money';
+import { researchPoints } from '../../game/research';
 import { mapPage } from './pages/map';
 import { tasksPage } from './pages/tasks';
 import { mailPage } from './pages/mail';
@@ -60,12 +62,12 @@ export class BandOS implements WatchHost {
   private make(): Promise<void> {
     return this.made ??= (async () => {
       await Promise.all([warmIcons(), document.fonts?.load?.('16px Alagard').catch(() => null)]);
-      const b = new WatchBody(G.pr.renderer, FACES); await b.ready; b.root.scale.setScalar(SIZE); this.g = new Glass(b.page);
+      const b = new WatchBody(PAGES.map((p) => p.icon)); await b.ready; b.root.scale.setScalar(SIZE); this.g = new Glass(b.page);
       this.pages = { status: statusPage(), map: mapPage(() => { this.hide(true); (G as unknown as { surveyMap?: { toggle(on: boolean): void } }).surveyMap?.toggle(true); }), tasks: tasksPage(), mail: mailPage(), shop: shopPage(), skills: skillsPage(() => void this.tree()), settings: settingsPage(this, (p) => void this.bench(p)) };
-      const g = (this.g3 = fpGroup('watch')); g.add(b.root); this.armL = makeArm(-1, 0.94); this.armL.want = 'relaxed'; this.armR = makeArm(1, 0.72); this.armR.want = 'point'; g.add(this.armL.root, this.armR.root);
+      const g = (this.g3 = fpGroup('watch')); g.add(b.root); this.armL = makeArm(-1, 0.8); this.armL.want = 'relaxed'; this.armL.fp.reach = null; this.armR = makeArm(1, 0.72); this.armR.want = 'point'; g.add(this.armL.root, this.armR.root);
       const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); l.target.position.set(0, -0.15, -0.35); this.lights.push(l); g.add(l, l.target); return l; };
       g.add(new THREE.HemisphereLight(0xfff0dc, 0x4a4034, 1.7)); sun(0xffecd0, 2.6, -0.45, 0.7, 0.45); sun(0x9ab0d8, 0.8, 0.6, 0.1, 0.25); sun(0xb8d0ff, 1.8, 0.4, 0.4, -0.9);
-      this.body = b; warmFace();
+      this.body = b;
     })();
   }
 
@@ -79,13 +81,13 @@ export class BandOS implements WatchHost {
     if (G.input) G.input.pointerOverUI = true; if (!scared) G.hudBody?.setHidden?.('bandos', true);
     fpClaim('watch', 1.4, { cinematic: 'full', eyePitch: 24 }); this.up.set(0); this.up.to = 1; this.wake = -1; this.body.power = 0; this.hand.part = null; this.hand.t = 9; this.hurtWas = p.body?.health ?? 100;
     document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1';
-    this.duck(true); snd('raise'); warmFace(true); this.g.forget(); this.pages[PAGES[this.at].key].open?.(); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
+    this.duck(true); snd('raise'); this.g.forget(); this.pages[PAGES[this.at].key].open?.(); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
   }
   hide(quiet = false) {
     if (!this.open) return; this.open = false; this.pages[PAGES[this.at].key].close?.(); if (!quiet) snd('back'); this.up.to = 0; this.lastOff = performance.now(); this.ptr.down = false; this.g.up();
     if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.duck(false); setTimeout(() => { if (!this.open) this.leave(); }, motion() > 0.2 ? 230 : 60);
   }
-  private leave() { fpRelease('watch'); G.hudBody?.setHidden?.('bandos', false); this.el.classList.remove('on'); this.el.remove(); this.el.style.pointerEvents = ''; if (G.input) G.input.pointerOverUI = false; setTimeout(() => { if (!this.open && this.fumble < 0) cancelAnimationFrame(this.raf); }, 260); }
+  private leave() { fpRelease('watch'); G.pr.overlayTrue = 0; G.hudBody?.setHidden?.('bandos', false); this.el.classList.remove('on'); this.el.remove(); this.el.style.pointerEvents = ''; if (G.input) G.input.pointerOverUI = false; setTimeout(() => { if (!this.open && this.fumble < 0) cancelAnimationFrame(this.raf); }, 260); }
   /** the world plays on under it: the ambience and music a little lower (threats, steps and the heartbeat stay) */
   private duck(on: boolean) { const a = G.audio as unknown as { ctx?: AudioContext; buses?: Record<string, GainNode>; vol?: Record<string, number> } | undefined; if (!a?.ctx || !a.buses || !a.vol) return; for (const k of ['amb', 'music']) a.buses[k]?.gain?.setTargetAtTime((a.vol[k] ?? 1) * (on ? 0.55 : 1), a.ctx.currentTime, 0.15); }
 
@@ -109,7 +111,7 @@ export class BandOS implements WatchHost {
   private async tree() { const { openArchive } = await import('../menus/archive'); openArchive({ readOnly: true }); }
   private async bench(p: 'settings' | 'controls') { this.hide(true); const { openBench } = await import('../menus/bench'); openBench(p); }
   private use(p: NonNullable<Part>) {
-    if (p.k === 'key') this.go(PAGES[p.i].key); else if (p.k === 'crown') this.turn(1); else if (p.k === 'drum') this.turn(1); else if (p.k === 'lamp') this.lamp(); else if (p.k === 'tog') { this.setAmber(!this.amber); snd('switch'); this.reach(p); }
+    if (p.k === 'key') this.go(PAGES[p.i].key); else if (p.k === 'crown') this.turn(1); else if (p.k === 'lamp') this.lamp();
   }
 
   // ---------------------------------------------------------------- pointer and keys
@@ -154,26 +156,28 @@ export class BandOS implements WatchHost {
     // hurt shows on the glass, and the blow knocks the case
     const hp = body?.health ?? 100; if (hp < this.hurtWas - 2) { b.jolt(1.6); this.surge = 1; snd('click'); } this.hurtWas = hp; this.crack = damp(this.crack, clamp((72 - hp) / 55), 3, dt); this.surge = Math.max(0, this.surge - dt * 5);
     // where it hangs in the view: big and close, a little breath in it
-    const asp = innerWidth / innerHeight, half = Math.tan((FOV * Math.PI) / 360), tall = asp < 0.9, d = tall ? 0.126 * SIZE / (2 * half * asp * 0.96) : Math.max(0.158 * SIZE / (2 * half * 0.93), 0.236 * SIZE / (2 * half * asp * 0.94)), sh = (this.fumble >= 0 ? 1 : panic * 0.35 + th * 0.5) * m, sw = 0.35 + m * 0.65;
+    const asp = innerWidth / innerHeight, half = Math.tan((FOV * Math.PI) / 360), tall = asp < 0.9, d = tall ? 0.15 * SIZE / (2 * half * asp * 0.96) : Math.max(0.146 * SIZE / (2 * half * 0.95), 0.2 * SIZE / (2 * half * asp * 0.96)), sh = (this.fumble >= 0 ? 1 : panic * 0.35 + th * 0.5) * m, sw = 0.35 + m * 0.65;
     const jx = (Math.sin(t * 31) + Math.sin(t * 47)) * 0.0013 * sh, jy = (Math.sin(t * 37) + Math.sin(t * 53)) * 0.0013 * sh, R = b.root, mx = this.open && this.ptr.x >= 0 ? (this.ptr.x / innerWidth - 0.5) * m : 0, my = this.open && this.ptr.y >= 0 ? (this.ptr.y / innerHeight - 0.5) * m : 0;
-    this.v3.set(-0.008 + Math.sin(t * 0.9) * 0.0013 * sw + jx, 0.001 + Math.sin(t * 1.55) * 0.0018 * sw - lo * d * 0.72 + jy, -d - lo * d * 0.16); R.position.copy(this.v3).applyQuaternion(cam.quaternion);
-    R.rotation.set(-0.05 + lo * 0.95 + my * 0.05 + Math.sin(t * 1.1) * 0.005 * sw, 0.05 + mx * 0.07 + Math.sin(t * 0.8) * 0.006 * sw + lo * 0.3, -0.012 + Math.sin(t * 0.7) * 0.006 * sw + lo * 0.42 * Math.min(1, m + 0.3)); R.quaternion.premultiply(cam.quaternion); R.visible = r > 0.02; R.updateMatrixWorld(true);
+    this.v3.set(Math.sin(t * 0.9) * 0.0013 * sw + jx, -0.002 + Math.sin(t * 1.55) * 0.0018 * sw - lo * d * 0.72 + jy, -d - lo * d * 0.16); R.position.copy(this.v3).applyQuaternion(cam.quaternion);
+    R.rotation.set(TILT + b.sway(dt) + lo * 0.95 + my * 0.05 + Math.sin(t * 1.1) * 0.005 * sw, mx * 0.06 + Math.sin(t * 0.8) * 0.006 * sw + lo * 0.3, -0.004 + Math.sin(t * 0.7) * 0.006 * sw + lo * 0.42 * Math.min(1, m + 0.3)); R.quaternion.premultiply(cam.quaternion); R.visible = r > 0.02; R.updateMatrixWorld(true);
     this.arms(dt, d, r);
     // the page, then the case
-    const page = PAGES[this.at]; if (this.open && u.uOn.value > 0.05) { this.g.begin(dt); this.page.draw(this.g, dt); b.tube.dirty(); } const v = vitals(), wrong = clamp((body?.corruption ?? 0) / 130 + (100 - (body?.lucidity ?? 100)) / 260);
-    b.step(dt, { page: this.at, vit: v ? [v.heart / 100, v.mind / 100, v.food / 100] : [1, 1, 1], lamp: !!p.flashlightOn, msg: mailNew() && page.key !== 'mail', alarm: th, static_: clamp(this.surge * 0.75 + th * 0.34 * (Math.sin(t * 7) > 0.2 ? 1 : 0.25) + (Math.sin(t * 0.7) > 0.9 ? wrong : wrong * 0.25)), crack: this.crack, wet: clamp((body?.wetness ?? 0) / 90), amber: this.amber });
+    const page = PAGES[this.at]; if (this.open && u.uOn.value > 0.05) { const g = this.g, full = this.page.full; g.begin(dt); g.ox = full ? 0 : (PW - 252) >> 1; g.oy = full ? 0 : 21; g.p.c.save(); g.p.c.translate(g.ox, g.oy); this.page.draw(g, dt); g.p.c.restore(); g.ox = g.oy = 0; this.bar(page.icon, page.name); b.tube.dirty(); } const wrong = clamp((body?.corruption ?? 0) / 130 + (100 - (body?.lucidity ?? 100)) / 260);
+    b.step(dt, { page: this.at, lamp: !!p.flashlightOn, msg: mailNew() && page.key !== 'mail', alarm: th, static_: clamp(this.surge * 0.75 + th * 0.34 * (Math.sin(t * 7) > 0.2 ? 1 : 0.25) + (Math.sin(t * 0.7) > 0.9 ? wrong : wrong * 0.25)), crack: this.crack, wet: clamp((body?.wetness ?? 0) / 90), amber: this.amber });
     // never lost in a dark room: the tube and the lamp are light enough to read by
-    if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 0.92); }
+    if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 1); G.pr.overlayTrue = 0.85 * clamp(r * 1.4); }
     // and the room gets a little of the tube
-    const lit = (u.uOn.value as number) * (u.uWarm.value as number) * r * (0.5 + this.bright * 0.5) * (1 - this.surge * 0.4); if (lit > 0.05) G.pointLight?.(p.x + Math.cos(p.facing) * 0.55, (p.y ?? 0) + 1.25, p.z + Math.sin(p.facing) * 0.55, this.amber ? 0xffb050 : 0xa4f4b0, lit * 0.42, 3.2);
+    const lit = (u.uOn.value as number) * (u.uWarm.value as number) * r * (0.5 + this.bright * 0.5) * (1 - this.surge * 0.4); if (lit > 0.05) G.pointLight?.(p.x + Math.cos(p.facing) * 0.55, (p.y ?? 0) + 1.25, p.z + Math.sin(p.facing) * 0.55, this.amber ? 0xffb050 : 0xbfe4f0, lit * 0.42, 3.2);
   };
+  /** along the top of the glass: the page, the hour */
+  private bar(icon: string, name: string) { const p = this.g.p; p.box(0, 0, PW, 17, INK.deep); p.box(0, 17, PW, 1, INK.line); this.g.ico(icon, 13, 9, 20); p.text(name, 26, -1, INK.text, { shade: INK.shade }); p.text(clockText().time, PW - 6, -1, INK.mid, { align: 'r', shade: INK.shade }); this.g.ico('coin', 176, 9, 20); p.text(dollars().toLocaleString('en-GB'), 188, -1, INK.gold, { shade: INK.shade }); this.g.ico('flask', 238, 9, 20); p.text(String(researchPoints()), 250, -1, INK.text, { shade: INK.shade }); }
   /** the forearm under the case, and the hand that works it */
   private arms(dt: number, d: number, r: number) {
     const b = this.body!, R = b.root, L = this.armL, W = this.armR, h = this.hand;
-    L.elbow.copy(R.localToWorld(this.v1.set(-0.42, -0.03, -0.064))); L.target.copy(R.localToWorld(this.v2.set(0.122, -0.002, -0.06))); L.root.visible = r > 0.02; this.aimBack(L, dt);
+    L.elbow.copy(R.localToWorld(this.v1.set(-0.42, -0.05, -0.12))); L.target.copy(R.localToWorld(this.v2.set(0.14, -0.002, -0.072))); L.root.visible = r > 0.02; this.aimBack(L, dt);
     // off the case till it is wanted, then in from the side the control is on, the rest of the hand always clear of the page
-    h.t += dt; const pt = h.part && h.part.k !== 'glass' && h.part.k !== 'drum' ? h.part : null, going = !!pt && h.t < h.dur && this.open; this.roll = damp(this.roll, going && pt!.k === 'crown' ? h.dir * 0.5 * Math.sin(Math.min(1, h.t / h.dur) * Math.PI) : 0, 20, dt);
-    const hid = !W.root.visible, side = going ? (pt!.k === 'key' && pt!.i < 4 ? -1 : 1) : this.handS, high = going ? pt!.k === 'tog' : this.handH; if (hid || !going) { if (going) { this.handS = side; this.handH = high; } } const S = this.handS;
+    h.t += dt; const pt = h.part && h.part.k !== 'glass' ? h.part : null, going = !!pt && h.t < h.dur && this.open; this.roll = damp(this.roll, going && pt!.k === 'crown' ? h.dir * 0.5 * Math.sin(Math.min(1, h.t / h.dur) * Math.PI) : 0, 20, dt);
+    const hid = !W.root.visible, side = going ? 1 : this.handS, high = false; if (hid || !going) { if (going) { this.handS = side; this.handH = high; } } const S = this.handS;
     const rest = this.v1.set(d * 0.52 * S, this.handH ? d * 0.05 : -d * 0.46, -d * 0.86).applyQuaternion(fpCamera().quaternion); let goal = rest; if (going && S === side && this.handH === high) goal = b.spot(pt!, this.v2).sub(this.tipOff);
     if (hid && going || this.handAt.lengthSq() === 0) this.handAt.copy(rest); else this.handAt.lerp(goal, 1 - Math.exp(-(goal === rest ? 11 : 34) * dt)); W.want = pt?.k === 'crown' && going ? 'pinch' : 'point';
     W.target.copy(this.handAt); W.elbow.copy(this.handAt).add(this.v3.set(this.handH ? 0.27 : S < 0 ? -0.2 : 0.15, this.handH ? -0.1 : -0.24, 0.1).multiplyScalar(0.9).applyQuaternion(fpCamera().quaternion)); W.root.visible = r > 0.3 && (going || this.handAt.distanceTo(rest) > 0.012); poseArm(W, -0.5 * S + this.roll, dt); W.root.updateMatrixWorld(true); W.fp.tip.getWorldPosition(this.v3); if (going || this.tipOff.lengthSq() === 0) this.tipOff.lerp(this.v3.sub(W.target), 0.5);

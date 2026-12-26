@@ -113,6 +113,7 @@ void main() {
 
 const NUM_KEYS: (keyof ZoneFx)[] = ['exposure', 'blob', 'rim', 'hazeDens', 'hazeFall', 'volTop', 'gridMul', 'spotMul', 'sunShafts', 'mistDens', 'mistFall', 'mistLit', 'mistMax', 'bloom', 'bloomTh', 'ao', 'reflect', 'sheen', 'caustics', 'sick', 'motes', 'dirt', 'keyShadow', 'actorShadow', 'pool', 'glow', 'contrast', 'vib'];
 const VEC_KEYS: (keyof ZoneFx)[] = ['haze', 'mist', 'rimTint', 'splitLo', 'splitHi', 'bounce'];
+const ONE = new THREE.Vector3(1, 1, 1);
 const TAN36 = Math.tan(THREE.MathUtils.degToRad(36));
 /** internal picture height cap per preset at pixel filter 0 (a 1080p screen renders at 1/1.33 on high, 1/1.6 on medium) */
 const HI_RES_H: Record<QualityLevel, number> = { low: 540, medium: 680, high: 810 };
@@ -137,6 +138,8 @@ export class PixelRenderer {
   overlayFilm = 1;
   /** what is up brings its own light: the room's does not dim it */
   overlayLit = false;
+  /** 0..1: what is held up keeps its own colours instead of the zone's grade (a lit screen, a menu held in the hands) */
+  overlayTrue = 0;
   /** the one-pixel line round whatever is held up: near black, or the blueprint's white (src/build/bp/tray.ts) */
   readonly overlayEdge = new THREE.Vector4(0.035, 0.03, 0.024, 0.85);
   /** photo mode hides the held devices without touching overlayEnabled */
@@ -698,6 +701,7 @@ export class PixelRenderer {
       ou.uGrain.value = pu.uGrain.value * 0.45; ou.uVignette.value = pu.uVignette.value * 0.8;
       ou.uTime.value = performance.now() / 1000;
       ou.uLight.value = this.overlayLight; ou.uDark.value = this.overlayFilm;
+      const tr = this.overlayTrue; if (tr > 0) { ou.uLift.value.multiplyScalar(1 - tr); ou.uGain.value.lerp(ONE, tr); ou.uTint.value.lerp(ONE, tr); ou.uGamma.value += (1 - ou.uGamma.value) * tr; ou.uSat.value += (1 - ou.uSat.value) * tr; ou.uVignette.value *= 1 - tr; ou.uGrain.value *= 1 - tr; ou.uDark.value *= 1 - tr * 0.8; }
       this.pass(this.overlayBlitMat, this.rtOverlayPost);
     }
     // 5. upscale to screen with sub-pixel camera offset, the close-up layer over it (one full-res pass)

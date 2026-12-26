@@ -32,7 +32,7 @@ void main(){
   float ly = cu.y * uRes.y; float scan = 0.86 + 0.14 * smoothstep(0.0, 0.5, abs(fract(ly) - 0.5) * 2.0 < 0.72 ? 1.0 : 0.0);
   col *= scan; col *= 0.96 + 0.04 * sin(uT * 60.0) * uFlick; col *= 1.0 + 0.10 * smoothstep(0.06, 0.0, abs(fract(cu.y * 0.8 - uT * 0.11) - 0.5) - 0.02);
   // phosphor base glow
-  vec3 ph = mix(vec3(0.10, 0.95, 0.42), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.006 * (1.0 - r2);
+  vec3 ph = mix(vec3(0.34, 0.80, 0.95), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.006 * (1.0 - r2);
   float g = h(floor(cu * uRes) + floor(uT * 30.0)); col = mix(col, ph * g * g * 0.9, clamp(uStatic * 0.75, 0.0, 0.9)); col += ph * (g - 0.5) * 0.03;
   col *= 1.4 * inb * gate * uBright * (1.0 - r2 * 0.9) * mix(1.5, 1.0, op);
   col *= mix(0.25, 1.0, uWarm);

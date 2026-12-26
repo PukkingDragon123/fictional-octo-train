@@ -6,10 +6,12 @@ import { iconFrame, iconSize, ICON_FRAMES } from '../kit/icons';
 import { Spring, motion, snd } from '../kit/feel';
 import type { PageKey } from './faces';
 
-export const INK = { bg: '#0a130c', deep: '#060b07', line: '#1d4a2c', dim: '#4f8a5e', mid: '#8fd49a', text: '#eef6d8', hot: '#ffd35a', gold: '#f0b83a', red: '#ff6a4a', blue: '#7ac8ff', shade: '#04120a' };
+export const INK = { bg: '#0a1215', deep: '#05090b', line: '#1d343c', dim: '#4d7682', mid: '#8fc3cf', text: '#e6f4f2', hot: '#ffc25e', gold: '#f0b04a', red: '#ff5a3c', blue: '#7ac8ff', shade: '#030708' };
 interface Zone { id: string; x: number; y: number; w: number; h: number; fn: (x: number, y: number) => void; drag?: (x: number, y: number) => void; snd: string }
 export interface WatchHost { go(k: PageKey, o?: { from?: string }): void; close(): void; amber: boolean; setAmber(on: boolean): void; bright: number; setBright(v: number): void }
 export interface WatchPage {
+  /** drawn for the whole glass; the others keep to their own 252 x 180 in the middle of it */
+  full?: boolean;
   open?(): void; close?(): void;
   draw(g: Glass, dt: number): void;
   /** the wheel over the glass; false hands it on to the crown */
@@ -20,7 +22,7 @@ export interface WatchPage {
   tap?(x: number, y: number): void;
 }
 export class Glass {
-  t = 0; hot = ''; held = ''; x = -1; y = -1;
+  t = 0; hot = ''; held = ''; x = -1; y = -1; /** where the page's own corner is on the glass */ ox = 0; oy = 0;
   private zones: Zone[] = []; private spr = new Map<string, Spring>(); private hits = new Map<string, number>(); private byKey = false;
   constructor(public p: Page) {}
   begin(dt: number) {
@@ -32,7 +34,7 @@ export class Glass {
   private under(x: number, y: number) { for (let i = this.zones.length - 1; i >= 0; i--) { const z = this.zones[i]; if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) return z; } return null; }
   /** name a live place; returns how far up it stands (0..1) and how hard it was just pressed (1..0) */
   zone(id: string, x: number, y: number, w: number, h: number, fn: (x: number, y: number) => void, o: { drag?: (x: number, y: number) => void; snd?: string } = {}): { up: number; hit: number } {
-    this.zones.push({ id, x, y, w, h, fn, drag: o.drag, snd: o.snd ?? 'click' });
+    const X = this.ox, Y = this.oy, d = o.drag; this.zones.push({ id, x: x + X, y: y + Y, w, h, fn, drag: d && ((a, b) => d(a - X, b - Y)), snd: o.snd ?? 'click' });
     let s = this.spr.get(id); if (!s) this.spr.set(id, (s = new Spring(0, 620, 0.45)));
     return { up: s.v, hit: Math.max(0, 1 - (this.t - (this.hits.get(id) ?? -9)) / 0.16) };
   }

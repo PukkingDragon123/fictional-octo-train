@@ -1,167 +1,75 @@
 """
-THE WRIST UNIT, MI-7 (src/ui/watch): an olive enamel field instrument strapped to the left forearm. Front view in mm,
-x right, y up, z to the eyes, the face plate at z = 0. The moving parts are their own meshes, each modelled round its
-own pivot at the origin (src/ui/bandos/body3d.ts says where they go); its page keys stand on it loose (./knobs.py).
+THE WRIST TERMINAL (round 45; src/ui/bandos): what a rich institute issues to its units. A grey enamel case on rubber
+corners, a big tube in a steel hood, and under the tube, in one tray cut into the case, the page keys and the lamp's key.
+A thumb wheel lies in the right cheek, a speaker in the left. Millimetres, x right, y up, z to the eyes, the face at 0.
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from uikit import *
-reset(12)
-
-OLIVE = mat('olive', 0x6d7a3e, 0xb9b28a, chips=0.42, chip_w=1.0, blotch=0.2, scratch=0.25, grime=0.5, ao=6, rust=0.16, streak=0.3, two=0x5c6a36)
-OLIVE2 = mat('olive2', 0x545f30, 0xa9a27c, chips=0.6, chip_w=0.8, blotch=0.2, scratch=0.3, grime=0.6, ao=5, rust=0.25, streak=0.25)
-DARK = mat('dark', 0x2e3129, 0x8d9084, chips=0.55, chip_w=0.7, blotch=0.15, scratch=0.25, grime=0.5, ao=4)
-BLACK = mat('black', 0x1c1d1a, 0x5c5f58, chips=0.35, chip_w=0.6, blotch=0.1, scratch=0.12, grime=0.35, ao=4)
-BRASS = mat('brass', 0xc08a34, 0xf2d47e, chips=0.7, chip_w=0.8, blotch=0.22, scratch=0.4, grime=0.65, grime_c=0x2a1606, ao=4, light=0.42, surf='steel')
-STEEL = mat('steel', 0x8f989a, 0xdfe6e4, chips=0.6, chip_w=0.7, blotch=0.18, scratch=0.45, grime=0.6, ao=4, rust=0.15, light=0.42, surf='steel')
-YELLOW = mat('yellow', 0xe0a520, 0x8a8576, chips=0.55, chip_w=0.8, blotch=0.12, scratch=0.3, grime=0.5, ao=4)
-RED = mat('red', 0xb02c1c, 0xe6a08a, chips=0.4, chip_w=0.7, blotch=0.12, scratch=0.2, grime=0.5, ao=3)
-BONE = mat('bone', 0xd9cfae, 0xf6efd8, chips=0.3, chip_w=0.6, blotch=0.16, scratch=0.2, grime=0.55, ao=3)
-LEATHER = mat('leather', 0x6e4424, 0xa87646, chips=0.6, chip_w=1.4, blotch=0.3, scratch=0.35, grime=0.7, grime_c=0x140a04, ao=5, surf='leather')
-WEB = mat('web', 0x8a7f4e, 0xb8ad7c, chips=0.35, chip_w=1.0, blotch=0.2, scratch=0.0, grime=0.6, ao=4, weave=(2.2, 0.35), surf='cloth')
-THREAD = mat('thread', 0xe6d8a4, None, chips=0, blotch=0.1, scratch=0, grime=0.4, ao=2)
-RUBBER = mat('rubber', 0x26241f, 0x4a463c, chips=0.25, chip_w=0.8, blotch=0.1, scratch=0.05, grime=0.3, ao=4, surf='rubber')
-RCAB = mat('rcab', 0xa83020, 0xd8705a, chips=0.2, chip_w=0.5, blotch=0.12, scratch=0, grime=0.4, ao=3, rib=('x', 1.6, 0.3))
-YCAB = mat('ycab', 0xd8a024, 0xf4d880, chips=0.2, chip_w=0.5, blotch=0.12, scratch=0, grime=0.4, ao=3)
-
-objs = []
-def P(ob): objs.append(ob); return ob
-
-# ------------------------------------------------------------------------------------------------ the case
-SW, SH, SY = 116, 84, 4          # the tube's window and its centre
-body = [slab('b0', chamfer(202, 130, 15), -30, -9, OLIVE2, 1.6)]
-wells = [(rect(64, 13.5, 0, 56.2), None)]                                # the drum's slot
-wells += [(circ(8.6, 28, x, -52.5), -6) for x in (-24, 0, 24)]            # the needles
-wells += [(circ(8.6, 28, 60.5, -52.5), -13)]                              # the gears' porthole
-top = slab('b1', chamfer(194, 122, 13), -10, 0, OLIVE, 1.0, holes=[(chamfer(SW, SH, 7, 0, SY), None)] + wells)
-body.append(top)
-# a raised armour frame at the corners, screwed on
+from platekit import *
+import blkit as _bk
+reset(12); studio(int(os.environ.get('SPP', 10))); K = KIT
+W, H = 186, 142; SX, SY, SW, SH = 0, 15, 138, 83; KY = -53.5; KX = [-77 + i * 20 for i in range(7)]; LX = 77; WX, WY = 83.5, 15
+LEG0 = pm('leg0', 0x9b988c, rough=0.3, grime=0.45, mottle=0.08, coat=0.6); LEG1 = pm('leg1', 0xd2bd98, rough=0.3, grime=0.5, mottle=0.08, glow=0.10)
+FACE = K('enamel', 'face', base=0x6f7779, chips=0.6, wear=0.75, wear_w=1.0, pebble=0.14, streak=0.25); BODY = K('gun', 'body', wear=0.8); BLK = pm('blk', 0x17171a, rough=0.6, grime=0.0, mottle=0.1); RED = pm('redp', 0xb03022, rough=0.6, grime=0.0, mottle=0.1)
+case = []
+def P(*o):
+    for q in o: case.append(q)
+def grab(fn, *a, **k):
+    """whatever fn builds goes to the case"""
+    n = set(bpy.context.scene.objects); fn(*a, **k); P(*[o for o in bpy.context.scene.objects if o not in n and o.type == 'MESH'])
+# the shell: a machined back half, a seam, the face half with everything cut into it
+P(pl(chamfer(W + 4, H + 4, 17), -34, -15, BODY, 2.6)); P(pl(chamfer(W + 1, H + 1, 16), -15.4, -13.6, K.rubber, 0.3))
+P(pl(chamfer(W, H, 15.5), -14, 0, FACE, 1.7, [(chamfer(SW + 12, SH + 12, 8, SX, SY), None), (chamfer(146, 23, 3, -17, KY), -6.5), (chamfer(23, 23, 3, LX, KY), -6.5), (chamfer(12, 42, 3, WX, WY), -9), (chamfer(11, 40, 3, -WX, WY), -3)]))
+# the tube's hood: steel, then rubber sloping in to the glass
+P(frame(SW + 19, SH + 19, 11, 5.5, SX, SY, -3, 3.4, K.steel, 1.5)); P(frame(SW + 11, SH + 11, 9, 5.8, SX, SY, -11, 1.6, K.rubber, 2.4)); P(num(slab('bk', rect(SW + 6, SH + 6, SX, SY), -14, -12, K.void)))
+for sx in (-1, 1):
+    for sy in (-1, 1): P(scr(sx * (SW + 9) / 2, SY + sy * (SH + 9) / 2, 3.4, 2.1, K.steel))
+# the keys' tray
+P(num(slab('t0', chamfer(148, 25, 3, -17, KY), -8, -6.2, K.void))); P(num(slab('t1', chamfer(25, 25, 3, LX, KY), -8, -6.2, K.void)))
+P(frame(149, 26, 4.5, 2.0, -17, KY, -2, 1.6, K.gun, 0.8)); P(frame(26, 26, 4.5, 2.0, LX, KY, -2, 1.6, K.gun, 0.8))
+for i in range(6): P(num(slab('tb', rect(1.4, 23, KX[i] + 10, KY), -7, -1.2, K.gun, 0.3)))
+# rubber over the corners, held by a brass screw each
 for sx in (-1, 1):
     for sy in (-1, 1):
-        o = [(97, 61 - 24), (97, 61 - 13), (97 - 13, 61), (97 - 30, 61), (97 - 25, 56), (97 - 15, 56), (92, 61 - 15), (92, 61 - 19)]
-        pts = [(sx * a, sy * b) for a, b in o]
-        if sx * sy < 0: pts = pts[::-1]
-        body.append(slab('cr', pts, -1, 2.2, YELLOW if sy < 0 else OLIVE2, 0.7))
-        body.append(screw('sc', sx * 90.6, sy * 54.6, 0.4, 2.7, STEEL, 0.5 + sx + sy * 2))
-# the bezel: a heavy cast frame stepped down to the glass, screws in its corners
-bz = slab('bz', chamfer(SW + 15, SH + 15, 11, 0, SY), -3, 5.4, DARK, 1.6, holes=[(chamfer(SW + 1, SH + 1, 7.5, 0, SY), None)], segs=3)
-body.append(bz)
-body.append(slab('bz2', chamfer(SW + 6, SH + 6, 9, 0, SY), -9, 2.6, BLACK, 0.8, holes=[(chamfer(SW - 5, SH - 5, 7, 0, SY), None)]))
-body.append(slab('bz3', chamfer(SW + 2, SH + 2, 9, 0, SY), -20, -8.5, BLACK, 0.0, holes=[(chamfer(SW - 3, SH - 3, 8, 0, SY), None)]))
-for sx in (-1, 1):
-    for sy in (-1, 1): body.append(screw('bs', sx * (SW / 2 + 1.6), SY + sy * (SH / 2 + 1.6), 4.4, 2.1, BRASS, sx * 0.7 + sy))
-    # grab bars down the bezel's sides
-    body.append(tube('gb', [(sx * 66.2, SY + 36, 2), (sx * 66.2, SY + 34, 8.5), (sx * 66.2, SY + 26, 10), (sx * 66.2, SY - 26, 10), (sx * 66.2, SY - 34, 8.5), (sx * 66.2, SY - 36, 2)], 1.5, STEEL, 40, 8))
-# the visor over the drum
-body.append(slab('vf', chamfer(74, 20, 4, 0, 56.2), -2, 4.2, BRASS, 1.2, holes=[(rect(62, 11.6, 0, 56.2), None)], segs=3))
-for sx in (-1, 1): body.append(screw('vs', sx * 34, 56.2, 3.2, 2.0, STEEL, 0.9 * sx))
-# gauges and the porthole: turned brass rings, cream faces
-for x in (-24, 0, 24):
-    body.append(turn('gr', [(8.0, -1.5), (11.0, -1.5), (11.0, 1.6), (9.8, 3.0), (8.4, 2.6), (8.0, 0.4), (8.0, -1.5)], BRASS, 36, T(x, -52.5, 0)))
-    body.append(turn('gf', [(0, -5.6), (8.4, -5.6)], BONE, 36, T(x, -52.5, 0)))
-body.append(turn('pr', [(8.2, -1.5), (12.2, -1.5), (12.2, 2.0), (10.8, 3.8), (8.8, 3.2), (8.2, 0.4), (8.2, -1.5)], BRASS, 36, T(60.5, -52.5, 0)))
-for i in range(6):
-    a = i / 6 * 2 * math.pi + 0.3; body.append(screw('ps', 60.5 + math.cos(a) * 10.6, -52.5 + math.sin(a) * 10.6, 3.0, 0.95, STEEL, a))
-body.append(turn('pf', [(0, -12.4), (8.6, -12.4)], DARK, 28, T(60.5, -52.5, 0)))
-# the speaker's grille, bottom left: a punched plate with slots
-slots = [(rect(16, 1.5, -62, -46.8 - i * 3.0), None) for i in range(5)]
-body.append(slab('gl', chamfer(22, 18.5, 3, -62, -52.8), -1, 2.0, DARK, 0.7, holes=slots))
-body.append(slab('gb2', rect(18, 16, -62, -52.8), -2, -0.4, BLACK))
-for sx in (-1, 1): body.append(screw('gs', -62 + sx * 9.0, -60.0, 1.2, 1.3, STEEL, sx))
-# rivets round the plate, a hazard strip along the foot in relief
-for x in (-52, -40, 40, 52): body.append(screw('rv', x, 58.6 if abs(x) > 45 else 58.6, 0, 1.7, STEEL, x))
-# the beacon's socket and the toggle's nut, top left and right
-body.append(turn('bk', [(4.4, -1), (8.2, -1), (8.2, 1.6), (7.0, 2.8), (4.4, 2.8)], STEEL, 28, T(-62, 54.5, 0)))
-body.append(turn('tk', [(0, -0.5), (6.2, -0.5), (6.2, 1.2), (4.4, 1.2), (4.4, 2.6), (2.8, 2.6), (2.8, 0.6), (0, 0.6)], STEEL, 6, T(62, 54.5, 0)))
-# the crown's boss on the right side, the antenna's on the top
-body.append(cyl('cb', (103, 6, -15), 10.5, 7, 28, bevel=1.0, axis='x')); give(body[-1], BRASS); shade(body[-1], 0.6)
-body.append(cyl('cb2', (99, 6, -15), 14, 6, 8, bevel=1.0, axis='x')); give(body[-1], OLIVE2); shade(body[-1], 0.6)
-body.append(turn('ab', [(0, 0), (5, 0), (5, 5), (3.4, 7), (0, 7)], BRASS, 8, M(T(84, 64, -16), RX(-math.pi / 2)))) 
-# vents cut in the upper edge's flanks: louvres
-for i in range(5):
-    v = box('lv', (-88 + i * 5.2, 64.6, -20), (2.6, 3, 14), RZ(0.0), 0.6); give(v, DARK); shade(v, 0.5); body.append(v)
-P(weld(body, 'case'))
-
-# ------------------------------------------------------------------------------------------------ straps and cuffs
+        o = [(W / 2 + 3, H / 2 - 30), (W / 2 + 3, H / 2 - 13), (W / 2 - 14, H / 2 + 3), (W / 2 - 32, H / 2 + 3), (W / 2 - 26, H / 2 - 4), (W / 2 - 16.5, H / 2 - 4), (W / 2 - 4, H / 2 - 16.5), (W / 2 - 4, H / 2 - 24)]; o = [(x * sx, y * sy) for x, y in o]; o = o if sx * sy > 0 else o[::-1]
+        P(pl(o, -36, 3.2, K.rubber, 2.4, segs=3)); P(scr(sx * (W / 2 - 9.5), sy * (H / 2 - 9.5), 0.2, 2.6, K.brass))
+# the left cheek: a speaker behind slots, a lamp for alarms over it; the right: the wheel's well
+grab(vent, -WX, WY - 1, 8.5, 34, 7, -3, FACE); P(frame(12.5, 42, 3.4, 1.2, -WX, WY, -1.5, 0.9, K.gun, 0.4)); P(frame(13.5, 44, 3.6, 1.6, WX, WY, -2, 1.4, K.steel, 0.6)); P(num(slab('ww', chamfer(13, 43, 3, WX, WY), -11, -8.8, K.void)))
+P(cyl(-WX, 46, 0, [(0, 0), (4.6, 0), (4.6, 1.2), (3.8, 2.4), (3.1, 2.4), (3.1, 0.6), (0, 0.6)], K.chrome, 24)); P(cyl(WX, 46, 0, [(0, 0), (4.0, 0), (4.0, 1.4), (0, 1.4)], K.bake, 24)); P(cyl(WX, 46, 1.4, [(0, 0), (2.4, 0), (2.4, 0.5), (0, 0.5)], K.crt, 20))
+# print: an inventory tag, engraved ticks by the wheel, a line round the tray
+P(tag(-WX, -22, 13, 11, 0, 2, seed=5)); ik = nid()
+for j in range(9): P(ink(WX + (-9.2 if j % 4 else -10), WY - 18 + j * 4.5, WX - 7.6, WY - 18 + j * 4.5, 0.55, 0.02, BLK, ik))
+P(ink(-60, 67.4, -20, 67.4, 0.7, 0.02, BLK, ik)); P(ink(20, 67.4, 60, 67.4, 0.7, 0.02, BLK, ik)); P(tag(WX, -22, 12, 8, 0, 1, seed=9, bar=False))
+for x in (-46, -15, 15, 46): P(scr(x, -67.2, 0, 1.7, K.steel))
+case = [o for o in case if o is not None]
+# lugs and the cuff it is strapped to the arm with
 strap = []
-def cuff(x0, x1, ry, rz, thick, m, n=40):
-    rows = []
-    for k in range(n + 1):
-        a = k / n * 2 * math.pi
-        rows.append(a)
-    ob = lathe('cf', [(1, x0), (1 + 0.0, x0), (1, x1)], 8); delete(ob)
-    prof = [(1.0, x0), (1.0, x1)]
-    vs, fs = [], []
-    ring = [(0, x0 + 1), (thick * 0.7, x0), (thick, x0 + 1.5), (thick, x1 - 1.5), (thick * 0.7, x1), (0, x1 - 1)]
-    for k in range(n):
-        a = k / n * 2 * math.pi
-        for (t, x) in ring: vs.append((x, (ry + t) * math.cos(a), (rz + t) * math.sin(a) - 58))
-    q = len(ring)
-    for k in range(n):
-        for j in range(q):
-            fs.append((k * q + j, ((k + 1) % n) * q + j, ((k + 1) % n) * q + (j + 1) % q, k * q + (j + 1) % q))
-    ob = obj('cf', vs, fs); recalc(ob); shade(ob, 0.7); give(ob, m); return ob
-def stitches(x, ry, rz, step=0.075):
-    out = []; a = -math.pi
-    while a < math.pi:
-        c, s = math.cos(a), math.sin(a)
-        if s > -0.35:
-            y, z = ry * c, rz * s - 58; d = box('st', (0, 0, 0), (1.0, 3.6, 1.0), None, 0.35); xform(d, M(T(x, y, z), RX(math.atan2(rz * c, -ry * s)))); give(d, THREAD); shade(d); out.append(d)
-        a += step
-    return out
-RY, RZ_ = 43, 41
-for (x0, x1) in ((-139, -104), (108, 138)):
-    strap.append(cuff(x0, x1, RY, RZ_, 4.5, LEATHER))
-    for x in (x0 + 3.4, x1 - 3.4): strap += stitches(x, RY + 4.7, RZ_ + 4.7)
-    xm = (x0 + x1) / 2
-    strap.append(cuff(xm - 8, xm + 8, RY + 4.4, RZ_ + 4.4, 2.0, WEB))
-    # a steel buckle on the front of the webbing
-    zz = RZ_ + 6.4 - 58
-    strap.append(slab('bu', chamfer(26, 17, 3, xm, 6), zz - 1, zz + 3.2, STEEL, 0.9, holes=[(rect(17, 8.5, xm, 6), None)]))
-    strap.append(tube('bp', [(xm, 14, zz + 2.4), (xm, 6, zz + 3.8), (xm, -2.6, zz + 2.4)], 1.0, BRASS, 10, 8))
-    for y in (-14, -20, -26): strap.append(turn('ey', [(1.1, 0), (2.5, 0), (2.5, 0.9), (1.1, 0.9)], BRASS, 16, M(T(xm, y, 0), T(0, 0, (RZ_ + 6.5) * math.sqrt(max(0.05, 1 - (y / (RY + 6.5)) ** 2)) - 58), RX(-y / 60))))
-# the plates that tie the case to the cuffs
-for sx in (-1, 1):
-    for y in (-26, 26): strap.append(slab('lk', chamfer(24, 15, 3, sx * 106, y), -26, -20, OLIVE2, 1.0)); strap.append(screw('lks', sx * 111, y, -20.4, 2.4, STEEL, y))
-P(weld(strap, 'strap'))
-
-# ------------------------------------------------------------------------------------------------ cables into the suit
-cb = [tube('c1', [(-96, -34, -20), (-106, -40, -12), (-122, -36, -6), (-140, -24, -8), (-168, -10, -20)], 2.5, RCAB, 60, 10),
-      tube('c2', [(-96, -44, -20), (-108, -52, -14), (-126, -50, -10), (-146, -38, -14), (-172, -26, -26)], 2.0, YCAB, 60, 10),
-      tube('c3', [(-96, 40, -20), (-108, 50, -14), (-126, 48, -9), (-150, 34, -14), (-174, 20, -26)], 2.2, RUBBER, 60, 10)]
-for y in (-34, -44, 40): c = cyl('pl', (-99, y, -20), 3.6, 9, 14, bevel=0.6, axis='x'); give(c, BRASS); shade(c, 0.6); cb.append(c)
-P(weld(cb, 'cables'))
-
-# ------------------------------------------------------------------------------------------------ the moving parts
-# the crown (axis x): a deep-cut brass wheel with a black band
-cr = lathe('cr', [(0, 0), (10.8, 0), (12.6, 1.4), (12.6, 11.6), (10.8, 13.4), (6.0, 13.4), (5.0, 12.2), (0, 12.2)], 72); xform(cr, RZ(-math.pi / 2))
-def _kn(g):
-    a = np.arctan2(g[:, 2], g[:, 1]); r = np.hypot(g[:, 1], g[:, 2]); k = np.where((r > 11.4) & (g[:, 0] > 1) & (g[:, 0] < 12), np.where(np.round(a / (2 * math.pi) * 72) % 3 == 0, 0.84, 1.0), 1.0); return k
-g = get_co(cr); k = _kn(g); g[:, 1] *= k; g[:, 2] *= k; set_co(cr, g); shade(cr, 0.4); give(cr, BRASS)
-band = lathe('crb', [(12.3, 5.6), (13.1, 5.8), (13.1, 7.8), (12.3, 8.0)], 36); xform(band, RZ(-math.pi / 2)); shade(band, 0.5); give(band, RED)
-P(weld([cr, band], 'crown'))
-# the toggle and its boot
-P(weld([turn('tb', [(0, 0), (3.0, 0), (2.6, 2.0), (1.7, 3.4), (1.7, 5), (0, 5)], RUBBER, 16), turn('ts', [(0, 3), (1.3, 3), (1.3, 11), (2.1, 12.5), (2.2, 14.4), (1.3, 15.8), (0, 16)], STEEL, 16)], 'toggle'))
-# the needles: a red leaf on a brass hub
-nd_ = slab('n1', [(-0.75, -2.4), (0.75, -2.4), (0.5, 4), (0, 7.4), (-0.5, 4)], 0, 0.7, RED); P(weld([nd_, turn('n2', [(0, 0), (1.7, 0), (1.7, 1.3), (1.0, 1.9), (0, 1.9)], BRASS, 16)], 'needle'))
-# the works: three gears
-def gear(name, r, teeth, m, h=1.6, spokes=4):
-    pts = []
-    for i in range(teeth):
-        for f, rr in ((0.0, r - 1.0), (0.22, r + 0.35), (0.5, r + 0.35), (0.72, r - 1.0)):
-            a = (i + f) / teeth * 2 * math.pi; pts.append((rr * math.cos(a), rr * math.sin(a)))
-    hs = [(circ(r * 0.24, 10, math.cos(a) * r * 0.52, math.sin(a) * r * 0.52), None) for a in [i / spokes * 2 * math.pi for i in range(spokes)]]
-    return weld([slab(name + 'a', pts, 0, h, m, 0.15, holes=hs), turn(name + 'b', [(0, h), (r * 0.2, h), (r * 0.2, h + 0.9), (0, h + 0.9)], STEEL, 12)], name)
-P(gear('gear_a', 5.4, 16, BRASS)); P(gear('gear_b', 3.4, 10, STEEL)); P(gear('gear_c', 2.6, 8, BRASS, 1.4, 3))
-# the beacon's cage (its glass is made in the game: it lights)
-cg = [turn('cgr', [(5.0, 0), (6.4, 0), (6.4, 1.4), (5.0, 1.4)], BRASS, 24)]
-for i in range(3):
-    a = i / 3 * math.pi; c, s = math.cos(a), math.sin(a)
-    cg.append(tube('cgw', [(c * 5.6, s * 5.6, 1), (c * 5.0, s * 5.0, 5), (c * 2.8, s * 2.8, 8), (0, 0, 8.9), (-c * 2.8, -s * 2.8, 8), (-c * 5.0, -s * 5.0, 5), (-c * 5.6, -s * 5.6, 1)], 0.5, STEEL, 24, 6))
-P(weld(cg, 'cage'))
-# the whip antenna on its spring
-sp = [(math.cos(t * 6 * 2 * math.pi) * 2.0, t * 11, math.sin(t * 6 * 2 * math.pi) * 2.0) for t in np.linspace(0, 1, 90)]
-aw = wire('aw', sp, 0.6, 6); shade(aw); give(aw, STEEL)
-rod = turn('ar', [(0, 0), (0.9, 0), (0.5, 46), (0, 46)], STEEL, 8, M(T(0, 10, 0), RX(-math.pi / 2))); tip = turn('at', [(0, 0), (1.7, 0.6), (1.9, 2.4), (1.2, 4), (0, 4.4)], RED, 14, M(T(0, 55, 0), RX(-math.pi / 2)))
-P(weld([aw, rod, tip], 'antenna'))
-
-finish_ui(objs, 'watch', 1024, fam=16, levels=7, density={'strap': 0.72, 'cables': 0.8, 'antenna': 0.8, 'crown': 1.1, 'needle': 1.3, 'gear_a': 1.2, 'gear_b': 1.2, 'gear_c': 1.2, 'toggle': 1.1, 'cage': 1.0})
+def arc(x0, x1, r, a0, a1, m, th=3.0, cz=-64, n=40, ry=1.0):
+    vs = []; fs = []
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        for (q, x) in ((r, x0), (r, x1), (r - th, x1), (r - th, x0)): vs.append((x, math.sin(a) * q * ry, cz + math.cos(a) * q))
+    for i in range(n):
+        for j in range(4): a, b = i * 4 + j, i * 4 + (j + 1) % 4; fs.append((a, b, b + 4, a + 4))
+    o = _bk.obj('arc', vs, fs + [(3, 2, 1, 0), (n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3)]); recalc(o); bevel_mod(o, 0.8, 2, 0.6); shade(o, 0.6); give(o, m); return num(o)
+S_ = strap.append
+for s in (-1, 1):
+    x0, x1 = (92, 132) if s > 0 else (-132, -92); S_(arc(x0, x1, 52, -1.9, 1.9, K.rubber, 4)); S_(arc(x0 + 5, x1 - 5, 54.6, -1.9, 1.9, K.web, 2.4))
+    for q in (x0 + 7.4, x1 - 7.4): S_(arc(q - 0.5, q + 0.5, 55.1, -1.9, 1.9, K.bone, 0.6, n=60))
+    # the steel lug the case bolts to, and the buckle
+    L = slab('lg', chamfer(20, 78, 4, s * 99, 0), -20, -13, K.steel, 1.4); S_(num(L)); [S_(scr(s * 101, y, -13, 3.0, K.gun)) for y in (-30, 30)]; bx = s * 119; S_(frame(18, 34, 4, 3.2, bx, 6, -13.5, -8.5, K.steel, 1.2)); S_(num(slab('pn', rect(15, 3, bx, 6), -10, -7.4, K.brass, 0.8)))
+    S_(arc(s * 119 - 10, s * 119 + 10, 57, 0.72, 0.94, K.leather, 3.4, n=10))
+# a page key: out, and lit from behind (its pivot at the middle of its face)
+def key(leg):
+    b = pl(chamfer(17.4, 17.4, 2.6), -7, 3, K.bake, 1.5, [(chamfer(14.4, 14.4, 2), 1.9)]); t = pl(chamfer(14, 14, 1.9), 0, 2.6, leg, 0.8); return [b, t]
+k0 = key(LEG0); k1 = key(LEG1)
+for o in k0: xform(o, T(KX[0], KY, 0))
+for o in k1: xform(o, T(LX, KY, 0))
+for x in KX[1:]:
+    for o in key(LEG0): xform(o, T(x, KY, 0)); o.name = 'ghost'; o.visible_camera = False
+# the wheel, knurled, lying across its well
+wl = turn('wheel', [(0, -4), (15.6, -4), (17, -3), (17, 3), (15.6, 4), (0, 4)], K.rubber, 48); xform(wl, RY(math.pi / 2)); teeth = []
+for i in range(30): a = i / 30 * 2 * math.pi; t = box('th', (0, 17.1 * math.cos(a), 17.1 * math.sin(a)), (7.4, 1.7, 1.7), RX(a) if False else None); teeth.append(give(shade(t, 0.5), K.steel))
+wh = [num(wl)] + teeth; i_ = nid(); [num(t, i=i_) for t in teeth]
+for o in wh: xform(o, T(WX, WY, -13.5))
+ghosts = [o for o in bpy.context.scene.objects if o.name.startswith('ghost')]
+project('watch', [('case', case, None, 72), ('strap', strap, None, 48), ('key0', k0, (KX[0], KY, 0), 20), ('key1', k1, (LX, KY, 0), 20), ('wheel', wh, (WX, WY, -13.5), 20)], e=0.24, k=float(os.environ.get('PXK', 3.0)), width=640)
