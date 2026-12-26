@@ -2,7 +2,7 @@
 
 Made in Blender (tools/blender/tree/node.py) from Poly Haven models (https://polyhaven.com), released under CC0 1.0
 (public domain): each joined into one mesh, thinned, and its colour, light and wear baked into one small texture.
-The set's own things (iron_nerves, brawler, cortex_valve, twin_valve, titan_lobe, bunks, sentry, press_works, butcher, q_press, q_beast, beef, ham, ribcut, links, sandbag, cot, heavybag, tower, sentry_head, sentry_base, hopper, hopper_ram, bigpress, bigpress_ram, valve, saddle, collar, shackle, chip) were modelled for this game (tools/blender/tree/made.py).
+The set's own things (iron_nerves, brawler, cortex_valve, twin_valve, titan_lobe, bunks, sentry, press_works, butcher, q_press, q_beast, grinder, grindwheel, scope, lockcut, lockplug, beef, ham, ribcut, links, sandbag, cot, heavybag, tower, sentry_head, sentry_base, hopper, hopper_ram, bigpress, bigpress_ram, valve, saddle, collar, shackle, chip) were modelled for this game (tools/blender/tree/made.py).
 No attribution is required; the authors are credited with thanks.
 
 | file | Poly Haven asset | author(s) | source page | licence |

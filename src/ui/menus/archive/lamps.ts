@@ -94,7 +94,7 @@ const eye = (knee: number, toe: number) => /* glsl */`{
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.96, 1.0, 1.04) * ${toe.toFixed(3)} * exp(-e / 0.09);
 }
 `;
-const EYE = 'if (aS >= 0) ' + eye(0.42, 0.075);
+const EYE = 'if (aS >= 0) ' + eye(0.42, 0.1);
 /** the air: far things sink into the scene's own haze */
 const HAZE = /* glsl */`
 if (aS >= 0) { vec4 hz = aT(aS, 4); float d = length(aPos - cameraPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, hz.rgb, 1.0 - exp(-max(0.0, d - 4.5) * hz.w)); }
