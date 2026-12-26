@@ -26,7 +26,7 @@ import { worldMaterial } from '../../gfx/materials';
 import { addTextureModule, atlas, makeRamp, mixHex, bayer, ph, tileFbm, type PixelCanvas } from '../../content/furniture/a_lib';
 import { treatOptions, bestTreatment, needsCare, type TreatOpt } from './treat';
 import { toolModel, type ToolKey } from './models';
-import type { BodyStage } from './stage';
+import { BodyStage } from './stage';
 import { isTouchMode } from '../touch/mode';
 import './health3d.css';
 
@@ -505,7 +505,7 @@ export class HealthView {
         for (const o of os) if (opts.length < 6 && !opts.some((q) => q.key === o.key)) opts.push(o);
       }
     }
-    const st: BodyStage | null = G.hudBody?.st ?? null;
+    const st = stage();
     this.tools.forEach((s, i) => {
       const o = opts[i] ?? null;
       const key = o ? o.key + (o.missing ? '-' : '+') : '';
@@ -514,7 +514,7 @@ export class HealthView {
       if (key === s.key) return;
       s.key = key;
       if (s.mesh) { s.root.remove(s.mesh); s.mesh = null; }
-      if (!o || !st) return;
+      if (!o) return;
       const ghost = !!o.missing;
       const m = new THREE.Mesh(toolGeo(o.key as ToolKey), ghost ? ghostMat(st) : solidMat(st));
       m.frustumCulled = false;
@@ -964,6 +964,9 @@ const esc = (s: string) => s.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c =
 const TOOL_GEO = new Map<string, THREE.BufferGeometry>();
 function toolGeo(k: ToolKey): THREE.BufferGeometry { let g = TOOL_GEO.get(k); if (!g) { g = toolModel(k).build(); TOOL_GEO.set(k, g); } return g; }
 let SOLID: THREE.Material | null = null, GHOST: THREE.Material | null = null;
+/** what its instruments are painted with */
+let STAGE: BodyStage | null = null;
+function stage(): BodyStage { return STAGE ?? (STAGE = new BodyStage()); }
 function solidMat(st: BodyStage) { return SOLID ?? (SOLID = st.solid({ wear: 0.3 })); }
 function ghostMat(st: BodyStage) { return GHOST ?? (GHOST = st.surf('glass', { alpha: 0.2, color: 0xa8b4b8 })); }
 

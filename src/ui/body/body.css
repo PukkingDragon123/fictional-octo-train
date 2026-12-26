@@ -1,21 +1,5 @@
-/* Body HUD (src/ui/body). The machine is drawn by the game renderer (stage.ts); the DOM is a pixel overlay
-   (brain, balloon, watch icon), the moodle tray, the readings on the console and free-floating type (no boxes). */
+/* the body (bodyHud.ts): the free-floating line over the life bars, and the eating scene. The bars: ../bars/bars.css */
 body.bh-hover, body.bh-hover canvas { cursor: pointer; }
-
-.bh-cv { position: fixed; left: 0; top: 0; z-index: 44; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; opacity: 0; visibility: hidden; }
-
-/* the readings: stencil-sized Alagard over the console's enamel, inked */
-.bh-lab {
-  position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; white-space: nowrap;
-  font-family: var(--font-new); font-size: var(--hud-lab, 16px); line-height: 1; letter-spacing: 0.02em;
-  color: #efe6c8; text-shadow: var(--text-ink); opacity: 0; visibility: hidden;
-}
-.bh-lab b { font-weight: normal; color: #ffffff; }
-.bh-lab b.low { color: #ffb066; }
-/* the console's front under the pointer: a click opens the health check; its readings light up */
-.bh-lab.hot { color: #fff8e0; filter: drop-shadow(0 0 3px rgba(255, 220, 140, 0.9)); }
-.bh-lab b.crit { color: #ff5a46; animation: bh-blink 0.8s steps(2) infinite; }
-@keyframes bh-blink { 50% { color: #ffd0b8; } }
 
 .bh-say {
   position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none;

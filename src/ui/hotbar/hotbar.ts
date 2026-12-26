@@ -162,7 +162,7 @@ export class HotbarStrip {
     (G as any).hotbar = this;
   }
 
-  /** a phone held upright: the rail hangs just under the body console (never over its machines); the touch
+  /** a phone held upright: the rail hangs just under the body console (never over the bars); the touch
    * keys' side columns start under the rail (--hb-bottom) */
   private placePhone() {
     const phone = isTouchMode() && window.innerWidth <= 520 && window.innerHeight > window.innerWidth;

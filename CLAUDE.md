@@ -34,6 +34,10 @@
   a framed socket with coloured light behind it, never a small pale picture on a grey key. **An icon belongs to the thing that
   shows it**: on the hologram map markers are holograms themselves (solid light, scan lines, floating over a beam, turning), on
   a CRT they glow like its picture, on a metal device they are lit keys.
+- **The life bars** (src/ui/bars, docs/style/ui-bars.png) replaced the brain and heart machine on 2026-12-26 ("do better, real game
+  bars on bottom left ... a game called Stone got good UI"). The measure is Stoneshard: one solid housing at the bottom left, two
+  thick bars with their numbers, small ones under them, status icons over them; ours is industrial, a Blender model with fluid in
+  glass. Take ideas from that game, never its art.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
@@ -69,7 +73,7 @@
 - Every human face, head, body or hand is built from HumanRig (`src/entities/humanRig.ts`); never hand-draw a 2D face or a
   body outline. Wherever a menu shows the unit, it is the real rig with its real clothes and wounds.
 - Recorded CC0 sound effects only. Bright, realistic lighting.
-- Never replace a system the user likes with a new design unless asked (the HUD body console and the hotbar stay). The skill
+- Never replace a system the user likes with a new design unless asked (the hotbar stays). The skill
   tree fills the screen like a real game's: straight rows of framed sockets joined by pipes, chains on the locked ones, over
   a cinematic live view of a Backrooms level, which is only a background; what a skill does plays on an old screen or a
   hologram beside it. The Archive (creature files) is one branch of it. An icon or node is one finished Blender model, never a

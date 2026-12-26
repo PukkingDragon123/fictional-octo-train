@@ -90,6 +90,9 @@ As built (round 50):
   without a word of help, and rewarding: a better result for good hands, never lost materials.
 
 ## Wounds
+
+The health check (src/ui/body/health3d.ts), which the life bars' monitor opens, still has the rejected green tiled room with
+camouflage blotches: it is rebuilt in this round, lit like the control hall.
 - An injury is a real wound on the real rig: where it landed, what made it, how deep, and what it is doing now (bleeding,
   clotting, swollen, dirty, infected, stitched, scarred). It shows on the unit in the world, on the watch and at the table.
 - It changes how the unit moves and works: a bad leg limps, a bad hand fumbles, blood loss greys the view.

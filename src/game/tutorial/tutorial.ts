@@ -68,7 +68,7 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 /** a skip unwinds the script */
 const SKIP = Symbol('tutorial skipped');
 /** the pickAt kinds of the body console for each part */
-const PICK: Record<HudPart, string[]> = { heart: ['bag'], brain: ['brain'], jar: ['jar'], lung: ['lung', 'gauge'], balloon: ['balloon'], pack: ['pack'] };
+const PICK: Record<HudPart, string[]> = { heart: ['bag'], brain: ['brain'], jar: ['jar'], lung: ['lung'], balloon: ['lung'], pack: ['pack'] };
 
 let running: Tutorial | null = null;
 export function tutorialRunning(): boolean { return !!running || firstRunRunning(); }
@@ -217,7 +217,7 @@ export class Tutorial implements GameSystem {
       let k: string | null = null;
       try { k = hb?.pickAt?.(e.clientX, e.clientY)?.kind ?? null; } catch { /* no console */ }
       if (k === 'bag') this.heartClicked++;
-      if (k === 'lung' || k === 'gauge' || k === 'balloon') this.pumped++;
+      if (k === 'lung') this.pumped++;
       if ((e.target as Element)?.closest?.('#hot12 .hb-slot')) this.hotKey++;
     };
     window.addEventListener('pointerdown', tap, true);
@@ -299,7 +299,7 @@ export class Tutorial implements GameSystem {
     this.keys(null);
     await this.say(pick(['There. Like a newborn deer with a debt.', 'Good. One foot, then the other. You would be amazed how many get that wrong.']));
 
-    // ---- run, and the breath it costs (the balloon on the pump)
+    // ---- run, and the breath it costs (the amber tube)
     this.lesson('run');
     this.keys(T ? null : ['Shift']);
     await this.say(T ? 'Faster. Tap RUN, on the right.' : 'Faster. Hold Shift and it runs.');
@@ -307,9 +307,9 @@ export class Tutorial implements GameSystem {
     await this.gate(() => this.runT > 1.0, [T ? 'RUN. The button on the right. Go on.' : 'Shift. Hold it while it walks.', 'Run, {n}. Not far. Just enough to hurt.'], 8);
     this.keys(null);
     this.camFollow(1.7);
-    await this.show('balloon', 'Up there, on the machine. That balloon is its breath. Running empties it. Run it flat and it wheezes, and so will you.');
+    await this.show('balloon', 'Bottom left. The amber tube is its breath. Running empties it. Run it flat and it wheezes, and so will you.');
     this.show(null);
-    await this.show('lung', T ? 'When it is winded, tap the pump. Try it now.' : 'The bellows under it is its lungs. H pumps them, on the beat. Try it. H.');
+    await this.show('lung', T ? 'When it is winded, tap the pump. Try it now.' : 'When it is winded, breathe with it. H, as the float meets each end. Try it. H.');
     this.pumped = 0;
     await this.gate(() => this.pumped > 0, [T ? 'The pump. Tap it.' : 'H. The pump.', 'In, out. It will not remember to breathe by itself when it is frightened. H.'], 8);
     this.show(null);
@@ -324,19 +324,19 @@ export class Tutorial implements GameSystem {
     this.keys(null);
     await this.say('Quieter. Most of what lives down here hunts by ear. Some by smell. You do not want to meet the third kind.', { expr: 'think' });
 
-    // ---- the body console: shown part by part, the heart tried by hand
+    // ---- the body console: shown part by part, the health tried by hand
     this.lesson('body');
     this.camFollow(1.5);
-    await this.show('heart', 'Now the machine, top left. That is its body, as the rig reads it. The heart is its health.');
-    await this.say('Wounds show up as holes in it. They spurt on every beat. Click a hole and the first-aid board swings in.');
+    await this.show('heart', 'Now the rest of it. That is its body, as the rig reads it. The red tube is its health.');
+    await this.say(T ? 'When it bleeds, the lamp flashes with its heart. Tap the red, and the worst wound gets whatever you have for it.' : 'When it bleeds, the lamp flashes with its heart. Click the red, and the worst wound gets whatever you have for it.');
     if (this.part('heart')) {
-      await this.say(T ? 'Tap the heart. Go on. It does not bite.' : 'Click the heart. Go on. It does not bite.');
+      await this.say(T ? 'Tap the red tube. Go on. It does not bite.' : 'Click the red tube. Go on. It does not bite.');
       this.heartClicked = 0;
-      await this.gate(() => this.heartClicked > 0, [T ? 'The heart. Tap it.' : 'The heart, {n}. Click it.', 'It is the red thing. Pumping. Top left.'], 9);
+      await this.gate(() => this.heartClicked > 0, [T ? 'The red tube. Tap it.' : 'The red tube, {n}. Click it.', 'It is the red one. It is always the red one.'], 9);
       await this.say('Steady. Whole, for now. Keep it that way, the Institute bills for parts.');
     }
     await this.show('brain', 'The brain is its sanity. And yours: you share a wire. When it cracks, the link slips.');
-    await this.show('jar', 'The digester is food and water. Feed it, or it starts on itself. Slowly. Loudly.');
+    await this.show('jar', 'The tin and the canteen are food and water. Feed it, or it starts on itself. Slowly. Loudly.');
     this.show(null);
     const a1 = await this.ask(['Why is it a machine?', 'The brain is... mine too?', 'Got it.']);
     if (a1 === 0) { await this.say('Because you read it better as plumbing than as a person. That is not my opinion. It is in the manual.', { gesture: 'shrug' }); }
@@ -369,7 +369,7 @@ export class Tutorial implements GameSystem {
 
     // ---- the pack
     this.lesson('pack');
-    await this.show('pack', T ? 'The rucksack on the machine is its pack. Tap it.' : 'The rucksack on the machine is its pack. Press I, or click it.');
+    await this.show(null, T ? 'Now its pack. Top right. Tap it.' : 'Now its pack. Press I.');
     this.keys(T ? null : ['I']);
     const inv = () => !!(G.ui as unknown as { inventory?: { open?: boolean } } | undefined)?.inventory?.open;
     await this.gate(inv, [T ? 'The pack. Tap it.' : 'I. The pack.', 'Everything it owns is in there. Have a look.'], 8);
@@ -618,9 +618,9 @@ export class Tutorial implements GameSystem {
     return { x: clamp(s.x, 8, innerWidth - 8), y: clamp(s.y, 8, innerHeight - 8) };
   }
   private hudOn(): boolean {
-    const ov = document.querySelector('canvas.bh-ov');
+    const ov = document.querySelector('canvas.lb-cv');
     if (!ov) return false;
-    const r = ov.getBoundingClientRect(), cs = getComputedStyle(ov);
+    const r = ov.getBoundingClientRect(), cs = getComputedStyle(ov.parentElement!);
     return r.width > 4 && cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05;
   }
   private part(kind: HudPart): Pt | null {
@@ -635,7 +635,7 @@ export class Tutorial implements GameSystem {
     if (c && now - c.at < 700) return c.r;
     let r: DOMRect | null = null;
     const hb = G.hudBody as unknown as { pickAt?: (x: number, y: number) => { kind: string | null } } | null;
-    const ov = document.querySelector('canvas.bh-ov');
+    const ov = document.querySelector('canvas.lb-cv');
     const want = PICK[kind];
     if (hb?.pickAt && ov && this.hudOn()) {
       const R = ov.getBoundingClientRect();
