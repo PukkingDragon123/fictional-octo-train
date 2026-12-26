@@ -130,7 +130,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   };
   const fbTimer = setInterval(() => { if (menuRooms().length) { clearInterval(fbTimer); return; } tryFallback(); if (fallbackRoom) clearInterval(fbTimer); }, 700);
   // ---- hidden while a panel / the creator / the game is up
-  const hidden = () => document.hidden || ['lit', 'playing', 'diving', 'opwake', 'reel'].some((c) => root.classList.contains(c)) || !root.isConnected || !!document.querySelector('.ik3.on, .ik4.on, .ps.on');
+  const hidden = () => document.hidden || ['lit', 'playing', 'diving', 'opwake', 'reel', 'inhall'].some((c) => root.classList.contains(c)) || !root.isConnected || !!document.querySelector('.ik3.on, .ik4.on, .ps.on');
   // ---- the guide
   const guide = new Guide({
     room: current,
