@@ -47,7 +47,7 @@ export const SCENES2: Record<string, Scene> = {
       u.play([{ do: 'craft', dur: 2.6, hit: 0.2, on: () => k.snd('weld_crackle', 0.3) }, { do: 'craft', dur: 2.6, hit: 0.2, on: () => k.snd('weld_crackle', 0.3) }, { wait: 1.1 }]);
     },
   },
-  press_works: {
+  press_works: { shot: { x: 0.35, d: 4.9, side: -0.4 },
     view: { y: 0.35, w: 5.6 },
     make(k) {
       const x = 0.55, z = -0.75, R = press(k, x, z, Math.min(3.5, k.h - 0.85)); const ward = bundle(k, [x, R.bed, z], k.prop('cabinet', [0, 0, 0], 0, [1.05, 1.44, 0.56])); const cube = k.part((b) => { b.add('wood', cbox(0.95, 0.24, 0.6, 0.03), 0x8a5230, at(0, 0.12, 0), { rep: 0.3 }); for (let i = 0; i < 12; i++) b.add('wood', cbox(0.3, 0.03, 0.06, 0.006), [0xb8774a, 0x7a4628][i % 2], at(-0.4 + (i % 4) * 0.27, 0.06 + (i % 3) * 0.08, 0.28, 0, 0.3 * (i % 3 - 1), 0.5 * (i % 3 - 1))); }, [x, R.bed, z]);

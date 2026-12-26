@@ -46,4 +46,4 @@ function make(k: Kit, c: CreatureCell, sc: Scene) {
   });
 }
 const memo = new Map<string, Scene>();
-export function creatureScene(c: CreatureCell): Scene { let s = memo.get(c.id); if (s) return s; const n: Scene = (s = { place: homeOf(c.species), shot: { side: -0.2 }, make: (k) => make(k, c, n) }); memo.set(c.id, s); return s; }
+export function creatureScene(c: CreatureCell): Scene { let s = memo.get(c.id); if (s) return s; const n: Scene = (s = { place: homeOf(c.species), shot: { side: -0.2, rise: 0, calm: true }, make: (k) => make(k, c, n) }); memo.set(c.id, s); return s; }

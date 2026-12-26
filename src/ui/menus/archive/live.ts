@@ -58,7 +58,7 @@ export class LiveSet {
       lv *= dim; if (l === this.prac) { const L = kit.lamp!; lv *= kit.lampK(kit.t) * (L.k / l.k); l.at = [L.at[0] + this.o.x, L.at[1] + this.o.y, L.at[2] + this.o.z]; }
       l.lv = lv; if (l.tag === 'tube' || l.tag === 'prac') { sum += lv; n++; }
     }
-    const k = n ? sum / n : 0; amb = st === 'open' ? 1 : st === 'claimable' ? 0.62 + 0.3 * breath : st === 'reachable' ? 0.5 + k * 0.4 : beast ? 0.34 : 0.85; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
+    const k = n ? sum / n : 0; amb = st === 'open' ? 1.5 : st === 'claimable' ? 0.95 + 0.4 * breath : st === 'reachable' ? 0.85 + k * 0.5 : beast ? 0.34 : 1.15; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
     this.key = st === 'open' ? 1 : (st === 'dark' ? (beast ? 0 : 0.34) : Math.min(1, k * 1.1) * 0.85); if (q) this.key = Math.max(this.key, q.p > 0.56 ? 0.9 : 0) + q.flood * 0.8; this.slot.amb = amb; this.slot.cold = beast || st === 'open' ? 0 : (st === 'claimable' ? 0.12 : st === 'reachable' ? 0.55 : 0.82) * (q ? Math.max(0, 1 - q.p * 1.1) : 1); this.slot.emis = Math.min(1.25, 0.1 + k); this.kit.lit = Math.min(1.5, k);
   }
   update(dt: number, t: number) {

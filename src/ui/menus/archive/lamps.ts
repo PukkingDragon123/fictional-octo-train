@@ -87,6 +87,14 @@ const LIGHT = /* glsl */`
 }
 #endif
 `;
+/** the eye: strong light is held back before it burns a white coat flat, and the deepest dark keeps a little of its texture */
+const eye = (knee: number, toe: number) => /* glsl */`{
+  vec3 aD = max(diffuseColor.rgb, vec3(0.02)), aE = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / aD; float e = max(max(aE.r, aE.g), max(aE.b, 1e-4)), o = max(0.0, e - ${knee.toFixed(3)});
+  float s = min(1.0, (${knee.toFixed(3)} + o / (1.0 + o / ${(knee * 1.24).toFixed(3)})) / e); reflectedLight.directDiffuse *= s; reflectedLight.indirectDiffuse *= s; reflectedLight.directSpecular *= mix(s, 1.0, 0.3);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.96, 1.0, 1.04) * ${toe.toFixed(3)} * exp(-e / 0.09);
+}
+`;
+const EYE = 'if (aS >= 0) ' + eye(0.42, 0.075);
 /** the air: far things sink into the scene's own haze */
 const HAZE = /* glsl */`
 if (aS >= 0) { vec4 hz = aT(aS, 4); float d = length(aPos - cameraPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, hz.rgb, 1.0 - exp(-max(0.0, d - 4.5) * hz.w)); }
@@ -96,6 +104,8 @@ let LU: Record<string, { value: unknown }> | null = null;
 export function setLampUniforms(u: Record<string, { value: unknown }> | null) { LU = u; }
 type Hook = (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => void;
 export interface Hooked { onBeforeCompile: Hook; customProgramCacheKey(): string }
+/** the same eye for one thing in another room (a white coat under the lab's tubes) */
+export function eased(m: THREE.Material, knee: number) { hook(m, { onBeforeCompile: m.onBeforeCompile as Hook, customProgramCacheKey: m.customProgramCacheKey.bind(m) }, 'eye:' + knee, (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + eye(knee, 0.02)); }); m.needsUpdate = true; }
 export function hook(m: THREE.Material, base: Hooked, tag: string, patch: (sh: THREE.WebGLProgramParametersWithUniforms) => void) {
   const prev = base.onBeforeCompile, key = base.customProgramCacheKey, own = Object.prototype.hasOwnProperty.call(base, 'onBeforeCompile');
   m.onBeforeCompile = (sh, r) => { if (own) prev.call(base as never, sh, r); patch(sh); };
@@ -103,7 +113,7 @@ export function hook(m: THREE.Material, base: Hooked, tag: string, patch: (sh: T
 }
 const patch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
   for (const k in LU) (sh.uniforms as Record<string, unknown>)[k] = LU[k];
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + HAZE);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + EYE).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + HAZE);
 };
 const twins = new Map<THREE.Material, THREE.Material>();
 export const isLit = (m: THREE.Material) => (m as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshPhongMaterial).isMeshPhongMaterial;

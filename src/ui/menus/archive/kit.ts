@@ -199,7 +199,7 @@ export class Kit {
     const a0 = this.actors[0], bt = a0?.beats[a0.i], act = bt?.do ? a0.st / (bt.dur ?? 1) : 0;
     this.set.tick?.(d, t, 0, act);
     const D = this.set.dummy; if (D) { const x = D.w.update(d); D.g.rotation.x = x * 0.35; D.g.rotation.z = x * 0.12; D.bag.rotation.x = x * 0.5; D.down.rotation.z = x * 0.04; }
-    for (const f of this.ticks) f(d, t);
+    const e = Math.min(d, 0.05); for (const f of this.ticks) f(e, t); // (a spring is never given a long step)
     for (const q of this.glows) q.m.opacity = q.o * lit;
   }
   prime(at = 2) { const r = this.rate; this.rate = 1; const f = this.audible; this.audible = false; for (let i = 0; i < 6; i++) this.update(at / 6, 1); this.rate = r; this.audible = f; }

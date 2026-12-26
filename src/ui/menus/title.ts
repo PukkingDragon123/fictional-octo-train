@@ -895,11 +895,11 @@ class TitleRoom {
     if (k === HOME) {
       if (atDoor) {
         home.push({ kind: 'door', label: 'Go out', run: () => void this.goOut(), tone: 'yellow', id: 'exit', cls: 'nav' });
-        home.push({ kind: 'lattice', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
+        home.push({ kind: 'flask', label: 'Lab', run: () => this.section('room'), tone: 'dark', hint: 'Esc', id: 'sec:room', cls: 'nav' });
       } else {
         home.push({ kind: 'door', label: 'Airlock', run: () => this.section('door'), tone: 'dark', id: 'sec:door', cls: 'nav' });
       }
-    } else home.push({ kind: 'lattice', label: 'Lab', run: () => void this.go(HOME), tone: 'dark', hint: 'Esc', id: 'fac:lab', cls: 'nav' });
+    } else home.push({ kind: 'flask', label: 'Lab', run: () => void this.go(HOME), tone: 'dark', hint: 'Esc', id: 'fac:lab', cls: 'nav' });
     // the rooms either side (the lab itself is the home key)
     const C = chans(), ci = C.indexOf(k), near: View[] = [];
     if (ci >= 0) for (const d of [-1, 1]) { const v = C[(ci + d + C.length) % C.length]; if (v !== k && v !== HOME && !near.includes(v)) near.push(v); }

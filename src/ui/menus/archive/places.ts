@@ -12,7 +12,7 @@ export const PLACES: Record<string, Place> = {
     air: { up: 0xc0b4a8, down: 0x7a6656, amb: 1.25, fill: 1.0, haze: 0x4a3226, hazeK: 0.05 }, key: { at: [-2.2, 3.5, 3.1], to: [0.0, 0.8, -0.3], color: 0xffe2bc, k: 33 }, grade: { hazeColor: 0xa86a48 },
     make(c) {
       const { m, b } = c, v = c.v % 3, H = 4.6, br: Bands = [[0, 'paint', 0x4a5a54], [1.15, 'brick', 0xe0d8d4]];
-      c.slab(['floor', 0xd8b8a0], null, H, -11); c.puddle(1.2, 1.9, 2.2, 1.1); c.puddle(-2.6, 0.9, 1.5, 0.7);
+      c.slab(['floor', 0xd8b8a0], null, H, -11); c.puddle(-2.6, 0.9, 1.5, 0.7);
       const holes: [number, number, number, number][] = v === 0 ? [[-4.6, -2.05, 0, 2.7], [-1.35, 1.05, 2.05, 3.5]] : v === 1 ? [[-5.2, -2.4, 0.9, 3.0], [-1.6, 0.9, 2.2, 3.5]] : [[-3.9, -2.2, 0, 2.5], [-1.5, -0.3, 2.0, 3.4], [0.0, 1.2, 2.0, 3.4]];
       c.back(br, H, holes, { trim: ['metal', 0x8a6a54], core: ['brick', 0xb8a090] });
       // the bay beyond: a raised dock, shutters, a lit street of fog behind the glass

@@ -10,6 +10,7 @@ import { createPreviewRig, type HumanRig, type Outfit, type Appearance } from '.
 import { Player } from '../../../entities/player';
 import { hasItemDef } from '../../../items/item';
 import { DecoBuilder, decoMats, at, cbox, extrude, prism, ngon, printMat, tube } from '../deco/kit';
+import { eased } from '../archive/lamps';
 import { labelCanvas, Spring, type V3 } from '../deco/parts';
 
 export interface GuideInput {
@@ -136,6 +137,7 @@ function fallbackRig(): GuideRig {
   outfit = { ...outfit, torsoOuter: { ...outfit.torsoOuter!, color: 0xa6aaa4 } };
   const rig: HumanRig = createPreviewRig(CALDER, outfit, { outline: false });
   rig.skin.castShadow = true;
+  eased(rig.material, 0.2); // (her coat keeps its folds under the tubes)
   const root = new THREE.Group();
   root.name = 'guide';
   root.add(rig.root);
