@@ -11,7 +11,7 @@ import type { SetKey } from './sets';
 import { at, boxes, bulb, cbox, cot, crate, gem, glow, lampStand, lathe, legs, monitorSet, pegs, prism, rug, shelfWall, table, tube } from './stuff';
 
 const P = Math.PI;
-const FIT: Record<string, string[]> = {
+export const FIT: Record<string, string[]> = {
   walk: ['hoodie', 'jeans', 'sneakers', 'beanie'], work: ['tshirt', 'jeans', 'boots_work', 'gloves_work', 'hard_hat'], ward: ['scrubs_top', 'scrubs_pants', 'sneakers', 'gloves_rubber', 'face_mask'], lab: ['lab_coat', 'slacks', 'dress_shoes', 'glasses'], suit: ['shirt_office', 'slacks', 'dress_shoes'], farm: ['tshirt_stripe', 'jeans', 'boots_work', 'gloves_rubber', 'hat_cap'], cook: ['tshirt', 'jeans', 'boots_work', 'gloves_work'], camp: ['coat_winter', 'jeans', 'boots_work'], prison: ['prison_jumpsuit', 'boots_work'], haz: ['hazmat_suit', 'gloves_rubber', 'boots_work'], tough: ['jacket_leather', 'jeans', 'boots_work'], sleep: ['pajamas', 'slippers'],
 };
 type More = { at?: [number, number]; y?: number; yaw?: number; full?: string; hold?: string[]; holdL?: string[]; look?: [number, number, number]; dim?: number; w?: number; bench?: boolean };

@@ -11,8 +11,9 @@ import { disposeSkinMats, skinMats, type SMats } from './skins';
 import { LiveSet } from './live';
 import { Fx } from './fx';
 import { pose, type Pose } from './frame';
-import { Web } from './web';
+import type { Tree } from './tree';
 import { Draft } from './draft';
+import { Post } from './post';
 import { Flight, placeNext, wayOf } from './flight';
 import { LEN, Tunnel, type Kind } from './tunnel';
 
@@ -20,10 +21,10 @@ const O = new THREE.Vector3(), V = new THREE.Vector3();
 export class TreeRoom implements StageRoom {
   id = 'skill-tree'; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 16 / 9, 0.12, 120); hots: Hot[] = []; grade: Grade = {};
   readonly fm: FMats; readonly mats: SMats; readonly lamps = new Lamps(); readonly fx = new Fx(); aspect = 16 / 9; t = 0;
-  readonly keys: THREE.SpotLight[] = []; private keyOf = 0; cur: LiveSet | null = null; sets: LiveSet[] = []; readonly web: Web; readonly draft = new Draft(); /** (the screen) the drawing keeps out of the way */ bare = false; flight: Flight | null = null; private tun = new Map<Kind, Tunnel>(); private queue: string[] = []; private then = '';
+  readonly keys: THREE.SpotLight[] = []; private keyOf = 0; cur: LiveSet | null = null; sets: LiveSet[] = []; /** the tree on the right (the screen hangs it on its board) */ web!: Tree; readonly draft = new Draft(); post!: Post; /** (the screen) the drawing keeps out of the way */ bare = false; flight: Flight | null = null; private tun = new Map<Kind, Tunnel>(); private queue: string[] = []; private then = '';
   onLand?: (s: LiveSet) => void; onLeave?: (from: LiveSet, to: LiveSet, far: boolean) => void; /** the shake of the building, 0.. */ shake = 0; /** closer to the scene, 0..1 (the hold) */ push = 0;
   constructor(readonly low: boolean) {
-    this.fm = facetMats(low); setLampUniforms(this.lamps.u); const g = skinMats(this.fm, low); let r = g.next(); while (!r.done) r = g.next(); this.mats = r.value; this.scene.background = new THREE.Color(0x050403); this.scene.add(this.fx.group); this.web = new Web(this.mats, low); this.scene.add(this.web.group, this.draft.g);
+    this.fm = facetMats(low); setLampUniforms(this.lamps.u); const g = skinMats(this.fm, low); let r = g.next(); while (!r.done) r = g.next(); this.mats = r.value; this.scene.background = new THREE.Color(0x050403); this.scene.add(this.fx.group); this.post = new Post(this.mats); this.scene.add(this.draft.g, this.post.g);
     for (let i = 0; i < 2; i++) { const k = new THREE.SpotLight(0xffffff, 0, 17, 0.62, 0.75, 1.1); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); k.shadow.bias = -0.0007; k.shadow.normalBias = 0.02; k.shadow.camera.near = 0.6; k.shadow.camera.far = 16; k.shadow.radius = 3; k.position.set(0, 500, 0); this.keys.push(k); this.scene.add(k, k.target); }
     for (const k of ['hall', 'duct', 'void'] as Kind[]) { const n = new Tunnel(k, this.mats); this.tun.set(k, n); this.scene.add(n.g); }
   }
@@ -59,11 +60,11 @@ export class TreeRoom implements StageRoom {
     }
     // what the web feels of all this
     V.copy(c.position).sub(this.last).divideScalar(Math.max(0.004, dt)); if (V.lengthSq() > 9e4) V.set(0, 0, 0); this.acc.copy(V).sub(this.vel).divideScalar(Math.max(0.008, dt)).multiplyScalar(0.022); this.acc.clampLength(0, 9); this.vel.lerp(V, 0.5); this.last.copy(c.position); this.shake = Math.max(0, this.shake - dt * 1.6); if (this.shake > 0) { const k = this.shake * this.shake * 0.05; c.position.x += Math.sin(t * 71) * k; c.position.y += Math.sin(t * 93) * k; }
-    this.web.tick(dt, t, c, this.acc, this.px, this.py); this.draft.tick(dt, c, this.aspect < 1.2 ? 0.1 : 0.02, -0.66, 0.42, !!F || this.bare); this.fx.tick(dt, c); this.lamps.upload();
+    this.web.tick(dt, t, c, this.acc, this.px, this.py); this.draft.tick(dt, c, this.aspect < 1.2 ? 0.1 : 0.02, -0.66, 0.42, !!F || this.bare); this.post.tick(dt, c, !F && !!s && s.c.kind === 'creature' && s.met); this.fx.tick(dt, c); this.lamps.upload();
   }
   /** the shot, held by a hand that is not quite still, leaning a little to the pointer */
   private stand(s: LiveSet, t: number) { const P = pose(s.shot(), s.o, this.aspect, this.P), c = this.cam, dx = Math.sin(t * 0.13) * 0.09 + this.ex * 0.16, dy = Math.sin(t * 0.17 + 1) * 0.04 + this.ey * 0.07, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); c.position.set(P.p.x + dx * cy - sy * this.push * 0.55, P.p.y + dy, P.p.z - dx * sy - cy * this.push * 0.55); c.rotation.set(P.pitch - dy * 0.17, P.yaw + dx * 0.17, P.roll + Math.sin(t * 0.11) * 0.003, 'YXZ'); c.fov = P.fov - this.push * 2.5; c.updateProjectionMatrix(); }
   /** far from the origin the numbers grow coarse: the whole world steps back */
   private rebase() { const s = this.cur!; O.copy(s.o); s.move(V.set(0, 0, 0)); this.cam.position.sub(O); this.last.copy(this.cam.position); }
-  dispose() { this.draft.dispose(); this.web.dispose(); for (const s of [...this.sets]) this.drop(s); for (const n of this.tun.values()) n.dispose(); this.fx.dispose(); disposeTwins(); this.lamps.dispose(); for (const k of this.keys) k.dispose(); this.scene.clear(); setLampUniforms(null); disposeSkinMats(this.mats); disposeFacetMats(); }
+  dispose() { this.post.dispose(); this.draft.dispose(); for (const s of [...this.sets]) this.drop(s); for (const n of this.tun.values()) n.dispose(); this.fx.dispose(); disposeTwins(); this.lamps.dispose(); for (const k of this.keys) k.dispose(); this.scene.clear(); setLampUniforms(null); disposeSkinMats(this.mats); disposeFacetMats(); }
 }

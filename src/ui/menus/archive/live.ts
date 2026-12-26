@@ -3,7 +3,7 @@
 // tubes catching and dropping, its people moving in lurches. Done and waiting: the light swells and falls. Beyond reach:
 // what little comes through the windows.
 import * as THREE from 'three';
-import type { Cell, CellState } from '../../../game/archive';
+import { isMet, shotsOf, type Cell, type CellState } from '../../../game/archive';
 import { GGSkin } from '../../../entities/gg/skin';
 import type { Grade } from '../monitor/stage';
 import { Kit } from './kit';
@@ -41,28 +41,28 @@ export class LiveSet {
   advance(all = false): boolean { const t = performance.now(); do { this.steps.shift()?.(); } while (all && this.steps.length); this.ms += performance.now() - t; return this.built; }
   /** the building puts it somewhere else */
   move(to: THREE.Vector3) { const o = this.o.copy(to); this.at0[0] = o.x; this.at0[1] = o.y; this.at0[2] = o.z; this.kit.g.position.copy(o); this.shafts = this.base.slice(0, 3).map((s) => s.clone().add(o)); this.grade.shafts = this.shafts; this.slot.set([o.x - 12, o.y - 6, o.z - 19], [o.x + 9, o.y + 9, o.z + 10], [o.x, o.y, o.z], this.place.air, this.lamps); }
-  private prac: Lamp | null = null;
+  private prac: Lamp | null = null; /** an inhabitant is alive whether its file is full or not */ get met() { return this.c.kind === 'creature' && isMet(this.c); }
   get stands() { return this.built; }
   get ready() { return this.built && !this.kit.jobs.length; }
   shot(): Shot { return this.scene.shot ?? {}; }
   /** what every lamp does now */
   private power(t: number) {
-    const s = this.seed, st = this.state, q = this.over, kit = this.kit; let sum = 0, n = 0, amb = 0, ti = 0; const breath = 0.5 + 0.5 * Math.sin(t * 1.9 + s * 9);
+    const s = this.seed, beast = this.c.kind === 'creature', met = this.met, q = this.over, kit = this.kit, st: CellState = beast ? (met ? 'open' : 'dark') : this.state, dim = beast && met ? 0.78 + 0.075 * shotsOf((this.c as { species: string }).species) : 1; let sum = 0, n = 0, amb = 0, ti = 0; const breath = 0.5 + 0.5 * Math.sin(t * 1.9 + s * 9);
     for (const l of this.lamps) {
       let lv = 1; const i = l.tag === 'tube' ? ti++ : 0;
       if (st === 'open') lv = l.tag === 'tube' ? (0.985 + 0.015 * Math.sin(t * 47 + i * 3)) * (n1(t * 0.6 + s * 90 + i * 7) > 0.985 ? 0.6 : 1) : 1;
       else if (st === 'claimable') lv = l.tag === 'tube' ? 0.42 + 0.55 * breath * breath : 0.55 + 0.45 * breath;
       else if (st === 'reachable') lv = l.tag === 'tube' ? stutter(t + i * 3.1, (s + i * 0.37) % 1) * 0.55 : l.tag === 'prac' ? 0.2 + 0.24 * n1(t * 7 + s * 9) : l.tag === 'back' ? 0.62 : l.tag === 'hall' ? 0.34 + 0.2 * (n1(t * 3 + s * 33) > 0.8 ? 0 : 1) : 0.7;
-      else lv = l.tag === 'back' ? 0.4 : l.tag === 'glim' ? 0.4 : l.tag === 'hall' ? 0.2 : 0;
+      else lv = l.tag === 'back' ? (beast ? 0.95 : 0.4) : l.tag === 'glim' ? 0.4 : l.tag === 'hall' ? 0.2 : 0;
       if (q) { const at = [0.14, 0.36, 0.56, 0.7, 0.8][Math.min(4, l.tag === 'tube' ? i : l.tag === 'prac' ? 3 : 4)]; lv = Math.max(lv * (1 - q.p * 0.7), strike(q.p, at, t, i)); if (q.jam > 0) lv *= n1(t * 40 + i) > 0.5 ? 1.5 * q.jam : 0.05; lv += q.flood * 0.85; }
-      if (l === this.prac) { const L = kit.lamp!; lv *= kit.lampK(kit.t) * (L.k / l.k); l.at = [L.at[0] + this.o.x, L.at[1] + this.o.y, L.at[2] + this.o.z]; }
+      lv *= dim; if (l === this.prac) { const L = kit.lamp!; lv *= kit.lampK(kit.t) * (L.k / l.k); l.at = [L.at[0] + this.o.x, L.at[1] + this.o.y, L.at[2] + this.o.z]; }
       l.lv = lv; if (l.tag === 'tube' || l.tag === 'prac') { sum += lv; n++; }
     }
-    const k = n ? sum / n : 0; amb = st === 'open' ? 1 : st === 'claimable' ? 0.62 + 0.3 * breath : st === 'reachable' ? 0.5 + k * 0.4 : 0.3; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
+    const k = n ? sum / n : 0; amb = st === 'open' ? 1 : st === 'claimable' ? 0.62 + 0.3 * breath : st === 'reachable' ? 0.5 + k * 0.4 : beast ? 0.2 : 0.3; if (q) amb = Math.max(amb, 0.45 + q.p * 0.5) + q.flood * 0.9;
     this.key = st === 'open' ? 1 : Math.min(1, k * 1.1) * (st === 'dark' ? 0 : 0.85); if (q) this.key = Math.max(this.key, q.p > 0.56 ? 0.9 : 0) + q.flood * 0.8; this.slot.amb = amb; this.slot.emis = Math.min(1.25, 0.1 + k); this.kit.lit = Math.min(1.5, k);
   }
   update(dt: number, t: number) {
-    if (!this.built) return; this.t += dt; for (const d of this.doors) d.g.rotation.y = d.s * this.door * 1.75; const kit = this.kit, st = this.state, q = this.over;
+    if (!this.built) return; this.t += dt; for (const d of this.doors) d.g.rotation.y = d.s * this.door * 1.75; const kit = this.kit, st: CellState = this.c.kind === 'creature' ? 'open' : this.state, q = this.over;
     // stalled, time comes in lurches; the hold winds it up to speed
     let rate = st === 'open' ? 1 : st === 'claimable' ? 0.85 : st === 'reachable' ? (n1(t * 1.3 + this.seed * 50) > 0.68 ? 0.34 : 0.03) : 0; if (q) rate = Math.max(rate, q.p * q.p * 0.9); kit.rate = rate;
     this.power(t); for (const f of this.ticks) f(dt, this.t); kit.update(Math.min(dt, 0.05), kit.lit); this.slot.write();

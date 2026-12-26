@@ -1,16 +1,18 @@
-// THE SKILL TREE ON THE MAIN COMPUTER (round 43): the web itself in miniature, set into the housing behind glass. Every
-// node of it (src/ui/menus/archive/web.data.ts) hangs where it hangs in the real one, a cut stone in its branch's colour
+// THE SKILL TREE ON THE MAIN COMPUTER (round 43): the seven trees in miniature, set into the housing behind glass. Every
+// node of it (src/game/archive/tree.ts) hangs where it hangs in the real one, a cut stone in its branch's colour
 // on its own wires: opened ones burn, those in reach stutter, one that can be claimed swells, the rest sit dark.
 // Press it and the camera goes up to the glass; then the real thing takes the screen (title.ts openArchive).
 //   m = new ArchiveModel(mats, { x, y, w, h, z })    m.group, m.board (the pointer's)    m.refresh()    m.update(dt, t)
 import * as THREE from 'three';
 import { FacetBuilder, at, bolt, cbox, prism, C } from '../monitor/props';
 import type { FMats } from '../scene/pixtex';
-import { AT } from '../archive/web.data';
-import { BRANCH_COL, branchOf } from '../archive/branches';
+import { AT as SPOTS } from '../../../game/archive/tree';
+import { BRANCHES, BRANCH_COL, branchOf } from '../archive/branches';
 import { CELLS, cellState, type CellState } from '../../../game/archive';
 
 type V = [number, number, number];
+/** the seven trees side by side */
+const AT: Record<string, [number, number]> = Object.fromEntries([...SPOTS].map(([id, s]) => [id, [s.x + BRANCHES.findIndex((b) => b.key === s.b) * 5.8, -s.y * (s.b === 'archive' ? 0.52 : 1.05)]]));
 const hash = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 export class ArchiveModel {
   group = new THREE.Group(); board: THREE.Mesh; private col: THREE.BufferAttribute; private base: Float32Array; private span: [number, number][] = []; private wire: [number, number, number, number][] = []; private st: CellState[] = []; private lv: Float32Array; private wl: Float32Array; private next = 0; private flick: number[] = []; private boost = 0;

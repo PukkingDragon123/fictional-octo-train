@@ -4,6 +4,7 @@
 import type { Cell } from '../../../game/archive';
 import type { Scene } from './scenes';
 import { WALL, type Bands, type Place } from './place';
+import { PLACES2 } from './places2';
 
 const W = WALL;
 export const PLACES: Record<string, Place> = {
@@ -30,4 +31,5 @@ export const PLACES: Record<string, Place> = {
     },
   },
 };
+Object.assign(PLACES, PLACES2);
 export function placeFor(c: Cell, s: Scene): Place { return PLACES[s.place ?? ''] ?? PLACES[c.wing] ?? PLACES.yard; }
