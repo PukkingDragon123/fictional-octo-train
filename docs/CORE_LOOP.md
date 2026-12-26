@@ -6,7 +6,7 @@ Every system below serves this loop. If a mechanic does not, it is hidden or rem
 ## The loop
 1. **Go in.** 2. **Do things:** loot valuables, photograph inhabitants, finish quests, build a base.
 3. **Get out, or die.** 4. **Cash in:** valuables pay money, discoveries and quests pay research points.
-5. **Spend:** research points open cells in the Archive. 6. **Go deeper** with the new thing.
+5. **Spend:** research points open nodes in the skill tree. 6. **Go deeper** with the new thing.
 
 ## Two numbers only
 - **Money ($):** things (print, shop, clone). Earned by selling and by quests.
@@ -22,21 +22,27 @@ Every system below serves this loop. If a mechanic does not, it is hidden or rem
 - The map marks every body and every base. Walk back, kneel, take it all. Up to three bodies are kept.
 - Something may be waiting at the body: the longer you leave it, the likelier.
 
-## The Archive (the skill tree)
-A mega archive: an endless wall of small lit backrooms rooms, seen eye level from the front like a doll's house
-(never an isometric cutaway), running off in every direction into fluorescent haze: yellow wallpaper, carpet, humming
-troughs, pipes, ladders, vents and doorways linking room to room. The first room is in the middle. The player flies
-along it (drag, wheel, WASD, inertia) and dives into a room. **Each cell is an animated scene of what it is**, in 3D,
-in the game's pixel look: a unit suturing, a press stamping, a creature pacing behind glass.
-- **Not linear.** A web, not rows: a cell opens when ANY linked neighbour is open. Loops and shortcuts between wings.
-- **Upgrade cells:** pay RP. The old nodes are bundled: one cell opens a set of old node keys (`hasUnlock` still works).
-- **Quest cells:** a deed, not a price ("Build a powered camp"). Progress counts by itself in the field; when done the
-  room's light turns and the player claims it here: money, RP, and whatever is behind the door.
-- **Creature cells (the codex):** a dark room until the inhabitant is met. Three photographs develop its file:
-  1 the name and what it is, 2 its rule and what it does, 3 its weakness, a perk against it, and RP. The live creature
-  moves in its room; every photo the player took hangs on the wall.
-- States read by light alone: open = lit and moving; reachable = flickering, half lit; unreachable = dark shape; ready to
-  claim = the light swells and the door knocks. No text labels on the wall; a name floats up on the cell in focus.
+## The skill tree
+The user: "Archive is part of the skill tree. Skill tree is like a cool whole scene with nodes on the right."
+- **The screen is one live scene.** The chosen node's room fills the screen, acted out in 3D in the game's pixel look:
+  a unit suturing, a press stamping, a turret firing, a creature pacing. Choosing another node flies the camera through
+  the great building of rooms to that node's room. No wall-of-rooms map to steer around; the building is the journey.
+- **The nodes stand on the right**, over the scene: a non-linear web of physical 3D objects (Blender-made, each one the
+  thing it unlocks) hung on cables and pipes, springy, swinging, alive. Never rows of plinths (the old lattice), never
+  boxes, padlocks, dots or label spam.
+- **Branches:** Unit, Combat, Building, Crafting, Lab, Quests, and **the Archive**: the inhabitants' files, one node per
+  creature, opened by meeting it and by three photographs.
+- **The chosen node** says its name, plainly what it does, its price, and is opened by holding: the scene erupts.
+- A node opens when ANY linked neighbour is open. Upgrades cost RP; quests are deeds, claimed here for money, RP and
+  what lies behind; creature files take three photographs (what it is; its rule; its weakness, a perk and RP).
+
+## Building
+- **The blueprint** (B): the world turns to drafting paper; pieces float as 3D models by category. The chosen piece shows
+  a detailed drawing of itself, what it does, and what it needs.
+- **You bring the materials to it.** Placing a piece only draws it on the floor. It stays there as a site, showing what
+  it still needs; carry the materials over and put them in, in as many trips as it takes. Nothing teleports from storage.
+- **Then you build it by hand:** a short skill check in the piece's own trade (hammer on the beat, run the weld along the
+  seam, turn the bolt home, land the wire). Good hands: faster and sturdier. Bad hands: slower, never lost materials.
 
 ## Look
 Props, creatures and UI objects are built in Blender (tools/blender), low poly with pixel-art textures.
