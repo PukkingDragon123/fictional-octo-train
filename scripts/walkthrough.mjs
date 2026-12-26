@@ -287,7 +287,7 @@ if (!buildOnly && part('contract')) {
     const kinds = {}; for (const q of C.pages(() => {})) for (const c of q.ctls()) kinds[c.k] = (kinds[c.k] ?? 0) + 1;
     const vol = C.pages(() => {})[0].ctls()[0], v0 = vol.get(); vol.set(0.4); if (Math.abs(vol.get() - 0.4) > 0.01) throw new Error('the master fader does nothing'); C.makersOwn(C.pages(() => {})[0]); if (Math.abs(vol.get() - 0.85) > 0.01) throw new Error('Reset did not put the fader back'); vol.set(v0);
     if (!B.moveTo('flashlight', 0, 'Semicolon') || B.useOf('Semicolon')?.a !== 'flashlight') throw new Error('the lamp would not move to ;'); B.resetKeys(); if (B.useOf('KeyF')?.a !== 'flashlight') throw new Error('the keys did not go back');
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); await T.until(() => back === 1 && !document.querySelector('.bench'), 20000, 'handed back'); return kinds;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); await T.sleep(400); if (T.g.paused) throw new Error('Esc paused the game behind it'); await T.until(() => back === 1 && !document.querySelector('.bench'), 20000, 'handed back'); return kinds;
   });
   // round 41: no permit sells a design any more (the old Survey Licence): the scanner's beam is behind Keen Eye's door
   await step(page, 'archive: no permit sells what a room holds; Keen Eye opens and uploads the scanner\'s beam', async () => {

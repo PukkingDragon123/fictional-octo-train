@@ -39,7 +39,7 @@ function lampGeo() {
   // the barrel: a faceted gunmetal can, knurled rings at both ends, heat fins on the back
   mb.push().translate(0.012, 0.0, 0.006).rotateX(Math.PI / 2);
   mb.cylinder(0, -0.016, 0, 0.0105, 0.03, 10, 'metal_dark', { color: 0x30353a, caps: true } as never);
-  for (const y of [-0.016, 0.009]) mb.cylinder(0, y, 0, 0.0118, 0.004, 10, 'metal', { color: 0x6a7076, caps: true } as never);
+  for (const y of [-0.016, 0.009]) mb.cylinder(0, y, 0, 0.0118, 0.004, 10, 'i_metal', { color: 0x6a7076, caps: true } as never);
   for (let i = 0; i < 3; i++) mb.cylinder(0, -0.014 + i * 0.004, 0, 0.0125, 0.0012, 10, 'metal_dark', { color: 0x24282c, caps: true } as never);
   // the bezel: a chrome ring standing proud of the lens
   mb.cylinder(0, 0.013, 0, 0.0122, 0.003, 12, 'chrome', { color: 0xd8dce0, caps: true } as never);
