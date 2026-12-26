@@ -21,7 +21,7 @@ import { Glass, type WatchHost, type WatchPage } from './glass';
 import { FACES, PAGES, type PageKey } from './faces';
 import { appInstalled, hookAppInstalls } from './installed';
 import { hookMail, mailNew } from './mail';
-import { statusPage, vitals } from './pages/status';
+import { statusPage, warmFace, vitals } from './pages/status';
 import { mapPage } from './pages/map';
 import { tasksPage } from './pages/tasks';
 import { mailPage } from './pages/mail';
@@ -65,7 +65,7 @@ export class BandOS implements WatchHost {
       const g = (this.g3 = fpGroup('watch')); g.add(b.root); this.armL = makeArm(-1, 0.94); this.armL.want = 'relaxed'; this.armR = makeArm(1, 0.72); this.armR.want = 'point'; g.add(this.armL.root, this.armR.root);
       const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); l.target.position.set(0, -0.15, -0.35); this.lights.push(l); g.add(l, l.target); return l; };
       g.add(new THREE.HemisphereLight(0xfff0dc, 0x4a4034, 1.7)); sun(0xffecd0, 2.6, -0.45, 0.7, 0.45); sun(0x9ab0d8, 0.8, 0.6, 0.1, 0.25); sun(0xb8d0ff, 1.8, 0.4, 0.4, -0.9);
-      this.body = b;
+      this.body = b; warmFace();
     })();
   }
 

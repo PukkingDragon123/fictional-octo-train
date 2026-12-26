@@ -9,8 +9,8 @@ import { INK, type WatchPage } from '../glass';
 
 /** what each does: a picture and a number, and a few words */
 const DOES: Record<ToolKey, { n: [string, string][]; say: string }> = {
-  dart: { n: [['moon', '10 s']], say: 'Drops it where it stands' }, pinger: { n: [['lens', '18 m'], ['clock', '8 s']], say: 'Shows what moves' }, lure: { n: [['clock', '25 s']], say: 'Draws them away' }, foam: { n: [['clock', '6 s']], say: 'Glues it to the floor' },
-  filter: { n: [['lungs', 'x2']], say: 'Keeps sickness out' }, inhaler: { n: [['heart', '-100']], say: 'Takes the panic out' }, kit2: { n: [['flask', 'x2']], say: 'More from every body' },
+  dart: { n: [['moon', '10 s']], say: 'Puts it to sleep' }, pinger: { n: [['lens', '18 m'], ['clock', '8 s']], say: 'Shows what moves' }, lure: { n: [['clock', '25 s']], say: 'Draws them away' }, foam: { n: [['clock', '6 s']], say: 'Glues it down' },
+  filter: { n: [['lungs', 'x2']], say: 'Clean air' }, inhaler: { n: [['heart', '-100']], say: 'Calms panic' }, kit2: { n: [['flask', 'x2']], say: 'More per body' },
 };
 const pics = new Map<string, HTMLImageElement>();
 /** the item's own picture */
@@ -33,8 +33,8 @@ export function shopPage(): WatchPage {
       const base = startingKit().length; if (base > 0) p.text('x' + base, 200, 20, INK.text, { shade: INK.shade });
       // the one under the finger: its name, what it does in numbers, a few words
       const t = TOOLS[sel], d = DOES[sel], mid = 200, lines = (s: string, y: number, col: string, n: number) => { const l = p.para(s, 0, 0, 98, null).slice(0, n); l.forEach((q, i) => p.text(q, mid, y + i * 13, col, { align: 'c', max: 102, shade: INK.shade })); return y + l.length * 13; };
-      let y = lines(t.name, 85, toolLevel(sel) ? INK.gold : INK.dim, 2) + 4; const W = d.n.map(([, v]) => 24 + textWidth(v)), all = W.reduce((q, w) => q + w, 0) + (W.length - 1) * 7; let x = Math.round(mid - all / 2);
-      d.n.forEach(([ic, v], i) => { g.ico(ic, x + 10, y + 11, 20); p.text(v, x + 23, y + 2, INK.text, { shade: INK.shade }); x += W[i] + 7; }); y += 24; lines(d.say, y, INK.mid, 3);
+      let y = lines(t.name, 85, toolLevel(sel) ? INK.gold : INK.text, 2) + 4; const W = d.n.map(([, v]) => 24 + textWidth(v)), all = W.reduce((q, w) => q + w, 0) + (W.length - 1) * 7; let x = Math.round(mid - all / 2);
+      d.n.forEach(([ic, v], i) => { g.ico(ic, x + 10, y + 11, 20); p.text(v, x + 23, y + 2, INK.text, { shade: INK.shade }); x += W[i] + 7; }); y += 24; lines(d.say, y, INK.mid, 2);
       g.ico('coin', 14, 158, 32); p.text(dollars().toLocaleString('en-GB'), 34, 149, INK.gold, { shade: INK.shade });
     },
   };

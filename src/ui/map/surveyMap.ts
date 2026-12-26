@@ -32,7 +32,7 @@ export class SurveyMap {
   private clip = [0, 1, 2, 3].map(() => new THREE.Plane()); private stands = new Map<string, Stand>(); private cards: Card[] = []; private armL!: Arm; private armR!: Arm; private dashes: THREE.Mesh[] = []; private made: Promise<void> | null = null;
   private up = new Spring(0, 130, 0.7); private zoom = new Spring(6, 190, 0.85); private yaw = new Spring(0, 90, 0.9); private tilt = new Spring(0.62, 90, 0.9); private c = { x: 0, y: 0, vx: 0, vy: 0, yv: 0, tv: 0, follow: true }; private view: Zone | null = null; private lampOn = true; private lampK = 1;
   private ptr = { x: 0, y: 0, down: 0, moved: 0, px: 0, py: 0, hit: null as Hit }; private hot = ''; private raf = 0; private last = 0; private t = 0; private echo = 0; private sig = 0; private touch = new Map<number, { x: number; y: number }>(); private pinch = 0;
-  private press = { t: 9, at: new THREE.Vector3() }; private handAt = new THREE.Vector3(); private tipOff = new THREE.Vector3(); private rc = new THREE.Raycaster(); private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private inv = new THREE.Matrix4(); private Y = new THREE.Vector3(0, 1, 0);
+  private press = { t: 9, at: new THREE.Vector3() }; private rc = new THREE.Raycaster(); private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private inv = new THREE.Matrix4(); private Y = new THREE.Vector3(0, 1, 0);
 
   constructor() {
     (G as unknown as { surveyMap: SurveyMap }).surveyMap = this; const e = this.el;
@@ -164,15 +164,14 @@ export class SurveyMap {
     if (s.label) { s.label.removeFromParent(); s.label.geometry.dispose(); const mm = s.label.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); s.label = null; } if (!txt) return;
     const a = inkText(txt, '#fff6d8', 16), f = new Page(a.width + 4, a.height + 2); for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0], [1, 3]]) f.c.drawImage(inkText(txt, '#2a1608', 16), x + 1, y); f.c.drawImage(a, 2, 1); const w = f.w * 0.72, h = f.h * 0.72, q = new THREE.Mesh(new THREE.PlaneGeometry(w * K, h * K), new THREE.MeshBasicMaterial({ map: texOf(f.cv), transparent: true, depthTest: false })); q.renderOrder = 5; q.position.set((s.kind === 'body' ? 13 : 9) * K + (w * K) / 2, 0, 6 * K); s.label = q; s.g.add(q);
   }
-  private gripOff: Record<number, THREE.Vector3> = { [-1]: new THREE.Vector3(), 1: new THREE.Vector3() }; private reach = 0;
+  private gripOff: Record<number, THREE.Vector3> = { [-1]: new THREE.Vector3(), 1: new THREE.Vector3() };
   private hands(dt: number, d: number, r: number) {
     const B = this.board, L = this.armL, R = this.armR, q = this.press; q.t += dt; const back = (a: Arm, k: number) => { const dir = this.v3.subVectors(a.target, a.elbow).normalize(); this.q1.setFromUnitVectors(this.Y, dir).invert(); const l = this.v1.copy(a.target).applyQuaternion(this.q1); poseArm(a, Math.atan2(l.x, l.z) * a.side + k, dt); };
     // each holds the board by its edge: the fingers behind it, the thumb over the rim, nothing on the sheet
-    const hold = (a: Arm) => { a.want = 'board'; const o = this.gripOff[a.side]; a.target.copy(B.localToWorld(this.v2.set(a.side * 0.122, -0.03, -0.004))).sub(o); a.elbow.copy(B.localToWorld(this.v1.set(a.side * 0.4, -0.22, -0.03))); back(a, 2.7); a.root.updateMatrixWorld(true); a.fp.grip.getWorldPosition(this.v3); o.lerp(this.v3.sub(a.target), 0.5); };
+    const hold = (a: Arm, k = 0) => { a.want = 'board'; const o = this.gripOff[a.side]; a.target.copy(B.localToWorld(this.v2.set(a.side * 0.122, -0.03 + k * 0.006, -0.013 - k * 0.005))).sub(o); a.elbow.copy(B.localToWorld(this.v1.set(a.side * 0.4, -0.22, -0.03))); back(a, 2.7); a.root.updateMatrixWorld(true); a.fp.grip.getWorldPosition(this.v3); o.lerp(this.v3.sub(a.target), 0.5); };
     L.root.visible = R.root.visible = r > 0.02; hold(L);
-    const go = q.t < 0.3 && this.open; if (go) {
-      if (!this.reach) this.handAt.copy(R.target); this.reach = 1; const goal = B.localToWorld(this.v2.copy(q.at).multiplyScalar(K)).sub(this.tipOff); this.handAt.lerp(goal, 1 - Math.exp(-30 * dt)); R.want = 'point'; R.target.copy(this.handAt); R.elbow.copy(this.handAt).add(this.v1.set(0.2, -0.2, 0.05)); back(R, -0.4); R.root.updateMatrixWorld(true); R.fp.tip.getWorldPosition(this.v3); this.tipOff.lerp(this.v3.sub(R.target), 0.5);
-    } else { hold(R); if (this.reach > 0.01) { this.reach *= Math.exp(-12 * dt); R.root.position.lerp(this.v3.copy(R.root.position).add(this.v1.copy(this.handAt).sub(R.target)), this.reach); } else this.reach = 0; }
+    // a pin going in: the right thumb bears down on the rim and lets go (no hand ever crosses the sheet)
+    const go = q.t < 0.3 && this.open ? Math.sin((q.t / 0.3) * Math.PI) : 0; hold(R, go);
     void d;
   }
 }

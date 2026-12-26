@@ -14,12 +14,12 @@ const FIELDS: [Field, string, number][] = [['room', 'Room name', 24], ['pass', '
 
 export function openExchange(o: ExchangeOpts) {
   const el = document.createElement('div'); el.className = 'exch uiscene'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Co-op'); const host = document.createElement('div'); host.className = 'bench-st'; el.append(host); document.body.append(el);
-  const st = new MenuStage(host), bd = new ExchangeBoard(st); st.add(bd); let menu: Choices | null = null, gone = false, every = 0, asked = 0; const inp = {} as Record<Field, HTMLInputElement>; bd.text.server = relayUrl();
+  const st = new MenuStage(host), bd = new ExchangeBoard(st); st.add(bd); let menu: Choices | null = null, gone = false, every = 0, asked = 0, missed = 0; const inp = {} as Record<Field, HTMLInputElement>; bd.text.server = relayUrl();
   const end = (then: () => void, ms: number) => { if (gone) return; gone = true; clearInterval(every); window.removeEventListener('keydown', key, true); o.onFocus(false); menu?.dispose(); setTimeout(() => { el.classList.remove('on'); setTimeout(() => { bd.dispose(); st.dispose(); el.remove(); }, 200); then(); }, ms); };
   const close = () => { snd('back'); end(o.onClose, 0); };
   const call = (): Call => ({ server: bd.text.server.trim(), room: bd.text.room.trim(), pass: bd.text.pass });
   /** ring the relay for its open lines; quiet: the count on the strips keeps itself true */
-  const ring = async (quiet = false) => { if (gone || SHUT) { bd.setLines([], false); return; } const n = ++asked; if (!quiet) bd.ring(); const r = await listLines(quiet ? 2500 : 4000), was = bd.state; if (gone || n !== asked) return; if (quiet && was !== 'on') return; bd.setLines(r.lines, r.relay || r.steam, quiet); if (!r.relay && !quiet) bd.setOpen(true); };
+  const ring = async (quiet = false) => { if (gone || SHUT) { bd.setLines([], false); return; } const n = ++asked; if (!quiet) bd.ring(); const r = await listLines(quiet ? 6000 : 8000); if (gone || n !== asked) return; const there = r.relay || r.steam; if (quiet && (bd.state !== 'on' || (!there && ++missed < 3))) return; missed = 0; bd.setLines(r.lines, there, quiet); if (!r.relay && !quiet) bd.setOpen(true); };
   const join = () => { const c = call(), code = bd.codeNow, l = bd.line; if (code.length < 4) { snd('no'); bd.nudge(); return; } if (l?.locked && !c.pass) { snd('no'); inp.pass.focus({ preventScroll: true }); return; } bd.lift(); end(() => o.onJoin({ server: l?.server || c.server, room: code, pass: c.pass }), 420); };
   const items = (): Choice[] => [{ id: 'host', name: 'Host', icon: 'radio', off: SHUT, run: () => end(() => o.onHost(call()), 120) }, ...(o.save ? [{ id: 'saved', name: 'Host save', icon: 'tape', off: SHUT, run: () => end(() => o.onHostSaved(call()), 120) } as Choice] : []), { id: 'join', name: 'Join', icon: 'plug', off: SHUT, run: join }, { id: 'ring', name: 'Ring', icon: 'phone', off: SHUT, run: () => void ring() }, { id: 'back', name: 'Back', icon: 'back', run: close, sound: 'back' }];
   // the fields: real ones, unseen, each lying on its strip, so a phone's keyboard, paste and a screen reader all work
@@ -43,7 +43,7 @@ export function openExchange(o: ExchangeOpts) {
   void bd.ready.then(() => {
     if (gone) return; st.show('exchange'); menu = new Choices(items(), { row: innerWidth < innerHeight * 1.2, scale: innerWidth < 1600 ? 2 : 3, icon: 48, onBack: close }); el.append(menu.el); void el.offsetWidth; el.classList.add('on'); snd('paper');
     // only a relay the unit has set is rung by itself: nothing goes out until it is asked for
-    let known = false; try { known = !!localStorage.getItem('noclip.server'); } catch { /* storage blocked */ } if (known && !SHUT) setTimeout(() => void ring(), 500); every = window.setInterval(() => { if (bd.state === 'on' && !document.hidden) void ring(true); }, 8000);
+    let known = false; try { known = !!localStorage.getItem('noclip.server'); } catch { /* storage blocked */ } if (known && !SHUT) setTimeout(() => void ring(), 500); every = window.setInterval(() => { if (bd.state === 'on' && !document.hidden) void ring(true); }, 9000);
   }).catch((e) => { console.warn('exchange', e); close(); });
-  return { close, board: bd, ring };
+  const h = { close, board: bd, ring }; if (import.meta.env.DEV) (window as unknown as { __exch?: typeof h }).__exch = h; return h;
 }

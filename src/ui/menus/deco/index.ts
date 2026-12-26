@@ -8,7 +8,7 @@
 // the active room, and the keys float in the top-right corner: the codex, the
 // Archive, the emote jukebox and the BLUEPRINT (build mode for the
 // room on screen). The 2D parts hide while `root` has one of the classes
-// lit / paneled / playing / diving. (Round 30: the commissary is gone; the
+// lit / playing / diving. (Round 30: the commissary is gone; the
 // lab's decor is researched on the lattice and delivered into its room,
 // ./deliver.ts.)
 //
@@ -130,7 +130,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   };
   const fbTimer = setInterval(() => { if (menuRooms().length) { clearInterval(fbTimer); return; } tryFallback(); if (fallbackRoom) clearInterval(fbTimer); }, 700);
   // ---- hidden while a panel / the creator / the game is up
-  const hidden = () => document.hidden || ['lit', 'paneled', 'playing', 'diving', 'opwake', 'reel'].some((c) => root.classList.contains(c)) || !root.isConnected || !!document.querySelector('.ik3.on, .ik4.on, .ps.on');
+  const hidden = () => document.hidden || ['lit', 'playing', 'diving', 'opwake', 'reel'].some((c) => root.classList.contains(c)) || !root.isConnected || !!document.querySelector('.ik3.on, .ik4.on, .ps.on');
   // ---- the guide
   const guide = new Guide({
     room: current,
