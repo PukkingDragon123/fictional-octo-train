@@ -63,9 +63,9 @@ function lacks(p: Player, k: Kind) {
 }
 /** what this table has out for the unit: the makeable first, then what it has a part of the makings for */
 export function listFor(kind: Kind, p: Player): Entry[] {
-  const known = (p as Player & { knownRecipes?: Set<string> }).knownRecipes, pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], ok: Entry[] = [], poor: Entry[] = [], rest: Entry[] = [], lack = new Map<Kind, boolean>();
+  const known = p.knownRecipes, pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], ok: Entry[] = [], poor: Entry[] = [], rest: Entry[] = [], lack = new Map<Kind, boolean>();
   for (const r of allRecipes()) {
-    if (r.learned && !known?.has(r.key)) continue;
+    if (r.learned && !known.has(r.key)) continue;
     const h = homeOf(r), mine = h === kind; if (h === 'cook') continue;
     if (!mine) {
       if (kind === 'mat') { if (r.needs?.length || wantsTool(r)) continue; }
@@ -79,7 +79,7 @@ export function listFor(kind: Kind, p: Player): Entry[] {
 }
 
 /** made once before: the hands know it (kept with the known recipes, which are saved) */
-export const madeBefore = (p: Player, r: Recipe) => !!(p as Player & { knownRecipes?: Set<string> }).knownRecipes?.has('made:' + r.key);
-export function noteMade(p: Player, r: Recipe) { const q = p as Player & { knownRecipes?: Set<string> }; (q.knownRecipes ??= new Set()).add('made:' + r.key); }
+export const madeBefore = (p: Player, r: Recipe) => p.knownRecipes.has('made:' + r.key);
+export function noteMade(p: Player, r: Recipe) { p.knownRecipes.add('made:' + r.key); }
 /** how a recipe's part is called when nothing in the pack answers to it */
 export const partKey = (m: string, pool: { key: string }[], all: () => { key: string; tags?: string[] }[]) => (m.startsWith('#') ? pool.find((it) => (itemDef(it.key).tags || []).includes(m.slice(1)))?.key ?? all().find((d) => (d.tags || []).includes(m.slice(1)))?.key ?? '' : m);

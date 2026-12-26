@@ -18,6 +18,7 @@ import { uiModel, uiLit, type UiModel } from '../kit/uiModel';
 import { Spring, clamp, damp, motion, snd } from '../kit/feel';
 import { Page, inkText } from '../kit/px';
 import { Relief, thumb } from './relief';
+import { thread } from '../../game/fn/survey';
 import { plotMarks, seenBox, surveyStep, togglePin, zoneNow, type Mark } from './plot';
 
 const K = 0.001, FOV = 30, WIN = { x: -10, y: -4, w: 260, h: 176 };
@@ -153,7 +154,10 @@ export class SurveyMap {
     }
     for (const [k, s] of this.stands) if (!s.seen) { s.g.removeFromParent(); this.stands.delete(k); }
     // red thread to the job
-    const n = this.dashes.length; let i = 0; if (me && job) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5; for (let q = 11 + run; q < L - 7 && i < n; q += 5) { const o = this.dashes[i++]; o.visible = true; o.position.set((me.x + Math.cos(a) * q) * K, (me.y + Math.sin(a) * q) * K, -2.4 * K); o.rotation.z = a; } } for (; i < n; i++) this.dashes[i].visible = false;
+    const n = this.dashes.length; let i = 0; if (me && job) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5; for (let q = 11 + run; q < L - 7 && i < n; q += 5) { const o = this.dashes[i++]; o.visible = true; o.position.set((me.x + Math.cos(a) * q) * K, (me.y + Math.sin(a) * q) * K, -2.4 * K); o.rotation.z = a; } }
+    // the thread to the way out (src/game/fn/survey.ts): laid along the walk, a stitch every other tile
+    const way = here ? thread(z, p) : null; if (way) for (let q = 1; q + 1 < way.length && i < n; q += Math.max(1, Math.ceil(way.length / 40))) { const f = this.toBoard(way[q][0] + 0.5, way[q][1] + 0.5), g = this.toBoard(way[q + 1][0] + 0.5, way[q + 1][1] + 0.5); if (Math.abs(f.x - e.x) > e.w / 2 - 4 || Math.abs(f.y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(f.x * K, f.y * K, -2.4 * K); o.rotation.z = Math.atan2(g.y - f.y, g.x - f.x); }
+    for (; i < n; i++) this.dashes[i].visible = false;
   }
   /** a fallen unit stands there as a card with its own face (HumanRig, src/entities/portrait.ts) */
   private faceOf(s: Stand, m: Mark) {

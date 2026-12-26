@@ -15,6 +15,7 @@ import { Rng } from '../core/rng';
 import { clamp } from '../core/math';
 import { talentMul } from '../survival/talents';
 import { SkillCheck } from './skillCheck';
+import { limbDoes } from '../survival/limbDo';
 
 const zk = (p: Player) => p.zoneKey;
 const edgeArgs = (p: Player, x: number, y: number, side: 0 | 1, patch: Partial<EdgeObj>) => ({ z: zk(p), x, y, side, patch });
@@ -68,9 +69,10 @@ export class DoorAction extends TimedAction {
       case 'kick': {
         const m = this.check?.marks[0] ?? '';
         const dmg = (18 + this.p.body.skill('strength') * 4) * (m === 'perfect' ? 2.2 : m === 'hit' ? 1.6 : m === 'miss' ? 0.6 : 1);
-        const hp = e.hp - dmg;
+        // (the piston arm: one blow, and everybody knows)
+        const ram = limbDoes(this.p, 'piston_arm'), hp = ram ? 0 : e.hp - dmg;
         G.audio?.at?.('door_kick', this.x + 0.5, this.y + 0.5);
-        noise(this.p, this.x, this.y, 18, 'bang');
+        noise(this.p, this.x, this.y, ram ? 45 : 18, 'bang');
         if (hp <= 0) { op('edge', edgeArgs(this.p, this.x, this.y, this.side, { locked: false, open: true, hp: Math.round(e.maxHp * 0.3), barricade: 0 })); bus.emit('think', this.p, 'It gave way!'); }
         else op('edge', edgeArgs(this.p, this.x, this.y, this.side, { hp }));
         this.p.body.endurance = Math.max(0, this.p.body.endurance - 0.08);

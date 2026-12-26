@@ -3,6 +3,8 @@
  * (keep: true) are required but not consumed (they may lose condition).
  * Drainables (thread, tape, glue) consume `uses` fractions instead of items.
  */
+import { findOf, isPage } from '../game/archive/gives';
+
 export interface RecipeInput {
   item: string;             // item key, or '#tag' for any item with that tag
   count?: number;           // default 1
@@ -23,18 +25,25 @@ export interface Recipe {
   skill?: [string, number]; // required skill level
   xp?: [string, number];
   needs?: ('fire' | 'stove' | 'workbench' | 'bench2' | 'bench3' | 'water' | 'power' | 'light' | 'surface')[];
-  /** must be learned from a magazine/schematic first */
+  /** it is a page of the book: known only when learned (src/game/archive/gives.ts decides, not the recipe) */
   learned?: boolean;
   anim?: 'craft' | 'hammer' | 'saw' | 'cook' | 'stitch' | 'mix';
   sound?: string;
   desc?: string;
   /** the output takes the input's condition (e.g. sharpening) */
   keepCondFrom?: string;
-  /** round 16: a schematic that can also be learned by scanning or taking apart one of these (item / object keys) */
+  /** the finds that teach it when scanned or taken apart (item / object keys) */
   discover?: string[];
 }
 
 const REG = new Map<string, Recipe>();
-export function defRecipe(r: Recipe): Recipe { REG.set(r.key, r); return r; }
+/** the pages that had to be learned before the book was the Institute's (old profiles keep theirs: src/craft/knowledge.ts) */
+export const OLD_PAGES = new Set<string>();
+export function defRecipe(r: Recipe): Recipe {
+  if (r.learned) OLD_PAGES.add(r.key);
+  r.learned = isPage(r.key);
+  const f = findOf(r.key); if (f && !r.discover?.includes(f)) r.discover = [...(r.discover ?? []), f];
+  REG.set(r.key, r); return r;
+}
 export function recipe(key: string) { return REG.get(key); }
 export function allRecipes() { return [...REG.values()]; }

@@ -187,7 +187,6 @@ for (const e of ERRANDS) {
     desc: `The mannequin at the gallery windows over the courtyard wants something fetched: ${e.title.toLowerCase()}.`,
     objectives: [{ id: 'give', text: `Bring the Guest ${e.title.toLowerCase()}`, check: (mm) => mm.flags.has(FLAG(e)) }],
     where: guestWhere,
-    reward: { rp: 2 },
   };
   defQuest(q);
 }

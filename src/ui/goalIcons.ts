@@ -5,6 +5,7 @@ const DEED: Partial<Record<Deed, string>> = {
   haul: 'crate', harvest: 'sprout', errand: 'letter', stay: 'bell', rite: 'lamp', obey: 'phone',
   sell: 'coin', cash: 'coin', photo: 'camera', risky: 'camera', album: 'camera', cams: 'crt', recover: 'tag', home: 'boot', scan: 'lens', lock: 'lens', eggs: 'hive', sample: 'jar', nights: 'moon', lifeNights: 'moon', craft: 'hammer', cook: 'pot', tame: 'cage',
   retrieve: 'dossier', map: 'map', dive: 'boot', uncaught: 'boot', press: 'gear', camp: 'camp', bed: 'bunk', stitch: 'medkit', grip: 'club', kill: 'club', pick: 'key', spool: 'spool', print: 'spool',
+  axe: 'hammer', rules: 'dossier', fall: 'boot', probe: 'lens', pumps: 'gear', perfect: 'hammer', team: 'dossier', thrall: 'phone', checkout: 'coin', moon: 'moon', mate: 'coin', noclip: 'key',
 };
 const STEP: [RegExp, string][] = [
   [/\bpress|hopper|crush|feed it/i, 'gear'], [/\bcarry|bring|deliver|haul|hand in|drop off/i, 'crate'], [/\bscan/i, 'lens'], [/\bphoto|picture/i, 'camera'],

@@ -11,14 +11,13 @@
 // band going dead ('band:removed') and a door that was always there. Its first
 // quest has to be accepted; the rest of the thread follows by itself.
 //
-// Research missions for Meridian R&D live in ./researchQuests.ts. Free
-// survival (directives off) runs none of these, and no band.
+// The story is all this board carries (round 50): the field jobs are quest cells of the skill tree now. None of it pays
+// research points. Free survival (directives off) runs none of these, and no band.
 import { G } from '../game/G';
 import { zoneSpec } from '../world/worldGraph';
 import { defQuest } from '../game/quests';
 import { has, count } from './missions';
 import type { QuestX, QWhere } from './questRuntime';
-import './researchQuests';
 import './hotelQuests';
 
 const q = (d: QuestX) => defQuest(d);
@@ -65,8 +64,7 @@ q({
     { id: 'drink', text: 'Drink something', check: has('tut:drink'), optional: true },
     { id: 'light', text: 'Switch on the suit lamp (F)', check: (m) => m.flags.has('got:light') || m.flags.has('tut:light'), optional: true },
   ],
-  reward: { rp: 3 },
-  outro: 'That is the job. Again, and again. What the press pays is yours to keep. What the unit carries is not, until it is sold. I pay research points for good work. You spend them in the archive, between runs.',
+  outro: 'That is the job. Again, and again. What the press pays is yours to keep. What the unit carries is not, until it is sold. What you learn comes back even when you do not. You spend it in the archive, between runs.',
 });
 
 q({
@@ -78,7 +76,6 @@ q({
     { id: 'scan', text: 'Scan an inhabitant (face it, hold N)', check: count('scan:', 1) },
     { id: 'calm', text: 'If the link slips, resync it (L, or tap LINK DESYNC)', check: has('link:resync'), optional: true },
   ],
-  reward: { rp: 4 },
   outro: 'Logged and filed. That one goes in my paper. You will be in the acknowledgements, unit. As a number.',
 } as QuestX);
 
@@ -95,7 +92,6 @@ q({
     { id: 'ticket', text: 'Buy passage at the kiosk', check: has('contract:ticket') },
     { id: 'board', text: 'Board before it leaves', check: has('contract:transport') },
   ],
-  reward: { rp: 6 },
 } as QuestX);
 
 // ================================================================ side: the way out they don't want you to find
@@ -110,7 +106,6 @@ q({
     { id: 'fuses', text: 'Fit three fuses into the breaker panel', check: () => lobbyPanelFuses() / 3 },
     { id: 'switch', text: 'Throw the main switch', check: (m) => m.flags.has('first_light') || powered('lobby', 99)() },
   ],
-  reward: { rp: 3 },
   outro: 'The hum changes key. Somewhere an elevator chimes. ...and a voice on 88.1, reading numbers. Not one of theirs.',
 });
 
@@ -123,7 +118,6 @@ q({
     { id: 'lock', text: 'Lock onto the voice (88.1 MHz)', check: (m) => m.flags.has('sig:sig_numbers') || m.flags.has('read:terminal_numbers'), optional: true },
     { id: 'terminal', text: 'Find the terminal it comes from', check: has('read:terminal_numbers'), where: anchorAt('office', 'numbers_terminal', '88.1') },
   ],
-  reward: { rp: 3 },
   outro: 'Room 411. Server closet 07. Rack 33. Somebody wanted a unit to find it.',
 });
 
@@ -135,7 +129,6 @@ q({
     { id: 'closet', text: 'Get into the server closet', check: (m) => m.flags.has('room:office:server_closet') || m.flags.has('node:SRV-1') },
     { id: 'node', text: 'Disable render node SRV-1', check: has('node:SRV-1') },
   ],
-  reward: { rp: 4 },
   outro: 'Did you feel that? The floor settled. Your band lost its signal for a second. Two more.',
 });
 
@@ -149,7 +142,6 @@ q({
     { id: 'log', text: 'Read the director\'s log', check: has('read:log_director') },
     { id: 'node', text: 'Disable render node SRV-2', check: has('node:SRV-2') },
   ],
-  reward: { rp: 5 },
   outro: 'The sky over the fields just flickered to a test card. The handler\'s projection stuttered mid-word. Good.',
 });
 
@@ -160,7 +152,6 @@ q({
     { id: 'corrupt', text: 'Find a way into the corrupted region', check: has('visit:corrupt') },
     { id: 'key', text: 'Recover the root key', check: has('got:root_key') },
   ],
-  reward: { rp: 5 },
 });
 
 q({
@@ -170,7 +161,6 @@ q({
     { id: 'core', text: 'Reach the core', check: has('visit:server') },
     { id: 'node', text: 'Disable the core node SRV-3', check: has('node:SRV-3') },
   ],
-  reward: { rp: 6 },
   outro: 'Everything is coming apart. Your band just went dead. There is a door. GO.',
 });
 
@@ -182,58 +172,5 @@ q({
     { id: 'exit', text: 'Reach the exit', check: has('visit:exit') },
     { id: 'out', text: 'Leave', check: has('escaped') },
   ],
-  reward: { rp: 8 },
 });
 
-// ---------------------------------------------------------------- other side quests
-q({
-  key: 'survey', requires: ['first_haul', 'flag:read:journal_camp'], title: 'The Survey Team', giver: 'MERIDIAN FIELD TEAM 3', category: 'side',
-  desc: 'Somebody camped in the Lobby before you. Their journal mentions three others who went deeper. Find what they left behind.',
-  objectives: [
-    { id: 'j1', text: 'Okafor\'s journal (Lobby camp)', check: has('read:journal_camp') },
-    { id: 'j2', text: 'Brandt\'s journal', check: has('read:journal_survey_2') },
-    { id: 'j3', text: 'Ruiz\'s journal', check: has('read:journal_survey_3') },
-    { id: 'j4', text: 'Sato\'s last entry', check: has('read:journal_survey_4') },
-  ],
-  reward: { rp: 4 },
-  outro: 'Sato\'s entry ends with map coordinates. A cache, maybe. Tunnels, junction 9.',
-  onComplete: () => G.missions?.set?.('survey_cache'),
-});
-
-q({
-  key: 'biology', requires: ['first_haul'], title: 'Field Biology', giver: 'MERIDIAN R&D', category: 'research',
-  desc: 'The suit scanner catalogues every entity it sweeps. R&D filed a bounty schema for five specimens. Complete it and they upload the deep scan firmware for free.',
-  when: (m) => count('scan:', 1)(m),
-  objectives: [
-    { id: 'scan3', text: 'Scan three different entities', check: (m) => countOf(m, 'scan:') / 3 },
-    { id: 'scan5', text: 'Scan five different entities', check: (m) => countOf(m, 'scan:') / 5 },
-  ],
-  reward: { rp: 6, unlock: ['scan_deep'] },
-  onComplete: () => G.missions?.set?.('scanner_mk2'),
-  outro: 'FIRMWARE 9.1 INSTALLED. DEEP SCAN ONLINE.',
-});
-
-q({
-  key: 'pressure', requires: ['first_haul', 'flag:visit:pools'], title: 'Pressure', giver: 'POOL PLANT TELEMETRY', category: 'side', voice: 'radio',
-  desc: 'The Poolrooms pump hall reports zero pressure. With the pumps running, taps across the levels would run clean again.',
-  signals: [{ id: 'sig_pumps', zone: 'pools', freq: 96.3, anchor: 'pumps', range: 140, name: 'PUMP PLANT', text: 'PRESSURE 0.0 BAR. VALVES CLOSED.' }],
-  objectives: [
-    { id: 'find', text: 'Find the pump hall', check: (m) => m.flags.has('room:pools:pumps') || m.flags.has('sig:sig_pumps') },
-    { id: 'valves', text: 'Open the valves and start the pumps', check: has('pumps_on') },
-  ],
-  reward: { rp: 4 },
-  onComplete: () => { for (const z of G.zones.values()) z.waterOn = true; },
-  outro: 'Pipes knock everywhere at once. Water. Clean water.',
-});
-
-q({
-  key: 'friend', requires: ['first_haul'], title: 'Good Boy', giver: 'MERIDIAN R&D', category: 'research',
-  desc: 'Not everything here wants you dead. Some things are just hungry and lonely. R&D would very much like a behavioural report.',
-  when: (m) => m.flags.has('scan:goodboy') || m.flags.has('scan:lamplighter'),
-  objectives: [
-    { id: 'tame', text: 'Earn the trust of a creature', check: (m) => [...m.flags].some((f) => f.startsWith('tamed:')) },
-  ],
-  reward: { rp: 5 },
-});
-
-function countOf(m: { flags: Set<string> }, prefix: string) { let k = 0; for (const f of m.flags) if (f.startsWith(prefix)) k++; return k; }

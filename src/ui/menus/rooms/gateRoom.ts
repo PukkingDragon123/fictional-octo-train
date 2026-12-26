@@ -4,9 +4,9 @@
 //   back wall    THE GATE: a copper-wound coil ring on a hazard-striped plinth between two green yokes, a membrane
 //                in the ring tinted by the level it is tuned to, and over it the DESTINATION DRUM (a ten-faced enamel
 //                drum, one level a face). The console in front: drag the hand wheel (or ← →) and the drum turns a level
-//                at a time; four nixie counters under their icons (map, lens, flask, dossier) read the level's survey,
-//                scans, samples and codex work as n / N, the gauge the whole; the green lamp lights only for a level
-//                that is fully researched (src/game/gate.ts: the bar is hard). Pull the ENGAGE lever: the ring spins
+//                at a time; two nixie counters under their icons read how often the level was walked and whether a unit
+//                came home alive from it (either opens it: src/game/gate.ts); the green lamp lights for an open level.
+//                Pull the ENGAGE lever: the ring spins
 //                up, arcs jump the coils and the exit door is retuned (a sealed level throws the lever back). The
 //                patch cord: in the DOOR jack the tune is the door's alone, in the PORTAL jack the first portal of a
 //                run goes there too.
@@ -375,9 +375,9 @@ export class GateRoom implements StageRoom {
       g.add(this.drum);
       this.hots.push({ key: 'drum', objs: [hitBox(0.6, DR * 2 + 0.06, 0.22, at(D.x, D.y, D.z + 0.04))], glow: [], label: 'Destination drum', sub: '', press: () => { if (this.sec !== 'dial') { this.focus('dial'); return; } this.step(1); } });
     }
-    // ---- four nixie counters under their icons, two each side of the drum
-    const kinds: IconKind[] = ['map', 'lens', 'flask', 'dossier'];
-    const NX = [-0.72, -0.47, 0.47, 0.72];
+    // ---- two nixie counters under their icons, one each side of the drum: times walked, come home alive from
+    const kinds: IconKind[] = ['map', 'boot'];
+    const NX = [-0.56, 0.56];
     kinds.forEach((k, i) => {
       const x = NX[i];
       const c = canvasTex(192, 112);
@@ -810,9 +810,7 @@ export class GateRoom implements StageRoom {
       if (this.faces[f].j !== j) this.paintFace(f, j);
     }
     const L0 = this.levels[this.sel];
-    const bare = L0.n === 0;
-    const txt = [`${Math.min(L0.visits, L0.needVisits)}/${L0.needVisits}`, bare ? '-' : `${L0.scanned}/${L0.n}`, bare ? '-' : `${L0.sampled}/${L0.n}`, bare ? '-' : `${L0.lore}/${L0.n}`];
-    const full = [L0.visits >= L0.needVisits, bare || L0.scanned >= L0.n, bare || L0.sampled >= L0.n, bare || L0.lore >= L0.n];
+    const txt = [`${Math.min(L0.visits, L0.needVisits)}/${L0.needVisits}`, L0.safe ? '1/1' : '0/1'], full = [L0.visits >= L0.needVisits, L0.safe];
     this.nixies.forEach((c, i) => { drawNixie(c.ctx, c.cv.width, c.cv.height, L0.key === HOME_ZONE ? '-' : txt[i], true); if (full[i] && L0.key !== HOME_ZONE) { c.ctx.fillStyle = '#5aff8a'; c.ctx.fillRect(c.cv.width - 14, 6, 8, 8); } c.tex.needsUpdate = true; });
     this.lampOpen.level = L0.done ? 1 : 0.06;
     this.lampSealed.level = L0.done ? 0.06 : 1;
@@ -1172,7 +1170,7 @@ export class GateRoom implements StageRoom {
     this.drumA = damp(this.drumA, this.turns * STEP, 9, dt);
     this.drum.rotation.x = this.drumA;
     this.wheel.rotation.z = damp(this.wheel.rotation.z, this.wheelA, 14, dt);
-    this.needleA = damp(this.needleA, L0 ? Math.PI * (1.25 - 1.5 * (L0.key === HOME_ZONE ? 1 : L0.pct)) - L : 0, 5, dt);
+    this.needleA = damp(this.needleA, L0 ? Math.PI * (1.25 - 1.5 * (L0.done ? 1 : L0.visits / L0.needVisits)) - L : 0, 5, dt);
     this.needle.rotation.z = this.needleA + (this.surge > 0 ? Math.sin(t * 40) * 0.04 : 0);
     if (this.leverT >= 0) {
       this.leverT += dt;

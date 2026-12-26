@@ -8,6 +8,8 @@
 //  - DRAGGING a body: "Drag" on a corpse's right-click menu. The unit takes it by an ankle and leans into the pull
 //    (pose 'drag_body'); the body trails on a slack rope behind, swinging round after the unit instead of turning
 //    with it, scraping walls; E, G or the menu lets go
+//  - with a GANTRY SPINE (src/survival/limbDo.ts) it goes over the shoulder at a walk, and so does something still
+//    breathing that is down (a dart, a knock-down): it stays limp while it is carried, and goes through a door with you
 import * as THREE from 'three';
 import { G } from '../game/G';
 import { bus } from '../core/events';
@@ -23,6 +25,7 @@ import { dampAngle } from '../core/math';
 import { registerContextActions } from './contextMenu';
 import { queueAt } from '../actions/basic';
 import { InstantAction } from '../actions/action';
+import { limbDoes } from '../survival/limbDo';
 
 declare module '../entities/player' {
   interface Player {
@@ -174,8 +177,9 @@ export function haulSlow(p: Player): number {
 export function haulBusy(p: Player): boolean { return !!p.armload?.length || !!p.dragging; }
 
 // ================================================================== dragging a body
-function canDrag(c: any): string | false {
-  if (!c?.dead) return 'not dead';
+const downed = (c: any): boolean => !!(G.dominion as { isDowned?(c: unknown): boolean } | null)?.isDowned?.(c);
+export function canDrag(p: Player, c: any): string | false {
+  if (!c?.dead && !(limbDoes(p, 'gantry_spine') && downed(c) && !c.sp?.flags?.immortal)) return 'not dead';
   const big = (c.radius ?? 0.4) * 2 + (c.height ?? 1) * 0.5;
   return big > 3.2 ? 'far too heavy' : false;
 }
@@ -193,12 +197,20 @@ export function stopDrag(p: Player) {
   const c = p.dragging;
   if (!c) return;
   if (c.mem) delete c.mem.draggedBy;
+  c.y = G.getZone(c.zoneKey).heightAt(Math.floor(c.x), Math.floor(c.z));
   p.dragging = null;
   G.audio?.at?.('thud_soft', c.x, c.z, 0.5);
 }
+let holdT = 0;
 function stepDrag(p: Player, dt: number) {
   const c = p.dragging;
   if (!c) return;
+  if (limbDoes(p, 'gantry_spine') && (c.dead || downed(c)) && c.zoneKey === p.zoneKey && !p.body.dead && !p.body.downed) {
+    // over the right shoulder, lying across it
+    const a = p.facing + 0.9; c.x = p.x + Math.cos(a) * 0.12; c.z = p.z + Math.sin(a) * 0.12; c.y = p.y + 1.18; c.vx = c.vz = 0; c.facing = p.facing + Math.PI / 2;
+    if (!c.dead && (holdT -= dt) <= 0) { holdT = 2; op('domHold', { id: c.id, s: 6, by: p.id }); }
+    return;
+  }
   if (!c.dead || c.zoneKey !== p.zoneKey || p.body.dead || p.body.downed || Math.hypot(c.x - p.x, c.z - p.z) > 4) { stopDrag(p); return; }
   const z = G.getZone(p.zoneKey);
   // the grip: a hand's length behind the hips; the body's near end on it, the rest trailing on a slack rope
@@ -228,7 +240,14 @@ export function installHaul() {
     if (!p?.isLocal || !it) return;
     try { if (isBulky(it)) takeIntoArms(p, it); else autoHot(p, it); } catch (e) { console.warn('haul pickup', e); }
   });
-  bus.on('travelStart', (p: Player) => { if (p?.isLocal) stopDrag(p); });
+  let over: any = null;
+  bus.on('travelStart', (p: Player) => { if (!p?.isLocal) return; over = p.dragging && limbDoes(p, 'gantry_spine') && G.role !== 'client' ? p.dragging : null; stopDrag(p); });
+  // what is over the shoulder comes through the door too
+  bus.on('travelEnd', (p: Player) => {
+    const c = over; over = null; if (!p?.isLocal || !c) return;
+    if (c.rig) { c.rig.root.parent?.remove(c.rig.root); c.rig = null; }
+    c.zoneKey = p.zoneKey; c.x = p.x; c.z = p.z; c.path = null; c.home = { x: c.x, z: c.z }; startDrag(p, c);
+  });
   bus.on('inventoryChanged', (p: Player) => {
     if (!p?.isLocal || sweeping) return;
     sweeping = true;
@@ -246,16 +265,18 @@ export function installHaul() {
     } finally { sweeping = false; }
   });
   // the right-click menu: drag a body, set down what is in the arms
-  registerContextActions('corpse', (t, p) => {
+  const menu = (t: any, p: Player) => {
     if (t.kind !== 'creature') return [];
-    const c: any = t.c;
+    const c: any = t.c, up = limbDoes(p, 'gantry_spine');
+    if (!c.dead && canDrag(p, c)) return [];
     if (p.dragging === c) return [{ label: 'Let go', run: () => stopDrag(p) }];
-    return [{ label: 'Drag', enabled: canDrag(c) || true, info: 'Take it by an ankle and pull it after you.', run: () => {
+    return [{ label: up ? 'Shoulder it' : 'Drag', enabled: canDrag(p, c) || true, info: 'Take it by an ankle and pull it after you.', run: () => {
       const reach = Math.hypot(c.x - p.x, c.z - p.z);
       if (reach > 1.6) { queueAt(p, c.x, c.z, new InstantAction(p, () => startDrag(p, c), 'Drag'), 1.4, false); return; }
       startDrag(p, c);
     } }];
-  });
+  };
+  registerContextActions('corpse', menu); registerContextActions('creature', menu);
   registerContextActions('self', (_t, p) => (p.armload?.length ? [{ label: `Set down ${p.armload.length > 1 ? `${p.armload.length} × ` : ''}${itemName(p.armload[0])}`, run: () => setDown(p) }] : p.dragging ? [{ label: 'Let go of the body', run: () => stopDrag(p) }] : []));
   G.addSystem({ name: 'haul', update: (dt: number) => {
     const p = G.local;

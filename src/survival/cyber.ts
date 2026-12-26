@@ -39,6 +39,7 @@ import type { MenuOption } from '../ui/ui';
 import {
   CYBER_PARTS, CYBER_SLOTS, CyberSlot, CyberDef, SLOT_COVERS, SLOT_KIND, cyberDef, cyberDefByItem, slotConflicts, slotCovering, partsFor,
 } from './cyberParts';
+import { tableWork } from '../game/fn/table';
 
 export * from './cyberParts';
 
@@ -431,7 +432,9 @@ export class CyberSystem implements GameSystem {
     // salvaged boxed parts fed to a press are filed by the lab instead (src/game/metaRun.ts)
     const table = t?.kind === 'object' && t.obj && NEAR_TABLE.has(t.obj.key) ? t.obj : null;
     const kits = p.allItems().filter((it) => !!cyberDefByItem(it.key));
-    if (kits.length && table) subs.push({ label: 'Fit hardware', disabled: 'fitted in the unit room · feed salvage to a press and the lab files it', action: undefined });
+    const work = table ? tableWork(p, table, { installPart, removePart, fitted: (q) => loadoutOf(q.body) }) : [];
+    if (work.length) subs.push(...work);
+    else if (kits.length && table) subs.push({ label: 'Fit hardware', disabled: 'fitted in the unit room · feed salvage to a press and the lab files it', action: undefined });
     if (st && hasCyber(p.body)) {
       const oil = p.findItem((it) => it.key === 'machine_oil' && (it.uses ?? 1) > 0.01);
       const rusty = anyRust(st);

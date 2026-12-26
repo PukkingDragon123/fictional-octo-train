@@ -38,7 +38,8 @@ import { upgradeOf, upgradeCost, CLAIM_OBJS } from './kit2';
 import { fpOwner } from '../fp/fp';
 import { knowsBlueprint, whereToFind } from './blueprints';
 import { addSpeedMod } from './speed';
-import { cellOfKey, isReachable } from '../game/archive';
+import { isReachable } from '../game/archive';
+import { PIECE_NODE } from '../game/archive/gives';
 import { Ink } from './bp/ink';
 import { Held, type Plot } from './bp/held';
 import { Sites } from './bp/site';
@@ -172,7 +173,7 @@ export class BuildSystem implements GameSystem {
   select(key: string) { const i = PIECES.findIndex((p) => p.key === key); if (i >= 0) { this.sel = i; this.cat = PIECES[i].cat; this.last.set(this.cat, key); this.demolish = false; this.moving = null; this.viewT = 0; } }
   /** what the shelf holds: what the unit knows, then what the Archive opens next */
   shelf(cat: PieceCat): Piece[] { return PIECES.filter((q) => q.cat === cat && this.unlocked(q)); }
-  private nextOnes(cat: PieceCat): Piece[] { return PIECES.filter((q) => { if (q.cat !== cat || !q.node || this.unlocked(q)) return false; const c = cellOfKey(q.node); return !!c && isReachable(c.id); }); }
+  private nextOnes(cat: PieceCat): Piece[] { return PIECES.filter((q) => { const n = PIECE_NODE.get(q.key); return q.cat === cat && !!n && !this.unlocked(q) && isReachable(n); }); }
   private pickFirst(cat: PieceCat) { const l = this.shelf(cat), k = this.last.get(cat); const pc = l.find((q) => q.key === k) ?? l[0]; if (pc) this.select(pc.key); else { const c = CATS.find((q) => this.shelf(q).length); if (c) this.pickFirst(c); } }
   private cycle(dir: number) {
     const list = this.shelf(this.cat), i = list.indexOf(this.current()), n = list[Math.max(0, Math.min(list.length - 1, i + dir))];

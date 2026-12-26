@@ -27,6 +27,7 @@ import { G } from '../game/G';
 import { bus } from '../core/events';
 import type { GameSystem } from '../game/game';
 import { defNode, hasUnlock, grantResearch } from '../game/research';
+import { SCAN } from '../game/payslip';
 import { addStat, stat, unlock, isUnlocked, unlockedIds } from '../game/profile';
 import { objDef } from '../world/objects';
 import { itemDef } from '../items/item';
@@ -66,9 +67,6 @@ defNode({ key: 'tool_beam', branch: 'scanner', title: 'SCANNER BEAM', cost: 4, i
   desc: 'A focusing lens for the visor emitter: scans reach 18 m and finish faster.' });
 defNode({ key: 'scan_deep', branch: 'scanner', title: 'DEEP SCAN', cost: 14, requires: ['tool_beam'], icon: 'scan',
   desc: 'Longer reach (18 m), faster sweeps and half again as much DATA from every scan.' });
-
-/** DATA milestones and the research they pay */
-const MILESTONES: [number, number][] = [[40, 3], [120, 4], [250, 5], [450, 6], [700, 8], [1000, 10], [1500, 12], [2200, 15], [3000, 18], [4000, 22], [5500, 26], [7500, 30]];
 
 /** what Q (shared with whistle) will scan: living things, the anomalous, strangers */
 const STRICT = new Set<ScanKind>(['creature', 'tribe', 'anomaly', 'artefact', 'survivor']);
@@ -353,7 +351,7 @@ export class ScanSystem implements GameSystem {
 
 
   // ---------------------------------------------------------------- results
-  /** a finished scan: DATA, research for firsts and milestones, a knowledge entry */
+  /** a finished scan: DATA, research points for the first of a kind (src/game/payslip.ts), a knowledge entry */
   complete(t: ScanTarget, viaSeer = false, q?: number) {
     const kind = t.kind, key = t.key;
     const n = this.count(kind, key);
@@ -367,16 +365,10 @@ export class ScanSystem implements GameSystem {
     let rp = 0;
     if (first) {
       unlock(`scan:${kind}:${key}`);
-      rp = kind === 'creature' ? 2 + Math.round(t.threat ?? 1) : kind === 'artefact' ? 4 : kind === 'tribe' ? 3 : kind === 'anomaly' ? 2 : 0;
-      // every dozen ordinary things catalogued
-      if (kind === 'object' || kind === 'item') { const kinds = unlockedIds('scan:object:').length + unlockedIds('scan:item:').length; if (kinds % 12 === 0) rp += 1; }
+      rp = kind === 'object' || kind === 'item' || kind === 'survivor' ? 0 : SCAN;
     }
     const before = this.data;
     if (data > 0) addStat('scan_data', data);
-    // milestones
-    let ms = stat('scan_ms');
-    while (ms < MILESTONES.length && this.data >= MILESTONES[ms][0]) { rp += MILESTONES[ms][1]; ms++; addStat('scan_ms', 1); bus.emit('scanMilestone', MILESTONES[ms - 1][0]); }
-    if (q !== undefined && q < 0.5) rp = Math.floor(rp / 2);
     if (rp > 0) grantResearch(rp, `scan:${kind}:${key}`);
     // creatures: the old flags (codex, mission 'scan:<key>', creature rules)
     const c = t.ref;

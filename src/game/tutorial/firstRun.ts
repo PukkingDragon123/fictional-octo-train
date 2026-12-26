@@ -67,7 +67,6 @@ defQuest({
     { id: 'take', text: 'Pick it up', check: (m: { flags: Set<string> }) => m.flags.has('fr:transistor') },
     { id: 'fix', text: 'Fit it in the radio at a bench', check: (m: { flags: Set<string> }) => m.flags.has('fr:radio') },
   ],
-  reward: { rp: 2 },
 } as QuestX as never);
 
 let running: FirstRun | null = null;

@@ -98,15 +98,15 @@ const F: Record<string, [string, ...Num[]]> = {
   curios: ['Shelves for the odd things: heads in cases, statuettes, whatever is in that jar.', ['almond_water', '0', '18']],
   lure_optics: ['A visor and a suit that glow in deep water, and in the dark.', ['glowstick', '0', '2']],
 };
-export const factOf = (c: Cell): string => F[c.id]?.[0] ?? c.line;
-export const numsOf = (c: Cell): Num[] => (F[c.id]?.slice(1) as Num[]) ?? [];
+// HOOK (progression, round 50): an upgrade says what it hands over (cells.ts `tell`, from gives.ts) and shows what is made with it, never a percentage
+export const factOf = (c: Cell): string => (c.kind === 'upgrade' ? c.tell : F[c.id]?.[0]) ?? c.line;
+export const numsOf = (c: Cell): Num[] => (c.kind === 'upgrade' ? [] : (F[c.id]?.slice(1) as Num[]) ?? []);
 export interface Made { key: string; obj?: string; item?: string; cost: [string, number][] }
-/** what is made by hand or at a bench with it: the recipe's own output */
-const HAND: Record<string, string> = { edge_work: 'scrap_knife', bench_craft: 'spear_knife', pattern_cutting: 'backpack_makeshift', schematics: 'nail_gun', field_kit: 'splint' };
 /** what it lets the player build or make, the biggest first: the building set's own pieces, or the recipe's output */
 export function makesOf(c: Cell): Made[] {
-  if (c.kind !== 'upgrade') return []; const k = new Set(c.keys.map((q) => q.replace(/~\d+$/, ''))), l = PIECES.filter((p) => p.obj && p.node && k.has(p.node)).sort((a, b) => b.cost.length - a.cost.length).map((p): Made => ({ key: p.key, obj: p.obj, cost: p.cost as [string, number][] }));
-  if (!l.length && HAND[c.id]) { const r = allRecipes().find((q) => q.outputs[0]?.item === HAND[c.id]); if (r) l.push({ key: r.key, item: HAND[c.id], cost: r.inputs.filter((i) => !i.keep && !i.item.startsWith('#')).map((i) => [i.item, i.count ?? 1]) }); } return l;
+  if (c.kind !== 'upgrade') return []; const l = PIECES.filter((p) => p.obj && c.pcs?.includes(p.key)).sort((a, b) => b.cost.length - a.cost.length).map((p): Made => ({ key: p.key, obj: p.obj, cost: p.cost as [string, number][] }));
+  if (!l.length && c.rec?.length) { const all = allRecipes(), r = c.rec.map((q) => all.find((v) => v.key === q)).find((v) => v?.outputs[0]?.item); if (r) l.push({ key: r.key, item: r.outputs[0].item, cost: r.inputs.filter((i) => !i.keep && !i.item.startsWith('#')).map((i) => [i.item, i.count ?? 1]) }); } return l;
 }
 /** the deed of a quest, as a job to be done */
-export const deedIcon: Record<string, string> = { sell: 'gold_chain', photo: 'camera_polaroid', recover: 'backpack_hiking', cash: 'gold_chain', pick: 'lockpick', map: 'compass', dive: 'dive_mask', lock: 'multimeter', uncaught: 'sneakers', kill: 'machete', grip: 'gloves_work', stitch: 'sewing_kit', retrieve: 'necklace', nights: 'candle', lifeNights: 'lantern', craft: 'hammer', press: 'scrap_metal', spool: 'wire', print: 'gear', bed: 'pillow_item', camp: 'lantern', harvest: 'canned_corn', tame: 'meat_raw', cook: 'pot', home: 'key_generic', errand: 'mug', stay: 'key_generic', scan: 'multimeter', risky: 'camera_polaroid', album: 'camera_polaroid', sample: 'beaker', eggs: 'pigeon_egg', cams: 'camera_polaroid', rite: 'candle', obey: 'scarf' };
+export const deedIcon: Record<string, string> = { sell: 'gold_chain', photo: 'camera_polaroid', recover: 'backpack_hiking', cash: 'gold_chain', pick: 'lockpick', map: 'compass', dive: 'dive_mask', lock: 'multimeter', uncaught: 'sneakers', kill: 'machete', grip: 'gloves_work', stitch: 'sewing_kit', retrieve: 'necklace', nights: 'candle', lifeNights: 'lantern', craft: 'hammer', press: 'scrap_metal', spool: 'wire', print: 'gear', bed: 'pillow_item', camp: 'lantern', harvest: 'canned_corn', tame: 'meat_raw', cook: 'pot', home: 'key_generic', errand: 'mug', stay: 'key_generic', scan: 'multimeter', risky: 'camera_polaroid', album: 'camera_polaroid', sample: 'beaker', eggs: 'pigeon_egg', cams: 'camera_polaroid', rite: 'candle', obey: 'scarf',
+  axe: 'crude_axe', rules: 'notebook', fall: 'rope', probe: 'multimeter', pumps: 'battery', perfect: 'hammer', team: 'journal', thrall: 'whistle', checkout: 'gold_chain', moon: 'lantern', mate: 'coins', noclip: 'key_generic' };

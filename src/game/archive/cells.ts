@@ -1,11 +1,14 @@
 // THE ARCHIVE'S CELLS (round 40, docs/CORE_LOOP.md): every room of the mega archive, as data. What hangs from
 // what is the tree's (./tree.ts); a cell can be opened when any one it is joined to is open. Three kinds:
-//   upgrade   pay research points; opens the old research nodes in `keys` (hasUnlock keeps working), and lab rooms
+//   upgrade   pay research points; hands over what ./gives.ts says (pages, pieces, a tool, a function), opens the old
+//             research nodes in `keys` (hasUnlock keeps working) and lab rooms. `nd_<id>` is a key of every one of them:
+//             a system asks hasNode('<id>') (src/game/research.ts). A `soon` cell is not built yet and stays shut
 //   quest     a deed done in the field (`deed` x `goal`, counted by itself: ./deeds.ts), claimed in the Archive
 //   creature  an inhabitant's file: dark until it is met, developed by three photographs (./creatures.ts)
 // Pure data and no imports from the game, so scripts/archivecheck.mjs runs it in node. The rules live in ./state.ts.
 //   CELLS   cell(id)   START   PHOTO_RP(threat)   photoRp(threat, tier, grade, risky)   FREE_KEYS   DROPPED_KEYS
 import { CREATURE_ROWS, WILD } from './creatures';
+import { GIVES, piecesOf, recOf } from './gives';
 import { START, UP } from './tree';
 export { START };
 
@@ -16,7 +19,8 @@ export type Wing = 'core' | 'field' | 'yard' | 'ward' | 'works' | 'camp' | 'gard
 export type Deed =
   | 'sell' | 'cash' | 'photo' | 'risky' | 'album' | 'recover' | 'home' | 'scan' | 'sample' | 'nights' | 'lifeNights' | 'retrieve' | 'cams'
   | 'map' | 'lock' | 'eggs' | 'uncaught' | 'press' | 'camp' | 'stitch' | 'grip' | 'pick' | 'spool' | 'print' | 'errand' | 'stay' | 'rite' | 'obey'
-  | 'kill' | 'cook' | 'harvest' | 'tame' | 'craft' | 'bed' | 'dive' | 'haul';
+  | 'kill' | 'cook' | 'harvest' | 'tame' | 'craft' | 'bed' | 'dive' | 'haul'
+  | 'axe' | 'rules' | 'fall' | 'probe' | 'pumps' | 'perfect' | 'team' | 'thrall' | 'checkout' | 'moon' | 'mate' | 'noclip';
 
 export interface CellBase {
   id: string; kind: CellKind; wing: Wing;
@@ -32,7 +36,15 @@ export interface CellBase {
   /** rooms of the lab hub it opens (src/game/labUnlocks.ts) */
   rooms: string[];
 }
-export interface UpgradeCell extends CellBase { kind: 'upgrade'; /** research points */ rp: number }
+export interface UpgradeCell extends CellBase {
+  kind: 'upgrade';
+  /** research points */
+  rp: number;
+  /** what it does, in a sentence or two; the recipes and the building pieces it hands over (./gives.ts) */
+  tell: string; rec: string[]; pcs: string[];
+  /** not built yet: shut, and what hangs from it hangs from what it hangs from */
+  soon?: boolean;
+}
 export interface QuestCell extends CellBase {
   kind: 'quest';
   deed: Deed; goal: number;
@@ -70,108 +82,108 @@ const r2 = (k: string) => `${k} ${k}~2`;
 const r3 = (k: string) => `${k} ${k}~2 ${k}~3`;
 type Up = [id: string, wing: Wing, rp: number, title: string, line: string, keys: string, scene: string, rooms?: string];
 const UPGRADES: Up[] = [
-  [START, 'core', 0, 'The First Room', 'Where every unit wakes.', 'rc_scavenger cyber:scrap_arm map_pins fq_cot rc_omelette', 'a unit sits up on a cot under a humming tube'],
+  [START, 'core', 0, 'The First Room', 'Where every unit wakes.', 'rc_scavenger cyber:scrap_arm fq_cot rc_omelette', 'a unit sits up on a cot under a humming tube'],
   // ---- field: rummaging, carrying, the map, the scanner, trade
-  ['light_fingers', 'field', 8, 'Light Fingers', 'Search and strip a third faster.', `${r2('pf_sc_fingers')} gt_quick`, 'a unit empties a chest of drawers, drawer by drawer'],
-  ['deep_pockets', 'field', 12, 'Deep Pockets', '+10 kg on your back.', `${r2('pf_sc_pockets')} gt_frame`, 'a unit straps a sofa cushion to an overloaded pack frame'],
-  ['soft_soles', 'field', 10, 'Soft Soles', 'Quiet feet, and wild food on the way.', 'pf_sc_quiet pf_sc_lean pf_sc_forage', 'a unit tiptoes past something asleep, shoes in hand'],
-  ['keen_eye', 'field', 10, 'Keen Eye', 'The scanner reaches 18 m.', 'tool_beam pf_sc_eye pf_rs_valve', 'a unit sweeps a green beam across a dark hall'],
-  ['survey_echo', 'field', 10, 'Survey Echo', 'The map draws itself through walls.', 'map_echo map_plant', 'rings of light go out from a unit and draw the rooms round it'],
-  ['survey_deep', 'field', 18, 'Long Echo', 'It hears three times as far, and finds the way.', 'map_echo~2 map_echo~3 map_trace', 'a whole floor plan lights up line by line on a table'],
-  ['pings', 'field', 18, 'Inhabitant Pings', 'What moves shows on the map.', r2('map_ping'), 'red dots walk about a plot glass, one stops and turns'],
-  ['deep_scan', 'field', 22, 'Deep Scan', 'Longer, faster, sees in the dark.', 'scan_deep pf_rs_scan pf_sc_night', 'a beam goes through a creature and shows its bones'],
-  ['salvagers_eye', 'field', 12, "Salvager's Eye", 'Every seam gives twice, and grows back.', 'gt_salvager gt_regrow', 'a unit levers a panel off and two fall out'],
-  ['haggler', 'field', 12, 'Haggler', 'Buy cheaper, sell dearer.', `${r2('pf_sc_haggle')} pf_sc_appraise`, 'two hands and a gold watch, a coin slides over, then another'],
-  ['haulage', 'field', 24, 'Haulage', 'The Institute collects: valuables pay a quarter more.', 'ft_cart ft_lift ft_drone ft_van', 'a freight lift comes up loaded, a drone hangs over it'],
-  ['dive_locker', 'field', 12, 'Dive Locker', 'Every run starts with mask, tank and fins.', 'fw_dive', 'a unit in a mask sits in a flooded room, bubbles going up'],
+  ['light_fingers', 'field', 8, 'Lock Roll', 'A roll of lockpicks every run. The pin that is ready shows itself.', `${r2('pf_sc_fingers')} gt_quick`, 'a roll of picks unrolls beside a cutaway lock, one pin glints'],
+  ['deep_pockets', 'field', 12, 'The Trolley', 'Any cart rolls loaded, 80 kg of it. The wheels squeal.', `${r2('pf_sc_pockets')} gt_frame`, 'a unit leans into a flat trolley stacked with somebody\'s living room'],
+  ['soft_soles', 'field', 10, 'Decoys', 'The Lure Jar and the Noisemaker. They look there. You go here.', 'pf_sc_quiet pf_sc_lean pf_sc_forage', 'a jar bursts at the end of a corridor and three heads turn to it'],
+  ['keen_eye', 'field', 8, 'Sonar Pinger', 'Three pings: what moves within 18 m shows through walls.', 'tool_beam pf_sc_eye pf_rs_valve', 'a ring goes out through a wall and draws what stands behind it'],
+  ['survey_echo', 'field', 10, 'Survey Echo', 'The map draws itself through walls, and takes eight pins of yours.', 'map_echo map_plant', 'rings of light go out from a unit and draw the rooms round it'],
+  ['survey_deep', 'field', 15, 'The Thread', 'A line on the map to the nearest way out you have seen.', 'map_echo~2 map_echo~3 scan_deep pf_rs_scan pf_sc_night', 'a red thread runs over a floor plan from a pin to a door'],
+  ['pings', 'field', 16, 'Inhabitant Pings', 'What moves is a dot on the map. How many, never what.', r2('map_ping'), 'red dots walk about a plot glass, one stops and turns'],
+  ['deep_scan', 'field', 44, 'Field Cameras', 'Not built yet.', '', 'a camera on a bracket, its cable cut, waiting for a wall'],
+  ['salvagers_eye', 'field', 15, 'Salvage Kit', 'A pipe wrench, a hacksaw, tin snips: machines come apart.', 'gt_salvager gt_regrow', 'a unit levers a panel off and two fall out'],
+  ['haggler', 'field', 14, 'The Second Tray', 'Whoever trades down there has a sheet you lack under the counter.', `${r2('pf_sc_haggle')} pf_sc_appraise`, 'a hermit slides a second tray out from under the first'],
+  ['haulage', 'field', 44, 'The Courier', 'Not built yet.', '', 'a drone with its shell off on a trestle'],
+  ['dive_locker', 'field', 16, 'Dive Locker', 'Every run starts with mask, tank and fins.', 'fw_dive', 'a unit in a mask sits in a flooded room, bubbles going up'],
   // ---- the yard: fighting
-  ['blunt', 'yard', 8, 'Blunt', 'Clubs hit 16% harder and ring heads.', r2('pf_m_blunt'), 'a unit beats a padded dummy with a pipe'],
-  ['blunt_master', 'yard', 18, 'Overhead', 'The big swing puts things on the floor.', 'pf_m_blunt~3 pf_mv_overhead', 'a sledgehammer comes down and the floor jumps'],
-  ['blade', 'yard', 8, 'Blade', 'Blades cut 16% deeper and take limbs.', r2('pf_m_blade'), 'a unit slices hanging meat down the row'],
-  ['blade_master', 'yard', 20, 'Finisher', 'What is down stays down.', 'pf_m_blade~3 pf_mv_finisher', 'a unit stands over something, axe up'],
-  ['brawler', 'yard', 10, 'Brawler', 'Fists and chair legs +30%. The shove is a kick.', `${r3('pf_m_improv')} pf_mv_kick`, 'a boot sends a filing cabinet across the room'],
-  ['thrower', 'yard', 10, 'Thrower', 'Thrown things +45%, three metres further.', r3('pf_m_thrown'), 'bottles burst one after another on a far wall'],
-  ['counter', 'yard', 18, 'Counter', 'A dodge answers itself, hard.', `pf_mv_counter ${r2('pf_c_hands')}`, 'a unit slips a claw and hits back in one move'],
-  ['second_wind', 'yard', 10, 'Second Wind', 'Run a fifth longer, bleed less.', `${r2('pf_c_wind')} pf_c_grit`, 'a unit bent double, breathing, straightens up'],
-  ['armoury', 'yard', 14, 'Armoury', 'The Institute\'s own weapons: +11% melee.', 'fw_armoury pf_c_crude', 'a rack of clubs and axes, one hook still swinging'],
+  ['blunt', 'yard', 8, 'Clubs', 'A nailed bat, a pipe club, a spiked club, a spiked plank.', r2('pf_m_blunt'), 'a unit beats a padded dummy with a pipe'],
+  ['blunt_master', 'yard', 12, 'Overhead', 'Hold the swing: it comes down on top, and they go down.', 'pf_m_blunt~3 pf_mv_overhead', 'a sledgehammer comes down and the floor jumps'],
+  ['blade', 'yard', 8, 'Blades', 'A shiv, a bone knife, a knife on a pole, and cuts that take the limb.', r2('pf_m_blade'), 'a unit slices hanging meat down the row'],
+  ['blade_master', 'yard', 12, 'Finisher', 'A blow for what is already down, and the stair spear.', 'pf_m_blade~3 pf_mv_finisher', 'a unit stands over something, axe up'],
+  ['brawler', 'yard', 8, 'The Boot', 'The shove is a kick. Furniture goes across the room.', `${r3('pf_m_improv')} pf_mv_kick`, 'a boot sends a filing cabinet across the room'],
+  ['thrower', 'yard', 8, 'Throwing Arm', 'A slingshot, a silk sling, the molotov.', r3('pf_m_thrown'), 'bottles burst one after another on a far wall'],
+  ['counter', 'yard', 38, 'The Quiet Kill', 'Not built yet.', `${r2('pf_c_hands')}`, 'a unit stands in the dark behind something that has not turned round'],
+  ['second_wind', 'yard', 10, 'Leave the Coat', 'Caught? It keeps the coat. You keep the arm.', `${r2('pf_c_wind')} pf_c_grit pf_mv_counter`, 'a unit runs out of its own coat, something stands holding it'],
+  ['armoury', 'yard', 32, 'The Rack', 'One Institute weapon for every unit. Lose it and it costs dollars.', 'fw_armoury pf_c_crude', 'a rack of clubs and axes, one hook still swinging'],
   // ---- the ward: medicine
-  ['patch_up', 'ward', 8, 'Patch Up', 'Dress wounds faster. The infirmary opens.', 'pf_md_hands pf_md_kit fq_medcab', 'a unit winds a bandage round its own arm', 'infirmary'],
-  ['clean_sutures', 'ward', 12, 'Clean Sutures', 'Wounds bleed a quarter less.', 'pf_md_hands~2 pf_md_suture pf_md_hemo', 'a needle goes in and out of skin under a lamp'],
-  ['field_surgeon', 'ward', 24, 'Field Surgeon', 'Wounds close a third faster.', `${r2('pf_md_surgeon')} fq_hospbed`, 'a unit operates on a unit on a ward bed'],
-  ['field_kit', 'ward', 10, 'Field Kit', 'Make bandages and splints. Steadier under fire.', 'rc_field_medic pf_md_pills pf_md_trauma', 'scissors, cloth, a splint tied off with teeth'],
+  ['patch_up', 'ward', 8, 'First Aid', 'Sutures, swabs, two bandages in every pocket. The infirmary opens.', 'pf_md_hands pf_md_kit fq_medcab', 'a unit winds a bandage round its own arm', 'infirmary'],
+  ['clean_sutures', 'ward', 12, 'Blood and Gauze', 'Gauze for an artery, strips on the run, a tonic after.', 'pf_md_hands~2 pf_md_suture pf_md_hemo', 'a needle goes in and out of skin under a lamp'],
+  ['field_surgeon', 'ward', 44, 'Field Theatre', 'The operating table, in your own camp.', `${r2('pf_md_surgeon')} fq_hospbed`, 'a unit bolts an operating table to a carpet under a caged lamp'],
+  ['field_kit', 'ward', 10, 'Medical Table', 'The medical table, and what burns, sprains and cuts ask for.', 'rc_field_medic pf_md_pills pf_md_trauma', 'scissors, cloth, a splint tied off with teeth'],
   // ---- the works: the bench, the welder, the printer
-  ['edge_work', 'works', 8, 'Edge Work', 'Knives, rope and crude tools by hand.', 'rc_edgework rc_lashing rc_crude_tools', 'sparks off a strip of steel on a grindstone'],
-  ['bench_craft', 'works', 12, 'Bench Craft', 'Proper tools. The workshop opens.', 'rc_bench fw_tools pf_en_bench', 'a unit saws a plank in a vice', 'workshop'],
-  ['pattern_cutting', 'works', 10, 'Pattern Cutting', 'Sew packs and clothes. +1.5 kg.', 'rc_tailor pf_en_belt', 'a treadle needle runs up a seam'],
-  ['schematics', 'works', 18, 'Recovered Schematics', 'The hard recipes, a third faster.', 'rc_schematics pf_en_bench~2 pf_en_jig', 'blueprints unroll and pin themselves to a wall'],
-  ['quick_welds', 'works', 12, 'Quick Welds', 'Build 30% faster.', `${r2('pf_en_weld')} pf_en_brace`, 'a unit in a mask runs a bead down a plate'],
-  ['welder', 'works', 14, 'Welding Cart', 'Craft and weld faster again.', 'fw_welder pf_en_wire pf_en_pipe pf_en_salvage', 'gas bottles, a hiss, a blue flame that jumps to white'],
-  ['fab_bay', 'works', 18, 'Fab Bay', 'The printer: things for money.', 'fw_bench bp_filament bp_printer', 'a print head lays a wrench down in layers', 'fab'],
-  ['patterns', 'works', 14, 'Stock Patterns', 'Print scrap, nails, plank, cloth, glass.', 'mx_scrap mx_nails mx_wire mx_sheet mx_frame mx_plank mx_cloth mx_rope mx_plastic mx_glass mx_bandage', 'nails pour off a print bed'],
-  ['patterns_parts', 'works', 18, 'Machine Patterns', 'Print motors, batteries, boards, tubes.', 'mx_elec mx_bulb mx_motor mx_battery', 'a motor spins up on the bed before it is finished'],
-  ['patterns_lab', 'works', 16, 'Larder Patterns', 'Print food, reagent, seed and spawn.', 'mx_reagent mx_fertilizer mx_glow mx_almond mx_ration mx_feed mx_s_moss mx_s_tuber mx_s_thistle mx_s_ear mx_s_morel mx_s_puff mx_s_hum', 'a tin of almond water prints itself, label and all'],
-  ['press_works', 'works', 18, 'Press Works', 'Print three at a time, from your own camp.', 'pr_assay pr_cold pr_stamp pr_batch pr_relay', 'the ram comes down on a wardrobe'],
+  ['edge_work', 'works', 8, 'Edge Work', 'A knife, a hammer, a grip, a hoe, out of what lies about.', 'rc_edgework rc_lashing rc_crude_tools', 'sparks off a strip of steel on a grindstone'],
+  ['bench_craft', 'works', 10, 'Bench Craft', 'The workshop opens, and the bench comes in a box.', 'rc_bench fw_tools pf_en_bench', 'a unit saws a plank in a vice', 'workshop'],
+  ['pattern_cutting', 'works', 10, 'Pattern Cutting', 'The sewing table: a real pack, a bag to sleep in, a warm liner.', 'rc_tailor pf_en_belt', 'a treadle needle runs up a seam'],
+  ['schematics', 'works', 12, 'Live Wires', 'The electronics bench, and cables that start any car.', 'pf_en_bench~2 pf_en_jig', 'two clamps bite a battery, a dead car coughs in the dark'],
+  ['quick_welds', 'works', 8, 'Quick Welds', 'Plate walls, a plate barricade, lockers, steel shelves.', `${r2('pf_en_weld')} pf_en_brace`, 'a unit in a mask runs a bead down a plate'],
+  ['welder', 'works', 14, 'The Cutting Torch', 'Any locked door, locker or safe. Twenty seconds, bright and loud.', 'fw_welder pf_en_wire pf_en_pipe pf_en_salvage', 'a line of sparks walks down the edge of a safe'],
+  ['fab_bay', 'works', 14, 'Fab Bay', 'The printer and the filament maker, at the lab and in your camp.', 'fw_bench bp_filament bp_printer', 'a print head lays a wrench down in layers', 'fab'],
+  ['patterns', 'works', 12, 'Stock Patterns', 'Print nails, plank, cloth, glass; motors, batteries, boards.', 'mx_scrap mx_nails mx_wire mx_sheet mx_frame mx_plank mx_cloth mx_rope mx_plastic mx_glass mx_bandage mx_elec mx_bulb mx_motor mx_battery', 'nails pour off a print bed'],
+  ['patterns_parts', 'works', 46, 'The Copy Bed', 'Not built yet.', '', 'a print bed under a dust sheet'],
+  ['patterns_lab', 'works', 14, 'Larder Patterns', 'Print food, reagent, seed and spawn.', 'mx_reagent mx_fertilizer mx_glow mx_almond mx_ration mx_feed mx_s_moss mx_s_tuber mx_s_thistle mx_s_ear mx_s_morel mx_s_puff mx_s_hum', 'a tin of almond water prints itself, label and all'],
+  ['press_works', 'works', 38, 'The Seam Relay', 'Your claim beacon is a press. Sell from your own camp.', 'pr_cold pr_batch pr_relay', 'the ram comes down on a wardrobe'],
   // ---- the camp: base building
-  ['hatch', 'camp', 8, 'Hatch and Trap', 'A door you can bar, jaws in front of it.', 'bp_spikes bp_hatch bp_traps', 'a hatch swings shut and something hits it from outside'],
-  ['power', 'camp', 12, 'Power', 'A generator, poles, caged lamps.', 'bp_wiring bp_gen_rig', 'a pull cord, twice, and a camp lights up'],
-  ['bunks', 'camp', 12, 'Bunks and Water', 'Tire a tenth slower. Water you need not boil.', 'fq_bunk fq_vend bp_water rc_ramen', 'drops fall off a coil into a cup beside a bunk'],
-  ['radio_post', 'camp', 10, 'Radio Post', 'The camp hears what is coming.', 'bp_radio bp_siren', 'a siren winds up, heads turn'],
-  ['mech_bench', 'camp', 12, 'Powered Bench', 'A driven vice, and a compactor for scrap.', 'bp_mech_bench bp_compactor', 'a drill press comes down through a plate'],
-  ['steel_walls', 'camp', 18, 'Riveted Steel', 'The last wall, the last door, the lathe.', 'bp_steel bp_machine_bench', 'a claw comes through plywood and stops at steel'],
-  ['sentry', 'camp', 22, 'Sentries', 'A nail turret and a chain flail.', 'bp_turret bp_flail', 'a pipe gun swivels, tracks, fires'],
+  ['hatch', 'camp', 8, 'Hatch and Jaws', 'A door you can bar, jaws and spikes in front of it.', 'bp_spikes bp_hatch bp_traps', 'a hatch swings shut and something hits it from outside'],
+  ['power', 'camp', 8, 'Power', 'A generator, poles, caged lamps, a work light.', 'bp_wiring bp_gen_rig', 'a pull cord, twice, and a camp lights up'],
+  ['bunks', 'camp', 8, 'Clean Water', 'A still and a condenser: water without a tap.', 'fq_bunk fq_vend bp_water', 'drops fall off a coil into a cup beside a bunk'],
+  ['radio_post', 'camp', 32, 'The Order Line', 'Not built yet.', 'bp_radio bp_siren', 'a dead radio on a camp table, its back off'],
+  ['mech_bench', 'camp', 12, 'Machine Shop', 'The powered bench, the lathe, the compactor.', 'bp_mech_bench bp_compactor bp_machine_bench', 'a drill press comes down through a plate'],
+  ['steel_walls', 'camp', 12, 'Riveted Steel', 'The last wall, the last door, and the plate for both.', 'bp_steel', 'a claw comes through plywood and stops at steel'],
+  ['sentry', 'camp', 40, 'Sentries', 'A nail turret and a chain flail.', 'bp_turret bp_flail', 'a pipe gun swivels, tracks, fires'],
   // ---- the garden
-  ['green_thumb', 'garden', 10, 'Green Thumb', 'Fungus beds, and crops a quarter faster.', `${r2('pf_bt_thumb')} bp_fungus pf_bt_forage`, 'a shoot unrolls into a plant in one breath'],
-  ['hydroponics', 'garden', 16, 'Hydroponics', 'Lit racks: twice the speed, little water.', `bp_hydro bp_hydro_tray ${r2('pf_bt_hydro')} hb_hydro fw_hydro`, 'pink light, roots moving in running water'],
-  ['bountiful', 'garden', 20, 'Bountiful', 'Half as much again off every plant.', `${r2('pf_bt_yield')} pf_bt_seeds pf_bt_thumb~3`, 'a unit cannot get its arms round a marrow'],
-  ['soil', 'garden', 12, 'Living Soil', 'One more from every harvest, faster fungus.', 'pf_bt_compost hb_compost hb_mycology pf_bt_coffee', 'a heap steams, mushrooms push up through it'],
-  ['physic', 'garden', 12, 'Physic Garden', 'Half the blight. Herbs for the nerves.', `${r2('pf_bt_pest')} hb_ipm pf_bt_herbal pf_bt_calm`, 'a unit turns leaves over with tweezers'],
-  ['livestock', 'garden', 12, 'Livestock', 'A pen, a trough, a third more from it.', `bp_pen ${r2('pf_hd_feed')} pf_hd_water hb_rations`, 'pale hens run to a rattling bucket'],
-  ['breeding', 'garden', 18, 'Breeding', 'Young ones, milk, wool and cheese.', 'pf_hd_milk pf_hd_hide pf_hd_shear pf_ck_cheese pf_hd_breed pf_hd_incub hb_incubate hb_breeding', 'an egg rocks under a lamp and splits'],
-  ['apiary', 'garden', 14, 'Apiary', 'Bees, honey and royal jelly at the lab.', 'fz_hive fz_super', 'a hive lid lifts in a cloud of slow bees', 'apiary'],
+  ['green_thumb', 'garden', 8, 'Green Thumb', 'A planter, a fungus bed, and the spawn to fill them.', `${r2('pf_bt_thumb')} bp_fungus pf_bt_forage`, 'a shoot unrolls into a plant in one breath'],
+  ['hydroponics', 'garden', 12, 'Hydroponics', 'Lit racks: crops in the dark, twice as fast.', `bp_hydro bp_hydro_tray ${r2('pf_bt_hydro')} hb_hydro fw_hydro`, 'pink light, roots moving in running water'],
+  ['bountiful', 'garden', 42, 'The Listening Garden', 'Not built yet.', `${r2('pf_bt_yield')} pf_bt_seeds pf_bt_thumb~3`, 'a patch of moss under a bell jar'],
+  ['soil', 'garden', 10, 'Living Soil', 'Compost and feed out of anything that rots.', 'pf_bt_compost hb_compost hb_mycology pf_bt_coffee', 'a heap steams, mushrooms push up through it'],
+  ['physic', 'garden', 12, 'Physic Garden', 'Medicine you grow: tinctures, a salve, a spray.', `${r2('pf_bt_pest')} hb_ipm pf_bt_herbal pf_bt_calm`, 'a unit turns leaves over with tweezers'],
+  ['livestock', 'garden', 8, 'Livestock', 'A pen, a trough and feed. Eggs, silk, thread.', `bp_pen ${r2('pf_hd_feed')} pf_hd_water hb_rations`, 'pale hens run to a rattling bucket'],
+  ['breeding', 'garden', 42, 'The House Mimic', 'Not built yet.', 'pf_hd_milk pf_hd_hide pf_hd_shear pf_ck_cheese', 'an egg in straw, and a lamp that is not switched on'],
+  ['apiary', 'garden', 12, 'Apiary', 'The hive room: salve, tonic and wax. An incubator for the camp.', 'fz_hive fz_super pf_hd_breed pf_hd_incub hb_incubate hb_breeding', 'a hive lid lifts in a cloud of slow bees', 'apiary'],
   // ---- the kitchen
-  ['hearth', 'kitchen', 8, 'Hearth', 'Stew and skewers. Raw makes you sick less.', 'rc_stew rc_skewer pf_ck_clean pf_ck_comfort', 'a pot lid rattles over a small fire'],
-  ['butcher', 'kitchen', 10, 'Butcher', 'Carve a third faster, waste nothing.', `${r2('pf_ck_cleaver')} pf_hd_cull rc_offal rc_marrow`, 'a cleaver goes down a rack of ribs'],
-  ['larder', 'kitchen', 12, 'Larder', 'Food keeps a third longer.', 'pf_ck_larder pf_ck_ration pf_ck_pickle rc_wax rc_long', 'jars on a shelf, something turns over in one'],
-  ['hearty', 'kitchen', 12, 'Hearty Meals', 'Hunger and thirst a seventh slower.', `${r2('pf_ck_hearty')} pf_ck_brew pf_ck_barista rc_glow`, 'a unit drinks a bowl dry and sets it down'],
+  ['hearth', 'kitchen', 8, 'Hearth', 'A stove for the camp. Stew, skewers, noodles.', 'rc_stew rc_skewer rc_ramen pf_ck_clean pf_ck_comfort', 'a pot lid rattles over a small fire'],
+  ['butcher', 'kitchen', 10, 'Butcher', 'Take a carcass right down: offal, marrow, jerky.', `${r2('pf_ck_cleaver')} pf_hd_cull rc_offal rc_marrow rc_glow`, 'a cleaver goes down a rack of ribs'],
+  ['larder', 'kitchen', 12, 'Larder', 'Food that keeps for days: pickles, potted meat, ration bars.', 'pf_ck_larder pf_ck_ration pf_ck_pickle rc_wax rc_long', 'jars on a shelf, something turns over in one'],
+  ['hearty', 'kitchen', 40, 'Strange Dishes', 'Not built yet.', `${r2('pf_ck_hearty')} pf_ck_brew pf_ck_barista`, 'six bowls under six lids'],
   // ---- the mind: chips and method
-  ['calm_loop', 'mind', 10, 'Calm Loop', 'A chip: panic less, stress a third slower.', 'chip_calm chip_steady', 'a needle settles on a brain trace'],
-  ['iron_nerves', 'mind', 24, 'Iron Nerves', 'The chip that never panics.', 'chip_calm~2 chip_calm~3', 'something screams in a unit\'s face, it blinks'],
-  ['lucid', 'mind', 12, 'Lucid Method', 'Hold on to the real for longer.', 'pf_rs_lucid pf_rs_focus pf_md_calm', 'a wall melts, a unit writes a line, it sets again'],
-  ['recall', 'mind', 18, 'Recall Lattice', 'A chip: learn a third faster.', r2('chip_recall'), 'the same second of a corridor plays four times'],
-  ['senses', 'mind', 16, 'Night Senses', 'Chips: see in the dark, hear through walls, walk quiet.', 'chip_night chip_ear chip_step', 'an eye opens and the room turns green'],
-  ['clot_driver', 'mind', 16, 'Clot Driver', 'A chip: heal faster, corrupt slower.', r2('chip_mend'), 'a cut draws itself shut'],
-  ['belly_back', 'mind', 14, 'Gut and Mule', 'Chips: eat anything, carry more.', `${r2('chip_gut')} ${r2('chip_mule')}`, 'a unit eats a tin, then the tin'],
-  ['socket_two', 'mind', 12, 'Second Socket', 'Two chips at once.', 'chip_socket', 'a drill, a spine, a click'],
-  ['socket_three', 'mind', 24, 'Third Socket', 'Three chips at once.', 'chip_socket~2', 'three lamps come on down a back'],
-  ['field_notes', 'mind', 10, 'Field Notes', 'Learn from everything you find.', `${r2('pf_rs_notes')} pf_rs_sample pf_rs_codex pf_rs_specimen`, 'a unit draws a moth, the moth looks'],
-  ['grant_writer', 'mind', 16, 'Grant Writer', 'Everything pays a fifth more research.', r2('pf_rs_grant'), 'a typewriter, a bell, a cheque'],
+  ['calm_loop', 'mind', 8, 'First Chip', 'The first chip in the neck: slower panic, or steady nerves.', 'chip_calm chip_steady', 'a needle settles on a brain trace'],
+  ['iron_nerves', 'mind', 16, 'Nerve Kit', 'The Calm-Inhaler, and a chip that swallows one panic a run.', 'chip_calm~2 chip_calm~3', 'a unit breathes from an inhaler while something screams at it'],
+  ['lucid', 'mind', 14, 'Lucid Method', 'Almond water and two teas: the walls stand still.', 'pf_rs_lucid pf_rs_focus pf_md_calm', 'a unit pours tea, the wall behind it stops moving'],
+  ['recall', 'mind', 16, 'Recall', 'The next unit keeps half of what the last one could do.', `${r2('chip_recall')} chip_socket~2`, 'a unit sits up, looks at its hands, and they already know'],
+  ['senses', 'mind', 14, 'Night Senses', 'Chips: see in the dark, hear through walls, walk quietly.', 'chip_night chip_ear chip_step', 'an eye opens and the room turns green'],
+  ['clot_driver', 'mind', 15, 'Clot Driver', 'A chip that closes small wounds, and the cure for corruption.', r2('chip_mend'), 'a cut draws itself shut'],
+  ['belly_back', 'mind', 14, 'Gut and Mule', 'Two chips: eat anything, or carry like a mule.', `${r2('chip_gut')} ${r2('chip_mule')}`, 'a unit eats a tin, then the tin'],
+  ['socket_two', 'mind', 10, 'Second Socket', 'Two chips at once.', 'chip_socket', 'a drill, a spine, a click'],
+  ['socket_three', 'mind', 44, 'The Seam Chip', 'Not built yet.', '', 'a chip in a jar that is not always in the jar'],
+  ['field_notes', 'mind', 12, 'Sample Kit Mk II', 'Two samples from a body, and longer to take them in.', `${r2('pf_rs_notes')} pf_rs_sample pf_rs_codex pf_rs_specimen`, 'two vials fill at once under a steady hand'],
+  ['grant_writer', 'mind', 15, 'The Flashgun', 'It lights 15 m, and what looks into it staggers.', '', 'a flash, and a white shape in a doorway with its arms up'],
   // ---- hardware: limbs
-  ['scrap_leg', 'hardware', 8, 'Scrapjack Parts', 'A steel leg, a vice for a hand.', 'cyber:scrap_leg cyber:vise_hand', 'a leg made of shock absorbers kicks on a stand'],
-  ['tool_hand', 'hardware', 10, 'Multitool Hand', 'Every tool at the wrist, a trap for a jaw.', 'cyber:tool_hand cyber:trap_jaw', 'five fingers become five tools'],
-  ['optics', 'hardware', 12, 'Optics', 'An eye that lights, an eye that prices.', 'cyber:lamp_optic cyber:ledger_optic', 'an eye on a bench looks round the room'],
-  ['servo_arm', 'hardware', 14, 'Servo Arm', 'Lift, swing and haul like two units.', 'cyber:servo_arm', 'an arm crushes a bucket flat, gently'],
-  ['piston_arm', 'hardware', 18, 'Piston Arm', 'One punch goes through a wall.', 'cyber:piston_arm', 'a ram fires and the wall is not there'],
-  ['coil_leg', 'hardware', 16, 'Coil Runners', 'Faster than what is chasing you.', 'cyber:coil_leg', 'a unit clears a gap no one should clear'],
-  ['gantry_spine', 'hardware', 20, 'Gantry Spine', 'Carry the furniture.', 'cyber:gantry_spine', 'a unit walks past with a piano'],
-  ['plate_dermis', 'hardware', 26, 'Plate Dermis', 'Teeth break on you.', 'cyber:plate_dermis', 'something bites, and lets go'],
+  ['scrap_leg', 'hardware', 8, 'Scrapjack Parts', 'A steel leg that kicks, a vice for a hand.', 'cyber:scrap_leg cyber:vise_hand', 'a leg made of shock absorbers kicks on a stand'],
+  ['tool_hand', 'hardware', 10, 'Multitool Hand', 'A driver, pliers, a blade and a tin opener at the wrist.', 'cyber:tool_hand cyber:trap_jaw', 'five fingers become five tools'],
+  ['optics', 'hardware', 12, 'Optics', 'One eye that lights, one that prices everything in the room.', 'cyber:lamp_optic cyber:ledger_optic', 'an eye on a bench looks round the room'],
+  ['servo_arm', 'hardware', 12, 'Servo Arm', 'Lifts alone what takes two.', 'cyber:servo_arm', 'a unit walks past with a piano'],
+  ['piston_arm', 'hardware', 44, 'The Piston Arm', 'Walls in two blows, locked doors in one.', 'cyber:piston_arm', 'a ram fires and the wall is not there'],
+  ['coil_leg', 'hardware', 16, 'Coil Runners', 'Not built yet.', 'cyber:coil_leg', 'a leg of springs on a stand, one spring missing'],
+  ['gantry_spine', 'hardware', 15, 'Gantry Spine', 'A body over the shoulder, at a walk.', 'cyber:gantry_spine', 'a unit carries a unit out of the dark'],
+  ['plate_dermis', 'hardware', 14, 'Plate Dermis', 'The first hold of a fight slips off you.', 'cyber:plate_dermis', 'something bites, and lets go'],
   // ---- the leash: thralls
-  ['cortex_valve', 'leash', 14, 'Cortex Valve', 'A brain for small things. They obey.', `tame_mk1 ${r2('pf_hd_calm')}`, 'a valve is screwed into a small skull, the eyes light'],
-  ['twin_valve', 'leash', 24, 'Twin Valve', 'Bigger bodies, and a saddle.', 'tame_mk2 tame_ride', 'a unit rides something that hates it'],
-  ['labour', 'leash', 26, 'Labour Directive', 'Six at once, set to work at your camp.', 'tame_station tame_pack', 'thralls crank a generator in step'],
-  ['titan_lobe', 'leash', 45, 'Titan Lobe', 'Anything with a skull. Overclocked.', 'tame_overclock tame_mk3', 'a huge head lowers itself to be fitted'],
+  ['cortex_valve', 'leash', 10, 'Cortex Valve', 'A brain for small things. They obey.', `tame_mk1 ${r2('pf_hd_calm')}`, 'a valve is screwed into a small skull, the eyes light'],
+  ['twin_valve', 'leash', 15, 'Twin Valve', 'Bigger bodies, and a saddle.', 'tame_mk2 tame_ride', 'a unit rides something that hates it'],
+  ['labour', 'leash', 16, 'Labour Directive', 'Six at once, set to work at your camp.', 'tame_station tame_pack', 'thralls crank a generator in step'],
+  ['titan_lobe', 'leash', 50, 'The Titan', 'Anything with a skull. Until it remembers.', 'tame_overclock tame_mk3', 'a huge head lowers itself to be fitted'],
   // ---- the house: the lab's rooms
-  ['lab_bench', 'house', 10, 'Lab Bench', 'Research pays a little more. The lights come up.', `fl_bench ${r2('fl_light')} fl_floor`, 'a bunsen lights itself under a flask'],
-  ['crt_bank', 'house', 14, 'CRT Bank', 'The monitor room: every camera at once.', 'fl_crt', 'twenty tubes, a figure walks from one to the next', 'monitors'],
-  ['stores', 'house', 10, 'Stores', 'A stores room: pick tools for the next run.', 'fl_shelves', 'shelves fill from the bottom up', 'stores'],
-  ['containment', 'house', 14, 'Containment', 'Keep one behind glass. Prestige pays.', 'fz_jars fz_encl', 'a hand on glass, then one from the other side', 'zoo'],
-  ['museum', 'house', 14, 'Museum', 'Show what you found. Donors pay.', 'fz_case fz_hall', 'a doll turns in a lit case', 'museum'],
-  ['gate_room', 'house', 24, 'Gate Room', 'Tune the exit door to a level you know.', 'fl_gate', 'a ring of coils spins up round a door', 'gate'],
-  ['clone_vat', 'house', 20, 'Clone Vat', 'A spare body. The next death walks out.', 'clone_vat', 'a shape turns over in green fluid'],
+  ['lab_bench', 'house', 8, 'Dart and Foam', 'A dart: ten seconds down. A foam: six seconds stuck.', `fl_bench ${r2('fl_light')} fl_floor`, 'a dart drops a shape in a doorway, foam climbs round another'],
+  ['crt_bank', 'house', 10, 'The Night Desk', 'Choose the bed the next unit wakes in.', 'fl_crt', 'twenty tubes, a figure walks from one to the next', 'monitors'],
+  ['stores', 'house', 10, 'Stores', 'Three tools on the way down, not one.', 'fl_shelves', 'shelves fill from the bottom up', 'stores'],
+  ['containment', 'house', 10, 'Cage Trap', 'Not built yet.', 'fz_jars fz_encl', 'an empty tank with its light on', 'zoo'],
+  ['museum', 'house', 44, 'Live Containment', 'Not built yet.', 'fz_case fz_hall', 'a glass wall, and a room behind it with the door open', 'museum'],
+  ['gate_room', 'house', 44, 'The Gate', 'Start in any level you came home from alive.', 'fl_gate', 'a ring of coils spins up round a door', 'gate'],
+  ['clone_vat', 'house', 42, 'The Spare', 'A second body. The next death walks out of it.', 'clone_vat', 'a shape turns over in green fluid'],
   // ---- the vault: wardrobe, decor, curios
-  ['locker_room', 'vault', 8, 'Locker Room', 'Dyes, caps, shades, a scarf, a cone.', 'dsn_suit_orange dsn_suit_grey dsn_hat_watch dsn_hat_bucket dsn_eyes_shades dsn_face_bandana dsn_hat_crown dsn_neck_scarf dsn_hat_cone', 'a unit tries hats in a cracked mirror'],
-  ['break_room', 'vault', 10, 'Break Room', 'Coffee, a radio, an aquarium, the old lab\'s furniture.', 'fd_coffee fd_tea fd_radio fd_radiator fd_aquarium fd_lava fd_rug fd_poster fd_minifridge fd_hood fd_centri fd_specfridge fd_plans fd_drafting fd_scope fd_manifold fd_shower fd_gurney', 'a percolator, a radio, three pale fish'],
-  ['curios', 'vault', 10, 'Curios', 'Headcases, statuettes, things in jars.', 'fc_debtor fc_hazmat fc_voss fc_guard fc_cowerling fc_hush fc_tallyman fc_plushkin fc_mirrorling fc_jar fc_bobble fc_moth fc_s_calder fc_s_debtor fc_s_guard fc_s_voss fc_s_lintel fc_s_doe', 'a shelf of vinyl heads, one follows you'],
-  ['lure_optics', 'vault', 14, 'Cold Light', 'A visor and a weave that glow in the deep.', 'dsn_suit_circuit', 'circuits run with light down a suit in the dark'],
+  ['locker_room', 'vault', 12, 'Issue Clothes', 'The next unit goes down dressed for where it goes.', 'dsn_suit_orange dsn_suit_grey dsn_hat_watch dsn_hat_bucket dsn_eyes_shades dsn_face_bandana dsn_hat_crown dsn_neck_scarf dsn_hat_cone', 'a unit pulls on a hazmat suit, a coat on the next hook'],
+  ['break_room', 'vault', 12, 'Hot Start', 'Coffee, tea or soup before the door. One only.', 'fd_coffee fd_tea fd_radio fd_radiator fd_aquarium fd_lava fd_rug fd_poster fd_minifridge fd_hood fd_centri fd_specfridge fd_plans fd_drafting fd_scope fd_manifold fd_shower fd_gurney', 'a percolator, a radio, three pale fish'],
+  ['curios', 'vault', 13, 'Salt', 'A ring of it, in any level: small things will not cross.', 'fc_debtor fc_hazmat fc_voss fc_guard fc_cowerling fc_hush fc_tallyman fc_plushkin fc_mirrorling fc_jar fc_bobble fc_moth fc_s_calder fc_s_debtor fc_s_guard fc_s_voss fc_s_lintel fc_s_doe', 'a ring of salt on a carpet, and something walking round it'],
+  ['lure_optics', 'vault', 13, 'Cold Light', 'Light without fire: a glow jar, paint, two lanterns, a suit.', 'dsn_suit_circuit', 'circuits run with light down a suit in the dark'],
 ];
 
 // ================================================================== quests: [id, wing, title, ask, deed, goal, $, RP, keys, scene, rooms?, now?]
@@ -212,19 +224,32 @@ const QUESTS: Qu[] = [
   ['q_errand', 'house', 'Room Service', 'Run 3 errands for the Guest.', 'errand', 3, 160, 12, '', 'a bell, a tray, a hand that does not move'],
   ['q_stay', 'house', 'House Rules', 'Keep 2 nights at the Halcyon.', 'stay', 2, 340, 24, '', 'a door handle turns, and stops'],
   ['q_rite', 'menagerie', 'Offerings', "Keep 4 of the street's rites.", 'rite', 4, 180, 14, '', 'a coin, a bell rope, two claps'],
+  // (round 50: twelve of the old field quests; the other 56 are gone, and the board carries the story alone)
+  ['q_axe', 'works', 'First Axe', 'Make an axe with your own hands.', 'axe', 1, 40, 6, '', 'a head, a handle, a rag pulled tight'],
+  ['q_rules', 'menagerie', 'Field Notes', 'Learn the rules of 5 inhabitants.', 'rules', 5, 120, 12, '', 'five lines of handwriting, the sixth unfinished'],
+  ['q_fall', 'field', 'Further Down', 'Jump into a hole in the floor.', 'fall', 1, 80, 8, '', 'a unit steps off the edge of a carpet'],
+  ['q_probe', 'camp', 'Visitors', 'Be home when something tries your camp.', 'probe', 1, 120, 10, '', 'cans rattle on a wire, a lamp turns to it'],
+  ['q_pumps', 'field', 'Pressure', 'Start the pumps in the Poolrooms.', 'pumps', 1, 120, 12, '', 'a valve wheel turns, a pipe jumps, water runs clear'],
+  ['q_chef', 'kitchen', 'Clean Plate', 'Cook 3 dishes without a fault.', 'perfect', 3, 120, 10, '', 'a plate wiped at the rim with a thumb'],
+  ['q_team', 'field', 'The Survey Team', 'Find the 4 journals of the team before you.', 'team', 4, 200, 16, '', 'four packs in a row, four notebooks on them'],
+  ['q_thrall', 'leash', 'Communion', 'Seat a brain in an inhabitant.', 'thrall', 1, 200, 14, '', 'a valve lights behind an eye, the eye follows a hand'],
+  ['q_checkout', 'house', 'Late Checkout', 'Sell $600 of the Halcyon to its own press.', 'checkout', 600, 240, 14, '', 'a brass trolley goes under a ram in a linen room'],
+  ['q_moon', 'field', 'Wrong Way Up', 'Walk on the Moon.', 'moon', 1, 200, 16, '', 'a boot print in grey dust, a lamp far off'],
+  ['q_mate', 'yard', 'Checkmate', 'Take the black king.', 'mate', 1, 300, 24, '', 'a king the size of a house leans, and goes over'],
+  ['q_noclip', 'core', 'The Other Door', 'Leave by the way they did not tell you about.', 'noclip', 1, 500, 30, '', 'a band on the floor, a door that was always there'],
   ['q_obey', 'menagerie', 'Street Manners', "Obey 4 of the street's inhabitants to their faces.", 'obey', 4, 360, 26, 'dsn_face_smile', 'a unit bows very low to something at a pond'],
 ];
 
 /** old keys everyone has (the first room's) */
 export const FREE_KEYS: string[] = UPGRADES[0][5].split(' ');
-/** old keys no cell gives, on purpose (none: every one of them found a room) */
-export const DROPPED_KEYS: string[] = [];
+/** old keys no cell gives any more (whoever has one keeps it): nothing read them, or they were a percentage and no more */
+export const DROPPED_KEYS: string[] = 'map_pins map_trace pr_assay pr_stamp ft_cart ft_lift ft_drone ft_van pf_rs_grant pf_rs_grant~2 rc_schematics'.split(' ');
 
 // ================================================================== the graph
 const words = (s?: string) => (s ? s.split(/\s+/).filter(Boolean) : []);
 function build(): Cell[] {
   const out: Cell[] = [];
-  for (const [id, wing, rp, title, line, keys, scene, rooms] of UPGRADES) out.push({ id, kind: 'upgrade', wing, title, line, links: [], scene, keys: words(keys), rooms: words(rooms), rp });
+  for (const [id, wing, rp, title, line, keys, scene, rooms] of UPGRADES) out.push({ id, kind: 'upgrade', wing, title, line, links: [], scene, keys: [...words(keys), 'nd_' + id], rooms: words(rooms), rp, tell: GIVES[id]?.say ?? line, rec: recOf(id), pcs: piecesOf(id), soon: GIVES[id]?.soon });
   for (const [id, wing, title, line, deed, goal, cash, rp, keys, scene, rooms, now] of QUESTS) out.push({ id, kind: 'quest', wing, title, line, links: [], scene, keys: words(keys), rooms: words(rooms), deed, goal, reward: { cash, rp }, now });
   for (const [key, title, threat, weak, x] of CREATURE_ROWS) {
     out.push({ id: 'c_' + key, kind: 'creature', wing: 'menagerie', title, line: 'Three photographs.', links: [], scene: `the ${title.replace(/^The /, '')} moves about its room behind glass`, keys: x?.keys ?? [], rooms: [], species: key, also: x?.also ?? [], threat, weak, photoRp: PHOTO_RP(threat) });

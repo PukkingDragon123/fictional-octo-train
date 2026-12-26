@@ -107,6 +107,6 @@ export const TALK_LINES: string[] = [
   'It is never pretty. It is always useful.', 'Every node on that tree is a lesson somebody paid for.',
   'You have bought everything on the tree. I am impressed, and a little worried.', 'File one for me first. Then we can talk about it.',
   ...Object.values(INHABITANTS).flat(), ...HINTS, ...ODD.map((o) => o[1]),
-  'Here. Some research points I found in a drawer. Do not tell accounting.',
+  'Here. Sixty dollars I found in a drawer. Do not tell accounting.',
   'What would you like to know?', 'Ask me anything. Within reason.', 'Anything else?',
 ];

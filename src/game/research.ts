@@ -46,6 +46,11 @@ export function hasUnlock(key: string): boolean {
   return !!n && n.cost <= 0 && !n.requires?.length;
 }
 
+/** a skill tree node's own function (round 50): the cell with this id is open. Its key comes with the cell and has no node */
+/** says where a node's function lives when what it hands over is a thing (a brain, a limb) and the thing itself does it */
+export const doing = (id: string): string => id;
+export const hasNode = (cellId: string): boolean => isUnlocked('rp:nd_' + cellId);
+
 /** round 40: nodes are bought by the cell: a room of the Archive opens a bundle of them for research points and nothing
  *  else (src/game/archive/state.ts registers itself here; price null: the node comes with a quest or a creature) */
 export interface ArchiveSide { price: (key: string) => number | null; within: (key: string) => boolean; same: (key: string) => string | null; buy: (key: string) => boolean }
