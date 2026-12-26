@@ -85,7 +85,7 @@ function rules(): Ctl[] {
   return [{ k: 'dial', id: 'gore', name: 'Gore', icon: 'blood', fx: 'blood', off, opts: [['0', 'Off'], ['1', 'Normal'], ['2', 'Heavy']], get: () => String(s.gore ?? 2), set: (v) => { s.gore = +v; } }, { k: 'switch', id: 'limb', name: 'Limb loss', icon: 'bone', off, get: () => (s.limbLoss ?? 1) !== 0, set: (v) => { s.limbLoss = v ? 1 : 0; } }, { k: 'switch', id: 'ff', name: 'Crossfire', icon: 'skull', off, get: () => !!s.friendlyFire, set: (v) => { s.friendlyFire = v ? 1 : 0; G.combat?.setFriendlyFire?.(v); } }];
 }
 // the rest of the terms (world rules, the contract's own fields): fixed at intake, for reference
-const TERM: Record<string, string> = { dayLength: 'Day length (min)', creatures: 'Inhabitants', loot: 'Valuables', startHour: 'Arrived at', collapseSpeed: 'Collapse', waterShutoffDays: 'Water fails (day)', powerShutoffDays: 'Power fails (day)', contract: 'Contract', bandLethal: 'Band detonation' };
+const TERM: Record<string, string> = { dayLength: 'Day, min', creatures: 'Inhabitants', loot: 'Valuables', startHour: 'Arrived at', collapseSpeed: 'Collapse', waterShutoffDays: 'Water, days', powerShutoffDays: 'Power, days', contract: 'Contract', bandLethal: 'Lethal band' };
 const terms = (): [string, string][] => Object.entries((G?.sandbox ?? {}) as Record<string, unknown>).filter(([k, v]) => typeof v === 'number' && !['gore', 'limbLoss', 'friendlyFire'].includes(k)).map(([k, v]) => [TERM[k] ?? words(k), String(Math.round((v as number) * 100) / 100)]);
 
 export function pages(again: () => void): BenchPage[] {
