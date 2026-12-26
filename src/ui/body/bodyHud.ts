@@ -1,10 +1,11 @@
-// THE BODY (G.hudBody): how the unit is, at a glance, bottom left (the life bars, ../bars/lifeBars.ts), and what the body does
+// THE BODY (G.hudBody): how the unit is, at a glance, top left (the organ machine, ../bars/lifeBars.ts), and what the body does
 // by itself: breathing on the beat (H), the stomach and what comes back up, coughing, the first-person bites (eatFp.ts).
 //
-//   the monitor, the case   opens the health check, where wounds are treated
-//   health                  the worst wound gets its next sensible treatment; nothing to hand for it: the health check
-//   stamina, the wheel      a breath: H (or a press) as the float meets the lit end; under water it shows the air left
-//   mind, food, water       say how they are
+//   the bench, the hatches  open the health check, where wounds are treated
+//   the heart               the worst wound gets its next sensible treatment; nothing to hand for it: the health check
+//   the lungs               a breath: H (or a press) as the float meets the lit end; under water it shows the air left
+//   brain, stomach, tank    say how they are
+//   the pack                opens the backpack
 //
 // API: pumpPress(), pumping, canEat(), lungs / jar (sims), eatStart(action) / drinkStart(action), eat (EatFp), vomit(p),
 // setHidden(key, on), warm(secs), propScreen(kind), openPack(), why, st (where it stands), layoutInfo().
@@ -30,10 +31,10 @@ import { itemDef } from '../../items/item';
 import { EatFp } from './eatFp';
 import { healthView } from './health3d';
 
-type Kind = 'bag' | 'lung' | 'jar' | 'brain' | 'console' | 'moodle';
+type Kind = 'bag' | 'lung' | 'jar' | 'brain' | 'console' | 'moodle' | 'pack';
 interface Hover { kind: Kind | null; part: BarPart | null; key: string }
 const NONE: Hover = { kind: null, part: null, key: '' };
-const OF: Record<BarPart | 'case', Kind> = { hp: 'bag', st: 'lung', wheel: 'lung', mind: 'brain', food: 'jar', water: 'jar', crt: 'console', case: 'console' };
+const OF: Record<BarPart | 'case', Kind> = { hp: 'bag', st: 'lung', mind: 'brain', food: 'jar', water: 'jar', pack: 'pack', tray: 'console', case: 'console' };
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'));
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -134,8 +135,7 @@ export class BodyHud {
   warm(secs = 2) { const p = G.local; if (!p) return; for (let t = 0; t < secs; t += 1 / 30) this.step(1 / 30, p); }
   /** a part's middle on the screen (CSS px) */
   propScreen(kind: 'bag' | 'heart' | 'lung' | 'jar' | 'pack' | 'brain' | 'balloon'): { x: number; y: number } {
-    if (kind === 'pack') return { x: 0, y: 0 };
-    return this.bars.at(kind === 'brain' ? 'mind' : kind === 'jar' ? 'food' : kind === 'lung' || kind === 'balloon' ? 'st' : 'hp');
+    return this.bars.at(kind === 'pack' ? 'pack' : kind === 'brain' ? 'mind' : kind === 'jar' ? 'food' : kind === 'lung' || kind === 'balloon' ? 'st' : 'hp');
   }
   /** open the backpack (the rucksack on the rig) */
   openPack() {
@@ -293,14 +293,14 @@ export class BodyHud {
   // =================================================================== layout
   private relayout() {
     this.touch = document.documentElement.classList.contains('nc-touch'); this.bars.layout(); const r = this.bars.rect; Object.assign(this.st.css, r);
-    // on a phone it hangs in the top left: what is written there keeps clear of it
-    const S = document.documentElement.style; S.setProperty('--hud-tl-bottom', (this.touch ? Math.round(r.y + r.h + 40) : 12) + 'px'); S.setProperty('--hud-tl-right', (this.touch ? Math.round(r.x + r.w) : 0) + 'px');
+    // what else is written in the top left keeps clear of it
+    const S = document.documentElement.style; S.setProperty('--hud-tl-bottom', Math.round(r.y + r.h + (this.touch ? 40 : 8)) + 'px'); S.setProperty('--hud-tl-right', Math.round(r.x + r.w) + 'px');
   }
 
   // =================================================================== input
   private pickAt(cx: number, cy: number): Hover {
     if (!this.shown || this.st.fade < 0.5) return NONE;
-    const a = this.bars.ailAt(cx, cy); if (a) return { kind: 'moodle', part: null, key: `${a.name}|${a.desc}` };
+    const a = this.bars.ailAt(cx, cy); if (a) return { kind: 'moodle', part: 'tray', key: `${a.name}|${a.desc}` };
     const k = this.bars.pick(cx, cy); return k ? { kind: OF[k], part: k === 'case' ? null : k, key: k } : NONE;
   }
   private setOver(on: boolean) {
@@ -321,11 +321,12 @@ export class BodyHud {
     e.preventDefault(); e.stopPropagation();
     const p = G.local; if (!p) return;
     this.hover = h; this.down = { kind: h.kind, id: e.pointerId }; if (e.pointerType === 'touch') this.pinT = 3;
-    if (h.kind !== 'moodle') this.bars.kick((Math.random() - 0.5) * 2, 3);
+    this.bars.kick((Math.random() - 0.5) * 2, 3);
     if (h.kind === 'lung') this.pumpPress();
     else if (h.kind === 'brain') { this.vit.scare(0.3); G.audio?.ui?.('bh_squelch', 0.2); }
     else if (h.kind === 'jar') { this.jar.poke(); G.audio?.ui?.('bh_plop', 0.25); }
-    else if (h.kind === 'console') this.down.check = true;
+    else if (h.kind === 'console' || h.kind === 'moodle') this.down.check = true;
+    else if (h.kind === 'pack') this.openPack();
     else if (h.kind === 'bag') {
       // the worst wound's next sensible treatment; with nothing to hand for it, the health check
       const inj = this.worstWound(p), best = inj && bestTreatment(inj, treatOptions(p, inj));
@@ -355,8 +356,8 @@ export class BodyHud {
     return `<b${color != null ? ` style="color:${hex(color)}"` : ''}>${esc(title)}</b>` + rest.filter(Boolean).map((r) => `<br>${esc(r)}`).join('');
   }
   private updateSay(p: Player, _dt: number) {
-    const r = this.bars.rect, T_ = this.touch, left = Math.round(r.x + 4) + 'px', at = Math.round(T_ ? r.y + r.h + 42 : window.innerHeight - r.y + 44) + 'px', S = this.say.style;
-    if (S.left !== left) S.left = left; if (T_) { if (S.top !== at) { S.top = at; S.bottom = 'auto'; } } else if (S.bottom !== at) { S.bottom = at; S.top = 'auto'; }
+    const r = this.bars.rect, left = Math.round(r.x + 6) + 'px', at = Math.round(r.y + r.h + 8) + 'px', S = this.say.style;
+    if (S.left !== left) S.left = left; if (S.top !== at) S.top = at;
     const b = p.body, h = this.hover, T = this.touch;
     if (T && this.pinT <= 0 && !this.lungs.pumping) this.hover = NONE;
     let html = '';

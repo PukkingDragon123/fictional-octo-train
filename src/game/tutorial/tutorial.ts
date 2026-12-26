@@ -299,7 +299,7 @@ export class Tutorial implements GameSystem {
     this.keys(null);
     await this.say(pick(['There. Like a newborn deer with a debt.', 'Good. One foot, then the other. You would be amazed how many get that wrong.']));
 
-    // ---- run, and the breath it costs (the amber tube)
+    // ---- run, and the breath it costs (the lungs on the machine)
     this.lesson('run');
     this.keys(T ? null : ['Shift']);
     await this.say(T ? 'Faster. Tap RUN, on the right.' : 'Faster. Hold Shift and it runs.');
@@ -307,7 +307,7 @@ export class Tutorial implements GameSystem {
     await this.gate(() => this.runT > 1.0, [T ? 'RUN. The button on the right. Go on.' : 'Shift. Hold it while it walks.', 'Run, {n}. Not far. Just enough to hurt.'], 8);
     this.keys(null);
     this.camFollow(1.7);
-    await this.show('balloon', 'Bottom left. The amber tube is its breath. Running empties it. Run it flat and it wheezes, and so will you.');
+    await this.show('balloon', 'Up there, on the machine. Those lungs are its breath. Running empties them. Run them flat and it wheezes, and so will you.');
     this.show(null);
     await this.show('lung', T ? 'When it is winded, tap the pump. Try it now.' : 'When it is winded, breathe with it. H, as the float meets each end. Try it. H.');
     this.pumped = 0;
@@ -324,19 +324,19 @@ export class Tutorial implements GameSystem {
     this.keys(null);
     await this.say('Quieter. Most of what lives down here hunts by ear. Some by smell. You do not want to meet the third kind.', { expr: 'think' });
 
-    // ---- the body console: shown part by part, the health tried by hand
+    // ---- the body console: shown part by part, the heart tried by hand
     this.lesson('body');
     this.camFollow(1.5);
-    await this.show('heart', 'Now the rest of it. That is its body, as the rig reads it. The red tube is its health.');
-    await this.say(T ? 'When it bleeds, the lamp flashes with its heart. Tap the red, and the worst wound gets whatever you have for it.' : 'When it bleeds, the lamp flashes with its heart. Click the red, and the worst wound gets whatever you have for it.');
+    await this.show('heart', 'Now the machine, top left. That is its body, as the rig reads it. The heart is its health.');
+    await this.say(T ? 'When something ails it, a hatch opens underneath. Tap the heart, and the worst wound gets whatever you have for it.' : 'When something ails it, a hatch opens underneath. Click the heart, and the worst wound gets whatever you have for it.');
     if (this.part('heart')) {
-      await this.say(T ? 'Tap the red tube. Go on. It does not bite.' : 'Click the red tube. Go on. It does not bite.');
+      await this.say(T ? 'Tap the heart. Go on. It does not bite.' : 'Click the heart. Go on. It does not bite.');
       this.heartClicked = 0;
-      await this.gate(() => this.heartClicked > 0, [T ? 'The red tube. Tap it.' : 'The red tube, {n}. Click it.', 'It is the red one. It is always the red one.'], 9);
+      await this.gate(() => this.heartClicked > 0, [T ? 'The heart. Tap it.' : 'The heart, {n}. Click it.', 'It is the red thing. Pumping. Top left.'], 9);
       await this.say('Steady. Whole, for now. Keep it that way, the Institute bills for parts.');
     }
     await this.show('brain', 'The brain is its sanity. And yours: you share a wire. When it cracks, the link slips.');
-    await this.show('jar', 'The tin and the canteen are food and water. Feed it, or it starts on itself. Slowly. Loudly.');
+    await this.show('jar', 'The digester is food and water. Feed it, or it starts on itself. Slowly. Loudly.');
     this.show(null);
     const a1 = await this.ask(['Why is it a machine?', 'The brain is... mine too?', 'Got it.']);
     if (a1 === 0) { await this.say('Because you read it better as plumbing than as a person. That is not my opinion. It is in the manual.', { gesture: 'shrug' }); }
@@ -369,7 +369,7 @@ export class Tutorial implements GameSystem {
 
     // ---- the pack
     this.lesson('pack');
-    await this.show(null, T ? 'Now its pack. Top right. Tap it.' : 'Now its pack. Press I.');
+    await this.show('pack', T ? 'The rucksack on the machine is its pack. Tap it.' : 'The rucksack on the machine is its pack. Press I, or click it.');
     this.keys(T ? null : ['I']);
     const inv = () => !!(G.ui as unknown as { inventory?: { open?: boolean } } | undefined)?.inventory?.open;
     await this.gate(inv, [T ? 'The pack. Tap it.' : 'I. The pack.', 'Everything it owns is in there. Have a look.'], 8);
