@@ -26,7 +26,7 @@ import { Rack, tone, type Prod } from './rack';
 import { Work, inkItem } from './work';
 import { makeAct, isRaw } from './acts';
 import type { Act, Ctx, View } from './act';
-import { craftModel, craftNow, sheetLights, CRAFT_MODELS, type CraftModel } from './look';
+import { craftModel, craftNow, sheetLights, type CraftModel } from './look';
 import { Glints } from './games/kit';
 import { qteAssist } from '../../core/assist';
 import { TakeApart, learnFrom, worth } from './find';
@@ -84,15 +84,15 @@ export class TableView {
   // ---------------------------------------------------------------- sit down, get up
   /** sit down at a table (null = unroll the mat where you stand) */
   show(o: TileObject | null) {
-    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; } const ms = SHEETED[k]; if (ms && !ms.every(craftNow)) { void this.warm().then(() => { if (ms.every(craftNow)) this.show(o); }); return; }
+    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; } const ms = SHEETED[k]; if (ms && !ms.every(craftNow)) { void this.warm(k).then(() => { if (ms.every(craftNow)) this.show(o); }); return; }
     this.build(); this.kind = k; if (!fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return;
     if (G.ui?.inventory?.open) G.ui.inventory.toggle(false); if (this.set) this.top.remove(this.set.g); this.set = setFor(k); this.top.add(this.set.g); this.lampAt = this.set.lamps.map((l) => l.spot.position.clone()); this.open = true; this.suspended = false;
     G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; const sheet = !!SHEETED[k]; G.pr.overlaySheet = this.newL.visible = sheet; this.oldL.visible = !sheet; this.eye.at.set(0, 0, 0); this.eye.s.copy(this.set.rack.lie ? MAT : IDLE); this.eye.yaw = 0; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); this.packUp();
     this.snd(k === 'mat' ? 'carpet_rustle' : 'ct_open', k === 'mat' ? 0.5 : 0.8); if (k !== 'mat') this.snd('switch', 0.3); bus.emit('tableOpen', p, k);
   }
-  /** the tables' models, fetched while there is time */
-  private warming: Promise<unknown> | null = null;
-  warm() { return (this.warming ??= Promise.all(CRAFT_MODELS.map(craftModel)).catch((e) => { this.warming = null; console.warn('craft models', e); })); }
+  /** a table's models, fetched while there is time */
+  private warming = new Map<Kind, Promise<unknown>>();
+  warm(k: Kind) { let w = this.warming.get(k); if (!w) this.warming.set(k, (w = Promise.all((SHEETED[k] ?? []).map(craftModel)).catch((e) => { this.warming.delete(k); console.warn('craft models', e); }))); return w; }
   private get pitch() { return this.kind === 'mat' ? 50 : 24; }
   private resume() { if (!this.open || fpOwner() || !fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return; keepEye(NAME, this.pitch); this.suspended = false; this.root.classList.add('on'); G.input.pointerOverUI = true; this.dirty = true; }
   close() {
