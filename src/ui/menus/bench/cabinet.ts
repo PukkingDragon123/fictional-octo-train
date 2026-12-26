@@ -6,7 +6,8 @@ import { Atlas, atlas } from '../../kit/atlas';
 import RECTS from '../../../../public/art/ui/system.json';
 import type { PanelView } from '../../kit/panelView';
 import { Page, textWidth } from '../../kit/px';
-import { iconFrame, iconCv, warmIcons, iconTurn } from '../../kit/icons';
+import { iconFrame, iconBig, iconCv, warmIcons, iconTurn } from '../../kit/icons';
+import { LAMP, well } from '../../kit/socket';
 import { Spring, clamp, damp, motion, snd } from '../../kit/feel';
 import { phosphor, LIT, LIT_DIM, BONE, INKD, REDL } from '../../kit/phosphor';
 import { sfx } from '../sfx';
@@ -28,7 +29,7 @@ export class Cabinet {
   constructor(private v: PanelView, start: PageId) {
     this.pages = pages(() => this.again()); this.cur = Math.max(0, this.pages.findIndex((p) => p.id === start)); this.keyS = this.pages.map(() => new Spring(0, 900, 0.55));
     ROWS.forEach((r, j) => { let x = DECK.x; for (const [code, u] of r) { const w = u * U; this.caps.push({ code, u, x: x + w / 2, y: BAY.y + DECK.y - j * V, w: w - 2, dn: new Spring(0, 1300, 0.6) }); x += w; } });
-    this.ready = Promise.all([this.a.ready, warmIcons(), document.fonts?.load?.('16px Alagard').catch(() => null)]).then(() => { this.fill(true); });
+    v.onFine = this.sockets; this.ready = Promise.all([this.a.ready, warmIcons(), document.fonts?.load?.('16px Alagard').catch(() => null)]).then(() => { this.fill(true); });
   }
   get page() { return this.pages[this.cur]; }
   private get keysPage() { return this.page.id === 'controls'; }
@@ -66,7 +67,7 @@ export class Cabinet {
   private flick(m: Mod) { const c = m.c; if (c?.k !== 'switch') return; c.set(!c.get()); m.s.to = m.s.to ? 0 : 1; setTimeout(() => { if (m.c === c) m.s.to = this.val(c); }, 260); this.knock.kick(14); snd('switch', 1.3); }
   private under(x: number, y: number): Hit {
     const inn = (X: number, Y: number, w: number, h: number) => Math.abs(x - X) < w / 2 && Math.abs(y - Y) < h / 2;
-    if (inn(BACK.x, BACK.y, WIDE.w, WIDE.h)) return { k: 'back' }; if (this.keysPage && inn(RESET.x, RESET.y, WIDE.w, WIDE.h)) return { k: 'reset' }; for (let i = 0; i < this.pages.length; i++) if (inn(KEY_X(i), KEY_Y, KEY.w, KEY.h)) return { k: 'page', i };
+    if (inn(BACK.x, BACK.y, WIDE.w, WIDE.h)) return { k: 'back' }; if (inn(RESET.x, RESET.y, WIDE.w, WIDE.h)) return { k: 'reset' }; for (let i = 0; i < this.pages.length; i++) if (inn(KEY_X(i), KEY_Y, KEY.w, KEY.h)) return { k: 'page', i };
     if (this.keysPage) { for (const c of this.caps) if (inn(c.x, c.y, c.w + 2, V)) return { k: 'cap', cap: c }; if (inn(MOUSE.x, MOUSE.y - 14, 56, 96)) return { k: 'mouse', i: y < MOUSE.y - 12 ? 1 : Math.abs(x - MOUSE.x) < 6 ? 2 : x < MOUSE.x ? 0 : 1 }; return null; }
     for (const m of this.mods) if (m.c && inn(m.x, m.y, m.w, m.h)) return { k: 'mod', m }; return null;
   }
@@ -93,7 +94,7 @@ export class Cabinet {
   drop(): boolean { if (!this.held) return false; this.held = null; this.onHold?.(false); snd('back'); return true; }
   /** a real key pressed while nothing is held: the drawn one goes down with it */
   echo(code: string) { const k = this.caps.find((q) => q.code === code); if (k) { k.dn.kick(46); this.hot = { k: 'cap', cap: k }; } }
-  resetDone() { this.wide[1].set(1); this.wide[1].to = 0; this.knock.kick(24); for (const k of this.caps) k.dn.kick(14 + Math.random() * 30); snd('ok'); }
+  resetDone() { this.wide[1].set(1); this.wide[1].to = 0; this.knock.kick(24); this.again(); for (const m of this.mods) if (m.c) m.push.kick(9); for (const k of this.caps) k.dn.kick(14 + Math.random() * 30); snd('ok'); }
   /** what the tube says on the keys' page: what is under the finger, or held */
   private word(): { s: string; icon: string; held: boolean } | null { if (this.t - this.msgAt < 1.6) return { s: this.msg, icon: 'back', held: false }; const h = this.held; if (h) return { s: actionName(h.a), icon: ACTION_ICON[h.a] ?? 'gear', held: true }; if (this.hot?.k === 'mouse') return { ...MICE[this.hot.i], held: false }; const u = this.hot?.k === 'cap' ? useOf(this.hot.cap.code) : null; return u ? { s: u.name, icon: u.icon || 'keycap', held: false } : null; }
   // ---------------------------------------------------------------- every frame
@@ -123,10 +124,22 @@ export class Cabinet {
   /** the page keys, the card, the way back */
   private header(dt: number) {
     const v = this.v, p = v.page, c = p.c, A = this.a;
-    this.pages.forEach((q, i) => { const s = this.keyS[i], on = i === this.cur, hov = this.hot?.k === 'page' && this.hot.i === i; s.to = on ? 1 : 0; const d = s.step(dt), dn = d > 0.5, x = v.X(KEY_X(i)), y = v.Y(KEY_Y); A.draw(c, on ? 'sel2' : dn ? 'sel1' : 'sel0', x, y + 3, 0, hov && !on ? 0.14 : 0); iconFrame(c, q.icon, 32, x - 18, y - 18 + (dn ? 2 : 0) - (hov && !dn ? 1 : 0), hov ? iconTurn(this.t) : 0); if (on) this.halo(x, y, 40, 0.28); });
+    this.pages.forEach((_, i) => { const s = this.keyS[i], on = i === this.cur, hov = this.hot?.k === 'page' && this.hot.i === i; s.to = on ? 1 : 0; s.step(dt); this.lum[i] = damp(this.lum[i] ?? 0.64, on ? 1.2 : hov ? 0.95 : 0.64, 14, dt); });
     const s = this.card.step(dt), cy = v.Y(CARD.y), cx = v.X(CARD.x); c.save(); c.beginPath(); c.rect(cx - 82, cy - 11, 165, 22); c.clip(); const name = this.page.name, w = textWidth(name); p.text(name, cx - w / 2 + 9 + Math.round((1 - s) * 120), cy - 10, '#2a2019', { shade: null }); const ic = iconCv(this.page.icon, 20); if (ic) c.drawImage(ic, Math.round(cx - w / 2 - 20 + (1 - s) * 120), cy - 12); c.restore();
-    if (!this.keysPage) A.draw(c, 'wide1', v.X(RESET.x), v.Y(RESET.y) + 3); ([['Back', BACK, 0, 'back'], ...(this.keysPage ? [['Reset', RESET, 1, 'reset']] : [])] as [string, { x: number; y: number }, number, string][]).forEach(([n, at, i, k]) => { const d = this.wide[i].step(dt), dn = d > 0.4, hov = this.hot?.k === k, x = v.X(at.x), y = v.Y(at.y); A.draw(c, dn ? 'wide1' : 'wide0', x, y + 3, 0, hov ? 0.14 : 0); p.text(n, x, y - 5 + (dn ? 2 : 0), hov ? '#8a2014' : '#241c16', { align: 'c', shade: null }); });
+    ([['Back', BACK, 0, 'back'], ['Reset', RESET, 1, 'reset']] as [string, { x: number; y: number }, number, string][]).forEach(([n, at, i, k]) => { const d = this.wide[i].step(dt), dn = d > 0.4, hov = this.hot?.k === k, x = v.X(at.x), y = v.Y(at.y); A.draw(c, dn ? 'wide1' : 'wide0', x, y + 3, 0, hov ? 0.14 : 0); p.text(n, x, y - 5 + (dn ? 2 : 0), hov ? '#8a2014' : '#241c16', { align: 'c', shade: null }); });
   }
+  private lum: number[] = [];
+  /** the page keys, at the screen's own fineness: a gunmetal and brass socket, its coloured lamp, the picture standing in it */
+  private sockets = (c: CanvasRenderingContext2D, u: number, ox: number, oy: number) => {
+    const A = this.a, f = u % 3 ? 2 : 3, k = u / f, art = 'sock' + f; if (!A.has(art)) return; c.save(); c.translate(ox, oy); c.scale(k, k); c.imageSmoothingEnabled = k < 1; const W0 = Math.round(105 * f / 2), H0 = Math.round(87 * f / 2);
+    this.pages.forEach((q, i) => {
+      const on = i === this.cur, hov = this.hot?.k === 'page' && this.hot.i === i, L = this.lum[i] ?? 0.64, d = clamp(this.keyS[i].v, -0.3, 1.5), x = Math.round(KEY_X(i) * f), y = Math.round(-KEY_Y * f), lamp = LAMP[q.icon] ?? 0x1c9cbc, dn = Math.round(d * 2 * f / 2);
+      c.drawImage(well(W0, H0, lamp, L), x - (W0 >> 1), y - (H0 >> 1)); iconBig(c, q.icon, f * 36, x, y + dn, hov ? iconTurn(this.t) : on ? Math.round(Math.sin(this.t * 0.9) * 0.9) : 0);
+      if (L < 0.92) { c.fillStyle = `rgba(6,9,12,${((0.92 - L) * 0.45).toFixed(2)})`; c.fillRect(x - (W0 >> 1), y - (H0 >> 1), W0, H0); }
+      A.draw(c, art, x, y + 2 * f / 2, 0, hov && !on ? 0.12 : 0);
+      if (on) { const r = 50 * f, g = c.createRadialGradient(x, y, r * 0.2, x, y, r), [R, G, B] = [lamp >> 16 & 255, lamp >> 8 & 255, lamp & 255], a = 0.34 * (0.94 + 0.06 * Math.sin(this.t * 9)); g.addColorStop(0, `rgba(${R},${G},${B},${a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.globalCompositeOperation = 'source-over'; }
+    }); c.restore();
+  };
   /** the keys in their wells */
   private board(dt: number, off: number) {
     const v = this.v, p = v.page, c = p.c, A = this.a, h = this.held;

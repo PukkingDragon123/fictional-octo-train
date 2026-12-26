@@ -88,6 +88,13 @@ function rules(): Ctl[] {
 const TERM: Record<string, string> = { dayLength: 'Day, min', creatures: 'Inhabitants', loot: 'Valuables', startHour: 'Arrived at', collapseSpeed: 'Collapse', waterShutoffDays: 'Water, days', powerShutoffDays: 'Power, days', contract: 'Contract', bandLethal: 'Lethal band' };
 const terms = (): [string, string][] => Object.entries((G?.sandbox ?? {}) as Record<string, unknown>).filter(([k, v]) => typeof v === 'number' && !['gore', 'limbLoss', 'friendlyFire'].includes(k)).map(([k, v]) => [TERM[k] ?? words(k), String(Math.round((v as number) * 100) / 100)]);
 
+/** the makers' own settings, for what a page can put back (never the window itself: that is the player's machine) */
+const MADE: Record<string, number | string | boolean> = { ...{ master: 0.85, sfx: 1, amb: 0.8, music: 0.5, voice: 1, ui: 0.6 }, preset: 'high', cap: '0', rscale: '1', bg: true, pixelHeight: 450, pixelFilter: 0.2, camMotion: 1, peek: true, comfort: false, keepOrbit: false, quality: 'auto', shake: '1', camWork: 'subtle', motionBlur: 'normal', grain: '1', theme: 'green', px: '0', touch: 'auto', flash: false, slow: false, calder: true, gore: '2', limb: true, ff: false };
+/** every control of a page goes back to them; how many had been moved */
+export function makersOwn(p: BenchPage): number {
+  let n = 0; for (const c of p.ctls()) { const v = c.id.startsWith('cut_') ? 'full' : MADE[c.id]; if (v === undefined || c.off || c.k === 'push') continue; const now = c.get(); if (typeof v === 'number' ? Math.abs((now as number) - v) < 0.001 : now === v) continue; (c.set as (x: unknown) => void)(v); n++; }
+  return n;
+}
 export function pages(again: () => void): BenchPage[] {
   return [{ id: 'sound', name: 'Sound', icon: 'speaker', ctls: sound }, { id: 'display', name: 'Display', icon: 'crt', ctls: () => display(again) }, { id: 'picture', name: 'Picture', icon: 'camera', ctls: picture }, { id: 'interface', name: 'Interface', icon: 'switches', ctls: () => face(again) }, { id: 'scenes', name: 'Scenes', icon: 'reel', ctls: scenes }, ...(G?.sandbox && inRun() ? [{ id: 'game', name: 'Rules', icon: 'skull', ctls: rules, facts: terms } as BenchPage] : []), { id: 'controls', name: 'Controls', icon: 'keycap', ctls: () => [] }, ...(inRun() ? [] : [{ id: 'film', name: 'Opening film', icon: 'moon', ctls: () => [], run: () => void import('../../../game/opening').then((m) => m.replayOpening()) } as BenchPage])];
 }

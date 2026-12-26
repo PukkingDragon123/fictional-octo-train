@@ -6,7 +6,7 @@ import { sfx } from '../sfx';
 import { snd } from '../../kit/feel';
 import { PanelView } from '../../kit/panelView';
 import { Cabinet } from './cabinet';
-import { loadDisplay } from './controls';
+import { loadDisplay, makersOwn } from './controls';
 import { resetKeys } from './binds';
 import { bus } from '../../../core/events';
 import './bench.css';
@@ -21,7 +21,7 @@ export function openBench(page: 'settings' | 'controls' = 'settings', o: { onClo
   void loadDisplay().then(async () => {
     if (gone) return; const v = (view = new PanelView(el)), cab = new Cabinet(v, page === 'controls' ? 'controls' : ids.includes(last) ? (last as 'sound') : 'sound'); try { await cab.ready; } catch (e) { console.warn('settings', e); close(); return; } if (gone) return;
     let was = performance.now(); const tick = (now: number) => { raf = requestAnimationFrame(tick); const dt = Math.min(0.05, Math.max(0, (now - was) / 1000)); was = now; cab.update(dt); }; tick(was); void el.offsetWidth; el.classList.add('on'); sfx('clamp', 0.5); snd('switch');
-    const seen = () => { el.dataset.p = cab.page.id; }; seen(); cab.onPage = (p) => { seen(); try { if (ids.includes(p.id)) sessionStorage.setItem('noclip.optPage', p.id); } catch { /* blocked */ } }; cab.onBack = close; cab.onReset = () => { resetKeys(); cab.resetDone(); };
+    const seen = () => { el.dataset.p = cab.page.id; }; seen(); cab.onPage = (p) => { seen(); try { if (ids.includes(p.id)) sessionStorage.setItem('noclip.optPage', p.id); } catch { /* blocked */ } }; cab.onBack = close; cab.onReset = () => { if (cab.page.id === 'controls') resetKeys(); else makersOwn(cab.page); cab.resetDone(); };
     // a key that is held waits for the one it should go to: the next real key is that one
     cab.onHold = (on) => navHoldKeys(on ? (e) => { if (e.type === 'keydown' && !e.repeat) cab.land(e.code); } : null);
     const cv = v.cv; cv.addEventListener('pointermove', (e) => { cv.style.cursor = cab.move(e.clientX, e.clientY) ? 'pointer' : ''; }); cv.addEventListener('pointerdown', (e) => { if (e.button) return; cv.setPointerCapture(e.pointerId); cab.move(e.clientX, e.clientY); cab.down(e.clientX, e.clientY); }); const lift = () => cab.release(); cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);

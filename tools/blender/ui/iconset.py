@@ -14,7 +14,7 @@ _S = dict(steel=dict(metal=1.0, rough=0.30, wear=0.5, wear_w=1.6, brush='d', tar
           leather=dict(rough=0.55, wear=0.8, wear_w=2.0, under_metal=0.0, pebble=0.4, pebble_s=0.7, grime=0.8, mottle=0.3), cloth=dict(rough=0.95, weave=(2.6, 0.7), wear=0.5, under_metal=0.0, grime=0.7, mottle=0.25, spec=0.1),
           wood=dict(rough=0.62, brush='y', wear=0.6, wear_w=1.6, under_metal=0.0, grime=0.8, mottle=0.35, stain=0.5, stain_c=0x2c180a), enamel=dict(rough=0.34, wear=0.85, wear_w=1.7, chips=0.9, grime=0.9, ao=8.0, scratch=0.7, mottle=0.3, streak=0.3, coat=0.25, stain=0.25),
           bone=dict(rough=0.4, wear=0.4, wear_w=1.4, under_metal=0.0, grime=0.95, ao=9.0, grime_c=0x3a2816, mottle=0.12, stain=0.5, stain_c=0x8a6636, coat=0.2), flesh=dict(rough=0.32, coat=0.7, grime=0.9, ao=8.0, grime_c=0x2a0608, mottle=0.45, stain=0.45, stain_c=0x4a0c10, wear=0.0), glow=dict(rough=0.3, grime=0.1, mottle=0.08, coat=0.4))
-def E(n, c, s='enamel', **o): return pm('i_' + n, c, **{**_S[s], **o})
+def E(n, c, s='enamel', **o): m = pm('i_' + n, c, **{**_S[s], **o}); m['hex'] = c; return m
 OLIVE = E('olive', 0x707a7c); DOLIVE = E('dolive', 0x3c454a); YEL = E('yel', 0xc4891a, under=0x8a8f90); RED = E('red', 0x9e2216); GREEN = E('green', 0x3c7436); BLUE = E('blue', 0x2c5f98); PURP = E('purp', 0x6a4590)
 BLACK = E('black', 0x26272a, wear=0.7, chips=0.3, under=0x8a8f92); DARK = E('dark', 0x454c50); BONE = E('bone', 0xc9b98e, 'bone'); PAPER = E('paper', 0xcdbd94, 'paper'); INK = E('ink', 0x1c1712, 'paper', stain=0.0)
 BRASS = E('brass', 0xc08a34, 'steel', under=0xf4dc90, grime_c=0x241505); STEEL = E('steel', 0xa4acb0, 'steel', under=0xe6ecec); COPPER = E('copper', 0xb05f34, 'steel', under=0xf0b088, grime_c=0x201008); WOOD = E('wood', 0x86562a, 'wood', under=0xc49a62); LEATH = E('leath', 0x6a3d20, 'leather', under=0xa8774a)
@@ -49,8 +49,6 @@ def item(name, size=40, rx=0.0, ry=0.0, rz=0.0):
 I = {}
 def icon(f): I[f.__name__.rstrip('_')] = f; return f
 @icon
-def gear(): return [sl(BRASS, gearpts(20, 10, 4.6), -4, 4, 1.0, [(circ(7.5), None)]), tor(STEEL, 9, 2.0, z=3.4), tn(DARK, [(0, -3), (6, -3), (6, 3), (0, 3)], 8), tn(STEEL, [(0, 2), (3, 2), (2.4, 4.6), (0, 4.6)], 6)]
-@icon
 def wrench():
     o = [sl(STEEL, [(-3.4, -12), (3.4, -12), (3.0, 8), (-3.0, 8)], -2.6, 2.6, 1), sl(STEEL, circ(8.6, 26, 0, 13), -3.4, 3.4, 1, [([(-3.6, 11), (3.6, 11), (3.6, 24), (-3.6, 24)], None)]), sl(STEEL, circ(7.4, 24, 0, -15), -3.4, 3.4, 1, [(circ(3.6, 6, 0, -15), None)]), sl(RED, rect(2.6, 15, 0, -2), 1, 3.0, 0.4)]
     return rot(o, RZ(-0.7))
@@ -58,11 +56,6 @@ def wrench():
 def play(): return [tn(BRASS, [(0, -5), (19, -5), (20, -2), (18, 1), (15.5, 2), (0, 2)], 36), tn(BLACK, [(0, 1.5), (15, 1.5), (15, 2.4), (0, 2.4)], 36), sl(GREEN, [(-6.5, -10), (11.5, 0), (-6.5, 10)], 2, 7.5, 1.6)]
 @icon
 def tape(): return [sl(BONE, chamfer(42, 27, 2), -4, 4, 1.2), sl(YEL, chamfer(36, 15, 1, 0, 3), 3.6, 4.6, 0.3), sl(BLACK, chamfer(22, 8.6, 2, 0, 2.6), 4.2, 5.0, 0.3), tn(BONE, [(0, 4.4), (3.2, 4.4), (3.2, 5.8), (0, 5.8)], 6, T(-6.6, 2.6, 0)), tn(BONE, [(0, 4.4), (3.2, 4.4), (3.2, 5.8), (0, 5.8)], 6, T(6.6, 2.6, 0)), sl(RED, rect(34, 2.4, 0, 9), 4.3, 5.0, 0.2), sl(DARK, [(-12, -13), (12, -13), (9.5, -7), (-9.5, -7)], 3.4, 5.6, 0.6)]
-@icon
-def clipboard():
-    o = [sl(WOOD, chamfer(30, 38, 2, 0, -2), -2.5, 1.5, 0.9), sl(PAPER, rect(25, 30, 0, -4), 1.2, 2.4, 0.2), sl(STEEL, chamfer(17, 6, 1.6, 0, 15), 1, 5.5, 1.0), tor(STEEL, 3.6, 1.2, 0, 19.5, 2)]
-    for i, y in enumerate((5.4, -2, -9.4)): o += [sl(INK, rect(12, 2.0, 4, y), 2.3, 2.8, 0), sl(GREEN if i < 2 else RED, rect(4.4, 4.4, -7.6, y), 2.3, 3.2, 0.3)]
-    return o
 @icon
 def door():
     o = [sl(DARK, chamfer(33, 42, 3), -4, 0, 1.0, [(rect(24, 34, 0, -1), None)]), sl(BLACK, rect(25, 35, 0, -1), -5, -3.4, 0)]
@@ -76,13 +69,6 @@ def radio():
 def key(): return rot([sl(BRASS, circ(9.5, 28, 0, 10), -2.6, 2.6, 1.1, [(circ(4.8, 20, 0, 10), None)]), bx(BRASS, 0, -8, 0, 4.4, 28, 4.4, 1.0), bx(BRASS, 5.4, -18, 0, 8, 4, 3.4, 0.6), bx(BRASS, 4.4, -11, 0, 6, 3.4, 3.4, 0.6), sl(RED, chamfer(9, 13, 2, -12, 2), -1.6, 0.2, 0.5, [(circ(1.6, 10, -12, 6), None)]), tb(STEEL, [(-4, 10, 0), (-9, 11, 1), (-12, 6, 0)], 0.7, 20, 6)], RZ(-0.55))
 @icon
 def lamp(): return [lt(YEL, [(0, -18), (12, -18), (13, -16), (13, -12), (11, -11), (0, -11)], 28), lt(GLOWY, [(0, -11), (8.5, -10), (9.5, -2), (8.5, 6), (0, 7)], 24), lt(YEL, [(0, 7), (12, 6), (13, 8), (7, 13), (4, 14), (0, 14)], 28), tb(STEEL, [(-11, 7, 0), (-12, 18, 0), (0, 23, 0), (12, 18, 0), (11, 7, 0)], 1.3)] + [cy(STEEL, math.cos(a) * 11, -2, math.sin(a) * 11, 0.9, 19, b=0.2, segs=8) for a in (0.4, 2.0, 3.55, 5.1)] + [tor(STEEL, 11, 0.9, 0, -2, 0, False)]
-@icon
-def map_():
-    o = []
-    for i, (c, a) in enumerate(((-13.4, 0.42), (0, -0.42), (13.4, 0.42))):
-        p = [sl(PAPER, rect(14.2, 32), -0.9, 0.9, 0.3), sl(GREEN if i != 1 else CLOTH, rect(12, 9 + i * 2, 0, -8 + i * 6), 0.7, 1.3, 0.1), sl(OLIVE, rect(12.4, 1.2, 0, 12 - i * 9), 0.7, 1.5, 0)]
-        o += rot(p, M(T(c, 0, 0), RY(a)))
-    return o + [tb(RED, [(-17, -10, 5), (-9, -4, 1.6), (-3, 2, -1.0), (4, 1, 4), (9, 6, 4.6)], 1.2, 30, 8), lt(RED, [(0, -1), (0.9, 0), (4.8, 9), (4.8, 12), (3, 14.4), (0, 15)], 20, T(10.5, 5, 6)), bl(BONE, 10.5, 16, 10, 2.0)]
 @icon
 def skull():
     h = ellipsoid('h', (0, 5, 0), (15.5, 14, 16), None, 16); j = box('j', (0, -9, 3.5), (17, 11, 17), None, 3.4)
@@ -140,8 +126,6 @@ def phoneOff(): return _phone(True)
 @icon
 def plug(): return rot([cy(YEL, 0, -4, 0, 8.4, 17, b=1.6), cy(BLACK, 0, 6, 0, 9.4, 4, b=0.8), bx(BRASS, -4, 13, 0, 2.2, 12, 5, 0.5), bx(BRASS, 4, 13, 0, 2.2, 12, 5, 0.5), tb(BLACK, [(0, -12, 0), (0, -17, 0), (6, -21, 0), (12, -17, 1), (14, -22, 2)], 2.4, 30, 10), tor(BLACK, 8.5, 0.9, 0, -4, 0, False)], RZ(-0.35))
 @icon
-def reel(): return [sl(STEEL, circ(20, 40), -4, -2.6, 0.4, [(circ(5.4, 20, 10.4 * math.cos(a), 10.4 * math.sin(a)), None) for a in (math.pi / 2, math.pi / 2 + 2.094, math.pi / 2 + 4.189)]), sl(STEEL, circ(20, 40), 2.6, 4, 0.4, [(circ(5.4, 20, 10.4 * math.cos(a), 10.4 * math.sin(a)), None) for a in (math.pi / 2, math.pi / 2 + 2.094, math.pi / 2 + 4.189)]), tn(LEATH, [(0, -2.6), (15.4, -2.6), (15.4, 2.6), (0, 2.6)], 36), tn(RED, [(0, 3), (4.4, 3), (4.4, 5.6), (0, 5.6)], 6)]
-@icon
 def walkie(): return rot([sl(YEL, chamfer(19, 32, 2.6, 0, -4), -5.4, 5.4, 1.6), sl(BLACK, chamfer(14, 11, 1.4, 0, -11), 5, 6.2, 0.4), sl(GLOWG, rect(12, 5.4, 0, 5.4), 5.0, 6.0, 0.2), cy(BLACK, -5.6, 17.5, 0, 1.9, 15, b=0.6), cy(BRASS, 4.6, 13.6, 0, 2.6, 4), bx(RED, -10, 0, 0, 2.4, 9, 5, 0.6)] + [sl(YEL, rect(11, 1.1, 0, -14 + i * 2.8), 6, 6.8, 0) for i in range(3)], RZ(0.12))
 @icon
 def joystick(): return [lt(DARK, [(0, -18), (18, -18), (18.6, -16), (16, -9), (0, -9)], 8, RY(0.39)), lt(BLACK, [(0, -9.4), (9, -9.4), (6, -5), (3, -3), (0, -3)], 24), cy(STEEL, 0, 2, 0, 2.2, 17), bl(RED, 0, 13, 0, 7.4), tn(YEL, [(0, 0), (3, 0), (3, 2), (0, 2)], 16, M(T(11, -11.6, 11), RX(-1.0)))]
@@ -157,18 +141,6 @@ def compass():
 def lens(): return rot([tor(BRASS, 12.4, 2.4, 0, 7, 0), tn(GLASS, [(0, -1), (11.4, -0.6), (11.4, 0.6), (0, 1.6)], 32, T(0, 7, 0)), cy(BRASS, 0, -7.6, 0, 2.4, 5), cy(WOOD, 0, -16, 0, 3.4, 14, b=1.4)], RZ(0.7))
 @icon
 def boot(): return [sl(LEATH, [(-10, -12), (15, -12), (17, -8), (15, -4.6), (4, -1), (3, 17), (-10, 17)], -7, 7, 3.0), sl(BLACK, [(-12, -17), (17, -17), (18, -12), (-12, -12)], -8, 8, 1.2), bx(BLACK, -8, -18.6, 0, 9, 4, 15, 0.8), lt(CLOTH, [(6, 15), (8.4, 15), (8.4, 19), (6, 19)], 20, T(-3.4, 0, 0))] + [bx(YEL, 3.6, 1 + i * 4.4, 0, 2.4, 1.2, 10, 0.3) for i in range(4)]
-@icon
-def crt():  # the lab's monitor: a deep grey case, the bulged tube, two knobs, its vents
-    o = [sl(OLIVE, chamfer(40, 32, 2.6, 0, 1), -4, 8, 1.6, [(chamfer(27, 22, 3, -4, 2), 4)]), bx(OLIVE, 0, 0, -12, 32, 25, 18, 3.0), sl(BLACK, chamfer(28, 23, 3.2, -4, 2), 3.6, 5.0, 0.4, [(chamfer(24.6, 19.6, 3, -4, 2), None)]), bl(E('tube', 0x12363e, 'glow', glow=0.5, coat=1.0), -4, 2, 3, 13, 10.6, 3.4)]
-    o += [bx(GLOWG, -8 + w / 2 - 6, y, 6.2, w, 1.4, 1.0, 0) for w, y in ((13, 6), (17, 2.4), (10, -1.2))] + [tn(BLACK, [(0, 7.8), (3.0, 7.8), (2.6, 11), (0, 11)], 12, T(15, 9, 0)), tn(BLACK, [(0, 7.8), (3.0, 7.8), (2.6, 11), (0, 11)], 12, T(15, 1, 0)), tn(GLOWR, [(0, 7.8), (1.5, 7.8), (0, 9.4)], 12, T(15, -7, 0))]
-    return o + [bx(BLACK, x, -17, -2, 6, 4.4, 14, 0.8) for x in (-12, 12)] + [bx(BLACK, 15, -11 + i * 1.7, 8, 5, 0.7, 0.8, 0) for i in range(2)]
-@icon
-def lattice():  # the skill tree: one small tree in its clay pot, the finished model of ../tree/icon.py (src/ui/menus/treeIcon.data.ts)
-    import base64, re
-    d = open(os.path.join(ROOT_, 'src', 'ui', 'menus', 'treeIcon.data.ts')).read(); raw = lambda k: base64.b64decode(re.search(r"TREE_%s = '([^']+)'" % k, d).group(1))
-    p = np.frombuffer(raw('P'), np.int8).reshape(-1, 3) / 127 * 20.0; f = np.frombuffer(raw('I'), '<u2').reshape(-1, 3); pal = [int(v) for v in re.search(r'TREE_PAL = \[([^\]]+)\]', d).group(1).split(',')]; c = np.array([[(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255] for v in pal])[np.frombuffer(raw('C'), np.uint8)] ** 2.2; g = c @ [.3, .59, .11]; c = np.clip((g[:, None] + (c - g[:, None]) * 1.35) * 0.52, 0, 1)
-    me = bpy.data.meshes.new('tree'); me.from_pydata(np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1).tolist(), [], f.tolist()); a = me.color_attributes.new('Leaf', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', np.repeat(np.c_[c, np.ones(len(c))], 3, 0).astype(np.float32).ravel()); o = bpy.data.objects.new('tree', me); bpy.context.collection.objects.link(o)
-    m = bpy.data.materials.new('leaf'); m.use_nodes = True; n = m.node_tree; b = n.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.55; v = n.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Leaf'; n.links.new(v.outputs[0], b.inputs['Base Color']); return [give(o, m)]
 @icon
 def scale():
     o = [lt(BRASS, [(0, -20), (10, -20), (9, -17), (3, -15.6), (0, -15.6)], 24), cy(BRASS, 0, -1, 0, 1.7, 32), bl(BRASS, 0, 16, 0, 3), rot([cy(BRASS, 0, 0, 0, 1.4, 34, 'x')], M(T(0, 11, 0), RZ(0.14)))[0]]
@@ -238,27 +210,10 @@ def heart():  # a real one: the two chambers, fat along the groove, the arch and
     return [b, tb(E('aorta', 0xb8443c, 'flesh'), [(0, 6, -1), (-1, 15, -1), (4, 20.5, -1), (11, 18, -2), (12, 9, -3)], 3.9, 36, 14)] + [tb(E('aorta2', 0xb8443c, 'flesh'), [(x, 19, -1), (x * 1.15, 24, -1.4)], 1.7, 8, 10) for x in (2, 6.6)] + [tb(E('vein', 0x3a5078, 'flesh', stain_c=0x18223a), [(-9, 5, 0), (-10.6, 13, -1), (-10, 20, -1)], 3.1, 20, 12), tb(E('vein2', 0x3a5078, 'flesh', stain_c=0x18223a), [(3, 9, 5), (-2, 13.4, 5), (-9, 15, 4)], 2.9, 20, 12),
         tb(E('fat', 0xc8a058, 'flesh', stain_c=0x8a5a20), [(-1.4, 9, 8), (1, 2, 10.4), (3.6, -7, 9.4), (5, -16, 5)], 1.5, 26, 8), tb(MEAT, [(1, 2, 10.6), (-4, -2, 10), (-6, -8, 7.6)], 0.8, 18, 6), tb(MEAT, [(3, -5, 10), (8, -7, 9)], 0.7, 12, 6), tb(MEAT, [(0, 5, 10), (6, 4, 11), (10, 0, 9)], 0.8, 18, 6)]
 @icon
-def letter(): return rot([sl(PAPER, chamfer(40, 27, 1), -2, 1.6, 0.6), sl(BONE, [(-19, 12.6), (19, 12.6), (0, -3.4)], 1.4, 3.0, 0.5), tn(RED, [(0, 2.6), (5.4, 2.6), (5.8, 3.6), (5, 5.2), (3.6, 4.4), (0, 4.4)], 18, T(0, -1.6, 0)), sl(BLUE, rect(38, 1.8, 0, -11.4), 1.4, 2.2, 0), sl(RED, rect(9, 1.8, -13, -11.4), 1.6, 2.4, 0), sl(RED, rect(9, 1.8, 7, -11.4), 1.6, 2.4, 0)], RZ(0.1))
-@icon
-def switches():  # a steel plate with three bat switches
-    o = [sl(OLIVE, chamfer(40, 34, 2), -4, 3, 1.3)] + [cy(STEEL, x, y, 3.2, 1.5, 1.4, 'z', 0.3, 8) for x in (-17, 17) for y in (-14, 14)]
-    for i, up in enumerate((1, -1, 1)):
-        x = -11.4 + i * 11.4; o += [sl(BLACK, chamfer(8.4, 20, 1.2, x, 0), 2.8, 4.4, 0.4), tn(STEEL, [(0, 4), (3.6, 4), (3.6, 6), (2.6, 7.4), (0, 7.4)], 6, T(x, 0, 0))] + rot([lt(STEEL, [(0, 0), (1.3, 0), (2.5, 11), (2.3, 13), (0, 13.6)], 16)], M(T(x, 0, 5), RX(math.pi / 2 - up * 0.75))) + [cy((GLOWY, BLACK, GLOWY)[i], x, 13, 3.2, 1.6, 1.8, 'z', 0.4, 12)]
-    return o
-@icon
-def keycap(): return rot([lt(BONE, [(0, -11), (24, -11), (24.6, -9), (18.4, 8), (17, 9.4), (0, 8.4)], 4, RY(math.pi / 4))] + rot([sl(RED, [(-1.8, -7), (1.8, -7), (1.8, 0), (6, 0), (0, 7.6), (-6, 0), (-1.8, 0)], 0, 1.4, 0.2)], M(T(0, 8.6, 0), RX(-math.pi / 2))), RX(0.85))
-@icon
-def speaker():  # a studio monitor: black box, paper cone in a steel ring, a dome above
-    o = [sl(E('box', 0x2b2c2e, wear=0.8, under=0x9a9fa0), chamfer(29, 40, 2), -11, 8, 1.4), sl(DARK, chamfer(25, 36, 1.6), 7.6, 9.0, 0.4)]
-    o += [tn(STEEL, [(9.6, 8.6), (12.2, 8.6), (12.2, 10.4), (9.6, 11.2)], 32, T(0, -6, 0)), tn(E('cone', 0x55524a, 'paper'), [(2, 5), (9.8, 10), (10.6, 9), (10.6, 4), (0, 4)], 32, T(0, -6, 0)), bl(BLACK, 0, -6, 6.2, 3.6, 3.6, 2.4), tn(STEEL, [(4.4, 8.6), (6.4, 8.6), (6.4, 10.2), (4.4, 10.2)], 26, T(0, 11, 0)), bl(COPPER, 0, 11, 8.6, 4.2, 4.2, 2.4)]
-    return o + [cy(STEEL, x, y, 9.2, 1.0, 1.2, 'z', 0.2, 8) for x in (-10.6, 10.6) for y in (-16, 16)] + [cy(GLOWR, 10.4, 11, 9.4, 1.1, 1.4, 'z', 0.3, 12)]
-@icon
 def tag(): return rot([sl(CLOTH, [(-9, -20), (9, -20), (9, 9), (4, 16), (-4, 16), (-9, 9)], -1.2, 1.2, 0.6, [(circ(2.2, 14, 0, 11), None)]), tor(BRASS, 3.2, 1.0, 0, 11, 1.0), tb(BONE, [(0, 11, 1.6), (3, 17, 2), (-2, 21, 0), (-8, 23, -2)], 0.8, 20, 6), sl(INK, rect(12, 1.8, 0, 3), 1.1, 1.8, 0), sl(INK, rect(12, 1.8, 0, -1.4), 1.1, 1.8, 0), sl(RED, [(-5, -15), (-3, -17), (5, -9), (3, -7)], 1.1, 2.0, 0.1), sl(RED, [(3, -17), (5, -15), (-3, -7), (-5, -9)], 1.1, 2.0, 0.1)], RZ(0.18))
 @icon
 def pack():
     return [sl(CANVAS, chamfer(27, 32, 5, 0, -2), -7, 6, 2.6), sl(DCANVAS, chamfer(28, 13, 4, 0, 10), -7.6, 7.6, 2.2), sl(DCANVAS, chamfer(18, 13, 2.4, 0, -10), 5.6, 9.4, 1.4), bx(LEATH, -7, 2, 7.6, 2.6, 13, 1.4, 0.4), bx(LEATH, 7, 2, 7.6, 2.6, 13, 1.4, 0.4), bx(BRASS, -7, -2.4, 8.4, 4, 3.4, 1.4, 0.4), bx(BRASS, 7, -2.4, 8.4, 4, 3.4, 1.4, 0.4), cy(RED, 0, 19.6, -1, 4.2, 28, 'x', 1.0), tb(LEATH, [(-5, 16, -4), (0, 24, -7), (5, 16, -4)], 1.1)]
-@icon
-def camera(): return item('item_camera_polaroid', 42, ry=0.3, rx=0.15)
 @icon
 def hammer(): return rot([cy(WOOD, 0, -6, 0, 2.4, 32, b=1.0), bx(STEEL, 0, 13, 0, 22, 8, 8, 1.2), cy(STEEL, 12.6, 13, 0, 5.2, 5, 'x', 1.0), sl(STEEL, [(-10, 17), (-20, 12), (-10, 10)], -3.4, 3.4, 0.8), cy(RED, 0, -18, 0, 2.9, 8, b=0.8)], M(RY(0.5), RZ(-0.5)))
 @icon
@@ -283,15 +238,6 @@ def bone_(): return rot([cy(BONE, 0, 0, 0, 3.4, 26, b=1.0)] + [bl(BONE, x, y, 0,
 @icon
 def lungs(): return [cy(BONE, 0, 14, 0, 2.6, 14, b=0.6), bl(FLESH, -9.4, -3, 0, 7.4, 14, 7), bl(FLESH, 9.4, -3, 0, 7.4, 14, 7), tb(BONE, [(0, 8, 0), (-5, 5, 1), (-8, 0, 3)], 2.0, 14, 8), tb(BONE, [(0, 8, 0), (5, 5, 1), (8, 0, 3)], 2.0, 14, 8)] + [tor(BONE, 2.7, 0.8, 0, 11 + i * 3.4, 0, False) for i in range(3)]
 @icon
-def cold(): return [o for i in range(3) for o in rot([bx(BLUE, 0, 0, 0, 3.4, 40, 3.4, 0.8)] + [bx(BLUE, sx * 3.6, sy * 13, 0, 2.6, 10, 2.8, 0.6, RZ(sx * sy * 0.8)) for sx in (-1, 1) for sy in (-1, 1)], RZ(i * math.pi / 3))] + [tn(STEEL, [(0, 0), (4.6, 0), (3.6, 3), (0, 3)], 6)]
-@icon
-def fire():
-    tongue = lambda m, x, z, h, r, lean: rot([lt(m, [(0, 0), (r, h * 0.12), (r * 1.12, h * 0.3), (r * 0.7, h * 0.58), (r * 0.24, h * 0.86), (0, h)], 14)], M(T(x, -15, z), RZ(lean), S(1, 1, 0.8)))
-    o = tongue(GLOWR, 0, -1, 36, 8, 0.05) + tongue(GLOWR, -7, 0, 24, 6, 0.22) + tongue(GLOWR, 7.6, 0, 27, 6.2, -0.2) + tongue(E('oran', 0xd8661a, 'glow', glow=0.45), 1, 5, 25, 6, -0.06) + tongue(E('oran2', 0xd8661a, 'glow', glow=0.45), -6, 5, 15, 4.4, 0.14) + tongue(GLOWY, 2, 9, 15, 4, 0.0)
-    return o + rot([cy(WOOD, 0, -16, 3, 3.0, 34, 'x', 0.8)], RZ(0.16)) + rot([cy(WOOD, 0, -16, 3, 3.0, 34, 'x', 0.8)], M(RY(0.9), RZ(-0.14)))
-@icon
-def bandage_(): return [cy(PAPER, 0, 0, 0, 13, 15, 'z', 1.4), tor(CLOTH, 9, 0.8, z=7.4), tor(CLOTH, 5, 0.8, z=7.4), tn(LEATH, [(0, 7), (2.4, 7), (2.4, 7.8), (0, 7.8)], 12), sl(PAPER, [(0, -13), (20, -13), (20, -10), (4, -10)], -7, 7, 0.4), bx(RED, 12, -9.4, 0, 5, 0.8, 5, 0.1)]
-@icon
 def moon(): return rot([sl(YEL, circ(18, 40), -3.6, 3.6, 1.2, [(circ(15, 36, 10, 5), None)])], RZ(0.2))
 @icon
 def hand():  # a stiff leather work glove
@@ -303,33 +249,15 @@ def bell(): return [lt(BRASS, [(0, -11), (17, -13), (17.6, -10), (12, -5), (10, 
 # ---- what made a wound, and what has been done for it
 def _patch(m=SKIN): return slab('sk', [(-17, -10), (-10, -16), (6, -17), (16, -12), (18, 4), (12, 15), (-4, 17), (-15, 12), (-19, 2)], -5, 4, m, 2.4)
 @icon
-def bruise():  # purple gone yellow at the rim
-    bl_ = lambda pts, z, m: slab('b', pts, 2.6, z, m, 0.5)
-    return [_patch(BRUISE), bl_([(-13, -3), (-9, -10), (0, -12), (9, -8), (13, 0), (9, 5), (3, 4), (-1, 9), (-8, 8), (-12, 3)], 4.4, E('yel_', 0xa88a48, 'flesh', stain_c=0x5a5a2a)), bl_([(-10, -4), (-4, -9), (4, -7), (9, -2), (5, 1), (0, 0), (-2, 6), (-8, 5)], 4.8, E('bru', 0x56305e, 'flesh', stain_c=0x241232, mottle=0.5)), bl_([(-7, -2), (-2, -6), (3, -4), (0, -1), (-4, 3)], 5.1, E('bru2', 0x34183c, 'flesh'))]
-@icon
-def claw(): return [_patch()] + [o for i, x in enumerate((-9, 0, 9)) for o in (tb(MEAT, [(x + 5, 13 - i, 3.6), (x + 1, 2, 4.4), (x - 4, -12 + i, 3.6)], 2.0, 20, 8), tb(RED, [(x + 4, 9, 4.8), (x + 1, 0, 5.8), (x - 3, -8, 4.8)], 0.8, 16, 6))]
-@icon
 def gash(): return [_patch(), sl(MEAT, [(-14, 7), (-8, 3), (0, -1), (9, -7), (13, -10), (8, -2), (1, 4), (-7, 8)], 2.6, 4.8, 0.8), sl(FLESH, [(-10, 6), (-4, 3), (3, -1.6), (9, -6), (5, -0.4), (0, 3), (-6, 6)], 4.4, 5.6, 0.5)] + [tb(GLOWR, pts, r, 18, 8) for pts, r in (([(-4, 2, 5), (-4.6, -4, 5.8), (-3.8, -9, 5)], 1.4), ([(4, -3, 5), (3.4, -9, 5.8), (4.2, -15, 4.4)], 1.7), ([(9, -7, 5), (9.4, -11, 5), (9, -13, 4.4)], 1.1))] + [bl(GLOWR, 4.2, -15.4, 4.4, 2.2, 2.6, 1.6)]
-@icon
-def teeth():
-    o = []
-    for s in (1, -1):
-        o += [tb(E('gum%d' % s, 0x8a2a30, 'flesh'), [(-15, s * 5, -8), (-13, s * 9, 3), (0, s * 11, 9), (13, s * 9, 3), (15, s * 5, -8)], 3.6, 40, 10)]
-        for i in range(7): a = (i - 3) / 3 * 1.25; x, z = 14.5 * math.sin(a), 15 * math.cos(a) - 6.4; o += [lt(BONE, [(0, 0), (2.5, 0), (2.2, 5), (0, 11 if i in (1, 5) else 7.4)], 8, M(T(x, s * 8.4, z), RX(math.pi if s > 0 else 0)))]
-    return rot(o, RX(0.15))
-@icon
-def shard(): return rot([slab('g', [(-6, -20), (7, -9), (9, 8), (1, 21), (-7, 9), (-10, -4)], -1.8, 1.8, E('shardg', 0x9cc4c8, 'glass', alpha=0.75), 1.2), sl(E('facet', 0xd8eef0, 'glass', alpha=0.8), [(-4, -14), (3, -4), (1, 16), (-4, 6)], 1.4, 2.4, 0.4), sl(GLOWR, [(-6.4, -20.6), (7.4, -9.4), (7.6, -6), (2, -9), (-2, -5), (-9.6, -5)], -2.1, 2.1, 0.8)], RZ(-0.45))
 @icon
 def bullet(): return rot([lt(BRASS, [(0, -20), (7.6, -20), (7.6, -18.4), (6.4, -17.6), (6.4, -16.4), (7.6, -15.6), (7.8, 2), (6.4, 6), (0, 6)], 28), lt(COPPER, [(0, 5), (6.2, 5), (6.2, 9), (5, 15), (2.4, 20), (0, 21)], 28), tor(BLACK, 6.3, 0.5, 0, 6.2, 0, False)], RZ(-0.6))
 @icon
 def germ(): return [bl(PUS, 0, 0, 0, 12, 11, 12), bl(MEAT, 3, 2, 9, 4.4, 4.2, 4), bl(E('pus2', 0xb8ac4a, 'flesh'), -4, -4, 8.4, 3.4, 3, 3)] + [o for a, b in ((0.2, 0.2), (1.1, 0.5), (2.0, -0.2), (2.9, 0.3), (3.9, -0.3), (4.9, 0.4), (5.6, -0.5), (0.8, 1.2), (3.4, 1.2), (5.2, 1.3)) for d in [(math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))] for o in (tb(PUS, [tuple(q * 10 for q in d), tuple(q * 17 for q in d)], 1.3, 6, 6), bl(PUS, d[0] * 17.6, d[1] * 17.6, d[2] * 17.6, 2.5))]
 @icon
-def splint(): return item('item_splint', 48, rx=0.6)
-@icon
 def knife(): return item('item_knife_kitchen', 50, rz=-0.7)
-@icon
-def saw(): return item('item_saw', 50, rz=-0.4)
 @icon
 def needle(): return item('item_suture_needle', 46)
 @icon
 def tree(): return I['lattice']()
+import iconset2  # the rest: the lit keys' pictures, wounds and ailments

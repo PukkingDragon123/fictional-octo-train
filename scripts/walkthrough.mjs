@@ -285,7 +285,7 @@ if (!buildOnly && part('contract')) {
     const T = window.T, M = await import('/src/ui/menus/bench/index.ts'), B = await import('/src/ui/menus/bench/binds.ts'), C = await import('/src/ui/menus/bench/controls.ts'); let back = 0;
     M.open(() => { back++; }); await T.until(() => document.querySelector('.bench.on'), 120000, 'the cabinet');
     const kinds = {}; for (const q of C.pages(() => {})) for (const c of q.ctls()) kinds[c.k] = (kinds[c.k] ?? 0) + 1;
-    const vol = C.pages(() => {})[0].ctls()[0], v0 = vol.get(); vol.set(0.4); if (Math.abs(vol.get() - 0.4) > 0.01) throw new Error('the master fader does nothing'); vol.set(v0);
+    const vol = C.pages(() => {})[0].ctls()[0], v0 = vol.get(); vol.set(0.4); if (Math.abs(vol.get() - 0.4) > 0.01) throw new Error('the master fader does nothing'); C.makersOwn(C.pages(() => {})[0]); if (Math.abs(vol.get() - 0.85) > 0.01) throw new Error('Reset did not put the fader back'); vol.set(v0);
     if (!B.moveTo('flashlight', 0, 'Semicolon') || B.useOf('Semicolon')?.a !== 'flashlight') throw new Error('the lamp would not move to ;'); B.resetKeys(); if (B.useOf('KeyF')?.a !== 'flashlight') throw new Error('the keys did not go back');
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); await T.until(() => back === 1 && !document.querySelector('.bench'), 20000, 'handed back'); return kinds;
   });

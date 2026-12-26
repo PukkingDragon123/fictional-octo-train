@@ -5,13 +5,14 @@
 //   const m = await uiModel('watch');  m.part('case') -> THREE.Group   (shared geometry and materials; dispose nothing)
 import * as THREE from 'three';
 import { UI_MODELS } from './uiManifest';
+import { litMat, type LitU } from './litMat';
 
 const LOOK: Record<string, { r: number; m: number; e: number }> = {
   steel: { r: 0.36, m: 0.62, e: 1.0 }, paint: { r: 0.46, m: 0.12, e: 0.55 }, plastic: { r: 0.5, m: 0, e: 0.4 }, glass: { r: 0.15, m: 0, e: 1 }, rubber: { r: 0.8, m: 0, e: 0.15 },
   leather: { r: 0.7, m: 0, e: 0.22 }, cloth: { r: 1, m: 0, e: 0 }, paper: { r: 0.95, m: 0, e: 0 }, wood: { r: 0.75, m: 0, e: 0.15 }, matte: { r: 0.85, m: 0, e: 0.1 },
 };
 interface Prim { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }
-export interface UiModel { part(name: string): THREE.Group; has(name: string): boolean; readonly parts: string[]; readonly map: THREE.Texture; readonly mats: THREE.MeshStandardMaterial[] }
+export interface UiModel { part(name: string): THREE.Group; has(name: string): boolean; readonly parts: string[]; readonly map: THREE.Texture; readonly mats: THREE.MeshStandardMaterial[]; /** the lights on a model baked by lit.py */ readonly lit: LitU | null }
 
 interface Gltf { accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }[]; bufferViews: { byteOffset?: number; byteLength: number }[]; meshes: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number }[] }[]; nodes: { name?: string; mesh?: number }[]; materials?: { name?: string; doubleSided?: boolean }[]; images?: { bufferView: number; mimeType: string }[] }
 
@@ -32,7 +33,10 @@ async function read(name: string): Promise<UiModel> {
   const map = new THREE.Texture(bmp as unknown as HTMLImageElement);
   // crisp texels up close, clean mips when the object is small on screen
   map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.anisotropy = 4; map.needsUpdate = true;
+  let lit: LitU | null = null;
   const mats = (j.materials ?? [{}]).map((m) => {
+    // four pictures of itself under real light (tools/blender/ui/lit.py): not colours but numbers, so read as they are
+    if (/_lit$/.test(m.name ?? '')) { map.colorSpace = THREE.NoColorSpace; const l = litMat(map); lit = l.u; return l.mat as unknown as THREE.MeshStandardMaterial; }
     // a part that wears its own picture, light and all (tools/blender/ui/platekit.py: project)
     if (/_baked$/.test(m.name ?? '')) return new THREE.MeshBasicMaterial({ map }) as unknown as THREE.MeshStandardMaterial;
     const s = LOOK[(m.name ?? '').replace(/^.*_/, '').replace(/d$/, '')] ?? LOOK[(m.name ?? '').replace(/^.*_/, '')] ?? LOOK.matte;
@@ -46,7 +50,7 @@ async function read(name: string): Promise<UiModel> {
       return { geo: g, mat: mats[p.material ?? 0] };
     }));
   }
-  return { map, mats, parts: [...parts.keys()], has: (n) => parts.has(n), part(n) { const g = new THREE.Group(); g.name = n; for (const p of parts.get(n) ?? []) g.add(new THREE.Mesh(p.geo, p.mat)); if (!g.children.length) console.warn('[ui] no part', name, n); return g; } };
+  return { map, mats, lit, parts: [...parts.keys()], has: (n) => parts.has(n), part(n) { const g = new THREE.Group(); g.name = n; for (const p of parts.get(n) ?? []) g.add(new THREE.Mesh(p.geo, p.mat)); if (!g.children.length) console.warn('[ui] no part', name, n); return g; } };
 }
 const cache = new Map<string, Promise<UiModel>>();
 export function uiModel(name: string): Promise<UiModel> {

@@ -170,6 +170,8 @@ const FACET_GLSL = /* glsl */`
  */
 // which paint is what, before the lighting reads the albedo: PVC (any shade of the suit's colour), black
 // rubber, and the hood's window (in head space: chin to brow, cheek to cheek, the front of the face)
+/** a lamp inside the hood, on the face: 0 in the world, 1 while a scanner has the unit in it (src/ui/kit/figure.ts) */
+export const VISOR = { uVisor: { value: 0 } };
 const GLOSS_PRE = /* glsl */`
 float pvc = 0.0, rub = 0.0, glass = 0.0;
 if (uGloss.w > 0.0) {
@@ -180,7 +182,7 @@ if (uGloss.w > 0.0) {
   rub = (1.0 - pvc) * smoothstep(0.05, 0.02, mx);
   vec3 hp = (uHeadM * vec4(vWPos, 1.0)).xyz / uGloss.w;
   glass = (1.0 - pvc) * (1.0 - rub) * step(-0.2, hp.y) * step(hp.y, 0.55) * step(abs(hp.x), 0.34) * step(0.24, hp.z);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.1, 0.13, 0.16) + vec3(0.003, 0.005, 0.008), glass);
+  vec3 faceC = diffuseColor.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.1, 0.13, 0.16) + vec3(0.003, 0.005, 0.008), glass * (1.0 - uVisor * 0.9)); totalEmissiveRadiance += faceC * vec3(1.0, 0.96, 0.9) * glass * uVisor * 0.75; glass *= 1.0 - uVisor * 0.75;
   // vinyl dye is rich: the suit keeps its saturated yellow under the tubes
   diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 + 0.22 * pvc), 0.0);
 }
@@ -238,7 +240,7 @@ function humanMaterial(map: THREE.Texture, base: THREE.Material, uHuman: { value
     b.onBeforeCompile?.(shader, renderer);
     shader.uniforms.uHuman = uHuman;
     shader.uniforms.uGloss = uGloss;
-    shader.uniforms.uHeadM = uHeadM;
+    shader.uniforms.uHeadM = uHeadM; shader.uniforms.uVisor = VISOR.uVisor;
     shader.uniforms.uGlowPos = GLOWU.uGlowPos; shader.uniforms.uGlowCol = GLOWU.uGlowCol; shader.uniforms.uGlowN = GLOWU.uGlowN;
     let vs = shader.vertexShader, fs = shader.fragmentShader;
     if (fs.includes('#include <lights_fragment_end>')) fs = fs.replace('#include <lights_fragment_end>', FACET_GLSL + GLOSS_GLSL + '#include <lights_fragment_end>');
@@ -252,7 +254,7 @@ if (uHuman.x > 0.001) {
   if (gh < uHuman.x * 0.22) transformed.x += (fract(gh * 91.7) - 0.5) * 0.14 * uHuman.x;
 }
 vec4 nWp = vec4( transformed, 1.0 );`);
-    fs = fs.replace('#include <common>', '#include <common>\nuniform vec4 uHuman;\nuniform vec4 uGloss;\nuniform mat4 uHeadM;\nuniform vec4 uGlowPos[12];\nuniform vec4 uGlowCol[12];\nuniform int uGlowN;');
+    fs = fs.replace('#include <common>', '#include <common>\nuniform vec4 uHuman;\nuniform vec4 uGloss;\nuniform float uVisor;\nuniform mat4 uHeadM;\nuniform vec4 uGlowPos[12];\nuniform vec4 uGlowCol[12];\nuniform int uGlowN;');
     const grad = 'textureGrad( map, auv, dFdx( vMapUv ), dFdy( vMapUv ) )';
     if (fs.includes('texture2D( map, auv )')) fs = fs.replace('texture2D( map, auv )', grad);
     else if (!warnedMap) { warnedMap = true; console.warn('humanRig: world map chunk changed; character mipmaps may shimmer'); }

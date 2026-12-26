@@ -43,12 +43,13 @@ uniform vec2 uOffset;
 uniform float uMargin;
 uniform vec2 uCanvas;
 uniform float uSmooth;
+uniform vec3 uOvRes; // the close-up layer's own size, and how many of its pixels go to one of the world's
 void main() {
   vec2 sp = gl_FragCoord.xy;
   vec2 lp = sp / uScale + vec2(uMargin);
   vec4 c = texture2D(tSrc, (lp + uOffset) / uLowRes);
   if (uOvOn > 0.5) {
-    vec4 o = texture2D(tOv, (uSmooth > 0.5 ? lp : floor(lp) + 0.5) / uLowRes);
+    vec2 op = lp * uOvRes.z; vec4 o = texture2D(tOv, (uSmooth > 0.5 || fract(uOvRes.z * uScale) > 0.01 && uOvRes.z > 1.0 ? op : floor(op) + 0.5) / uOvRes.xy);
     c.rgb = mix(c.rgb, o.rgb, o.a);
   }
   gl_FragColor = vec4(c.rgb, 1.0);
@@ -286,7 +287,7 @@ export class PixelRenderer {
     });
     this.blitMat = new THREE.ShaderMaterial({
       vertexShader: FS_VERT, fragmentShader: BLIT_FRAG, depthTest: false, depthWrite: false,
-      uniforms: { tSrc: { value: null }, tOv: { value: null }, uOvOn: { value: 0 }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uOffset: { value: new THREE.Vector2() }, uMargin: { value: 2 }, uCanvas: { value: new THREE.Vector2() }, uSmooth: { value: 0 } },
+      uniforms: { tSrc: { value: null }, tOv: { value: null }, uOvOn: { value: 0 }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uOffset: { value: new THREE.Vector2() }, uMargin: { value: 2 }, uCanvas: { value: new THREE.Vector2() }, uSmooth: { value: 0 }, uOvRes: { value: new THREE.Vector3(1, 1, 1) } },
     });
     this.overlayBlitMat = new THREE.ShaderMaterial({
       vertexShader: FS_VERT, fragmentShader: OVERLAY_BLIT_FRAG, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
@@ -309,6 +310,17 @@ export class PixelRenderer {
     window.addEventListener('resize', () => this.resize());
   }
 
+  /** what is held up to the eyes at the screen's own fineness (up to 1080 lines), for things with small print on them */
+  private ovFine = false; private ovK = 1;
+  setOverlayFine(on: boolean) { if (on === this.ovFine) return; this.ovFine = on; if (this.rtOverlay) this.makeOverlay(); }
+  private makeOverlay() {
+    const RW = this.lowW + this.margin * 2, RH = this.lowH + this.margin * 2, k = (this.ovK = this.ovFine ? Math.max(1, Math.min(this.scale, 1080 / this.lowH)) : 1), w = Math.round(RW * k), h = Math.round(RH * k), up = this.smooth || k !== 1 ? THREE.LinearFilter : THREE.NearestFilter;
+    this.rtOverlay?.dispose(); this.rtOverlayPost?.dispose();
+    this.rtOverlay = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, type: THREE.HalfFloatType });
+    this.rtOverlay.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    this.rtOverlayPost = new THREE.WebGLRenderTarget(w, h, { minFilter: up, magFilter: up, depthBuffer: false });
+  }
+
   resize() {
     // the backing store matches the device pixels exactly (fractional DPR laptops, 3x phones): the
     // browser must never resample the finished frame, or every pixel edge goes soft
@@ -327,7 +339,7 @@ export class PixelRenderer {
     this.lowW = Math.ceil(W / this.scale);
     this.lowH = Math.ceil(H / this.scale);
     const RW = this.lowW + this.margin * 2, RH = this.lowH + this.margin * 2;
-    this.rtScene?.dispose(); this.rtPost?.dispose(); this.rtOverlay?.dispose(); this.rtOverlayPost?.dispose();
+    this.rtScene?.dispose(); this.rtPost?.dispose();
     const depthTex = new THREE.DepthTexture(RW, RH);
     depthTex.type = THREE.FloatType;
     this.rtScene = new THREE.WebGLRenderTarget(RW, RH, {
@@ -336,9 +348,7 @@ export class PixelRenderer {
     });
     const up = this.smooth ? THREE.LinearFilter : THREE.NearestFilter;
     this.rtPost = new THREE.WebGLRenderTarget(RW, RH, { minFilter: up, magFilter: up, depthBuffer: false });
-    this.rtOverlay = new THREE.WebGLRenderTarget(RW, RH, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, type: THREE.HalfFloatType });
-    this.rtOverlay.depthTexture = new THREE.DepthTexture(RW, RH, THREE.UnsignedIntType);
-    this.rtOverlayPost = new THREE.WebGLRenderTarget(RW, RH, { minFilter: up, magFilter: up, depthBuffer: false });
+    this.makeOverlay();
     this.overlayCamera.aspect = RW / RH;
     this.overlayCamera.updateProjectionMatrix();
     U.uSnapRes.value.set(RW, RH);
@@ -700,7 +710,7 @@ export class PixelRenderer {
       SHEET.uSheet.value = this.overlaySheet ? 1 : 0; r.render(this.overlayScene, this.overlayCamera); SHEET.uSheet.value = 0;
       const ou = this.overlayBlitMat.uniforms;
       ou.tSrc.value = this.rtOverlay.texture;
-      ou.uLowRes.value.set(RW, RH);
+      ou.uLowRes.value.set(this.rtOverlay.width, this.rtOverlay.height);
       // share the world's grade and film so the close-up sits in the same picture
       ou.uLift.value.copy(pu.uLift.value); ou.uGain.value.copy(pu.uGain.value); ou.uTint.value.copy(pu.uTint.value);
       ou.uGamma.value = pu.uGamma.value; ou.uSat.value = pu.uSat.value; ou.uLevels.value = pu.uLevels.value;
@@ -718,7 +728,7 @@ export class PixelRenderer {
     bu.tSrc.value = shown;
     bu.tOv.value = this.rtOverlayPost.texture;
     bu.uOvOn.value = overlay ? 1 : 0;
-    bu.uLowRes.value.set(RW, RH);
+    bu.uLowRes.value.set(RW, RH); bu.uOvRes.value.set(this.rtOverlay.width, this.rtOverlay.height, this.ovK);
     bu.uScale.value = this.scale;
     bu.uSmooth.value = this.smooth ? 1 : 0;
     bu.uMargin.value = this.margin;

@@ -16,7 +16,10 @@ export class PanelView {
   X(x: number) { return Math.round(this.ox + x); } Y(y: number) { return Math.round(this.oy - y); }
   /** the pointer on the page, middle at 0, 0, y up */
   at(clientX: number, clientY: number): [number, number] { const r = this.cv.getBoundingClientRect(); return [((clientX - r.left) / r.width) * this.page.w - this.ox, this.oy - ((clientY - r.top) / r.height) * this.page.h]; }
+  /** what is drawn over the page at the window's own fineness (the pictures in its keys): c in screen pixels, u of them to one
+   *  of the page's, ox, oy the page's middle there */
+  onFine: ((c: CanvasRenderingContext2D, u: number, ox: number, oy: number) => void) | null = null;
   /** what is on the page goes to the window; dx, dy: a knock, in page pixels */
-  show(dx = 0, dy = 0) { const c = this.out, u = this.up; c.imageSmoothingEnabled = false; if (dx || dy) { c.fillStyle = '#0a0b0c'; c.fillRect(0, 0, this.cv.width, this.cv.height); } c.drawImage(this.page.cv, Math.round(dx) * u, Math.round(dy) * u, this.page.w * u, this.page.h * u); }
+  show(dx = 0, dy = 0) { const c = this.out, u = this.up; c.imageSmoothingEnabled = false; if (dx || dy) { c.fillStyle = '#0a0b0c'; c.fillRect(0, 0, this.cv.width, this.cv.height); } c.drawImage(this.page.cv, Math.round(dx) * u, Math.round(dy) * u, this.page.w * u, this.page.h * u); this.onFine?.(c, u, (this.ox + Math.round(dx)) * u, (this.oy + Math.round(dy)) * u); }
   dispose() { this.off = true; window.removeEventListener('resize', this.fit); this.cv.remove(); }
 }

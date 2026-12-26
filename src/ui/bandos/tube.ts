@@ -28,21 +28,23 @@ void main(){
   vec3 col = px(cu);
   // bloom: the bright parts spill
   vec3 b = vec3(0.0); for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 o = vec2(cos(a), sin(a)); b += texture2D(tPage, cu + o * vec2(0.011, 0.015)).rgb + texture2D(tPage, cu + o * vec2(0.028, 0.038)).rgb * 0.6; } b /= 9.0;
-  col += b * b * 0.75;
-  float ly = cu.y * uRes.y; float scan = 0.86 + 0.14 * smoothstep(0.0, 0.5, abs(fract(ly) - 0.5) * 2.0 < 0.72 ? 1.0 : 0.0);
+  // more contrast than the page has: blacks stay black, what is drawn burns, and only that spills
+  float lm = max(col.r, max(col.g, col.b)); col *= mix(0.72, 1.18, smoothstep(0.02, 0.42, lm)); col += b * b * 0.5;
+  float ly = cu.y * uRes.y, fw = fwidth(ly); float scan = 1.0 - 0.13 * smoothstep(0.45, 1.0, abs(fract(ly) - 0.5) * 2.0) * smoothstep(0.75, 0.4, fw);
   col *= scan; col *= 0.96 + 0.04 * sin(uT * 60.0) * uFlick; col *= 1.0 + 0.10 * smoothstep(0.06, 0.0, abs(fract(cu.y * 0.8 - uT * 0.11) - 0.5) - 0.02);
   // phosphor base glow
-  vec3 ph = mix(vec3(0.34, 0.80, 0.95), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.006 * (1.0 - r2);
-  float g = h(floor(cu * uRes) + floor(uT * 30.0)); col = mix(col, ph * g * g * 0.9, clamp(uStatic * 0.75, 0.0, 0.9)); col += ph * (g - 0.5) * 0.03;
-  col *= 1.4 * inb * gate * uBright * (1.0 - r2 * 0.9) * mix(1.5, 1.0, op);
+  vec3 ph = mix(vec3(0.34, 0.80, 0.95), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.0035 * (1.0 - r2 * 1.6);
+  float g = h(floor(cu * uRes) + floor(uT * 30.0)); col = mix(col, ph * g * g * 0.9, clamp(uStatic * 0.75, 0.0, 0.9)); col += ph * (g - 0.5) * 0.006;
+  col *= 1.4 * inb * gate * uBright * (1.0 - r2 * 0.55) * mix(1.5, 1.0, op);
   col *= mix(0.25, 1.0, uWarm);
   // the glass in front: scratches, the crack (it splits the light), drops, the strip lights sliding over it
   vec4 gl = texture2D(tGlass, vUv); vec2 gv = c - vV.xy * 0.45;
-  float refl = smoothstep(0.05, 0.0, abs(gv.x * 0.8 + gv.y - 0.33) - 0.035) * 0.55 + smoothstep(0.02, 0.0, abs(gv.x * 0.8 + gv.y - 0.44) - 0.012) * 0.4;
-  float ed = smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y))); vec3 add = vec3(0.75, 0.82, 0.8) * (refl * 0.03 + gl.r * 0.06 + ed * 0.02) * uGlare;
+  // the lamps overhead in the bulge of the glass: they slide as the wrist turns
+  vec2 bl = gv + c * r2 * 0.9; float refl = smoothstep(0.07, 0.0, abs(bl.x * 0.55 + bl.y - 0.37) - 0.05) * smoothstep(0.62, 0.2, abs(bl.x + 0.12)) * 0.9 + smoothstep(0.03, 0.0, abs(bl.x * 0.55 + bl.y - 0.50) - 0.014) * 0.5;
+  float ed = smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y))); vec3 add = vec3(0.75, 0.82, 0.8) * (refl * 0.05 + gl.r * 0.035 + ed * 0.012) * uGlare;
   float ck = gl.g * step(1.0 - uCrack, gl.b + 0.02); col = mix(col, col * 0.25 + vec3(0.55, 0.62, 0.58) * 0.35, ck);
   if (uWet > 0.01) { vec2 dc = vUv * vec2(9.0, 7.0); vec2 id = floor(dc), f = fract(dc) - 0.5; float k = h(id); vec2 o = vec2(h(id + 3.0) - 0.5, h(id + 7.0) - 0.5) * 0.5; float run = fract(k + uT * 0.05 * k); f -= o; float d = length(f * vec2(1.0, 0.8)) - 0.16 * k; float on = step(1.0 - uWet * 0.7, h(id + 11.0)); float dr = smoothstep(0.03, 0.0, d) * on; col = mix(col, texture2D(tPage, clamp(cu - f * 0.10, 0.0, 1.0)).rgb * 0.9 + 0.03, dr * 0.8); add += dr * smoothstep(0.03, 0.0, length(f - vec2(-0.05, 0.06)) - 0.02) * 0.5; }
-  vec3 dk = vec3(0.004, 0.007, 0.005) + vec3(0.006, 0.009, 0.007) * (1.0 - r2 * 2.0);
+  vec3 dk = vec3(0.0025, 0.0042, 0.005) + vec3(0.003, 0.005, 0.006) * (1.0 - r2 * 2.0);
   gl_FragColor = vec4(dk + max(col, 0.0) + add, 1.0);
 }`;
 

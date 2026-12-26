@@ -10,13 +10,13 @@ import { G } from '../../game/G';
 import { bus } from '../../core/events';
 import { zoneSpec } from '../../world/worldGraph';
 import type { Zone } from '../../world/zone';
+import type { Outfit } from '../../entities/humanRig';
 import { fpGroup, fpClaim, fpRelease, fpCamera, fpBlend } from '../../fp/fp';
 import { eyeActive } from '../../fp/eye';
 import { makeArm, poseArm, type Arm } from '../../craft/fpKit';
-import { portraitCanvas, portraitLater, portraitReady, type PortraitOpts } from '../../entities/portrait';
+import { LightUnit, HUE, markMat, numMat, overAll, type MarkU } from './marker';
 import { uiModel, type UiModel } from '../kit/uiModel';
-import { DeviceKey, pool } from '../kit/deviceKey';
-import { iconFrame, iconSize } from '../kit/icons';
+import { DeviceKey, keyModel, pool } from '../kit/deviceKey';
 import { Spring, clamp, damp, motion, snd } from '../kit/feel';
 import { Page, inkText } from '../kit/px';
 import { Holo, holoU } from './holo';
@@ -25,7 +25,7 @@ import { thread } from '../../game/fn/survey';
 import { plotMarks, seenBox, surveyStep, togglePin, zoneNow, type Mark } from './plot';
 
 const K = 0.001, FOV = 30, WIN = { x: 0, y: 14, w: 250, h: 154 }, FLOOR = -8, RAIL = -88, LEV = [-44, -22, 0, 22, 44], HOME = -96, FLAT = 96, KNOB: [number, number] = [133, RAIL], PX = 0.5;
-interface Stand { g: THREE.Group; face: THREE.Group; ring: THREE.Mesh | null; up: Spring; kind: string; label: THREE.Mesh | null; txt: string; seen: number; mark: Mark; wait: boolean }
+interface Stand { g: THREE.Group; face: THREE.Group; ring: THREE.Mesh | null; up: Spring; kind: string; label: THREE.Mesh | null; txt: string; seen: number; mark: Mark; /** what stands there */ obj: THREE.Group; mat: THREE.ShaderMaterial; unit: LightUnit | null }
 type Hit = { k: 'level'; i: number } | { k: 'home' } | { k: 'flat' } | { k: 'knob' } | { k: 'mark'; m: Mark } | { k: 'sheet'; x: number; y: number } | null;
 const texOf = (cv: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
 /** light in the air: it adds to what is behind it */
@@ -34,7 +34,7 @@ const CYAN = 0x8fe4ff;
 
 export class SurveyMap {
   open = false;
-  private el = document.createElement('div'); private g3: THREE.Group | null = null; private m: UiModel | null = null; private board = new THREE.Group(); private sheet = new THREE.Group(); private holo: Holo | null = null; private U = holoU(); private knob = new THREE.Group(); private keys: DeviceKey[] = []; private homeK!: DeviceKey; private flatK!: DeviceKey; private levels: Zone[] = []; private beams: THREE.Mesh[] = []; private spill!: THREE.Mesh; private aim!: THREE.Mesh; private lit = new THREE.PointLight(CYAN, 0, 0.7, 1.5); private eye = new THREE.Quaternion();
+  private el = document.createElement('div'); private g3: THREE.Group | null = null; private m: UiModel | null = null; private km: UiModel | null = null; private hm: UiModel | null = null; private mu: MarkU = { uT: { value: 0 }, uUp: { value: new THREE.Matrix4() } }; private board = new THREE.Group(); private sheet = new THREE.Group(); private holo: Holo | null = null; private U = holoU(); private knob = new THREE.Group(); private keys: DeviceKey[] = []; private homeK!: DeviceKey; private flatK!: DeviceKey; private levels: Zone[] = []; private beams: THREE.Mesh[] = []; private spill!: THREE.Mesh; private aim!: THREE.Mesh; private lit = new THREE.PointLight(CYAN, 0, 0.7, 1.5); private eye = new THREE.Quaternion();
   private stands = new Map<string, Stand>(); private armL!: Arm; private armR!: Arm; private dashes: THREE.Mesh[] = []; private made: Promise<void> | null = null;
   private up = new Spring(0, 130, 0.7); private zoom = new Spring(6, 190, 0.85); private yaw = new Spring(0, 90, 0.9); private tilt = new Spring(0.62, 90, 0.9); private c = { x: 0, y: 0, vx: 0, vy: 0, yv: 0, tv: 0, follow: true }; private view: Zone | null = null; private flat = false; private flatS = new Spring(1.4, 150, 0.55); private wake = 0;
   private ptr = { x: 0, y: 0, down: 0, moved: 0, px: 0, py: 0, hit: null as Hit }; private hot = ''; private raf = 0; private last = 0; private t = 0; private echo = 0; private sig = 0; private touch = new Map<number, { x: number; y: number }>(); private pinch = 0;
@@ -51,8 +51,8 @@ export class SurveyMap {
   }
   private make(): Promise<void> {
     return this.made ??= (async () => {
-      const m = await uiModel('map'); this.m = m; const g = (this.g3 = fpGroup('map')), b = this.board; g.add(b); b.add(m.part('case'), this.sheet); this.knob.add(m.part('knob')); this.knob.position.set(KNOB[0] * K, KNOB[1] * K, 0); b.add(this.knob);
-      this.homeK = new DeviceKey(m, 'compass', 14); this.homeK.g.position.set(HOME * K, RAIL * K, 0); this.flatK = new DeviceKey(m, 'blueprint', 14); this.flatK.g.position.set(FLAT * K, RAIL * K, 0); b.add(this.homeK.g, this.flatK.g);
+      const [m, km, hm] = await Promise.all([uiModel('map'), keyModel(), uiModel('holo')]); this.m = m; this.km = km; this.hm = hm; this.board.add(overAll(6.5)); const g = (this.g3 = fpGroup('map')), b = this.board; g.add(b); b.add(m.part('case'), this.sheet); this.knob.add(m.part('knob')); this.knob.position.set(KNOB[0] * K, KNOB[1] * K, 0); b.add(this.knob);
+      this.homeK = new DeviceKey(km, 'compass'); this.homeK.g.position.set(HOME * K, RAIL * K, 0); this.flatK = new DeviceKey(km, 'blueprint'); this.flatK.g.position.set(FLAT * K, RAIL * K, 0); b.add(this.homeK.g, this.flatK.g);
       // the light it throws: four beams from the lenses, a shine on the steel round the glass, the tile under the pointer
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const q = new THREE.BufferGeometry(), x = sx * 131.5 * K, y = (14 + sy * 83.5) * K, v = [x, y, 11 * K, sx * 40 * K, (14 + sy * 66) * K, 9 * K, sx * 116 * K, (14 + sy * 26) * K, 9 * K]; q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute([0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0], 3)); const mm = glow(CYAN, 0.5); mm.vertexColors = true; const o = new THREE.Mesh(q, mm); o.renderOrder = 6; b.add(o); this.beams.push(o); const h = new THREE.Mesh(new THREE.PlaneGeometry(30 * K, 30 * K), glow(CYAN, 0.8, pool())); h.position.set(x, y, 12.4 * K); h.renderOrder = 6; b.add(h); this.beams.push(h); }
       const f = new Page(80, 54), im = f.c.createImageData(80, 54); for (let y = 0; y < 54; y++) for (let x = 0; x < 80; x++) { const dx = Math.max(0, Math.abs(x + 0.5 - 40) - 31.5), dy = Math.max(0, Math.abs(y + 0.5 - 27) - 19.5), a = dx + dy <= 0 ? 0 : Math.max(0, 1 - Math.hypot(dx, dy) / 6.5) ** 2; im.data.set([255, 255, 255, a * 255], (y * 80 + x) * 4); } f.c.putImageData(im, 0, 0); this.spill = new THREE.Mesh(new THREE.PlaneGeometry(320 * K, 216 * K), glow(0x59b8d8, 0.3, texOf(f.cv))); this.spill.position.set(0, 14 * K, 5.4 * K); this.spill.renderOrder = 5; b.add(this.spill);
@@ -68,23 +68,23 @@ export class SurveyMap {
     if (on === this.open) return; const p = G.local;
     if (on) {
       if (!p || p.body?.dead || document.body.classList.contains('noclip-cine')) return; if (!this.m) { void this.make().then(() => { if (!this.open) this.toggle(true); }); return; }
-      this.open = true; if (G.input) G.input.pointerOverUI = true; G.hudBody?.setHidden?.('map', true); fpClaim('map', 1.3, { cinematic: 'full', eyePitch: 34 }); document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1'; this.el.style.pointerEvents = '';
+      this.open = true; if (G.input) G.input.pointerOverUI = true; G.hudBody?.setHidden?.('map', true); G.pr.setOverlayFine(true); G.pr.overlayEdge.w = 0; fpClaim('map', 1.3, { cinematic: 'full', eyePitch: 34 }); document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1'; this.el.style.pointerEvents = '';
       this.up.set(0); this.up.to = 1; this.c.follow = true; this.c.vx = this.c.vy = this.c.yv = this.c.tv = 0; this.yaw.set(eyeYaw()); this.yaw.to = eyeYaw(); this.tilt.set(0.9); this.tilt.to = LEAN; this.wake = 0; this.show(zoneNow()); this.makeLevels(); snd('raise'); setTimeout(() => { if (this.open) snd('wake'); }, 170); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
     } else {
       this.open = false; this.up.to = 0; snd('switch', 0.8); snd('back'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
-      setTimeout(() => { if (this.open) return; fpRelease('map'); G.pr.overlayTrue = 0; G.hudBody?.setHidden?.('map', false); this.el.classList.remove('on'); this.el.remove(); cancelAnimationFrame(this.raf); }, motion() > 0.2 ? 230 : 60);
+      setTimeout(() => { if (this.open) return; fpRelease('map'); G.pr.overlayTrue = 0; G.pr.overlayEdge.w = 0.85; G.pr.setOverlayFine(false); G.hudBody?.setHidden?.('map', false); this.el.classList.remove('on'); this.el.remove(); cancelAnimationFrame(this.raf); }, motion() > 0.2 ? 230 : 60);
     }
   }
   /** throw a level up */
   private show(z: Zone | null) {
-    if (!z) return; const p = G.local!; this.view = z; this.holo?.dispose(); this.holo = new Holo(z, this.U); this.sheet.add(this.holo.root); for (const s of this.stands.values()) s.g.removeFromParent(); this.stands.clear();
+    if (!z) return; const p = G.local!; this.view = z; this.holo?.dispose(); this.holo = new Holo(z, this.U); this.sheet.add(this.holo.root); for (const [k, s] of [...this.stands]) this.fell(k, s);
     const here = z === zoneNow(), b = here ? seenBox(z, p, 2, 7) : boxOf(z), w = Math.max(16, b.x1 - b.x0), h = Math.max(11, b.y1 - b.y0), fit = clamp(Math.min(WIN.w / w, WIN.h / h), 5, 14); this.zoom.set(fit * 0.7); this.zoom.to = fit;
     this.c.x = here ? p.x : (b.x0 + b.x1) / 2; this.c.y = here ? p.z : (b.y0 + b.y1) / 2; this.c.follow = here; this.holo.take(this.t, { x: this.c.x, y: this.c.y }, true);
   }
   /** a key in the rail for each level the unit has walked */
   private makeLevels() {
     for (const k of this.keys) k.dispose(); this.keys = []; let zs = [...G.zones.values()].filter((z) => z === zoneNow() || some(z)); const at = zs.indexOf(zoneNow()!); if (zs.length > 5) zs = zs.slice(clamp(at - 2, 0, zs.length - 5), clamp(at - 2, 0, zs.length - 5) + 5); this.levels = zs;
-    LEV.forEach((x, i) => { const z = zs[i], n = z ? Number(/-?\d+/.exec(String(zoneSpec(z.key)?.name ?? ''))?.[0] ?? i + 1) : '', k = new DeviceKey(this.m!, n, 15); k.g.position.set(x * K, RAIL * K, 0); this.board.add(k.g); this.keys.push(k); });
+    LEV.forEach((x, i) => { const z = zs[i], n = z ? Number(/-?\d+/.exec(String(zoneSpec(z.key)?.name ?? ''))?.[0] ?? i + 1) : '', k = new DeviceKey(this.km!, n); k.g.position.set(x * K, RAIL * K, 0); this.board.add(k.g); this.keys.push(k); });
   }
 
   // ---------------------------------------------------------------- hands on it
@@ -141,63 +141,65 @@ export class SurveyMap {
     const asp = innerWidth / innerHeight, half = Math.tan((FOV * Math.PI) / 360), d = Math.max(0.218 / (2 * half * 0.96), 0.37 / (2 * half * asp * 0.96)), B = this.board, mx = this.open ? (this.ptr.px / innerWidth - 0.5) * m : 0, sw = 0.3 + 0.7 * m;
     this.v3.set(Math.sin(t * 0.8) * 0.0016 * sw, 0.002 + Math.sin(t * 1.4) * 0.002 * sw - lo * d * 0.8, -d - lo * d * 0.1); B.position.copy(this.v3).applyQuaternion(cam.quaternion); B.rotation.set(-tilt * 0.8 + lo * 0.9 + Math.sin(t * 1.1) * 0.005 * sw, mx * 0.05 + yaw * 0.05, Math.sin(t * 0.7) * 0.004 * sw + lo * 0.25); B.quaternion.premultiply(cam.quaternion); B.visible = r > 0.02; B.updateMatrixWorld(true);
     // the picture: up once the tube is warm, only inside the glass, never quite still
-    const e = WIN, U = this.U; if (this.open && r > 0.6) this.wake += dt; const on = this.open ? clamp((this.wake - 0.12) * 5) * (this.wake < 0.5 && Math.sin(this.wake * 90) > 0.4 ? 0.45 : 1) : clamp(r * 2 - 1); U.uT.value = t; U.uOn.value = on * r; U.uInv.value.copy(B.matrixWorld).invert(); U.uBox.value.set(e.x - e.w / 2, e.y - e.h / 2, e.x + e.w / 2, e.y + e.h / 2); U.uMe.value.set(p.x, p.z, 0); this.flatS.to = this.flat ? 0.06 : 1.4; U.uFlat.value = Math.max(0.02, this.flatS.step(dt)); U.uHue.value = phosphorAmber() ? 1 : 0;
+    const e = WIN, U = this.U; if (this.open && r > 0.6) this.wake += dt; const on = this.open ? clamp((this.wake - 0.12) * 5) * (this.wake < 0.5 && Math.sin(this.wake * 90) > 0.4 ? 0.45 : 1) : clamp(r * 2 - 1); U.uT.value = t; U.uOn.value = on * r; U.uInv.value.copy(B.matrixWorld).invert(); this.mu.uT.value = t; this.mu.uUp.value.copy(U.uInv.value); U.uBox.value.set(e.x - e.w / 2, e.y - e.h / 2, e.x + e.w / 2, e.y + e.h / 2); U.uMe.value.set(p.x, p.z, 0); this.flatS.to = this.flat ? 0.06 : 1.4; U.uFlat.value = Math.max(0.02, this.flatS.step(dt)); U.uHue.value = phosphorAmber() ? 1 : 0;
     const S = this.sheet, k = s * K; S.position.set(e.x * K, e.y * K, FLOOR * K); S.rotation.z = yaw; if (this.holo) { const R = this.holo.root; R.scale.setScalar(k); R.position.set(-c.x * k, c.y * k, 0); if ((this.sig -= dt) <= 0) { this.sig = 0.25; this.holo.take(t, { x: p.x, y: p.z }, false); } }
     const fl = on * (0.9 + 0.1 * Math.sin(t * 47) * Math.sin(t * 3.1)); this.beams.forEach((q, i) => { (q.material as THREE.MeshBasicMaterial).opacity = i & 1 ? 0.75 * fl : 0.30 * fl; }); (this.spill.material as THREE.MeshBasicMaterial).opacity = 0.42 * fl; this.lit.intensity = 0.05 * fl;
     this.knob.rotation.z = -Math.log(s / 6) * 1.7; this.homeK.step(dt, c.follow && z === zoneNow(), this.hot === 'home', 0); this.flatK.step(dt, this.flat, this.hot === 'flat', 0); this.keys.forEach((q, i) => q.step(dt, this.levels[i] === z, this.hot === 'lv' + i, 0));
     const o = this.over, A = this.aim; A.visible = !!o && this.hot === 'sheet' && !this.ptr.down && on > 0.9; if (A.visible) { const q = this.toBoard(Math.floor(o!.x) + 0.5, Math.floor(o!.y) + 0.5); A.position.set(q.x * K, q.y * K, (FLOOR + 0.4) * K); A.scale.setScalar(k * (1.05 + 0.06 * Math.sin(t * 6))); A.rotation.z = yaw; }
-    B.getWorldQuaternion(this.eye).invert().multiply(cam.quaternion); this.marks(z, dt, yaw, on); this.hands(dt, d, r); if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 1); G.pr.overlayTrue = 0.85 * clamp(r * 1.4); }
+    B.getWorldQuaternion(this.eye).invert().multiply(cam.quaternion); this.marks(z, dt, yaw, on); this.hands(dt, d, r); if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 1); G.pr.overlayTrue = clamp(r * 1.4); }
   };
   private standFor(m: Mark): Stand {
-    const g = new THREE.Group(), face = new THREE.Group(), me = m.kind === 'me', big = m.kind === 'base' || m.kind === 'quest' || m.kind === 'body', col = me ? 0xfff0b8 : m.kind === 'body' || m.kind === 'ping' ? 0xff5a3c : m.kind === 'exit' || m.kind === 'quest' ? 0xffb43c : CYAN; g.add(face);
+    const g = new THREE.Group(), face = new THREE.Group(), obj = new THREE.Group(), me = m.kind === 'me', col = HUE[m.kind] ?? CYAN, mat = markMat(m.kind, this.mu, me || m.kind === 'body' || m.kind === 'ping'); g.add(face); face.add(obj); let unit: LightUnit | null = null;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28), glow(col, 0.9)); ring.renderOrder = 5; g.add(ring);
     if (me) {
-      // an arrow of light on a dark one, its view opening ahead of it
-      const arrow = (r: number) => { const q = new THREE.Shape(); q.moveTo(r * 1.5, 0); q.lineTo(-r, r); q.lineTo(-r * 0.45, 0); q.lineTo(-r, -r); q.closePath(); return new THREE.ShapeGeometry(q); }, dark = new THREE.Mesh(arrow(8.2 * K), new THREE.MeshBasicMaterial({ color: 0x0a0d10, transparent: true, depthTest: false })), lit = new THREE.Mesh(arrow(6 * K), new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, depthTest: false })); dark.position.x = -0.6 * K; dark.renderOrder = 7; lit.renderOrder = 8; face.add(dark, lit);
-      const n = 12, v = [0, 0, 0], q = [0.55, 0.5, 0.35], ix: number[] = []; for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * 1.15; v.push(Math.cos(a) * 46 * K, Math.sin(a) * 46 * K, 0); q.push(0, 0, 0); if (i) ix.push(0, i, i + 1); } const fan = new THREE.BufferGeometry(); fan.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); fan.setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); fan.setIndex(ix); const mm = glow(0xffe6a0, 0.8); mm.vertexColors = true; mm.depthTest = false; const f = new THREE.Mesh(fan, mm); f.renderOrder = 6; g.add(f); g.userData.fan = f;
+      // the unit itself, as light, on an arrow, its view opening ahead of it
+      const arrow = (r: number) => { const q = new THREE.Shape(); q.moveTo(r * 1.7, 0); q.lineTo(-r * 0.7, r); q.lineTo(-r * 0.2, 0); q.lineTo(-r * 0.7, -r); q.closePath(); return new THREE.ShapeGeometry(q); }, lit = new THREE.Mesh(arrow(6.4 * K), glow(0xffe6a0, 0.55)); (lit.material as THREE.Material).depthTest = false; lit.renderOrder = 6; g.add(lit); g.userData.arrow = lit;
+      const n = 12, v = [0, 0, 0], q = [0.5, 0.45, 0.3], ix: number[] = []; for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * 1.15; v.push(Math.cos(a) * 46 * K, Math.sin(a) * 46 * K, 0); q.push(0, 0, 0); if (i) ix.push(0, i, i + 1); } const fan = new THREE.BufferGeometry(); fan.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); fan.setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); fan.setIndex(ix); const mm = glow(0xffe6a0, 0.7); mm.vertexColors = true; mm.depthTest = false; const f = new THREE.Mesh(fan, mm); f.renderOrder = 6; g.add(f); g.userData.fan = f;
+      const p = G.local!; unit = new LightUnit(p.app, (p.rig as unknown as { outfit: Outfit }).outfit, mat, 26 * K, false, 7);
     } else if (m.kind !== 'ping') {
-      const st = new THREE.Mesh(new THREE.PlaneGeometry(0.9 * K, 1), glow(col, 0.7)); st.geometry.translate(0, 0.5, 0); st.renderOrder = 5; g.add(st); g.userData.stem = st; if (m.kind !== 'body') this.pic(face, m.icon, big ? 48 : 32);
+      // the beam it stands on, and where that meets the floor
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(1.1 * K, 1), glow(col, 0.75)); st.geometry.translate(0, 0.5, 0); st.renderOrder = 5; g.add(st); g.userData.stem = st; const foot = new THREE.Mesh(new THREE.RingGeometry(1.5 * K, 2.3 * K, 24), glow(col, 0.9)); foot.renderOrder = 5; g.add(foot);
+      if (m.body) unit = new LightUnit(m.body.app, m.body.outfit, mat, 30 * K, true, 7);
     }
-    this.board.add(g); const s: Stand = { g, face, ring, up: new Spring(-1, 240, 0.45), kind: m.kind, label: null, txt: '', seen: 0, mark: m, wait: m.kind === 'body' }; s.up.to = 0; this.stands.set(m.key, s); return s;
+    if (unit) obj.add(unit.g); else if (this.hm!.has(m.icon)) { const o = this.hm!.part(m.icon); o.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = mat; e.renderOrder = 7; } }); o.scale.setScalar(m.kind === 'base' || m.kind === 'quest' ? 0.68 : m.kind === 'ping' ? 0.4 : 0.56); obj.add(o); }
+    { const h = new THREE.Mesh(new THREE.PlaneGeometry(46 * K, 46 * K), glow(col, me ? 0.2 : 0.34, pool())); (h.material as THREE.Material).depthTest = false; h.renderOrder = 6; h.position.y = 11 * K; g.userData.air = h; face.add(h); }
+    this.board.add(g); const s: Stand = { g, face, ring, up: new Spring(-1, 240, 0.45), kind: m.kind, label: null, txt: '', seen: 0, mark: m, obj, mat, unit }; s.up.to = 0; this.stands.set(m.key, s); return s;
   }
-  /** an object from the icon set, standing in the light */
-  private pic(to: THREE.Group, kind: string, size: number) { const w = iconSize(size) + 4, cv = document.createElement('canvas'); cv.width = cv.height = w; const c = cv.getContext('2d')!; if (!iconFrame(c, kind, size, 0, 0)) return; this.board3(to, cv); }
-  private board3(to: THREE.Group, cv: HTMLCanvasElement) { const q = new THREE.Mesh(new THREE.PlaneGeometry(cv.width * PX * K, cv.height * PX * K), new THREE.MeshBasicMaterial({ map: texOf(cv), transparent: true, depthTest: false })); q.renderOrder = 7; q.position.y = cv.height * PX * K * 0.5; to.add(q); }
   private marks(z: Zone, dt: number, yaw: number, on: number) {
     const p = G.local!, t = this.t, here = z === zoneNow(), list = plotMarks(z, p).filter((m) => here || m.kind !== 'me'), e = WIN; for (const s of this.stands.values()) s.seen = 0; let me: { x: number; y: number } | null = null, job: { x: number; y: number } | null = null;
     for (const m of list) {
       const s = this.stands.get(m.key) ?? this.standFor(m); s.seen = 1; s.mark = m; let { x, y } = this.toBoard(m.x, m.y); const hw = e.w / 2 - 8, hh = e.h / 2 - 8, out = Math.abs(x - e.x) > hw || Math.abs(y - e.y) > hh, keep = m.kind !== 'exit' && m.kind !== 'fac' && m.kind !== 'pin' && m.kind !== 'ping'; if (m.kind === 'me') me = { x, y }; if (m.kind === 'quest') job = { x, y }; s.g.visible = (!out || keep) && on > 0.5; if (!s.g.visible) continue;
       x = clamp(x, e.x - hw, e.x + hw); y = clamp(y, e.y - hh, e.y + hh); const hot = this.hot === m.key, me_ = m.kind === 'me', zk = clamp(this.zoom.v / 7, 0.8, 1.15); s.up.step(dt); s.up.to = hot ? 0.35 : 0; s.g.position.set(x * K, y * K, (FLOOR + 0.6) * K);
       const beat = (t * (m.kind === 'body' ? 0.9 : 0.6) + m.x * 0.13) % 1; if (s.ring) { const R = (me_ ? 9 + beat * 15 : 3 + beat * (hot ? 9 : 5)) * K * zk; s.ring.scale.setScalar(R); (s.ring.material as THREE.MeshBasicMaterial).opacity = (1 - beat) * 0.9; }
-      if (me_) { const a = yaw - (m.turn ?? 0); s.face.rotation.z = a; (s.g.userData.fan as THREE.Mesh).rotation.z = a; s.face.position.z = (this.flat ? 1 : Math.min(14, this.zoom.v * 1.15)) * K; s.face.scale.setScalar(zk * (1 + 0.04 * Math.sin(t * 5))); }
-      else if (m.kind === 'ping') { if (s.ring) (s.ring.material as THREE.MeshBasicMaterial).opacity = Math.sin(t * 7) > -0.5 ? 1 : 0.2; }
+      (s.mat.uniforms.uLum as THREE.IUniform<number>).value = (hot || me_ ? 1.35 : clamp(1.25 - (m.far ?? 30) / 90, 0.8, 1.15)) * on; const flat = 1 - clamp(this.U.uFlat.value);
+      if (me_) { const a = yaw - (m.turn ?? 0), P = G.local!; (s.g.userData.fan as THREE.Mesh).rotation.z = (s.g.userData.arrow as THREE.Mesh).rotation.z = a; s.unit!.step(dt, Math.hypot((P as unknown as { vx?: number }).vx ?? 0, (P as unknown as { vz?: number }).vz ?? 0)); s.face.quaternion.identity().slerp(this.eye, flat * 0.8); s.obj.rotation.z = a + Math.PI / 2; s.face.scale.setScalar(zk); }
+      else if (m.kind === 'ping') { if (s.ring) (s.ring.material as THREE.MeshBasicMaterial).opacity = Math.sin(t * 7) > -0.5 ? 1 : 0.2; s.face.position.set(0, 0, 9 * K); s.face.quaternion.copy(this.eye); s.obj.rotation.y = t * 1.4; }
       else {
         const lift = (Math.min(13, this.zoom.v * 1.2) * clamp(this.U.uFlat.value + 0.4) + 3 + Math.sin(t * 1.7 + m.x) * 0.5 + Math.max(0, s.up.v) * 16 - Math.min(0, s.up.v) * 46) * K, st = s.g.userData.stem as THREE.Mesh | undefined; s.face.position.set(0, 0, lift); s.face.quaternion.copy(this.eye); s.face.scale.setScalar(zk * (1 + Math.max(0, s.up.v) * 0.5));
-        if (st) { st.scale.y = lift; st.quaternion.setFromAxisAngle(this.v1.set(1, 0, 0), Math.PI / 2); } if (s.wait && m.body) this.faceOf(s, m);
+        if (st) { st.scale.y = lift; st.quaternion.setFromAxisAngle(this.v1.set(1, 0, 0), Math.PI / 2); }
+        // turning slowly, never edge on; one who fell lies on the light
+        if (s.unit) { s.face.quaternion.identity().slerp(this.eye, 0.25 + flat * 0.5); s.obj.rotation.z = t * 0.4 + m.x; } else { s.obj.rotation.set(0.22, Math.sin(t * 0.55 + m.x) * 0.95 + (hot ? Math.sin(t * 2.4) * 0.3 : 0), 0); }
       }
       const txt = m.far !== null && m.far > 0 && (keep || hot || m.kind === 'exit') ? String(m.far) : ''; if (txt !== s.txt) { s.txt = txt; this.label(s, txt); }
     }
-    for (const [k, s] of this.stands) if (!s.seen) { s.g.removeFromParent(); this.stands.delete(k); }
+    for (const [k, s] of this.stands) if (!s.seen) this.fell(k, s);
     // a line of light runs to the job
     const n = this.dashes.length; let i = 0; if (me && job && on > 0.9) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5.4; for (let q = 13 + run; q < L - 5 && i < n; q += 5.4) { const x = me.x + Math.cos(a) * q, y = me.y + Math.sin(a) * q; if (Math.abs(x - e.x) > e.w / 2 - 4 || Math.abs(y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(x * K, y * K, (FLOOR + 1) * K); o.rotation.z = a; } }
     // the thread to the way out (src/game/fn/survey.ts): light running along the walk
     const way = here && on > 0.9 ? thread(z, p) : null; if (way) { const st = Math.max(1, Math.ceil(way.length / 40)); for (let q = 1 + (t * 1.6) % st; q + 1 < way.length && i < n; q += st) { const j = Math.floor(q), k = q - j, u = way[j], w = way[j + 1], f = this.toBoard(u[0] + 0.5 + (w[0] - u[0]) * k, u[1] + 0.5 + (w[1] - u[1]) * k), g = this.toBoard(w[0] + 0.5, w[1] + 0.5); if (Math.abs(f.x - e.x) > e.w / 2 - 4 || Math.abs(f.y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(f.x * K, f.y * K, (FLOOR + 1) * K); o.rotation.z = Math.atan2(g.y - f.y, g.x - f.x); } }
     for (; i < n; i++) this.dashes[i].visible = false;
   }
-  /** a fallen unit stands there by its own face (HumanRig, src/entities/portrait.ts) */
-  private faceOf(s: Stand, m: Mark) {
-    s.wait = false; const b = m.body!, o: PortraitOpts = { app: b.app, outfit: b.outfit, key: b.id, frame: 'bust', light: 'flash', bg: null, ink: true, yaw: 0.2, w: 46, h: 52 }, put = () => { const f = new Page(46, 52); f.clear(); f.c.drawImage(portraitCanvas(o), 0, 0); this.board3(s.face, f.cv); };
-    if (portraitReady(o)) put(); else portraitLater(o, () => put());
-  }
+  private fell(k: string, s: Stand) { s.unit?.dispose(); s.mat.dispose(); this.label(s, ''); s.g.removeFromParent(); this.stands.delete(k); }
+  /** how far, in the same light */
   private label(s: Stand, txt: string) {
-    if (s.label) { s.label.removeFromParent(); s.label.geometry.dispose(); const mm = s.label.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); s.label = null; } if (!txt) return;
-    const a = inkText(txt, s.kind === 'body' ? '#ff9a80' : '#fff2cc', 16), f = new Page(a.width + 4, a.height + 4); f.clear(); for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0], [1, 3]]) f.c.drawImage(inkText(txt, '#07090b', 16), x, y); f.c.drawImage(a, 1, 1); const w = f.w * PX, h = f.h * PX, q = new THREE.Mesh(new THREE.PlaneGeometry(w * K, h * K), new THREE.MeshBasicMaterial({ map: texOf(f.cv), transparent: true, depthTest: false })); q.renderOrder = 9; q.position.set(0, -h * K * 0.42, 0); s.label = q; s.face.add(q);
+    if (s.label) { s.label.removeFromParent(); s.label.geometry.dispose(); const mm = s.label.material as THREE.ShaderMaterial; (mm.uniforms.map.value as THREE.Texture).dispose(); mm.dispose(); s.label = null; } if (!txt) return;
+    const a = inkText(txt, '#ff0000', 16), f = new Page(a.width + 4, a.height + 4); f.clear(); for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0]]) f.c.drawImage(inkText(txt, '#00ff00', 16), x, y); f.c.drawImage(a, 1, 1); const w = f.w * PX * 1.5, h = f.h * PX * 1.5, tx = texOf(f.cv); tx.colorSpace = THREE.NoColorSpace; const q = new THREE.Mesh(new THREE.PlaneGeometry(w * K, h * K), numMat(tx, s.kind, this.mu)); q.renderOrder = 9; q.position.set((s.unit ? 15 : 12) * K + w * K / 2, 7 * K, 0); s.label = q; s.face.add(q);
   }
   private gripOff: Record<number, THREE.Vector3> = { [-1]: new THREE.Vector3(), 1: new THREE.Vector3() };
   private hands(dt: number, d: number, r: number) {
     const B = this.board, L = this.armL, R = this.armR, q = this.press; q.t += dt; const back = (a: Arm, k: number) => { const dir = this.v3.subVectors(a.target, a.elbow).normalize(); this.q1.setFromUnitVectors(this.Y, dir).invert(); const l = this.v1.copy(a.target).applyQuaternion(this.q1); poseArm(a, Math.atan2(l.x, l.z) * a.side + k, dt); };
     // each holds the board by its edge: the fingers behind it, the thumb over the rim, nothing on the glass
-    const hold = (a: Arm, k = 0) => { a.want = 'grip'; const o = this.gripOff[a.side]; a.target.copy(B.localToWorld(this.v2.set(a.side * 0.18, 0.004 + k * 0.006, -0.02 - k * 0.005))).sub(o); a.elbow.copy(B.localToWorld(this.v1.set(a.side * 0.42, -0.26, -0.05))); back(a, 2.7); a.root.updateMatrixWorld(true); a.fp.grip.getWorldPosition(this.v3); o.lerp(this.v3.sub(a.target), 0.5); };
+    const hold = (a: Arm, k = 0) => { a.want = 'grip'; const o = this.gripOff[a.side]; a.target.copy(B.localToWorld(this.v2.set(a.side * 0.165, -0.1 + k * 0.006, -0.045 - k * 0.005))).sub(o); a.elbow.copy(B.localToWorld(this.v1.set(a.side * 0.2, -0.5, -0.16))); back(a, 2.7); a.root.updateMatrixWorld(true); a.fp.grip.getWorldPosition(this.v3); o.lerp(this.v3.sub(a.target), 0.5); };
     L.root.visible = R.root.visible = r > 0.02; hold(L);
     // a pin going in: the right thumb bears down on the rim and lets go (no hand ever crosses the glass)
     const go = q.t < 0.3 && this.open ? Math.sin((q.t / 0.3) * Math.PI) : 0; hold(R, go);

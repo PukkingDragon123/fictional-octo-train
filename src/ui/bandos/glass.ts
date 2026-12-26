@@ -66,7 +66,7 @@ export class Glass {
   /** an object from the icon set, standing at cx, cy; it turns while it is lit */
   ico(kind: string, cx: number, cy: number, size: number, o: { up?: number; hit?: number; dim?: boolean; spin?: boolean } = {}) {
     const w = iconSize(size) + 4, f = o.spin ? iconTurn(this.t) : 0, y = cy - w / 2 - Math.round((o.up ?? 0) * 3) + Math.round((o.hit ?? 0) * 3);
-    this.p.c.globalAlpha = o.dim ? 0.32 : 1; iconFrame(this.p.c, kind, size, cx - w / 2, y, f); this.p.c.globalAlpha = 1;
+    this.p.c.globalAlpha = o.dim ? 0.32 : 1; iconFrame(this.p.c, kind, size, cx - w / 2, y, f, true); this.p.c.globalAlpha = 1;
   }
   /** a floating icon that does something, its short name under it */
   key(id: string, kind: string, name: string, cx: number, cy: number, fn: () => void, o: { size?: number; on?: boolean; snd?: string; dim?: boolean } = {}) {
@@ -79,6 +79,12 @@ export class Glass {
   halo(cx: number, cy: number, r: number, col: string, k = 1) { const c = this.p.c; for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - (j * j) / 12)); c.globalAlpha = 0.16 * Math.min(1, k); this.p.box(cx - w, cy + j, w * 2, 1, col); c.globalAlpha = 0.22 * Math.min(1, k); this.p.box(cx - w * 0.6, cy + j * 0.6, w * 1.2, 1, col); } c.globalAlpha = 1; }
   /** a gauge: a cut channel with a lit core */
   bar(x: number, y: number, w: number, v: number, col: string, h = 5) { const p = this.p, n = Math.round(Math.max(0, Math.min(1, v)) * (w - 2)); p.box(x, y, w, h, INK.deep); p.frame(x, y, w, h, INK.line); if (n > 0) { p.box(x + 1, y + 1, n, h - 2, col); p.box(x + 1, y + 1, n, 1, '#ffffff66'); p.box(x + n, y - 1, 1, h + 2, INK.text); } }
+  /** a reading in its machined channel: nine cells that burn, a scale under them, a mark where it stands */
+  gauge(x: number, y: number, w: number, v: number, col: string, hi: string, lo: string) {
+    const p = this.p, n = 9, cw = (w - 3) / n, f = Math.max(0, Math.min(1, v)) * n; p.box(x - 1, y - 1, w + 2, 12, '#26404a'); p.box(x - 1, y + 10, w + 2, 1, '#0c171b'); p.box(x, y, w, 10, INK.deep);
+    for (let i = 0; i < n; i++) { const a = Math.round(x + 2 + i * cw), b = Math.round(x + 2 + (i + 1) * cw) - 1, k = Math.max(0, Math.min(1, f - i)); p.box(a, y + 2, b - a, 6, '#13232a'); if (k <= 0) continue; const h = b - a; p.c.globalAlpha = k > 0.98 ? 1 : 0.35 + 0.5 * k; p.box(a, y + 2, h, 6, col); p.box(a, y + 2, h, 2, hi); p.box(a, y + 7, h, 1, lo); p.c.globalAlpha = 1; }
+    for (let i = 0; i <= 4; i++) p.box(x + 1 + i * (w - 3) / 4, y + 12, 1, i % 2 ? 1 : 2, INK.dim); const m = x + 1 + Math.round(Math.max(0, Math.min(1, v)) * (w - 4)); p.box(m, y - 2, 2, 13, INK.shade); p.box(m, y - 2, 1, 12, '#ffffff');
+  }
   /** a drawn channel with a brass runner: drag it */
   slide(id: string, x: number, y: number, w: number, v: number, set: (v: number) => void) {
     let last = Math.round(v * 20); this.val.set(id, v);

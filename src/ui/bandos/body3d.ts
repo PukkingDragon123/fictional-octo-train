@@ -4,9 +4,10 @@
 // the left one blinks for messages and danger. Metres, the face at z = 0; it is seen from TILT above, as it was rendered.
 import * as THREE from 'three';
 import { uiModel, type UiModel } from '../kit/uiModel';
-import { DeviceKey, pool } from '../kit/deviceKey';
+import { DeviceKey, keyModel, pool } from '../kit/deviceKey';
 import { Spring } from '../kit/feel';
 import { Page } from '../kit/px';
+import type { LitU } from '../kit/litMat';
 import { makeTube, type Tube } from './tube';
 
 const K = 0.001;
@@ -23,11 +24,12 @@ export class WatchBody {
   readonly glow = new THREE.PointLight(0x9fdcf0, 0, 0.6, 1.6); readonly ready: Promise<void>; power = 0;
   private keys: DeviceKey[] = []; private lampK!: DeviceKey; private wheel = new THREE.Group(); private wheelS = new Spring(0, 300, 0.5); private rock = new Spring(0, 160, 0.12); private bulb!: THREE.MeshBasicMaterial; private halo!: THREE.Mesh; private t = 0; private hot = -1; private v = new THREE.Vector3(); private v2 = new THREE.Vector3(); private inv = new THREE.Matrix4();
   constructor(icons: string[]) {
-    this.tube = makeTube(SCR.w * K, SCR.h * K, this.page.cv); this.tube.mesh.position.set(0, SCR.y * K, SCR.z * K); this.root.add(this.tube.mesh); this.glow.position.set(0, SCR.y * K, 0.05); this.root.add(this.glow); this.ready = uiModel('watch').then((m) => this.build(m, icons));
+    this.tube = makeTube(SCR.w * K, SCR.h * K, this.page.cv); this.tube.mesh.position.set(0, SCR.y * K, SCR.z * K); this.root.add(this.tube.mesh); this.glow.position.set(0, SCR.y * K, 0.05); this.root.add(this.glow); this.ready = Promise.all([uiModel('watch'), keyModel()]).then(([m, k]) => this.build(m, k, icons));
   }
   private put(o: THREE.Object3D, x: number, y: number, z: number) { o.position.set(x * K, y * K, z * K); this.root.add(o); return o; }
-  private build(m: UiModel, icons: string[]) {
-    this.root.add(m.part('case'), m.part('strap')); icons.forEach((ic, i) => { const k = new DeviceKey(m, ic); this.put(k.g, KX[i], KY, 0); this.keys.push(k); }); this.lampK = new DeviceKey(m, 'lamp'); this.put(this.lampK.g, LX, KY, 0);
+  private lit: LitU[] = [];
+  private build(m: UiModel, km: UiModel, icons: string[]) {
+    this.lit = [m.lit, km.lit].filter((l): l is LitU => !!l); for (const q of ['case', 'strap', 'sleeve', 'glove']) if (m.has(q)) this.root.add(m.part(q)); icons.forEach((ic, i) => { const k = new DeviceKey(km, ic); this.put(k.g, KX[i], KY, 0); this.keys.push(k); }); this.lampK = new DeviceKey(km, 'lamp'); this.put(this.lampK.g, LX, KY, 0);
     this.wheel.add(m.part('wheel')); this.put(this.wheel, ...WHEEL); this.bulb = new THREE.MeshBasicMaterial({ color: 0x4a120c }); const dome = new THREE.Mesh(new THREE.SphereGeometry(3 * K, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), this.bulb); dome.rotation.x = Math.PI / 2; this.put(dome, ...ALARM, 0.8);
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(26 * K, 26 * K), new THREE.MeshBasicMaterial({ map: pool(), color: 0xff4a28, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); this.put(this.halo, ...ALARM, 4.5);
   }
@@ -48,7 +50,7 @@ export class WatchBody {
   step(dt: number, s: WatchState) {
     this.t += dt; const t = this.t, on = this.power, u = this.tube.u; this.wheel.rotation.x = this.wheelS.step(dt); this.keys.forEach((k, i) => k.step(dt, i === s.page && on > 0.5, i === this.hot, 0)); this.lampK?.step(dt, s.lamp, this.hot === 7, 0);
     const bl = s.alarm > 0.3 ? 0.5 + 0.5 * Math.sin(t * 16) : s.msg ? Math.max(0, Math.sin(t * 5)) ** 3 : 0; this.bulb?.color.setRGB(0.10 + bl * 1.6, 0.016 + bl * 0.22, 0.01 + bl * 0.08); if (this.halo) (this.halo.material as THREE.MeshBasicMaterial).opacity = bl * 0.8;
-    u.uT.value = t % 1000; u.uStatic.value += (s.static_ - u.uStatic.value) * Math.min(1, dt * 10); u.uCrack.value = s.crack; u.uWet.value += (s.wet - u.uWet.value) * Math.min(1, dt * 1.5); u.uHue.value = s.amber ? 1 : 0; this.glow.color.set(s.amber ? 0xffb050 : 0x9fdcf0); this.glow.intensity = on * (0.03 + 0.003 * Math.sin(t * 23)) * (u.uBright.value as number);
+    u.uT.value = t % 1000; u.uStatic.value += (s.static_ - u.uStatic.value) * Math.min(1, dt * 10); u.uCrack.value = s.crack; u.uWet.value += (s.wet - u.uWet.value) * Math.min(1, dt * 1.5); u.uHue.value = s.amber ? 1 : 0; this.glow.color.set(s.amber ? 0xffb050 : 0x9fdcf0); const lum = on * (u.uOn.value as number) * (0.94 + 0.03 * Math.sin(t * 23)) * (u.uBright.value as number); this.glow.intensity = 0.05 * lum; for (const l of this.lit) { if (s.amber) l.uScr.value.setRGB(1.15, 0.62, 0.20); else l.uScr.value.setRGB(0.42, 0.78, 0.98); l.uScr.value.multiplyScalar(lum * 0.55); }
   }
   /** how the case gives under a finger (radians) */
   sway(dt: number) { return this.rock.step(dt) * 0.02; }

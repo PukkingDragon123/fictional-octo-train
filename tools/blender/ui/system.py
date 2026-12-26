@@ -127,12 +127,22 @@ if want('pushb'):
     def btn(z): cyl(0, 0, z, [(0, 0), (17.6, 0), (17.6, 5), (16.6, 8), (13.6, 11), (8.6, 13), (0, 13.8)], K('red', 'mush', rough=0.24, coat=0.7), 48)
     btn(4); P.sprite('push0', 46, 52, colors=26, shadow=(5, 5), dense=0.4, cy=-3); clear(); btn(-3); P.sprite('push1', 46, 52, colors=26, shadow=(2, 2), dense=0.4, cy=-3); clear()
 if want('keys'):
-    # the page keys: a legend in a black rim; out, pressed in, and lit
+    # the way back and the way to the makers' own settings: a legend in a black rim; out and pressed in
     def key(w, h, z, leg, rim=K.bake): pl(chamfer(w, h, 4), z - 9, z, rim, 2.0, [(chamfer(w - 8, h - 8, 3), z - 1.6)]); pl(chamfer(w - 9, h - 9, 3), z - 3, z - 0.4, leg, 1.2)
-    for n, w, h in (('sel', 58, 50), ('wide', 72, 25)):
-        for q, z, leg in (('0', 7, LEG0), ('1', 1.5, LEG0), ('2', 1.5, LEG1)):
-            if n == 'wide' and q == '2': continue
-            key(w, h, z, leg if n == 'sel' else K.pale); P.sprite(f'{n}{q}', w + 4, h + 8, colors=26, shadow=(4, 4) if z > 5 else (1, 1), dense=0.4, cy=-3); clear()
+    for n, w, h in (('wide', 72, 25),):
+        for q, z in (('0', 7), ('1', 1.5)):
+            key(w, h, z, K.pale); P.sprite(f'{n}{q}', w + 4, h + 8, colors=26, shadow=(4, 4) if z > 5 else (1, 1), dense=0.4, cy=-3); clear()
+if want('sock'):
+    # the page keys as sockets, drawn at the screen's own fineness (two and three pixels to the page's one): a gunmetal frame
+    # with a brass lip round an open well (the game draws the light and the picture into it), a screw in each corner
+    for f in (2, 3):
+        q = f / 2; w, h = 122 * q, 104 * q
+        pl(chamfer(w, h, 15 * q), -6 * q, 5 * q, K('gun', 'sockg', mottle=0.05, tarnish=None), 3.4 * q, [(chamfer(w - 17 * q, h - 17 * q, 10 * q), None)], segs=3); frame(w - 13 * q, h - 13 * q, 12 * q, 3.6 * q, 0, 0, 2 * q, 8.5 * q, K('steel', 'socks', mottle=0.04, tarnish=None), 1.5 * q); frame(w - 17 * q, h - 17 * q, 10 * q, 3.4 * q, 0, 0, 0, 7 * q, K.brass, 1.3 * q)
+        for sx in (-1, 1):
+            for sy in (-1, 1): scr(sx * (w / 2 - 6.4 * q), sy * (h / 2 - 6.4 * q), 4.2 * q, 3.0 * q, K.brass)
+            for y in (-15, -5, 5, 15): pl(rect(3.0 * q, 5.4 * q, sx * (w / 2 - 3.6 * q), y * q), 4 * q, 6.4 * q, K.bake, 0.7 * q)
+            for x in (-24, -14, 14, 24): pl(rect(5.4 * q, 3.0 * q, x * q, sx * (h / 2 - 3.6 * q)), 4 * q, 6.4 * q, K.bake, 0.7 * q)
+        P.sprite('sock%d' % f, round(w) + 6, round(h) + 10, colors=30, shadow=(3 * f, 4 * f), dense=0.4, cy=-2 * q); clear()
 if want('kcap'):
     def keycap(w, z, m):
         h = V_ - 2; q = 5; x, y = w / 2, h / 2; vs = [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z), (-x + 4, -y + 6, z + 10), (x - 4, -y + 6, z + 10), (x - 4, y - 3, z + 10), (-x + 4, y - 3, z + 10)]
