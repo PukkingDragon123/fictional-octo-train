@@ -5,7 +5,7 @@
 //
 //   C (sneak) held       sink        Space (jump) held   rise
 //   no input             float up slowly (on a tank: hang where you are)
-//   head under           the HUD balloon becomes the breath you hold (src/ui/body/vitals.ts); it runs out,
+//   head under           the stamina tube becomes the breath you hold (src/ui/bars/lifeBars.ts); it runs out,
 //                        then you drown. A worn tank feeds you instead (its `uses` is the air left), the
 //                        balloon stays full and streams bubbles. Fill it at a dive cage.
 //   mask                 clear water; without it the water is a bright blur

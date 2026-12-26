@@ -1,0 +1,12 @@
+/* the life bars (lifeBars.ts): the housing and, over it, what ails the unit */
+.lb { position: fixed; z-index: 44; pointer-events: none; opacity: 0; visibility: hidden; will-change: transform; }
+.lb-cv { display: block; image-rendering: pixelated; filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .55)); }
+.lb-ails { position: absolute; display: flex; gap: 5px; align-items: flex-end; }
+.lb-ail { position: relative; display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .7)); }
+.lb-ail canvas { display: block; }
+.lb-ail.new { animation: lb-in .42s cubic-bezier(.2, 1.7, .4, 1); }
+.lb-ail.l2 { filter: drop-shadow(0 0 4px rgba(224, 138, 42, .85)); }
+.lb-ail.l3 { filter: drop-shadow(0 0 5px rgba(224, 74, 38, .95)); }
+.lb-ail.l4 { filter: drop-shadow(0 0 7px rgba(240, 40, 28, 1)); animation: lb-bad .7s ease-in-out infinite alternate; }
+@keyframes lb-in { from { transform: translateY(-16px) scale(1.5); opacity: 0; } }
+@keyframes lb-bad { to { filter: drop-shadow(0 0 2px rgba(240, 40, 28, .5)); } }
