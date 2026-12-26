@@ -343,20 +343,20 @@ export class ResearchLab implements StageRoom {
   private shell(): THREE.Group {
     const g = new THREE.Group();
     const b = new FacetBuilder();
-    const TILE = 0xd8e2dc, CONC = 0xf2e6cc; // (over the tiles the concrete is painted cream: it has to read in the light the troughs leave it)
+    const TILE = 0xd8e2dc, CONC = 0xe6dcc6; // (over the tiles, old cream paint: it has to read in the light the troughs leave it)
     slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0x9aa49c, 0.004, 0.6);
     slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x9a9c94);
-    const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 0, 1.3, z0, z1, TILE); slab(b, 'concrete', x0, x1, 1.3, H, z0, z1, CONC); };
+    const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 0, 1.3, z0, z1, TILE); slab(b, 'plaster', x0, x1, 1.3, H, z0, z1, CONC); };
     wall(-W, W, BACK - 0.2, BACK); wall(-W - 0.2, -W, BACK, FRONT);
     // the front wall stands open where the airlock and the sealed bulkhead are (lab/doors.ts: what is behind them is built there)
     let fx = -W;
-    for (const [ox, ow, oh] of DOOR_GAPS) { wall(fx, ox - ow / 2, FRONT, FRONT + 0.2); slab(b, 'concrete', ox - ow / 2, ox + ow / 2, oh, H, FRONT, FRONT + 0.2, CONC); fx = ox + ow / 2; }
+    for (const [ox, ow, oh] of DOOR_GAPS) { wall(fx, ox - ow / 2, FRONT, FRONT + 0.2); slab(b, 'plaster', ox - ow / 2, ox + ow / 2, oh, H, FRONT, FRONT + 0.2, CONC); fx = ox + ow / 2; }
     wall(fx, W, FRONT, FRONT + 0.2);
     // the right wall runs round the observation window
     const oz0 = OBS.z - OBS.w / 2, oz1 = OBS.z + OBS.w / 2, oy0 = OBS.y - OBS.h / 2, oy1 = OBS.y + OBS.h / 2;
     wall(W, W + 0.2, BACK, oz0); wall(W, W + 0.2, oz1, FRONT);
-    slab(b, 'tile', W, W + 0.2, 0, Math.min(1.3, oy0), oz0, oz1, TILE); if (oy0 > 1.3) slab(b, 'concrete', W, W + 0.2, 1.3, oy0, oz0, oz1, CONC);
-    slab(b, 'concrete', W, W + 0.2, oy1, H, oz0, oz1, CONC);
+    slab(b, 'tile', W, W + 0.2, 0, Math.min(1.3, oy0), oz0, oz1, TILE); if (oy0 > 1.3) slab(b, 'plaster', W, W + 0.2, 1.3, oy0, oz0, oz1, CONC);
+    slab(b, 'plaster', W, W + 0.2, oy1, H, oz0, oz1, CONC);
     // the dado cap and the cove skirting, in hospital green
     const cap = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 1.28, 1.34, z0, z1, 0x3a7a62, 0.01); slab(b, 'tile', x0, x1, 0, 0.12, z0, z1, 0x2e5a4a, 0.008); };
     cap(-W, W, BACK, BACK + 0.04); cap(-W, -W + 0.04, BACK, FRONT); cap(W - 0.04, W, BACK, oz0 - 0.12); cap(W - 0.04, W, oz1 + 0.12, FRONT);

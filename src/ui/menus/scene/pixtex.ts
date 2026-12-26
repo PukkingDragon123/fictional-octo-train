@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import { PixelCanvas, makeRamp, mixHex, scaleHex, bayer } from '../../../gfx/pixel';
 import { Rng, tileFbm } from '../../../core/rng';
 
-export type FKey = 'tile' | 'concrete' | 'floor' | 'metal' | 'paint' | 'rust' | 'wood' | 'leather' | 'brass' | 'rubber' | 'bakelite' | 'hazard' | 'copper' | 'sponge' | 'chrome' | 'lamp' | 'glass' | 'screen' | 'enamel';
+export type FKey = 'tile' | 'concrete' | 'plaster' | 'floor' | 'metal' | 'paint' | 'rust' | 'wood' | 'leather' | 'brass' | 'rubber' | 'bakelite' | 'hazard' | 'copper' | 'sponge' | 'chrome' | 'lamp' | 'glass' | 'screen' | 'enamel';
 export type FMats = Record<FKey, THREE.Material>;
 
 /** metres per texture repeat */
 export const REP: Partial<Record<FKey, number>> = {
-  tile: 1.2, concrete: 1.6, floor: 1.6, metal: 0.4, paint: 0.4, rust: 0.4, wood: 0.32, leather: 0.2, brass: 0.08,
+  tile: 1.2, concrete: 1.6, plaster: 1.6, floor: 1.6, metal: 0.4, paint: 0.4, rust: 0.4, wood: 0.32, leather: 0.2, brass: 0.08,
   rubber: 0.16, bakelite: 0.12, hazard: 0.2, copper: 0.06, sponge: 0.1, chrome: 0.24, enamel: 0.4,
 };
 
@@ -82,9 +82,9 @@ function tilePix(): PixelCanvas {
   return pc;
 }
 
-function concretePix(seed = 'conc', base = 0x77746a): PixelCanvas {
+function concretePix(seed = 'conc', base = 0x77746a, spread = 0.55): PixelCanvas {
   const N = 128, pc = new PixelCanvas(N, N), rng = new Rng(seed);
-  const ramp = makeRamp(base, 7, { spread: 0.55, hueShift: 0.03 });
+  const ramp = makeRamp(base, 7, { spread, hueShift: 0.03 });
   pc.fillRamp(ramp, (x, y) => 0.36 + tileFbm(x, y, N, N, 4, 3, 5) * 0.22 + tileFbm(x, y, N, N, 16, 2, 9) * 0.16 + tileFbm(x, y, N, N, 64, 1, 13) * 0.1, 0.7);
   // board-form joints
   for (const y of [31, 63, 95, 127]) for (let x = 0; x < N; x++) { pc.shade(x, y, 0.7); pc.blend(x, y + 1, ramp[5], 0.25); }
@@ -279,7 +279,7 @@ let cache: { low: boolean; mats: FMats; refs: number } | null = null;
 export function facetMats(low: boolean): FMats {
   if (cache && cache.low === low) { cache.refs++; return cache.mats; }
   const tex: Partial<Record<FKey, THREE.Texture>> = {
-    tile: toTex(tilePix()), concrete: toTex(concretePix()), floor: toTex(floorPix()), metal: toTex(metalPix()), paint: toTex(paintPix()),
+    tile: toTex(tilePix()), concrete: toTex(concretePix()), /* the same boards under a coat of old cream paint: calmer */ plaster: toTex(concretePix('plaster', 0xa29a84, 0.22)), floor: toTex(floorPix()), metal: toTex(metalPix()), paint: toTex(paintPix()),
     rust: toTex(rustPix()), wood: toTex(woodPix()), leather: toTex(leatherPix()),
     brass: toTex(smallPix('brass', 0xb08c3e, { spread: 0.6, spots: 26, spot: 0x4a5028, hi: 10 })),
     rubber: toTex(smallPix('rubber', 0x2a2a2a, { spread: 0.35, streak: 'h', spots: 12, hi: 3 })),
@@ -290,7 +290,7 @@ export function facetMats(low: boolean): FMats {
     enamel: toTex(smallPix('enamel', 0xd8d4c4, { spread: 0.25, spots: 10, spot: 0x6a6658, hi: 4 })),
   };
   const PBR: Partial<Record<FKey, [number, number]>> = {
-    tile: [0.05, 0.32], concrete: [0, 0.92], floor: [0, 0.6], metal: [0.45, 0.48], paint: [0.1, 0.62], rust: [0.2, 0.85], wood: [0, 0.62], leather: [0, 0.55],
+    tile: [0.05, 0.32], concrete: [0, 0.92], plaster: [0, 0.8], floor: [0, 0.6], metal: [0.45, 0.48], paint: [0.1, 0.62], rust: [0.2, 0.85], wood: [0, 0.62], leather: [0, 0.55],
     brass: [0.6, 0.35], rubber: [0, 0.82], bakelite: [0.05, 0.3], hazard: [0.1, 0.6], copper: [0.6, 0.4], sponge: [0, 0.95], chrome: [0.7, 0.2], enamel: [0.05, 0.35],
   };
   const mats = {} as FMats;
