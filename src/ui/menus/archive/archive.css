@@ -1,6 +1,7 @@
-/* THE SKILL TREE (round 43): one live scene fills the screen and the web hangs before it. Words float over it in Alagard
-   with a hard ink edge and a little depth; nothing is boxed. */
+/* THE SKILL TREE (round 43, 49): one picture (board.ts) under clear buttons; the scene that plays on the viewer is drawn
+   off the screen in .arc-tv. */
 .arc { position: fixed; inset: 0; z-index: 975; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font-new); --ink: #0c0a06; }
+.arc-tv { position: absolute; left: 0; top: 0; visibility: hidden; overflow: hidden; }
 .arc-cv, .arc-in { position: absolute; inset: 0; }
 .arc-in { cursor: grab; touch-action: none; outline: none; }
 .arc-in.go { cursor: pointer; } .arc-in.held { cursor: grabbing; }
@@ -14,5 +15,4 @@
 .arc-z { position: absolute; z-index: 3; }
 /* for a reader of screens */
 .arc-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
-.arc.quiet button { pointer-events: none; }
 body.arc-up .dk-ui, body.arc-up .wt { visibility: hidden; }
