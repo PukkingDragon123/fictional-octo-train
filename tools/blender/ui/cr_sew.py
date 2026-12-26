@@ -16,7 +16,7 @@ GREY = km('grey', 0x7f878a, 0xc9d0d1, chips=0.2, chip_w=2, blotch=0.06, scratch=
 ENAM = km('enam', 0x55616a, 0xb4bec4, chips=0.26, chip_w=2, blotch=0.07, scratch=0.35, grime=0.6, rust=0.14, surf='paint')
 LAM = km('lam', 0x9c9a90, 0x5a3c22, chips=0.4, chip_w=3, blotch=0.2, scratch=0.45, grime=0.55, streak=0.0, surf='plastic', two=0x93918a)
 LINEN = km('linen', 0xbdb39c, None, blotch=0.05, scratch=0.0, grime=0.22, streak=0.05, weave=(6.4, 0.3), surf='cloth')
-WALL = km('wall', 0x8d9391, 0xc9cdca, chips=0.12, blotch=0.08, scratch=0.05, grime=0.4, streak=0.25, surf='paint', two=0x838a88)
+WALL = km('wall', 0x8d9391, 0xc9cdca, chips=0.05, blotch=0.03, scratch=0.05, grime=0.18, streak=0.12, surf='paint', two=0x838a88)
 WAL = woody('walnut', 0x6a4526, 0x331b0b, per=11, edge=0x9c7044, chips=0.4, grime=0.6)
 WALY = woody('walnuty', 0x6a4526, 0x331b0b, axis='y', per=11, edge=0x9c7044, chips=0.4, grime=0.6)
 PAPER = km('paper', 0xd9cfb2, None, blotch=0.15, scratch=0.05, grime=0.35, surf='paper')
@@ -54,4 +54,4 @@ for i in range(30): r = math.sqrt(rng.rand()) * 40; a = rng.rand() * 6.28; q = 7
 def bob(x, y, z, m, rot=None): return [ly([(0, 0), (13, 0), (13, 1.4), (5, 1.6), (5, 11.4), (13, 11.6), (13, 13), (4, 13), (4, 4), (0, 4)], CHROME, (x, y, z), 20, rot), ly([(5, 1.8), (11.4, 1.8), (11.4, 11.2), (5, 11.2)], m, (x, y, z), 20, rot)]
 A('odds', bx((-250, 6, -258), (190, 12, 54), WAL, 3)); [A('odds', *bob(-326 + i * 38, 12, -258, YS[(i * 3) % 8])) for i in range(5)]
 A('odds', bx((-300, 5, 250), (54, 9, 30), WHITE, 3, RY(0.5)), bx((-222, 5, 268), (48, 9, 28), CC[0], 3, RY(-0.3)))
-G.done('cr_sew', 2048, density={'wall': 0.9, 'back': 0.35, 'cones': 0.8, 'rolls': 0.8, 'pins': 0.8, 'odds': 1.2})
+G.done('cr_sew', 2048, density={'wall': 0.9, 'back': 0.75, 'cones': 0.8, 'rolls': 0.8, 'pins': 0.8, 'odds': 1.2})

@@ -15,3 +15,5 @@
 .cwk-n { font-size: 22px; }
 .cwk-n.no { color: #ff8a6a; }
 .cwk-rp { font-size: 38px; color: #9ff0ff; }
+/* the bench has the whole screen: no corners darkened over it, no errand's line */
+body.cwk-on .fp-cut .v, body.cwk-on .obj15, body.cwk-on .qtk { display: none !important; }

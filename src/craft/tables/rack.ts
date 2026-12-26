@@ -60,7 +60,7 @@ export class Rack {
       const b = new THREE.Box3().setFromObject(o.outer), bw = b.max.x - b.min.x, bh = r.lie ? b.max.z - b.min.z : b.max.y - b.min.y; o.outer.scale.multiplyScalar(Math.min(max, (box + box * 0.3 * Math.min(1, Math.abs(bw - bh) / (box * 0.48))) / Math.max(bw, bh, 0.01)));
       if (ok) { o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(o.outer, r.tone ?? 0.8); } return o.outer;
     };
-    const o = hang(q.key, q.ok, many ? BOX * 0.86 : BOX, 2.4); if (many) o.position.copy(r.lie ? V(-0.026, 0, -0.016) : V(-0.026, 0.016, 0)); q.g.add(o);
+    const B = r.box ?? BOX, o = hang(q.key, q.ok, many ? B * 0.86 : B, 2.4); if (many) o.position.copy(r.lie ? V(-0.026, 0, -0.016) : V(-0.026, 0.016, 0)); q.g.add(o);
     from.forEach((f, j) => { if (later(f.key)) return; const c = hang(f.key, f.ok, (j ? 0.066 : 0.1) * (r.lie ? 0.86 : 1), 3, true); c.position.copy(j === 1 ? V(0.034, 0.05, -0.03) : j === 2 ? V(-0.05, -0.014, -0.03) : V()); if (r.lie) c.position.set(c.position.x, c.position.z + 0.02, -c.position.y); q.src.add(c); });
     q.src.position.copy(this.beside(r.lie)); if (many) q.g.add(q.src);
   }

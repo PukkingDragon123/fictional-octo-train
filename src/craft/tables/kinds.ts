@@ -39,6 +39,7 @@ export function movesOf(r: Recipe): Move[] {
   if (k.startsWith('sharpen_')) return ['hone', 'hone'];
   if (k.startsWith('butcher_')) return ['carve', 'rip'];
   if (k === 'zh_planks') return ['saw', 'saw'];
+  if (k === 'make_pipe_club') return ['file', 'wrap'];   // (tape round a pipe: nothing to saw or nail)
   if (h === 'wood') return k.startsWith('zh_') || k.startsWith('zr_') || /scrap|metal/.test(k) ? ['file', 'hammer', 'screw'] : k === 'saw_firewood' ? ['saw', 'saw'] : ['saw', 'nail'];
   if (h === 'sew') return /thread|lint|cord|silk/.test(k) ? ['wind', 'knot'] : /wrap/.test(k) ? ['cut', 'wrap'] : ['thread', 'stitch'];
   if (h === 'med') return /tourniquet|splint|bandage|suture|butterfly|wrap/.test(k) ? (/^(wash|boil|disinfect|alcohol)/.test(k) ? ['pour', 'stir'] : ['cut', 'wrap']) : /tea|wash|boil|purify|charge|jar|epoxy/.test(k) ? ['pour', 'stir'] : ['grind', 'pour', 'stir'];

@@ -12,7 +12,8 @@ const TOP = 0.048, LEN = 0.076, HEAD = 0.0006, SPOTS: [number, number][] = [[-0.
 interface Nail { g: THREE.Group; b: Bender; d: number; x: number; z: number; bx: number; bz: number }
 export class Nailing extends Act {
   private ham!: THREE.Group; private batten!: THREE.Group; private nails: Nail[] = []; private i = 0; private state: 'set' | 'drive' | 'pull' | 'end' = 'set'; private gauge!: Gauge; private ring!: THREE.Mesh; private chips!: Chips;
-  private p = 0; private up = 1; private sw = -1; private p0 = 0; private back = 1; private goal = 0.4; private slug = 0; private slugTo = -1; private bellJ = 0; private aim = V(); private hold0 = true; private T = 0; private jolt = 0; private jv = 0; private stop = 0; private at0 = V(); private drop = 0; private fine = 0; private wrist = V();
+  private p = 0; private up = 1; private sw = -1; private p0 = 0; private back = 1; private goal = 0.4; private slug = 0; private slugTo = -1; private bellJ = 0; private aim = V(); private hold0 = true; private T = 0; private jolt = 0; private jv = 0; private stop = 0; private at0 = V(); private drop = 0; private mine = false;   // (the press that takes the work over does not set the nail)
+  private fine = 0; private wrist = V();
   begin(c: Ctx) {
     const m = kit('cr_wood_kit'); this.g.position.copy(c.at); const b = part(m, 'stock'); b.position.y = 0.024; this.batten = part(m, 'batten'); this.batten.position.y = TOP; this.g.add(b, this.batten);
     for (const [x, z] of SPOTS) for (const r of [0.8, -0.8]) { const q = mark(0.011, 0.0013, 0x2f2a27, 0.9); q.rotation.z = r; q.position.set(x, TOP + 0.0004, z); this.g.add(q); }
@@ -33,13 +34,13 @@ export class Nailing extends Act {
       // the nail hangs from the fingers over the board and goes where the pointer goes; near its cross it is drawn in
       n.g.visible = this.T > -0.16; const q = c.on(TOP).sub(O), ex = clamp(q.x - sp[0], -0.045, 0.045), ez = clamp(q.z - sp[1], -0.04, 0.04), d = Math.hypot(ex, ez), pull = d < 0.011 * c.ease ? 0.45 : 1; const wx = sp[0] + ex * pull + Math.sin(this.t * 7) * 0.0007, wz = sp[1] + ez * pull + Math.cos(this.t * 5.3) * 0.0007;
       const go = this.T < -0.14 ? 0 : this.T < 0.2 ? 11 : 16; n.x = near(n.x, wx, go, dt); n.z = near(n.z, wz, go, dt); this.drop = near(this.drop, this.T < 0 ? 0 : 1, 9, dt); this.put(n, TOP + LEN + 0.012 + (1 - this.drop) * 0.08 + Math.sin(this.t * 2.4) * 0.0015); this.sure = { p: V(O.x + sp[0], TOP, O.z + sp[1]), down: this.T > 0.4 && Math.hypot(n.x - sp[0], n.z - sp[1]) < 0.002 };
-      if (c.hit && this.T > 0.12) { const e = Math.hypot(n.x - sp[0], n.z - sp[1]); if (e < 0.03) { this.fine = clamp01(1.15 - e / 0.012 / c.ease); this.marks.push(0.4 + 0.6 * this.fine); n.d = 0.07; n.bx = (n.x - sp[0]) * 0.25; n.bz = (n.z - sp[1]) * 0.25; this.state = 'drive'; this.T = 0; this.p = 0; this.hold0 = false; c.snd('vx_tick', 0.4); c.snd('wood_hit', 0.14); this.goal = 0.4; if (this.fine > 0.95) c.flash(V(O.x + n.x, TOP + 0.004, O.z + n.z), 0.6); } }
+      if (c.hit && this.mine && this.T > 0.12) { const e = Math.hypot(n.x - sp[0], n.z - sp[1]); if (e < 0.03) { this.fine = clamp01(1.15 - e / 0.012 / c.ease); this.marks.push(0.4 + 0.6 * this.fine); n.d = 0.07; n.bx = (n.x - sp[0]) * 0.25; n.bz = (n.z - sp[1]) * 0.25; this.state = 'drive'; this.T = 0; this.p = 0; this.hold0 = false; c.snd('vx_tick', 0.4); c.snd('wood_hit', 0.14); this.goal = 0.4; if (this.fine > 0.95) c.flash(V(O.x + n.x, TOP + 0.004, O.z + n.z), 0.6); } }
     } else if (this.state === 'drive') this.drive(c, n, dt, show);
     else { // bent right over: the claw has it out, and a new one comes to the fingers
       const k = clamp01(this.T / 0.5); n.d = Math.max(0, n.d - dt * 2.4); n.g.position.y = TOP + LEN * (1 - n.d) + k * k * 0.12; n.g.position.x = n.x + k * k * 0.12; n.g.rotation.z = -k * 3; this.aim.set(n.x + 0.02, TOP + 0.02 + k * 0.1, n.z);
       if (k >= 1) { n.g.removeFromParent(); this.nails[this.i] = this.nail(); this.state = 'set'; this.T = -0.1; this.drop = 0; this.nails[this.i].x = sp[0] - 0.24; this.nails[this.i].z = sp[1] + 0.05; }
     }
-    this.rest(c, dt); this.hands(c, n, dt); this.k = clamp01((this.i + Math.min(0.99, n.d)) / 3);
+    this.mine = c.taken; this.rest(c, dt); this.hands(c, n, dt); this.k = clamp01((this.i + Math.min(0.99, n.d)) / 3);
   }
   private drive(c: Ctx, n: Nail, dt: number, show: boolean) {
     const O = this.g.position, hx = n.x + n.bx, hz = n.z + n.bz, y = this.y(n), q = c.on(y).sub(O), ax = clamp(q.x - hx, -0.03, 0.03), az = clamp(q.z - hz, -0.03, 0.03); this.back = Math.min(1, this.back + dt / 0.24);

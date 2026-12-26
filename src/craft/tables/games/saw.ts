@@ -31,7 +31,7 @@ export class SawCut extends Act {
   step(c: Ctx) {
     this.t += c.dt; this.gauge.step(c.dt); const N = this.gauge.p, show = !c.taken;
     if (this.fall >= 0) { this.drop(c); return; }
-    const grab = c.down && !show; if (c.hit) this.off = this.want * 0.24 - c.p.z;
+    const grab = c.down && !show; if (c.hit) this.off = this.want * 0.24 - c.p.z; else if (grab) this.off -= Math.max(0, c.p.z + this.off - 0.24) + Math.min(0, c.p.z + this.off);   // (past the end of a stroke the hand takes the grip along, so turning back is felt at once)
     // where the hand wants the blade; the sure hand goes to and fro and holds against the pull
     const pull = wander(this.wd) * 0.0095 * (this.k < 0.06 ? 0.3 : 1); this.want = show ? 0.5 + Math.sin(this.t * 2.6) * 0.42 : grab ? clamp01((c.p.z + this.off) / 0.24) : this.want; this.steer = grab ? near(this.steer, clamp(c.p.x - (c.at.x + CX), -0.02, 0.02), 14, c.dt) : near(this.steer, 0, 6, c.dt);
     this.sure = { p: V(c.at.x + CX - pull, 0, c.at.z + 0.12 * Math.sin(this.t * 5.5 / c.ease)), down: true };

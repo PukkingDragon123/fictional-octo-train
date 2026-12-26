@@ -20,7 +20,7 @@ export interface SetUp {
   /** moving parts of the tools */
   part: Record<string, THREE.Object3D>;
   /** the rack: middle, how far apart, how many across; `tone` holds back what hangs right under the lamp */
-  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number };
+  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number; box?: number };
   tick?: (t: number, dt: number) => void;
 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -50,6 +50,8 @@ class Dress {
   done(kind: Kind, r: Partial<SetUp> & { sheet?: boolean; lamp: [THREE.Vector3, THREE.Vector3, number, number][] }): SetUp {
     for (const { s, k, o } of this.sh.values()) this.g.add(new THREE.Mesh(s.build(), pixMat(k, o)));
     if (!r.sheet) { ink(this.g, 0.0024); shade(this.g); } else for (const o of this.g.children) if (!(o as THREE.Group).isGroup && (o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    // the dark of the shop round it all, so that nothing of the level shows in a gap
+    if (r.sheet) { const b = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, 5), new THREE.MeshBasicMaterial({ color: 0x15120e, side: THREE.BackSide })); b.position.set(0, 0.74, 2.07); b.raycast = () => {}; this.g.add(b); }
     const lamps = r.lamp.map(([a, b, c, i], n) => new WorkLamp(this.g, a, b, { color: c, intensity: i, angle: 1.05, dist: 4, shadow: n === 0, mapSize: 1024 }));
     for (const l of lamps) l.spot.decay = 0.6; // (a soft fall-off: what hangs close to the lamp is not burnt out by it)
     return { g: this.g, kind, lamps, at: r.at ?? {}, part: this.part, rack: r.rack ?? { y: 0.415, dy: 0.2, dx: 0.225, z: -0.29, nx: 5, ny: 2 }, tick: r.tick };
@@ -67,15 +69,15 @@ function pegs(d: Dress, k: TexKind = 'brass', x0 = 0, dx = 0.225, nx = 5, y0 = 0
 const board = (d: Dress, k: TexKind, tints: number[], uv = 2.3) => { const s = d.s(k, uv), n = tints.length, w = 0.74 / n; for (let i = 0; i < n; i++) s.jbox(0, -0.06, -0.37 + w * (i + 0.5), 2.7, 0.06, w - 0.002, tints[i], 0.0022, 11 + i); };
 
 /** the hooks things hang from, one for every place on the rack: a bent steel pin on its plate */
-function hooks(d: Dress, r: SetUp['rack'], back: number, lift = 0.088) { const st = d.s('chrome', 8); for (let j = 0; j < r.ny; j++) for (let i = 0; i < r.nx; i++) { const x = (r.x ?? 0) + (i - (r.nx - 1) / 2) * r.dx, y = r.y - j * r.dy + lift; st.rod([x, y, back], [x, y + 0.002, r.z - 0.01], 0.0026, 0xd8dcde, 7); st.rod([x, y + 0.001, r.z - 0.011], [x, y + 0.013, r.z - 0.008], 0.0026, 0xd8dcde, 7); st.box(x, y - 0.011, back + 0.002, 0.014, 0.022, 0.004, 0xb8bcbe, 0.0015); } }
+function hooks(d: Dress, r: SetUp['rack'], back: number, lift = 0.08) { const st = d.s('chrome', 8); for (let j = 0; j < r.ny; j++) for (let i = 0; i < r.nx; i++) { const x = (r.x ?? 0) + (i - (r.nx - 1) / 2) * r.dx, y = r.y - j * r.dy + lift; st.rod([x, y, back], [x, y + 0.002, r.z - 0.01], 0.0026, 0xd8dcde, 7); st.rod([x, y + 0.001, r.z - 0.011], [x, y + 0.013, r.z - 0.008], 0.0026, 0xd8dcde, 7); st.box(x, y - 0.011, back + 0.002, 0.014, 0.022, 0.004, 0xb8bcbe, 0.0015); } }
 function wood(): SetUp {
-  const d = new Dress(), rack = { y: 0.425, dy: 0.215, dx: 0.215, z: -0.27, nx: 5, ny: 2, x: -0.03, tone: 1 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'tools', 'drawers', 'vise', 'jaw', 'bar', 'lamp', 'glow', 'dust', 'odds']); hooks(d, rack, -0.385);
+  const d = new Dress(), rack = { y: 0.425, dy: 0.215, dx: 0.215, z: -0.27, nx: 5, ny: 2, x: -0.03, tone: 1, box: 0.19 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'tools', 'drawers', 'vise', 'jaw', 'bar', 'lamp', 'glow', 'dust', 'odds']); d.part.dust.position.x = -0.19; hooks(d, rack, -0.385);
   d.item('pliers', 0.6, 0, 0.12, 0.17, -0.5); d.item('screwdriver', 0.48, 0, 0.2, 0.17, 1.9); d.item('tape_measure', 0.82, 0, 0.06, 0.085, 0.4); d.item('glue', -0.66, 0, -0.16, 0.12, 0.2);
   return d.done('wood', { sheet: true, rack, at: { saw: V(0, 0, 0.262), nail: V(0, 0, 0.13), file: V(-0.41, 0.245, 0.035), hone: V(0, 0.02, 0.08) }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xfff8ec, 3.8], [V(0.76, 0.5, -0.1), V(0.4, 0, 0.05), 0xffdca8, 1.7]] });
 }
 
 function sew(): SetUp {
-  const d = new Dress(), rack = { x: -0.33, y: 0.45, dy: 0.21, dx: 0.2, z: -0.28, nx: 4, ny: 2, tone: 1 }; d.craft('cr_sew_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_sew', ['wall', 'back', 'cones', 'rolls', 'pins', 'odds']); hooks(d, rack, -0.386); d.craft('cr_wood', ['lamp', 'glow'], 0.06);
+  const d = new Dress(), rack = { x: -0.33, y: 0.45, dy: 0.21, dx: 0.2, z: -0.28, nx: 4, ny: 2, tone: 1, box: 0.182 }; d.craft('cr_sew_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_sew', ['wall', 'back', 'cones', 'rolls', 'pins', 'odds']); hooks(d, rack, -0.386); d.craft('cr_wood', ['lamp', 'glow'], 0.06);
   // the machine stands on its needle: its moving parts about their own middles
   const Q = 1.28, m = new THREE.Group(); m.position.set(0.34, 0, 0.03); m.scale.setScalar(Q); d.craft('cr_sew_mc', ['body', 'plate', 'bar', 'foot', 'lever', 'wheel'], 0, 0, 0, 1, m); d.g.add(m); d.part.machine = m; d.part.lever.position.set(-0.016, LEVER_Y, 0.043); d.part.wheel.position.set(0.298, 0.206, 0);
   d.item('scissors', 0.05, 0, 0.24, 0.2, 0.6); d.item('chalk', -0.12, 0, 0.27, 0.06, 1.1);
