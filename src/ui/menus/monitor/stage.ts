@@ -35,6 +35,8 @@ export interface Hot {
 
 export interface Grade {
   exposure?: number; lift?: [number, number, number]; gain?: [number, number, number]; vig?: number; sat?: number; contrast?: number; side?: [number, number, number, number]; haze?: number; hazeColor?: number;
+  /** take this grade as it is written, not pulled toward the menu rooms' house look */
+  own?: boolean;
   /** depth ambient occlusion strength (default 0.8) and radius in metres */
   ao?: number; aoRad?: number;
   /** the lamps' glow scattered into the air (default 0.35) */
@@ -393,12 +395,12 @@ export function applyGrade(u: PostUniforms, g: Grade, cam: THREE.PerspectiveCame
   // the intake drag cinematic's grade (introKit/stage.ts LOOKS.wing): cold fluorescent shadows, amber spill in
   // the highlights, a firm S-curve, full colour; each room's own grade is pulled most of the way toward it
   const W = { lift: [0.74, 0.94, 1.16], gain: [1.1, 1.0, 0.86], vig: 0.65, contrast: 1.2 };
-  const lf = g.lift ?? W.lift, gn = g.gain ?? W.gain, k = 0.7;
+  const lf = g.lift ?? W.lift, gn = g.gain ?? W.gain, k = g.own ? 0 : 0.7;
   u.uLift.value.set(lf[0] + (W.lift[0] - lf[0]) * k, lf[1] + (W.lift[1] - lf[1]) * k, lf[2] + (W.lift[2] - lf[2]) * k);
   u.uGain.value.set(gn[0] + (W.gain[0] - gn[0]) * k, gn[1] + (W.gain[1] - gn[1]) * k, gn[2] + (W.gain[2] - gn[2]) * k);
   u.uVig.value = Math.min(g.vig ?? W.vig, W.vig);
   u.uSat.value = Math.max(1, g.sat ?? 1);
-  u.uContrast.value = Math.max(W.contrast, g.contrast ?? W.contrast);
+  u.uContrast.value = g.own ? g.contrast ?? 1 : Math.max(W.contrast, g.contrast ?? W.contrast);
   // round 28: the glare was blowing out the lab's lamps and screens: a tighter, gentler bloom and halation
   u.uBloom.value = 0.55;
   // the air in the room (dust far off), crisp pixels, saturated emitters
