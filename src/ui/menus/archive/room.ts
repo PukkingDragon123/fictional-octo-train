@@ -10,7 +10,7 @@ import { disposeTwins, Lamps, setLampUniforms, SLOTS } from './lamps';
 import { disposeSkinMats, skinMats, type SMats } from './skins';
 import { LiveSet } from './live';
 import { Fx } from './fx';
-import { pose, type Pose } from './frame';
+import { pose, slide, type Pose } from './frame';
 import type { Tree } from './tree';
 import { Draft } from './draft';
 import { Post } from './post';
@@ -47,7 +47,7 @@ export class TreeRoom implements StageRoom {
   }
   /** its key light, and the other for the room ahead */
   private light(s: LiveSet | null, i: number, k = 1) { const K = this.keys[i]; if (!s || !s.stands) { K.intensity = 0; return; } const P = s.place.key; K.position.set(...P.at).add(s.o); K.target.position.set(...P.to).add(s.o); K.color.setHex(P.color); K.angle = P.angle ?? 0.62; K.intensity = P.k * s.key * k; }
-  private P: Pose = { p: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, fov: 38 }; private acc = new THREE.Vector3(); private last = new THREE.Vector3(); private vel = new THREE.Vector3(); /** (shots) a flight stands still from here on */ freeze = 9; px = 0; py = 0; private ex = 0; private ey = 0; private idle = 0; private warm: LiveSet[] = [];
+  private P: Pose = { p: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, fov: 38, rise: 0 }; private acc = new THREE.Vector3(); private last = new THREE.Vector3(); private vel = new THREE.Vector3(); /** (shots) a flight stands still from here on */ freeze = 9; px = 0; py = 0; private ex = 0; private ey = 0; private idle = 0; private warm: LiveSet[] = [];
   update(dt: number, _t: number, full: boolean) {
     if (!full) return; const real = dt; dt = Math.min(dt, 0.05); this.t += dt; const t = this.t, c = this.cam; this.onTick?.(dt, t); const s = this.cur, end = performance.now() + (this.flight ? 2.5 : 5); for (const q of this.sets) q.kit.pump(end); for (const w of this.warm) if (w !== this.cur && w !== this.flight?.to) w.g.visible = false; this.warm.length = 0;
     this.ex += (this.px - this.ex) * (1 - Math.exp(-3 * dt)); this.ey += (this.py - this.ey) * (1 - Math.exp(-3 * dt)); c.near = 0.12;
@@ -64,7 +64,7 @@ export class TreeRoom implements StageRoom {
     this.web.tick(dt, t, c, this.acc, this.px, this.py); this.draft.tick(dt, c, this.aspect < 1.2 ? 0.1 : 0.04, -0.6, 0.4, !!F || this.bare); this.post.tick(dt, c, !F && !!s && s.c.kind === 'creature' && s.met); this.fx.tick(dt, c); this.lamps.upload();
   }
   /** the shot, held by a hand that is not quite still, leaning a little to the pointer */
-  private stand(s: LiveSet, t: number) { const P = pose(s.shot(), s.o, this.aspect, this.P), c = this.cam, dx = Math.sin(t * 0.13) * 0.09 + this.ex * 0.16, dy = Math.sin(t * 0.17 + 1) * 0.04 + this.ey * 0.07, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); c.position.set(P.p.x + dx * cy - sy * this.push * 0.55, P.p.y + dy, P.p.z - dx * sy - cy * this.push * 0.55); c.rotation.set(P.pitch - dy * 0.17, P.yaw + dx * 0.17, P.roll + Math.sin(t * 0.11) * 0.003, 'YXZ'); c.fov = P.fov - this.push * 2.5; c.updateProjectionMatrix(); }
+  private stand(s: LiveSet, t: number) { const P = pose(s.shot(), s.o, this.aspect, this.P), c = this.cam, dx = Math.sin(t * 0.13) * 0.09 + this.ex * 0.16, dy = Math.sin(t * 0.17 + 1) * 0.04 + this.ey * 0.07, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw); c.position.set(P.p.x + dx * cy - sy * this.push * 0.55, P.p.y + dy, P.p.z - dx * sy - cy * this.push * 0.55); c.rotation.set(P.pitch - dy * 0.17, P.yaw + dx * 0.17, P.roll + Math.sin(t * 0.11) * 0.003, 'YXZ'); c.fov = P.fov - this.push * 2.5; slide(c, P.rise); c.updateProjectionMatrix(); }
   /** far from the origin the numbers grow coarse: the whole world steps back */
   private rebase() { const s = this.cur!; O.copy(s.o); s.move(V.set(0, 0, 0)); this.cam.position.sub(O); this.last.copy(this.cam.position); }
   dispose() { this.post.dispose(); this.draft.dispose(); for (const s of [...this.sets]) this.drop(s); for (const n of this.tun.values()) n.dispose(); this.fx.dispose(); disposeTwins(); thingsGone(); this.lamps.dispose(); for (const k of this.keys) k.dispose(); this.scene.clear(); setLampUniforms(null); disposeSkinMats(this.mats); disposeFacetMats(); }

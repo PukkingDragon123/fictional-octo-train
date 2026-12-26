@@ -4,6 +4,8 @@ import { at, bolt, C, cbox, gem, glowCard, lathe, prism, tube, crtSet, type Face
 import type { Kit } from './kit';
 
 type B = FacetBuilder;
+/** several finished props as one thing to be moved: their places are its own */
+export function bundle(k: Kit, p: [number, number, number], ...o: THREE.Object3D[]): THREE.Group { const g = new THREE.Group(); for (const q of o) g.add(q); g.position.set(...p); k.g.add(g); return g; }
 export const legs = (b: B, x: number, z: number, w: number, d: number, h: number, key: 'metal' | 'wood' | 'chrome' = 'metal', col = 0x4e5a4a, t = 0.05) => { for (const q of [-1, 1]) for (const r of [-1, 1]) b.add(key, cbox(t, h, t, 0.006), col, at(x + q * (w / 2 - t), h / 2, z + r * (d / 2 - t))); };
 /** a wooden table, its top at h + 0.025 */
 export function table(k: Kit, x: number, z: number, w = 1.2, d = 0.6, h = 0.76, _col = 0) { k.prop((x * 7.3 + w) % 1 > 0.5 ? 'table_b' : 'table', [x, 0, z], 0, [w, h + 0.025, d]); }
