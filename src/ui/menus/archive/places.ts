@@ -6,7 +6,6 @@ import type { Scene } from './scenes';
 import { WALL, type Bands, type Place } from './place';
 import { PLACES2 } from './places2';
 
-const W = WALL;
 export const PLACES: Record<string, Place> = {
   // ---------------------------------------------------------------- the yard: a loading hall where they fight
   yard: {

@@ -14,7 +14,7 @@ import './research/tradeIcons';
 import { addTree } from './treeIcon';
 import { ICON_EXTRA } from '../machine/decor';
 import { Mold, M, STEEL, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../touch/stage3d';
-import { fcyl, fbox, fring, frod, plate, clipRect, gem, flathe } from '../touch/facet';
+import { fcyl, fbox, frod, plate, clipRect, gem, flathe } from '../touch/facet';
 import { R90, meshOf } from '../machine/parts';
 import { mxMat } from '../machine/core';
 

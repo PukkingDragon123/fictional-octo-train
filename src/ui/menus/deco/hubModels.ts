@@ -6,8 +6,8 @@
 // on a phone. They sway a little at rest; under the pointer they lift and light up; a click presses them down.
 import * as THREE from 'three';
 import { sheet, mxOk, mxMat } from '../../machine/core';
-import { Mold, M, STEEL, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../../touch/stage3d';
-import { fcyl, fbox, fdome, fring, frod, plate, clipRect } from '../../touch/facet';
+import { Mold, M, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../../touch/stage3d';
+import { fcyl, fbox, fring, frod, plate, clipRect } from '../../touch/facet';
 import { meshOf, R90 } from '../../machine/parts';
 import { addTree } from '../treeIcon';
 
