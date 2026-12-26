@@ -41,7 +41,6 @@ import { shake } from '../../gfx/juice';
 import { mixHex } from '../../gfx/pixel';
 import { PERIOD, boardHeld } from './chess';
 import { bus } from '../../core/events';
-import '../../audio/sounds_creatures_d';
 
 // =====================================================================================
 // the toy box page: boxwood (v0) or ebonised (v1), walnut veneer, cream dials, baize

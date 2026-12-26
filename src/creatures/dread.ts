@@ -23,7 +23,6 @@ import type { Player } from '../entities/player';
 import { lineOfSight } from '../world/collision';
 import { worldMaterial } from '../gfx/materials';
 import { ModelBuilder } from '../gfx/modelBuilder';
-import '../audio/sounds_creatures_c';
 
 export interface DreadProfile {
   /** pose holds per second (stop-motion), scaled up in the dark and while hunting */

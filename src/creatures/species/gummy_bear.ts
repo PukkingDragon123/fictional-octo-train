@@ -13,7 +13,6 @@ import { chain, sac, paintCap, paintEye } from '../kit/organic';
 import { attachFilm, attachInner, filmPersonalize, uprightDead, films } from '../kit/gel';
 import { buildBee, poseBee } from './bumble_bee';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE GUMMY BEAR — a brown bear that went over the Ledge (the far, melting

@@ -20,7 +20,6 @@ import { blob as blobA } from '../kit/anomalies';
 import { larderNear, nibble, type Larder } from '../../world/remains';
 import { queenIn, feedQueen, mawPoint } from './queen_bee';
 import { stillLifeNear, waxFeed } from './bee_keeper';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // GIANT BUMBLE BEE — a bumblebee the size of a dog and many times too fat for

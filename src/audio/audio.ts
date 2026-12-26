@@ -1,17 +1,13 @@
-// Audio engine. Sounds are recorded CC0 samples (samples.ts + the generated
-// sampleManifest.ts, credits in CREDITS-AUDIO.md); the old synthesised recipe
-// library (sounds.ts) is only a fallback for the few keys without a sample, or
-// when a file cannot be fetched/decoded. This file decides where, how loud and
-// through what each one is heard: positional one-shots muffled by the walls between source and
-// listener, per-zone convolution reverb, ambience beds that react to the
-// world (lit tubes hum louder, rain drums on roofs, powered machines purr),
-// looping action sounds, body sounds driven by moodles, the SEER-9 radio and
-// sparse music: recorded tracks crossfaded by zone style (generative fallback).
+// Audio engine. Every sound is a recording (samples.ts + the generated sampleManifest.ts, credits in
+// CREDITS-AUDIO.md); nothing is synthesised. This file decides where, how loud and through what
+// each one is heard: positional one-shots muffled by the walls between source and listener, the
+// room each zone answers with (reverb.ts), ambience beds that react to the world (lit tubes hum
+// louder, rain drums on roofs, powered machines purr), looping action sounds, body sounds driven
+// by moodles, the SEER-9 radio and sparse music: recorded tracks crossfaded by zone style.
 import { bus } from '../core/events';
 import { G } from '../game/G';
 import { clamp } from '../core/math';
-import { synth, LOOP_KEYS } from './sounds';
-import { impulse, SR } from './synth';
+import { RoomReverb, type Room } from './reverb';
 import { hasSample, sampleInfo, sampleBuffer, sampleReady, sampleFailed, preloadSamples, sampleStats } from './samples';
 import { wallsBetween } from '../world/collision';
 import { objDef } from '../world/objects';
@@ -38,44 +34,38 @@ export interface PlayOpts {
 }
 
 // ---------------------------------------------------------------- per-key defaults
-interface Info { range?: number; vars?: number; vol?: number; send?: number; pv?: number }
+interface Info { range?: number; vol?: number; send?: number; pv?: number }
 const INFO: Record<string, Info> = {};
 const info = (keys: string, i: Info) => { for (const k of keys.split(/\s+/)) if (k) INFO[k] = { ...INFO[k], ...i }; };
-info('step_carpet step_wetcarpet step_tile step_concrete step_linoleum step_grass step_dirt step_gravel step_wood step_metal step_water step_deep pad hoof', { range: 16, vars: 6, vol: 0.55, pv: 0.07 });
-info('gun_pistol', { range: 90, vars: 2, send: 0.8 });
-info('glass_break door_kick break', { range: 36, vars: 3 });
-info('hammer', { range: 32, vars: 4 });
+info('step_carpet step_wetcarpet step_tile step_concrete step_linoleum step_grass step_dirt step_gravel step_wood step_metal step_water step_deep pad hoof', { range: 16, vol: 0.55, pv: 0.07 });
+info('gun_pistol', { range: 90, send: 0.8 }); info('gun_flare', { range: 50, send: 0.8 }); info('gun_nail', { range: 30 });
+info('glass_break door_kick break', { range: 36 });
+info('hammer', { range: 32 });
 info('saw dig', { range: 18 });
-info('door_open door_close knock lock door_locked window_slide wood_creak', { range: 22, vars: 3 });
-info('hound_laugh hound_snarl doe_shriek mimic_call dog_bark hollow_moan', { range: 42, vars: 3 });
-info('leviathan_rumble', { range: 140, vars: 2, send: 0.9 });
+info('door_open door_close knock lock door_locked window_slide wood_creak', { range: 22 });
+info('hound_laugh hound_snarl doe_shriek mimic_call dog_bark hollow_moan', { range: 42 });
+info('leviathan_rumble', { range: 140, send: 0.9 });
 info('sentinel_hum custodian_tone', { range: 50 });
-info('thud_distant door_far steps_far car_alarm_far pa_chime school_bell elevator_ding phone_ring', { range: 80, vars: 3 });
-info('whisper', { range: 9, vars: 4 });
-info('hit_blunt hit_blade hit_crit', { range: 22, vars: 4 });
-info('heartbeat breath stomach teeth wake_gasp', { vars: 2, pv: 0.02 });
-info('cloth crinkle metal_clank plastic_tap thud_soft drawer_wood drawer_metal cabinet rummage equip fluoro_tick drip beep', { range: 14, vars: 4 });
-info('mbox epiano piano synpad bass_soft choir', { pv: 0 });
-info('power_on power_off', { range: 60, vars: 1, send: 0.8 });
-
-/** loop recipes get their tail crossfaded into their head so they cycle seamlessly */
-const LOOPS = new Set(['hum_fluoro', 'rain', 'wind', 'drip_room', 'server_hum', 'machine_hum', 'fire_crackle', 'water_lap', 'static', 'mall_air', 'tunnel_air',
-  'fridge_hum', 'generator_loop', 'computer_hum', 'tv_hum', 'beep_loop', 'crickets', 'playground_far', 'murmur', 'tinnitus', 'crt', 'beacon', 'numbers', 'drone_bed', 'moth_flutter', 'sentinel_hum']);
+info('thud_distant door_far steps_far car_alarm_far pa_chime school_bell elevator_ding phone_ring', { range: 80 });
+info('whisper', { range: 9 });
+info('hit_blunt hit_blade hit_crit', { range: 22 });
+info('heartbeat breath stomach teeth wake_gasp', { pv: 0.02 });
+info('cloth crinkle metal_clank plastic_tap thud_soft drawer_wood drawer_metal cabinet rummage equip fluoro_tick drip beep', { range: 14 });
+info('power_on power_off', { range: 60, send: 0.8 });
 
 // ---------------------------------------------------------------- zone profiles
-interface Rev { secs: number; k: number; bright: number; wet: number }
-const REVERB: Record<string, Rev> = {
-  hall: { secs: 3.2, k: 1.6, bright: 0.45, wet: 0.34 },
-  office: { secs: 1.4, k: 3.8, bright: 0.38, wet: 0.24 },
-  pool: { secs: 5.2, k: 0.85, bright: 0.85, wet: 0.5 },
-  tunnel: { secs: 4.0, k: 1.1, bright: 0.25, wet: 0.46 },
-  mall: { secs: 3.8, k: 1.2, bright: 0.55, wet: 0.4 },
-  outdoor: { secs: 0.9, k: 6, bright: 0.3, wet: 0.08 },
-  small: { secs: 0.7, k: 8, bright: 0.4, wet: 0.16 },
-  stair: { secs: 3.2, k: 1.4, bright: 0.6, wet: 0.46 },
-  server: { secs: 1.8, k: 3.2, bright: 0.6, wet: 0.26 },
-  dream: { secs: 4.6, k: 1.0, bright: 0.7, wet: 0.42 },
-  void: { secs: 7.0, k: 0.5, bright: 0.2, wet: 0.62 },
+const REVERB: Record<string, Room> = {
+  hall: { secs: 4.0, bright: 0.45, wet: 0.34 },
+  office: { secs: 1.8, bright: 0.38, wet: 0.24 },
+  pool: { secs: 6.5, bright: 0.85, wet: 0.5 },
+  tunnel: { secs: 5.0, bright: 0.25, wet: 0.46 },
+  mall: { secs: 4.8, bright: 0.55, wet: 0.4 },
+  outdoor: { secs: 1.1, bright: 0.3, wet: 0.08 },
+  small: { secs: 0.9, bright: 0.4, wet: 0.16 },
+  stair: { secs: 4.0, bright: 0.6, wet: 0.46 },
+  server: { secs: 2.2, bright: 0.6, wet: 0.26 },
+  dream: { secs: 5.8, bright: 0.7, wet: 0.42 },
+  void: { secs: 8.8, bright: 0.2, wet: 0.62 },
 };
 
 interface Bed { key: string; vol: number; lp?: number; rate?: number; when?: 'day' | 'night' | 'lit' }
@@ -208,19 +198,13 @@ const rr = (a: number, b: number) => a + Math.random() * (b - a);
 interface LoopVoice {
   key: string; src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode | null; send: GainNode | null;
   stopAt?: number;
-  /** sample playback rate / level trim (1 for recipes) */
+  /** the recording's own playback rate / level trim */
   r: number; pre: GainNode | null;
 }
 
-/** keys still played from recipes, reported once in dev builds */
-const synthLogged = new Set<string>();
-let synthLogT: ReturnType<typeof setTimeout> | null = null;
-function noteSynth(key: string) {
-  if (!import.meta.env.DEV || synthLogged.has(key)) return;
-  synthLogged.add(key);
-  if (synthLogT) clearTimeout(synthLogT);
-  synthLogT = setTimeout(() => console.info('[audio] still synthesised (no recorded sample):', [...synthLogged].join(', ')), 4000);
-}
+/** a sound asked for that no recording answers to: said once each in dev builds */
+const asked = new Set<string>();
+function noRecording(key: string) { if (!asked.has(key)) { asked.add(key); console.warn('[audio] no recording for', key); } }
 
 /** recorded music per zone style, and its level on the music bus */
 const MUSIC: Record<string, { key: string; vol: number; play: [number, number]; rest: [number, number]; rate?: number }> = {
@@ -243,12 +227,10 @@ export class AudioEngine {
   under = 0;
   private comp!: DynamicsCompressorNode;
   private buses = {} as Record<BusName, GainNode>;
-  private reverb!: ConvolverNode;
+  private room!: RoomReverb;
   private reverbIn!: GainNode;
-  private reverbOut!: GainNode;
   private musicFilter!: BiquadFilterNode;
   private radioFilter!: BiquadFilterNode;
-  private bufs = new Map<string, AudioBuffer>();
   private lastVar = new Map<string, number>();
   private voices = 0;
   private recent = new Map<string, number>();
@@ -283,10 +265,7 @@ export class AudioEngine {
   private dead = false;
   // music
   private style = '';
-  private musicNext = 0;
   private musicRestUntil = 0;
-  private mb = { deg: 7, left: 0 };
-  private muzakBeat = 0;
   private stingT = -100;
   private pianoDeg = 7;
   private reverbKey = '';
@@ -295,7 +274,7 @@ export class AudioEngine {
     try {
       const AC: typeof AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC({ latencyHint: 'interactive', sampleRate: SR });
+      this.ctx = new AC({ latencyHint: 'interactive', sampleRate: 44100 });
     } catch { this.ctx = null; return; }
     const ctx = this.ctx;
     this.loadVolumes();
@@ -313,10 +292,7 @@ export class AudioEngine {
     this.musicFilter.connect(this.buses.music);
     this.radioFilter = ctx.createBiquadFilter(); this.radioFilter.type = 'bandpass'; this.radioFilter.frequency.value = 1500; this.radioFilter.Q.value = 0.6;
     this.radioFilter.connect(this.buses.ui);
-    this.reverbIn = ctx.createGain();
-    this.reverb = ctx.createConvolver();
-    this.reverbOut = ctx.createGain(); this.reverbOut.gain.value = 0.3;
-    this.reverbIn.connect(this.reverb); this.reverb.connect(this.reverbOut); this.reverbOut.connect(this.muffle);
+    this.room = new RoomReverb(ctx); this.reverbIn = this.room.input; this.room.output.connect(this.muffle);
     this.setReverb('hall');
     // browsers start contexts suspended until a gesture
     const resume = () => {
@@ -344,39 +320,17 @@ export class AudioEngine {
 
   // ---------------------------------------------------------------- buffers
   private buffer(key: string, v: number): AudioBuffer | null {
-    if (this.ctx && hasSample(key)) {
-      const sb = sampleBuffer(this.ctx, key, v);
-      if (sb || !sampleFailed(key, v)) return sb;
-    }
-    const ck = key + ':' + v;
-    let ab = this.bufs.get(ck);
-    if (ab) return ab;
-    noteSynth(key);
-    const b = synth(key, v);
-    if (!b || !this.ctx) return null;
-    let data = b.d;
-    if (LOOPS.has(key) || LOOP_KEYS.has(key)) {
-      // crossfade the tail into the head: the cut becomes inaudible
-      const L = Math.min(Math.floor(0.3 * SR), Math.floor(data.length / 3));
-      const n = data.length - L;
-      const out = new Float32Array(n);
-      for (let i = 0; i < n; i++) out[i] = data[i];
-      for (let i = 0; i < L; i++) { const w = i / L; out[i] = data[i] * w + data[n + i] * (1 - w); }
-      data = out;
-    }
-    ab = this.ctx.createBuffer(1, data.length, SR);
-    ab.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    this.bufs.set(ck, ab);
-    return ab;
+    if (import.meta.env.DEV && !hasSample(key)) noRecording(key);
+    return this.ctx ? sampleBuffer(this.ctx, key, v) : null;
   }
-  /** a sampled key that is still being fetched/decoded: run cb once it is ready (if still timely) */
+  /** a recording that is still being fetched/decoded: run cb once it is ready (if still timely) */
   private whenReady(key: string, v: number, cb: () => void) {
     if (!this.ctx || !hasSample(key) || sampleFailed(key, v)) return;
     const t0 = this.t;
     void sampleReady(this.ctx, key, v).then((b) => { if (b && this.t - t0 < 0.35) cb(); });
   }
   private variant(key: string) {
-    const n = sampleInfo(key)?.files.length ?? INFO[key]?.vars ?? 3;
+    const n = sampleInfo(key)?.files.length ?? 1;
     if (n <= 1) return 0;
     let v = Math.floor(Math.random() * n);
     if (v === this.lastVar.get(key)) v = (v + 1) % n;
@@ -424,7 +378,9 @@ export class AudioEngine {
     const pv = smp?.pv ?? inf.pv ?? 0.05;
     src.playbackRate.value = (o.rate ?? 1) * (smp?.rate ?? 1) * (1 + (Math.random() - 0.5) * 2 * pv);
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sp.cutoff; f.Q.value = 0.6;
-    const g = ctx.createGain(); g.gain.value = (o.vol ?? 1) * (inf.vol ?? 1) * (smp?.gain ?? 1) * sp.gain;
+    // no two hits are quite as hard (tuned notes and voices are left as they are)
+    const hard = pv ? 0.88 + Math.random() * 0.2 : 1;
+    const g = ctx.createGain(); g.gain.value = (o.vol ?? 1) * (inf.vol ?? 1) * (smp?.gain ?? 1) * sp.gain * hard;
     const pan = ctx.createStereoPanner(); pan.pan.value = sp.pan;
     src.connect(f); f.connect(pan); pan.connect(g); g.connect(this.buses[o.bus ?? 'sfx']);
     const sendAmt = sp.send * (o.send ?? inf.send ?? 1);
@@ -501,17 +457,12 @@ export class AudioEngine {
   private setReverb(key: string) {
     if (!this.ctx || key === this.reverbKey) return;
     this.reverbKey = key;
-    const r = REVERB[key] || REVERB.hall;
-    const ch = impulse(r.secs, r.k, r.bright, 0.02, true);
-    const ab = this.ctx.createBuffer(2, ch[0].length, SR);
-    ab.copyToChannel(ch[0] as Float32Array<ArrayBuffer>, 0); ab.copyToChannel(ch[1] as Float32Array<ArrayBuffer>, 1);
-    this.reverb.buffer = ab;
-    this.reverbOut.gain.setTargetAtTime(r.wet, this.ctx.currentTime, 0.3);
+    this.room.set(REVERB[key] || REVERB.hall);
   }
 
   // ---------------------------------------------------------------- public API used by gameplay code
   at(key: string, x: number, z: number, vol = 1) { this.play(key, x, z, { vol }); }
-  ui(key: string, vol = 0.55) { this.flat(key, 'ui', vol, 1 + (Math.random() - 0.5) * 0.04); }
+  ui(key: string, vol = 0.55) { this.flat(key, 'ui', vol * (0.92 + Math.random() * 0.14), 1 + (Math.random() - 0.5) * 0.06); }
 
   /** start/stop the repeating sound of a timed action performed by a player */
   loop(key: string, p: Player, on: boolean) {
@@ -569,8 +520,9 @@ export class AudioEngine {
   }
 
   gun(key: string, x: number, z: number) {
-    const rate = /shotgun/.test(key) ? 0.78 : /rifle/.test(key) ? 0.9 : 1;
-    this.play('gun_pistol', x, z, { vol: 1, rate, send: 1 });
+    const own = key === 'nail_gun' ? 'gun_nail' : key === 'flare_gun' ? 'gun_flare' : /^sling/.test(key) ? 'gun_sling' : null;
+    if (own) { this.play(own, x, z); return; }
+    this.play('gun_pistol', x, z, { vol: 1, send: 1 });
     const d = Math.hypot(x - this.L.x, z - this.L.z);
     if (d < 7) this.deafen(clamp(1 - d / 7, 0.3, 1));
   }
@@ -588,7 +540,9 @@ export class AudioEngine {
     for (let i = 0; i < n; i++) {
       this.pianoDeg = clamp(this.pianoDeg + pick([-2, -1, -1, 1, 1, 2, 0]), 0, 14);
       const midi = 55 + Math.floor(this.pianoDeg / 5) * 12 + scale[this.pianoDeg % 5];
-      this.play('piano', x, z, { vol: 0.7, delay: i * rr(0.22, 0.4), variant: midi, range: 40 });
+      // three recorded notes (their pitch measured), each carrying the keys around it
+      const v = midi < 66 ? 0 : midi < 76 ? 1 : 2;
+      this.play('piano', x, z, { vol: 0.7, delay: i * rr(0.22, 0.4), variant: v, rate: Math.pow(2, (midi - [58.5, 72.4, 78.4][v]) / 12), range: 40 });
     }
   }
 
@@ -618,8 +572,8 @@ export class AudioEngine {
 
   /**
    * A mimic creature calls out. With friends connected it throws back a
-   * snippet of something one of them actually said; alone, it uses a
-   * synthesised voice saying something that sounds like your name.
+   * snippet of something one of them actually said; alone, it uses
+   * the recorded call.
    */
   mimic(c: any) {
     const ctx = this.ctx;
@@ -941,7 +895,7 @@ export class AudioEngine {
     } else if (this.tinnitus) { this.stopLoop(this.tinnitus, 1.5); this.tinnitus = null; }
   }
 
-  // ---------------------------------------------------------------- generative music
+  // ---------------------------------------------------------------- music
   private track: { style: string; src: AudioBufferSourceNode; gain: GainNode; until: number } | null = null;
 
   private updateMusic(z: Zone) {
@@ -953,36 +907,22 @@ export class AudioEngine {
       const crossfade = !!this.track && !!style;
       this.fadeTrack(crossfade ? 4 : 3);
       this.style = style;
-      this.musicNext = now + 2;
       this.musicRestUntil = this.t + (crossfade ? 0 : style === 'muzak' ? 1 : rr(15, 45));
-      this.mb.left = 0;
       this.musicFilter.frequency.setTargetAtTime(style === 'muzak' ? 2600 : 20000, now, 0.5);
     }
     // music hides when things get dangerous; tension belongs to the world sounds
     const panic = G.local?.body.panic ?? 0;
     const calm = clamp(1 - panic / 60, 0.15, 1);
     const M = MUSIC[style];
-    if (M && hasSample(M.key) && !sampleFailed(M.key, 0)) { this.updateTrack(style, M, calm); return; }
-    if (!style || this.t < this.musicRestUntil) return;
-    if (this.musicNext < now) this.musicNext = now + 0.05;
-    while (this.musicNext < now + 0.25) {
-      const when = this.musicNext;
-      switch (style) {
-        case 'musicbox': case 'broken': this.stepMusicBox(when, style === 'broken', calm); break;
-        case 'muzak': this.stepMuzak(when, calm); break;
-        case 'pads': case 'drone': this.stepPads(when, style, calm); break;
-        case 'choir': this.stepChoir(when, calm); break;
-        default: this.musicNext = now + 10;
-      }
-      if (this.t < this.musicRestUntil) break;
-    }
+    if (M) this.updateTrack(style, M, calm);
   }
 
   /** recorded music: play a stretch of the zone's track, fade it, rest, repeat */
   private updateTrack(style: string, M: (typeof MUSIC)[string], calm: number) {
     const ctx = this.ctx!;
     const now = ctx.currentTime;
-    const smp = sampleInfo(M.key)!;
+    const smp = sampleInfo(M.key);
+    if (!smp) return;
     const tr = this.track;
     if (tr) {
       tr.gain.gain.setTargetAtTime(M.vol * smp.gain * calm, now, 1.5);
@@ -1014,55 +954,6 @@ export class AudioEngine {
 
   /** debugging aid (dev console: __game.audio.sampleStats()) */
   sampleStats() { return sampleStats(); }
-
-  private stepMusicBox(when: number, broken: boolean, calm: number) {
-    const scale = [0, 2, 4, 7, 9];
-    if (this.mb.left <= 0) { this.mb.left = 10 + Math.floor(Math.random() * 10); this.mb.deg = 5 + Math.floor(Math.random() * 5); }
-    this.mb.deg = clamp(this.mb.deg + pick([-2, -1, -1, 0, 1, 1, 2]), 0, 12);
-    let midi = 72 + Math.floor(this.mb.deg / 5) * 12 + scale[this.mb.deg % 5];
-    const wrong = broken ? 0.25 : 0.04 + (G.missions?.collapse ?? 0) * 0.2;
-    if (Math.random() < wrong) midi += pick([-1, 1]);
-    const rate = broken ? 1 + (Math.random() - 0.5) * 0.04 : 1;
-    this.flat('mbox', 'music', 0.32 * calm, rate, when, midi);
-    if (this.mb.left % 4 === 0) this.flat('mbox', 'music', 0.18 * calm, rate, when, midi - 24);
-    this.mb.left--;
-    // the mechanism winds down near the end of a phrase
-    const beat = broken ? 0.42 + (12 - Math.min(12, this.mb.left)) * 0.03 : 0.42;
-    this.musicNext = when + beat * (Math.random() < 0.2 ? 2 : 1);
-    if (this.mb.left <= 0) this.musicRestUntil = this.t + rr(30, 80);
-  }
-
-  private stepMuzak(when: number, calm: number) {
-    // Fmaj7 - Dm7 - Gm7 - C7, two bars each, soft electric piano from ceiling speakers
-    const chords = [[53, 57, 60, 64], [50, 53, 57, 60], [55, 58, 62, 65], [48, 52, 55, 58]];
-    const beat = this.muzakBeat++;
-    const bar = Math.floor(beat / 4), ch = chords[Math.floor(bar / 2) % 4], b4 = beat % 4;
-    const wob = 1 + Math.sin(this.t * 0.6) * 0.004; // worn tape
-    const v = 0.16 * calm;
-    if (b4 === 0) { for (const n of ch) this.flat('epiano', 'music', v, wob, when, n + 12); this.flat('bass_soft', 'music', v * 1.4, wob, when, ch[0] - 12); }
-    if (b4 === 2) { this.flat('bass_soft', 'music', v * 1.1, wob, when, ch[2] - 12); if (Math.random() < 0.6) for (const n of ch.slice(1)) this.flat('epiano', 'music', v * 0.6, wob, when + 0.35, n + 12); }
-    if (Math.random() < 0.45) this.flat('epiano', 'music', v * 0.9, wob, when + (Math.random() < 0.5 ? 0.35 : 0), pick(ch) + 24);
-    this.musicNext = when + 60 / 76;
-    if (beat > 0 && beat % 64 === 0) { this.musicRestUntil = this.t + rr(8, 20); this.flat('pa_chime', 'amb', 0.12, 1, when + 2); }
-  }
-
-  private stepPads(when: number, style: string, calm: number) {
-    // sparse cues: a few slow chords, then a long silence
-    const roots = style === 'pads' ? [45, 48, 50, 53] : [36, 38, 41, 43];
-    const r = pick(roots);
-    const voicing = style === 'pads' ? [0, 7, 14, 16] : [0, 7, 10, 15];
-    for (const n of voicing) this.flat('synpad', 'music', 0.11 * calm, 1, when, r + 12 + n);
-    if (style === 'drone') this.flat('drone_bed', 'music', 0.08 * calm, 1, when);
-    this.mb.left = (this.mb.left || 3) - 1;
-    this.musicNext = when + rr(4, 6);
-    if (this.mb.left <= 0) { this.mb.left = 2 + Math.floor(Math.random() * 3); this.musicRestUntil = this.t + rr(60, 140); }
-  }
-
-  private stepChoir(when: number, calm: number) {
-    const chord = pick([[60, 64, 67], [57, 60, 64], [65, 69, 72], [62, 65, 69]]);
-    for (const n of chord) this.flat('choir', 'music', 0.12 * calm, 1, when, n);
-    this.musicNext = when + 4.5;
-  }
 }
 
 function hashStr(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }

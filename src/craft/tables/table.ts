@@ -77,7 +77,7 @@ export class TableView {
     this.build(); this.kind = k; if (!fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return;
     if (G.ui?.inventory?.open) G.ui.inventory.toggle(false); if (this.set) this.top.remove(this.set.g); this.set = setFor(k); this.top.add(this.set.g); this.lampAt = this.set.lamps.map((l) => l.spot.position.clone()); this.open = true; this.suspended = false;
     G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); this.packUp();
-    this.snd(k === 'mat' ? 'carpet_rustle' : 'cube_clunk', 0.5); if (k !== 'mat') this.snd('switch', 0.3); bus.emit('tableOpen', p, k);
+    this.snd(k === 'mat' ? 'carpet_rustle' : 'ct_open', k === 'mat' ? 0.5 : 0.8); if (k !== 'mat') this.snd('switch', 0.3); bus.emit('tableOpen', p, k);
   }
   private get pitch() { return this.kind === 'mat' ? 50 : 24; }
   private resume() { if (!this.open || fpOwner() || !fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return; keepEye(NAME, this.pitch); this.suspended = false; this.root.classList.add('on'); G.input.pointerOverUI = true; this.dirty = true; }
@@ -101,7 +101,7 @@ export class TableView {
     const a = this.padHeld.has(0) || this.padHeld.has(7); if (fresh(0) || fresh(7)) this.down = this.hit = true; else if (a && !on(0) && !on(7)) { if (this.down) this.up = true; this.down = false; } if (fresh(1)) this.back(); const ny = this.set.rack.ny; for (const [i, d] of [[14, -ny], [15, ny], [12, -1], [13, 1]]) if (fresh(i) && (this.phase === 'idle' || this.phase === 'laid')) this.step(d);
   }
   /** keys walk the rack */
-  step(d: number) { const l = this.rack.prods, was = this.keyed ?? this.hov, i = was ? Math.max(0, Math.min(l.length - 1, l.indexOf(was) + d)) : 0, q = l[i]; if (!q) return; if (this.phase === 'laid') this.clear(); this.rack.see(q); this.keyed = q; this.snd('tab', 0.25); q.y.v += 0.8; }
+  step(d: number) { const l = this.rack.prods, was = this.keyed ?? this.hov, i = was ? Math.max(0, Math.min(l.length - 1, l.indexOf(was) + d)) : 0, q = l[i]; if (!q) return; if (this.phase === 'laid') this.clear(); this.rack.see(q); this.keyed = q; this.snd('ct_pick', 0.5); q.y.v += 0.8; }
   private page(d: number) { if (this.phase === 'idle' || this.phase === 'laid') { if (this.rack.page(d)) this.snd('cloth', 0.25); } }
   /** the pack leans at the left of the work: things come out of it and go back in */
   private packUp() {
@@ -121,7 +121,7 @@ export class TableView {
   private num(s: string, no: boolean, at: THREE.Vector3) { const el = document.createElement('div'); el.className = 'cwk-t cwk-n on' + (no ? ' no' : ''); el.textContent = s; this.root.appendChild(el); this.needs.push({ at, el }); }
   /** choose a thing: what it is made of comes out of the pack (what is missing is only drawn) */
   private choose(q: Prod) {
-    this.clear(); const p = G.local; this.sel = q; this.phase = 'laid'; this.ok = q.ok; this.snd('bag_zip', 0.35); this.snd('tab', 0.3); this.packS.v += 1.6;
+    this.clear(); const p = G.local; this.sel = q; this.phase = 'laid'; this.ok = q.ok; this.snd('bag_zip', 0.35); this.packS.v += 1.6;
     if (q.find) { this.lay(q.key, V(0, 0, 0.12), 0.26, false, false, 0.05); return; }
     const r = q.e!.r, chk = checkRecipe(p, r), pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], use = r.inputs.filter((i) => !i.keep), tools = r.inputs.filter((i) => i.keep), place = chk.missing.map((m): [string, string] | null => { const k = PLACE.find(([re]) => re.test(m))?.[1], sk = /^([a-z_]+) (\d+)$/.exec(m); return k ? [k, ''] : sk ? [allItemDefs().some((d) => d.key === manual(sk[1])) ? manual(sk[1]) : 'mag_survival', sk[2]] : null; }).filter((k): k is [string, string] => !!k); this.ok = chk.ok; let i = 0;
     const w = Math.min(0.17, 0.72 / Math.max(1, use.length)), x0 = -((use.length - 1) * w) / 2;
@@ -166,7 +166,7 @@ export class TableView {
     this.rep = good === null; // held through: the next one follows on (handwork never runs on into another by itself)
     const q = this.sel!, p = G.local; this.root.classList.remove('work');
     if (q.find) { const teach = worth(p, q.find.key).teach.filter((k) => !!k).slice(0, 2), got = learnFrom(p, q.find); this.snd('craft_done', 0.5); this.reveal([...teach, ...got.back.map((b) => b.key)], got.taught); if (got.rp) this.say(this.rpEl, `+${got.rp} RP`, ''); else this.word(this.rpEl, null); if (teach[0]) this.say(this.nameEl, itemDef(teach[0]).name, 'big pop fine'); else this.word(this.nameEl, null); return; }
-    const r = q.e!.r, a = new CraftAction(p, r), had = new Set(p.allItems()); if (!checkRecipe(p, r).ok) { this.snd('cube_deny', 0.4); this.clear(); this.dirty = true; return; }
+    const r = q.e!.r, a = new CraftAction(p, r), had = new Set(p.allItems()); if (!checkRecipe(p, r).ok) { this.snd('bp_no', 0.5); this.clear(); this.dirty = true; return; }
     const first = !madeBefore(p, r), graded = r.outputs.some((o) => { const d = o.item.startsWith('#') ? null : itemDef(o.item); return !!d && (!!d.durability || !!d.weapon); }); if (good !== null) { a.hand = good >= 0.8 ? 1 : good < 0.35 ? -1 : 0; if (good >= 0.8 && !graded && Math.random() < 1 / 3) a.spare = true; }
     a.quiet = true; a.perform(); if (this.kind !== 'mat') G.missions?.set?.('craft:bench'); G.missions?.set?.('craft:any'); noteMade(p, r); const nu = p.allItems().filter((i) => !had.has(i)), out = r.outputs[0], n = out?.count ?? 1; this.snd('craft_done', good !== null && good >= 0.8 ? 0.7 : 0.45); if (good !== null && good >= 0.8) this.snd('craft_clang', 0.25);
     this.reveal(r.outputs.map((o) => o.item).filter((k) => !k.startsWith('#')), first && good !== null); const top = nu.find((i) => i.key === q.key); this.say(this.nameEl, (top ? itemName(top) : itemDef(q.key).name) + (n > 1 ? ` x${n}` : ''), 'big pop' + (a.graded >= 2 || (good !== null && good >= 0.8) ? ' fine' : a.graded === 0 ? ' crude' : ''));
@@ -198,12 +198,12 @@ export class TableView {
     const lie = !!this.set.rack.lie; this.top.rotation.x = (lie ? 1.02 : 0.66) - (lie ? 0.3 : 0.1) * z; const away = _w.copy(this.foc).applyEuler(this.top.rotation).negate().add(CLOSE); this.top.position.copy(lie ? MAT : IDLE).lerp(away, z); this.top.position.y += this.kickY.x * 0.06 - this.rise.x * 0.75; this.top.rotation.z = this.sway.x * 0.006; this.top.updateMatrixWorld(true);
     this.set.lamps.forEach((l, i) => { const b = this.lampAt[i]; l.spot.position.set(b.x + Math.sin(this.t * 0.9 + i) * 0.006 + this.sway.x * 0.12, b.y, b.z + this.sway.x * 0.05); l.halo.position.copy(l.spot.position); l.update(dt, 0.04 + this.dread * 0.4); }); this.set.tick?.(this.t, dt);
     // the rack, and the thing under the pointer
-    const canPick = (this.phase === 'idle' || this.phase === 'laid') && this.rise.x < 0.4, near = canPick ? this.keyed ?? this.rack.at(this.px, this.py, this.scr) : null; if (near !== this.hov) { this.hov = near; if (near) { this.snd('mn_hover', 0.22); near.rz.v += 3; } }
+    const canPick = (this.phase === 'idle' || this.phase === 'laid') && this.rise.x < 0.4, near = canPick ? this.keyed ?? this.rack.at(this.px, this.py, this.scr) : null; if (near !== this.hov) { this.hov = near; if (near) { this.snd('ct_pick', 0.4); near.rz.v += 3; } }
     this.rack.update(this.t, dt, this.hov, this.phase === 'idle' ? null : this.sel, this.phase === 'show' ? 0.6 : busy ? 0.8 : 1);
     if (this.phase !== 'show') { const n = this.hov ?? (this.phase === 'laid' ? this.sel : null); if (n) { const sig = n.id + this.phase; this.say(this.nameEl, itemDef(n.key).name, n.ok ? '' : 'poor'); if (sig !== this.nameSig) { this.nameSig = sig; this.nameEl.classList.add('pop'); } if (n === this.sel && n !== this.hov) this.put(this.nameEl, V(0, 0, 0.0), 0); else this.put(this.nameEl, n.g.position.clone().add(this.set.rack.lie ? V(0, 0, 0.1) : V(0, -0.1, 0)), 0); } else { this.word(this.nameEl, null); this.nameSig = ''; } }
     if (this.hit && this.hov && canPick) { this.choose(this.hov); this.hit = false; this.holdT = 0; this.keyed = null; } else if (this.hit && this.phase === 'show' && this.endT > 0.3) this.endT = 0.3;
     this.lay3(dt); if (this.phase === 'laid') this.laidStep(dt); else if (this.phase === 'quick') this.quickStep(dt); else if (this.phase === 'work') this.workStep(dt);
-    if (this.work) this.work.update(dt, (w) => { this.emit(this.spark, w, 4, 0xfff0b0, 0.35); this.snd('tc_clack', 0.14); }); this.showStep(dt);
+    if (this.work) this.work.update(dt, (w) => { this.emit(this.spark, w, 4, 0xfff0b0, 0.35); this.snd('ct_lay', 0.25); }); this.showStep(dt);
     for (const n of this.needs) this.put(n.el, n.at, 0); this.packS.to(0, dt); if (this.pack) this.pack.position.x = PACK.x - z * 0.3; if (this.pack) this.pack.scale.set(1 + this.packS.x * 0.2, 1 - this.packS.x * 0.22, 1 + this.packS.x * 0.2); this.hands(dt); this.spark.update(dt); this.grit.update(dt, 1.8); this.hit = this.up = false;
   }
   /** things laid out: in flight from the pack, at rest, or gone into the work */
@@ -211,7 +211,7 @@ export class TableView {
     for (const q of this.parts) {
       q.t += dt; if (q.t < 0) continue; const o = q.o.outer, k = clamp01(q.t / 0.34); if (q.gone >= 1) { o.visible = q.sh.visible = false; continue; } o.visible = true;
       if (q.miss) { o.position.set(q.at.x, q.y + (1 - k) * 0.05, q.at.z); continue; } if (!q.landed && q.t < dt * 1.5) this.packS.v -= 1.2; o.position.lerpVectors(PACK, _v.set(q.at.x, q.y, q.at.z), k); o.position.y += Math.sin(k * Math.PI) * 0.19; o.rotation.z = (1 - k) * 4;
-      if (k >= 1 && !q.landed) { q.landed = true; q.sh.visible = true; this.snd('bag_place', 0.3); this.kickY.v -= 0.12; } if (q.aside && k >= 1) { q.at.lerp(q.aside, 1 - Math.exp(-9 * dt)); q.sh.position.set(q.at.x, 0.003, q.at.z); } if (q.to) { q.gone = Math.min(1, q.gone + dt / 0.26); o.position.lerp(_w.copy(q.to).setY(q.to.y + 0.03), q.gone); o.position.y += Math.sin(q.gone * Math.PI) * 0.1; q.sh.visible = false; }
+      if (k >= 1 && !q.landed) { q.landed = true; q.sh.visible = true; this.snd('ct_lay', 0.6); this.kickY.v -= 0.12; } if (q.aside && k >= 1) { q.at.lerp(q.aside, 1 - Math.exp(-9 * dt)); q.sh.position.set(q.at.x, 0.003, q.at.z); } if (q.to) { q.gone = Math.min(1, q.gone + dt / 0.26); o.position.lerp(_w.copy(q.to).setY(q.to.y + 0.03), q.gone); o.position.y += Math.sin(q.gone * Math.PI) * 0.1; q.sh.visible = false; }
     }
   }
   private laidStep(dt: number) {
@@ -221,7 +221,7 @@ export class TableView {
   }
   /** the hands know it: the thing puts itself together while the button is held */
   private quickStep(dt: number) {
-    const q = this.quick; if (!this.down) { this.snd('bag_place', 0.3); this.clear(); this.dirty = true; return; } q.t += dt; const k = clamp01(q.t / q.dur); this.grow(k); const b = Math.floor(q.t / 0.26); if (b !== q.beat) { q.beat = b; const m = movesOf(this.sel!.e!.r), v = m[Math.min(m.length - 1, Math.floor(k * m.length))]; this.snd(v === 'saw' ? 'craft_saw' : v === 'hammer' ? 'hammer' : v === 'solder' ? 'cy_spark' : v === 'stitch' ? 'tc_clack' : v === 'pour' || v === 'stir' ? 'pour' : 'craft_wrap', 0.3); this.work!.hit(0.5); this.kickY.v -= 0.12; this.emit(this.grit, this.wk.localToWorld(_v.set(0, 0.05, 0)), 4, 0xe8d8b0, 0.4); }
+    const q = this.quick; if (!this.down) { this.snd('bag_place', 0.3); this.clear(); this.dirty = true; return; } q.t += dt; const k = clamp01(q.t / q.dur); this.grow(k); const b = Math.floor(q.t / 0.26); if (b !== q.beat) { q.beat = b; const m = movesOf(this.sel!.e!.r), v = m[Math.min(m.length - 1, Math.floor(k * m.length))]; this.snd(v === 'saw' ? 'craft_saw' : v === 'hammer' ? 'jn_nail' : v === 'solder' ? 'ct_solder' : v === 'stitch' ? 'ct_sew' : v === 'pour' ? 'ct_pour' : v === 'stir' ? 'ct_stir' : 'craft_wrap', 0.3); this.work!.hit(0.5); this.kickY.v -= 0.12; this.emit(this.grit, this.wk.localToWorld(_v.set(0, 0.05, 0)), 4, 0xe8d8b0, 0.4); }
     const s = Math.sin(q.t * 12); this.want.r.p.set(0.1 + s * 0.02, 0.07 + Math.abs(Math.cos(q.t * 12)) * 0.05, 0.13); this.want.r.pose = 'pinch'; this.want.l.p.set(-0.12 - s * 0.015, 0.05, 0.12 + s * 0.02); this.want.l.pose = 'claw'; this.want.r.roll = this.want.l.roll = Math.PI; if (k >= 1 && !this.work!.flying) this.finish(null);
   }
   private workStep(dt: number) {

@@ -15,7 +15,6 @@ import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import { WZ } from '../content/furniture/a_lib';
 import { seamFaceOf } from '../world/gen/seam_kit';
-import '../audio/sounds_remit';
 
 const W = 1.12, H = 2.46, NX = 6, NY = 12, MOTES = 26;
 const mtx = new THREE.Matrix4(), col = new THREE.Color(), v3 = new THREE.Vector3();

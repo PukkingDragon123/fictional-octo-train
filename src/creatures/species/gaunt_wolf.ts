@@ -16,7 +16,6 @@ import { makeRamp, mixHex } from '../../gfx/pixel';
 import { defDread } from '../dread';
 import { ruleShown } from '../rules';
 import { TEARS } from '../../gore/tearing';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE GAUNT WOLF — the apex of the open levels: a wolf grown three times a unit's

@@ -31,11 +31,9 @@ import { GoreDecals, findWall, clampOnWall } from './decals';
 import { Gibs } from './gibs';
 import { KINDS, BloodKind, goreOf, kindOf, tex } from './kinds';
 import './goreTextures';
-import './goreSounds';
-import './limbSounds';
+import { warmSamples } from '../audio/samples';
 import { creatureLimbFx, partRole, limbId, HEADLESS_OK } from './tearing';
 import { LimbSystem } from '../survival/limbSystem';
-import { synth } from '../audio/sounds';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import { DestructionSystem } from '../world/destruction';
@@ -44,7 +42,7 @@ import { addWound, restoreWounds } from './wounds';
 import { LensBlood } from './lens';
 import { Mauling } from './maul';
 
-/** gore sound recipes, synthesised a few at a time in the background so the first kill does not hitch */
+/** gore sounds, decoded in the background so the first kill is heard */
 const WARM = ['gore_wet_hit', 'gore_bone_crack', 'gore_squelch', 'gore_tear', 'gore_burst', 'gore_gib_land', 'gore_spurt', 'gore_crunch', 'gore_chip_land', 'gore_fluff', 'gore_crumble', 'gore_static'];
 
 export interface CreatureHitInfo { dmg: number; kind: string; fx: number; fz: number; crit?: boolean; by?: string }
@@ -162,7 +160,7 @@ export class GoreSystem implements GameSystem {
     try { this.maulers.update(dt); } catch (e) { console.error('maul', e); }
     if ((this.weaponT -= dt) <= 0) { this.weaponT = 0.5; this.bloodyWeapon(); }
     if (this.lv > 0) {
-      if (this.warm < WARM.length * 3 && (this.warmT -= dt) <= 0) { this.warmT = 0.15; synth(WARM[this.warm % WARM.length], Math.floor(this.warm / WARM.length)); this.warm++; }
+      if (this.warm < 8 && (this.warmT -= dt) <= 0) { this.warmT = 0.15; if (!this.warm++) warmSamples(G.audio?.ctx, WARM); }
       this.updateSurvivors(dt, z);
       this.updateWounded(dt, z);
       if (this.authority) { this.vehT -= dt; if (this.vehT <= 0) { this.vehT = 0.1; this.runOver(); } }
