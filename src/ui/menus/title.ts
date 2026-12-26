@@ -1073,6 +1073,8 @@ class TitleRoom {
           setLaunch({ mode: 'host', server: L.relayUrl(), roomName: r.name, public: pub, pass: '', ...r, traits: traits(r.traits) });
         };
         G.onJoin = async (line) => {
+          // (a password, a full room: the switchboard on the bench takes the call, with this line's code on its wheels)
+          if (line.locked || await L.knock(line.server || L.relayUrl(), line.room, '')) { this.coop(line.room); return; }
           const r = await this.runIntake({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' });
           if (!r) return;
           setLaunch({ mode: 'join', server: line.server || L.relayUrl(), room: line.room, pass: '', name: r.name, app: r.app, occupation: r.occupation, traits: traits(r.traits) });
@@ -1111,16 +1113,16 @@ class TitleRoom {
 
   /** the handset: host a room or dial into one */
   /** co-op: the field exchange on the bench (./exchange), a code, a room and a relay's address on real parts */
-  coop() {
+  coop(code?: string) {
     const keep = [this.stage.paused, this.room.paused], s = this.saves[0] ?? null, wake = () => { [this.stage.paused, this.room.paused] = keep; }, traits = (t: string[]) => [...t, ...talentTraits(talentLoadout())];
     /** the unit is made in the lab: from the main menu, in through the airlock first */
     const unit = async (o: Parameters<typeof intakeForm>[0]) => { wake(); if (this.mode === 'menu') await this.enterHub('new'); return this.runIntake(o); };
     void import('./exchange').then(({ openExchange }) => {
       this.stage.paused = true; this.room.paused = true;
       openExchange({
-        save: s?.character ?? null, onFocus: (on) => { if (this.g.input) this.g.input.textFocus = on; }, onClose: () => { wake(); this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('coop'); },
-        onHost: async (c) => { const r = await unit({ title: 'UNIT INTAKE · HOST' }); if (r) setLaunch({ mode: 'host', server: c.server, roomName: c.room || r.name, public: !c.pass, pass: c.pass, ...r, traits: traits(r.traits) }); },
-        onHostSaved: (c) => { if (s) setLaunch({ mode: 'host', server: c.server, roomName: c.room || s.character, public: !c.pass, pass: c.pass, saveId: s.id, name: s.character, app: null as any, occupation: '', traits: [], sandbox: {}, seed: 0, directives: true }); },
+        save: s?.character ?? null, code, onFocus: (on) => { if (this.g.input) this.g.input.textFocus = on; }, onClose: () => { wake(); this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('coop'); },
+        onHost: async (c) => { const r = await unit({ title: 'UNIT INTAKE · HOST' }); if (r) setLaunch({ mode: 'host', server: c.server, roomName: c.room || r.name, public: true, pass: c.pass, ...r, traits: traits(r.traits) }); },
+        onHostSaved: (c) => { if (s) setLaunch({ mode: 'host', server: c.server, roomName: c.room || s.character, public: true, pass: c.pass, saveId: s.id, name: s.character, app: null as any, occupation: '', traits: [], sandbox: {}, seed: 0, directives: true }); },
         onJoin: async (c) => { const r = await unit({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' }); if (r) setLaunch({ mode: 'join', server: c.server, room: c.room, pass: c.pass, name: r.name, app: r.app, occupation: r.occupation, traits: traits(r.traits) }); },
       });
     });

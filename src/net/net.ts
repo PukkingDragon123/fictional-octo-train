@@ -48,6 +48,8 @@ export class Net implements GameSystem {
   ping = 0;
   private snapT = 0; private selfT = 0; private pingT = 0;
   private pendingHello = new Map<string, Hello>();
+  /** messages from before our own session stood (handle) */
+  private early: [string, any][] = [];
   private outfitKey = new Map<string, string>();
   onWelcome?: (w: Welcome) => void;
   onError?: (e: string) => void;
@@ -61,7 +63,7 @@ export class Net implements GameSystem {
       this.ws.onerror = () => rej(new Error('Could not reach the server at ' + url));
     });
     this.ws.onmessage = (e) => this.onMessage(e.data);
-    this.ws.onclose = () => { this.status = 'disconnected'; bus.emit('netClosed'); if (G?.ui && !this.isHost) G.ui.centerMessage?.('CONNECTION LOST<br><span style="font-size:18px;color:#a89a72">The host is gone. The simulation keeps running without you.</span>', { label: 'Back to title', action: () => location.reload() }); };
+    this.ws.onclose = () => { this.status = 'disconnected'; bus.emit('netClosed'); if (!G?.local) return; if (this.isHost) G.ui?.toast?.('NETWORK', 'The relay is gone', 5); else void import('../ui/menus/lost').then((m) => m.lineLost()); };
     this.voice = new Voice((to, d) => this.raw({ t: 'msg', to, d }), () => this.id);
   }
 
@@ -164,17 +166,19 @@ export class Net implements GameSystem {
 
   private handle(from: string, d: any) {
     if (!d) return;
-    // until our own session exists only the welcome matters (snapshots etc. would hit a null game)
-    if (!G?.local && d.k !== 'welcome' && d.k !== 'hello') return;
+    // until our own session exists only the welcome matters (snapshots etc. would hit a null game); what must not be lost waits:
+    // the host's changes for a client still building its world, a knock at the door of a host still building its own
+    if (!G?.local && d.k !== 'welcome') { if (d.k === (this.isHost ? 'hello' : 'op')) this.early.push([from, d]); return; }
     switch (d.k) {
       // ---- host side
       case 'hello': if (this.isHost) this.welcome(from, d); break;
       case 'me': this.applyRemote(from, d.s); break;
-      case 'op': if (this.isHost) hostApply(d.n, d.a, from); else applyOp(d.n, d.a, from, false); break;
+      // a change in a level this side has never been to: the level is made first, or the change would be lost to it
+      case 'op': if (typeof d.a?.z === 'string') G.getZone(d.a.z); if (this.isHost) hostApply(d.n, d.a, from); else applyOp(d.n, d.a, from, false); break;
       case 'noise': if (this.isHost) bus.emit('noise', d.n); break;
       case 'veh': (G as any).vehicles?.applyPose?.(d.s); if (this.isHost) this.to('all', { k: 'veh', s: d.s }); break;
       // ---- client side
-      case 'welcome': this.onWelcome?.(d.w); break;
+      case 'welcome': this.early.length = 0; this.onWelcome?.(d.w); break;
       case 'snap': this.applySnap(d); break;
       case 'fx': this.fx(d.f, d.d); break;
       // ---- anyone
@@ -227,6 +231,7 @@ export class Net implements GameSystem {
   update(dt: number) {
     const me = G.local;
     if (!me) return;
+    if (this.early.length) for (const [from, d] of this.early.splice(0)) this.handle(from, d);
     this.pingT -= dt;
     if (this.pingT <= 0) { this.pingT = 2; this.raw({ t: 'ping', at: performance.now() }); }
     // my own state to everyone else (host includes it in snapshots)

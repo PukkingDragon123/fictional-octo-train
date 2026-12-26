@@ -63,7 +63,7 @@ function swapIn(cache: Map<string, THREE.BufferGeometry | null>, k: string, rebu
   if (!g) { cache.set(k, old); return; }
   old.dispose();                       // the renderer lets go of the old buffers; the object is uploaded afresh
   old.copy(g);
-  old.boundingSphere = null;
+  old.computeBoundingSphere(); // (picking reads it every frame)
   if (!old.boundingBox) old.computeBoundingBox();
   g.dispose();
   cache.set(k, old);

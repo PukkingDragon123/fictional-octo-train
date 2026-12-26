@@ -7,4 +7,4 @@
 .hold-crew { position: absolute; left: 32px; bottom: 26px; display: flex; align-items: flex-end; gap: 18px; } .hold-code { display: flex; align-items: center; gap: 8px; } .hold-mate { display: flex; flex-direction: column; align-items: center; } .hold-mate canvas { image-rendering: pixelated; }
 @media (max-aspect-ratio: 19/20) { .hold .fch { left: 50%; top: auto; bottom: 3%; transform: translateX(-50%); gap: 2px; } }
 /* the run's own screen steps out of the still picture (and the pointer's tips with it) */
-.held-still > *:not(.hold):not(#view):not(.bench):not(style):not(script) { visibility: hidden !important; }
+.held-still > *:not(.hold):not(.lost):not(#view):not(.bench):not(style):not(script) { visibility: hidden !important; }

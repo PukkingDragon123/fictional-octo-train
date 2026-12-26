@@ -79,7 +79,7 @@ export class BandOS implements WatchHost {
     if (G.input) G.input.pointerOverUI = true; if (!scared) G.hudBody?.setHidden?.('bandos', true);
     fpClaim('watch', 1.4, { cinematic: 'full', eyePitch: 24 }); this.up.set(0); this.up.to = 1; this.wake = -1; this.body.power = 0; this.hand.part = null; this.hand.t = 9; this.hurtWas = p.body?.health ?? 100;
     document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1';
-    this.duck(true); snd('raise'); this.g.forget(); this.pages[PAGES[this.at].key].open?.(); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
+    this.duck(true); snd('raise'); warmFace(true); this.g.forget(); this.pages[PAGES[this.at].key].open?.(); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
   }
   hide(quiet = false) {
     if (!this.open) return; this.open = false; this.pages[PAGES[this.at].key].close?.(); if (!quiet) snd('back'); this.up.to = 0; this.lastOff = performance.now(); this.ptr.down = false; this.g.up();

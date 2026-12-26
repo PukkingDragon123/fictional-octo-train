@@ -63,10 +63,9 @@ const paintPaper = (c: CanvasRenderingContext2D, r: () => number) => {
   dots(c, r, W, 6, 14, ['#2f2010', '#86643a']);
 };
 const paintCarpet = (c: CanvasRenderingContext2D, r: () => number) => {
-  c.fillStyle = '#6b5a33'; c.fillRect(0, 0, 64, 64);
-  dots(c, r, 64, 64, 900, ['#5b4b29', '#7a6940', '#655430', '#82714a', '#4e4024']);
-  c.fillStyle = 'rgba(40,30,10,0.16)'; c.fillRect(22, 0, 20, 64); // a worn path
-  for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(46,36,16,0.22)'; c.beginPath(); c.ellipse(r() * 64, r() * 64, 4 + r() * 7, 3 + r() * 5, r() * 3, 0, 7); c.fill(); }
+  // the pile alone, tuft by tuft, nothing in it that would show as a repeat from above: colour, wear and stains are in floorPlan
+  c.fillStyle = '#dcdad4'; c.fillRect(0, 0, 64, 64);
+  dots(c, r, 64, 64, 2600, ['#c6c3bb', '#efeeea', '#d0cdc6', '#faf9f6', '#b9b5ab']);
 };
 const paintTile = (c: CanvasRenderingContext2D, r: () => number) => {
   c.fillStyle = '#ddd5b5'; c.fillRect(0, 0, 32, 32);
@@ -79,8 +78,30 @@ const paintTop = (base: string, dark: string, edged: boolean) => (c: CanvasRende
   if (edged) { c.fillStyle = dark; c.fillRect(0, 0, 16, 1); c.fillRect(0, 15, 16, 1); c.fillRect(0, 0, 1, 16); c.fillRect(15, 0, 1, 16); }
 };
 
+/** the floor as it lies, seen from above: every room its own carpet or lino in the Backrooms' few colours, dark along the
+ *  walls, trodden pale in the middle, stained; the alpha is the light in the room. room(c, r) = which room a cell is in
+ *  (-1: the open floor round the words), walls(c, r) = 1 a wall along it, 2 one across it */
+function floorPlan(FW: number, FD: number, room: (c: number, r: number) => number, walls: (c: number, r: number) => number): THREE.DataTexture {
+  const P = 6, W = Math.round(FW * P), H = Math.round(FD * P), d = new Uint8Array(W * H * 4), h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; };
+  // the carpet it is known for, an older and a browner one, cream lino, a green one: most rooms have the first
+  const LAID = [[146, 124, 76], [130, 110, 70], [108, 88, 62], [170, 162, 134], [120, 122, 90]], co = Math.floor(COLS / 2), ro = Math.floor(ROWS / 2);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = (i + 0.5) / P - FW / 2, z = (j + 0.5) / P - FD / 2, gx = x / CELL + co, gz = z / CELL + ro, c = Math.floor(gx), r = Math.floor(gz), id = room(c, r), q = id < 0 ? 0 : h(id, 3.7), k = q < 0.52 ? 0 : q < 0.7 ? 1 : q < 0.82 ? 2 : q < 0.93 ? 3 : 4, L = LAID[id < 0 ? 0 : k];
+    // to the nearest wall (they run through the middle of their cells)
+    let w = 2; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const m = walls(c + a, r + b); if (!m) continue; const dx = Math.max(0, Math.abs(gx - (c + a + 0.5)) - 0.5) * CELL, dz = Math.max(0, Math.abs(gz - (r + b + 0.5)) - 0.5) * CELL; if (m & 1) w = Math.min(w, Math.hypot(dx, (gz - (r + b + 0.5)) * CELL)); if (m & 2) w = Math.min(w, Math.hypot((gx - (c + a + 0.5)) * CELL, dz)); }
+    const near = Math.max(0, 1 - Math.max(0, w - 0.15) / 1.1), damp = noise(x * 0.22 + 9, z * 0.22 + 4) * 0.65 + noise(x * 0.9, z * 0.9) * 0.35;
+    let v = 1.02 - near * near * 0.42 - (id < 0 ? 0 : (h(id, 1.3) - 0.5) * 0.12) + (h(i, j) - 0.5) * 0.09, wet = 0;
+    if (k === 3 && id >= 0) { const tx = Math.floor(x / 0.5), tz = Math.floor(z / 0.5); v *= (x / 0.5 - tx) * 0.5 * P < 1 || (z / 0.5 - tz) * 0.5 * P < 1 ? 0.84 : (tx + tz) & 1 ? 0.97 : 1.03; } else v += (noise(x * 0.55 + 40, z * 0.55) - 0.5) * 0.16;
+    // where water has stood: dark in the middle, a tide line at its edge
+    if (damp > 0.66) wet = 0.2; else if (damp > 0.63) wet = 0.34; v -= wet; const o = (j * W + i) * 4, lit = id < 0 ? 0.7 : 0.4 + h(id, 8.1) * 0.55;
+    d[o] = Math.min(255, L[0] * v); d[o + 1] = Math.min(255, L[1] * v); d[o + 2] = Math.min(255, L[2] * (v - wet * 0.15)); d[o + 3] = 255 * lit * (1 - near * 0.45);
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
 // ------------------------------------------------------------------ the wavefront, in every material
-type Uniforms = { uO: { value: THREE.Vector2 }; uR: { value: number }; uBand: { value: number }; uT: { value: number }; uPool: { value: number }; uEdge: { value: number } };
+type Uniforms = { uO: { value: THREE.Vector2 }; uR: { value: number }; uBand: { value: number }; uT: { value: number }; uPool: { value: number }; uEdge: { value: number }; /** the floor of the whole level (floorPlan), and where it lies */ uPlan: { value: THREE.Texture | null }; uPlanAt: { value: THREE.Vector4 } };
 function wave(m: THREE.MeshStandardMaterial, U: Uniforms, pools = false) {
   m.customProgramCacheKey = () => 'lp-expanse-' + (pools ? 1 : 0);
   m.onBeforeCompile = (sh) => {
@@ -96,7 +117,7 @@ function wave(m: THREE.MeshStandardMaterial, U: Uniforms, pools = false) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vLpW;
-uniform vec2 uO; uniform float uR, uBand, uT, uPool, uEdge;
+uniform vec2 uO; uniform float uR, uBand, uT, uPool, uEdge; uniform sampler2D uPlan; uniform vec4 uPlanAt;
 float lpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float lpD = length(vLpW.xz - uO);
@@ -113,10 +134,11 @@ float lpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
     float hz = lpH(id);
     if (age < 1.6) on *= step(0.35, fract(sin(hz * 91.7 + uT * 23.0) * 437.5));
     if (hz < 0.06) on *= 0.35 + 0.65 * step(0.5, fract(sin(uT * 7.0 + hz * 50.0) * 91.3));
-    // each block of rooms has its own floor: the yellow carpet, green lino, red brown pile
-    float fl = lpH(floor(id / 3.0) + 7.0); vec3 ft = fl < 0.24 ? vec3(0.74, 0.94, 0.74) : fl < 0.42 ? vec3(1.02, 0.78, 0.62) : fl < 0.56 ? vec3(0.78, 0.88, 0.92) : vec3(1.0); diffuseColor.rgb *= mix(vec3(1.0), ft, smoothstep(6.0, 16.0, cameraPosition.y));
-    float pool = exp(-dot(f, f) * 9.0) * 0.9 + exp(-dot(f, f) * 2.2) * 0.25;
-    totalEmissiveRadiance += diffuseColor.rgb * pool * on * uPool * (hz < 0.12 ? 0.5 : 1.0);
+    // what is laid here, how worn, and how much light the room has (the alpha): close to, a pool under each lamp; from above, the room as one
+    vec4 pl = texture2D(uPlan, (vLpW.xz - uPlanAt.xy) / uPlanAt.zw); diffuseColor.rgb *= pl.rgb;
+    float hi = smoothstep(4.0, 15.0, cameraPosition.y), pool = exp(-dot(f, f) * 9.0) * 0.9 + exp(-dot(f, f) * 2.2) * 0.25;
+    on = mix(on * (hz < 0.12 ? 0.5 : 1.0), smoothstep(uR - 0.5, uR - 3.5, lpD), hi);
+    totalEmissiveRadiance += diffuseColor.rgb * mix(pool, pl.a * 0.8, hi) * on * uPool;
     totalEmissiveRadiance += vec3(1.0, 0.72, 0.34) * exp(-pow((lpD - uR) / 0.7, 2.0)) * uEdge;
   }` : ''}`);
   };
@@ -131,7 +153,7 @@ export class Expanse {
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 900);
-  private U: Uniforms = { uO: { value: new THREE.Vector2() }, uR: { value: 0 }, uBand: { value: 3 }, uT: { value: 0 }, uPool: { value: 1 }, uEdge: { value: 0.25 } };
+  private U: Uniforms = { uO: { value: new THREE.Vector2() }, uR: { value: 0 }, uBand: { value: 3 }, uT: { value: 0 }, uPool: { value: 1 }, uEdge: { value: 0.25 }, uPlan: { value: null }, uPlanAt: { value: new THREE.Vector4(0, 0, 1, 1) } };
   private rtScene!: THREE.WebGLRenderTarget; private rtA!: THREE.WebGLRenderTarget; private rtB!: THREE.WebGLRenderTarget;
   private quad: THREE.Mesh; private qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private accMat: THREE.ShaderMaterial; private outMat: THREE.ShaderMaterial;
@@ -211,7 +233,7 @@ export class Expanse {
     const paper = tex(48, 108, paintPaper, 11);
     const wallM = wave(new THREE.MeshStandardMaterial({ map: paper, roughness: 0.93 }), U);
     const letterTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#e6d6a8', '#cdbb86', false), 3), roughness: 0.9, emissive: 0x3a3018, emissiveIntensity: 0.3 }), U);
-    const partTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#b5a376', '#8f7f58', true), 4), roughness: 0.95 }), U);
+    const partTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#d8c79a', '#b09d6c', true), 4), roughness: 0.95 }), U);
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
     const matsL = [wallM, wallM, letterTop, wallM, wallM, wallM], matsP = [wallM, wallM, partTop, wallM, wallM, wallM];
 
@@ -247,13 +269,15 @@ export class Expanse {
     // an irregular room grid, each wall run broken by a doorway or left open
     const xs: number[] = []; for (let c = c0; c < c1; c += 4 + Math.floor(rnd() * 5)) xs.push(c);
     const zs: number[] = []; for (let r = r0; r < r1; r += 4 + Math.floor(rnd() * 4)) zs.push(r);
-    for (const r of zs) for (let i = 0; i < xs.length - 1; i++) {
-      if (rnd() < 0.3) continue;
+    // which blocks are one room: a wall left out joins the two it would have parted
+    const nx = xs.length, up = Array.from({ length: nx * zs.length }, (_, i) => i), root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i]))), join = (i: number, j: number, k: number, l: number) => { if (i >= 0 && j >= 0 && k < nx && l < zs.length) up[root(j * nx + i)] = root(l * nx + k); };
+    for (const [j, r] of zs.entries()) for (let i = 0; i < xs.length - 1; i++) {
+      if (rnd() < 0.3) { join(i, j - 1, i, j); continue; }
       const a = xs[i], b = xs[i + 1], door = 1 + Math.floor(rnd() * 2), at = a + 1 + Math.floor(rnd() * Math.max(1, b - a - 2 - door));
       for (let c = a; c < b; c++) if (rnd() < 0.25 || c < at || c >= at + door) put(c, r, true);
     }
-    for (const c of xs) for (let i = 0; i < zs.length - 1; i++) {
-      if (rnd() < 0.3) continue;
+    for (const [j, c] of xs.entries()) for (let i = 0; i < zs.length - 1; i++) {
+      if (rnd() < 0.3) { join(j - 1, i, j, i); continue; }
       const a = zs[i], b = zs[i + 1], door = 1 + Math.floor(rnd() * 2), at = a + 1 + Math.floor(rnd() * Math.max(1, b - a - 2 - door));
       for (let r = a; r < b; r++) if (rnd() < 0.25 || r < at || r >= at + door) put(c, r, false);
     }
@@ -286,10 +310,11 @@ export class Expanse {
       this.addGroup('prop', mesh, list, rnd, base);
     }
 
-    // the carpet over the whole region, lit in pools by the lamps of the ceiling that is not there
-    const FW = (c1 - c0 + 30) * CELL, FD = (r1 - r0 + 30) * CELL;
-    const carpet = tex(64, 64, paintCarpet, 7, [FW / 3.2, FD / 3.2]);
-    const floorM = wave(new THREE.MeshStandardMaterial({ map: carpet, roughness: 1, emissive: 0x000000 }), U, true);
+    // the floor: pile over the whole region, and over that the plan of what is laid in each room
+    const FW = (c1 - c0 + 30) * CELL, FD = (r1 - r0 + 30) * CELL, open = new Set<number>(), last = (a: number[], v: number) => { let i = a.length - 1; while (i > 0 && a[i] > v) i--; return i; };
+    const at = (c: number, r: number) => root(last(zs, r) * nx + last(xs, c)); for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (nearLetter(c, r, 1) || inCorr(c, r)) open.add(at(c, r));
+    const plan = floorPlan(FW, FD, (c, r) => { const k = at(c, r); return open.has(k) ? -1 : k; }, (c, r) => (taken.has(`${c},${r}h`) ? 1 : 0) | (taken.has(`${c},${r}v`) ? 2 : 0)); this.U.uPlan.value = plan; this.U.uPlanAt.value.set(-FW / 2, -FD / 2, FW, FD);
+    const floorM = wave(new THREE.MeshStandardMaterial({ map: tex(64, 64, paintCarpet, 7, [FW / 2.4, FD / 2.4]), roughness: 1, emissive: 0x000000 }), U, true);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FD), floorM);
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
@@ -506,13 +531,13 @@ export class Expanse {
         } else if (g.kind === 'segH' || g.kind === 'segV') {
           // partitions hinge up off the floor (a pop-up book), overshooting a little
           const th = (1 - backOut(a, 1.7)) * (Math.PI / 2) * g.k[i];
-          const c = Math.cos(th), s = Math.sin(th);
+          const c = Math.cos(th), s = Math.sin(th), T = TH + 0.26 * clamp01((g.d[i] - 9) / 22); // (the far ones are only ever seen from high up: thicker, so they read as walls)
           if (g.kind === 'segH') {
             arr[o] = CELL; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
             arr[o + 4] = 0; arr[o + 5] = c * WH; arr[o + 6] = s * WH; arr[o + 7] = 0;
-            arr[o + 8] = 0; arr[o + 9] = -s * TH; arr[o + 10] = c * TH; arr[o + 11] = 0;
+            arr[o + 8] = 0; arr[o + 9] = -s * T; arr[o + 10] = c * T; arr[o + 11] = 0;
           } else {
-            arr[o] = c * TH; arr[o + 1] = s * TH; arr[o + 2] = 0; arr[o + 3] = 0;
+            arr[o] = c * T; arr[o + 1] = s * T; arr[o + 2] = 0; arr[o + 3] = 0;
             arr[o + 4] = -s * WH; arr[o + 5] = c * WH; arr[o + 6] = 0; arr[o + 7] = 0;
             arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = CELL; arr[o + 11] = 0;
           }

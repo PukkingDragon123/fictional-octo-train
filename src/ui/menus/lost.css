@@ -1,0 +1,4 @@
+/* the line is dead (./lost.ts) */
+.lost { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; gap: 34px; opacity: 0; transition: opacity 0.2s; background: radial-gradient(ellipse at 50% 50%, rgba(8, 7, 10, 0.5) 0%, rgba(8, 7, 10, 0.34) 45%, rgba(4, 3, 6, 0.62) 100%); }
+.lost.on { opacity: 1; } .lost canvas { image-rendering: pixelated; } .lost-plug { transform-origin: 78% 6%; } .lost-say { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+@media (max-aspect-ratio: 1/1) { .lost { flex-direction: column; } .lost-say { align-items: center; } }

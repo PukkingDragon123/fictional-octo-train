@@ -13,8 +13,8 @@ export const vitals = () => { const b = G.local?.body as unknown as Record<strin
 export const clockText = () => { const h = G.clock?.hours ?? 0; return { day: Math.floor(h / 24) + 1, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}` }; };
 type Unit = NonNullable<typeof G.local>;
 const faceOf = (u: Unit): PortraitOpts => ({ app: u.app, outfit: (u as unknown as { outfit?: PortraitOpts['outfit'] }).outfit, key: 'me' + u.name, frame: 'bust', light: 'flash', bg: null, ink: true, yaw: 0.3, w: 78, h: 90 });
-/** have the unit's face ready before the watch is first looked at */
-export function warmFace() { const u = G.local; if (u && !portraitReady(faceOf(u))) portraitLater(faceOf(u), () => { /* kept for the page */ }); }
+/** have the unit's face ready before the watch is first looked at; now = the arm is on its way up, so it is made this moment */
+export function warmFace(now = false) { const u = G.local; if (!u) return; const o = faceOf(u); if (now) portraitCanvas(o); else if (!portraitReady(o)) portraitLater(o, () => { portraitCanvas(o); }); }
 export function statusPage(): WatchPage {
   let sil: HTMLCanvasElement | null = null, silT = 0; const trace = new Float32Array(244).fill(0); let head = 0, ph = 0;
   return {
