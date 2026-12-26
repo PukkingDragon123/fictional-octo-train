@@ -52,11 +52,11 @@ No attribution is required; the authors are credited with thanks.
 | blunt.glb | Baseball Bat | Enrique Martín | https://polyhaven.com/a/baseball_bat | CC0 1.0 |
 | blunt_master.glb | Sledgehammer 01 | Dylan Guzman | https://polyhaven.com/a/sledgehammer_01 | CC0 1.0 |
 | blade.glb | Machete | Ulan Cabanilla | https://polyhaven.com/a/machete | CC0 1.0 |
-| blade_master.glb | Antique Katana 01 | Tal Swicegood | https://polyhaven.com/a/antique_katana_01 | CC0 1.0 |
+| blade_master.glb | wooden_axe |  | https://polyhaven.com/a/wooden_axe | CC0 1.0 |
 | thrower.glb | Stick Grenade | singaii | https://polyhaven.com/a/stick_grenade | CC0 1.0 |
-| counter.glb | Antique Estoc | James Ray Cock, Ulan Cabanilla | https://polyhaven.com/a/antique_estoc | CC0 1.0 |
-| second_wind.glb | Old Military Compressor | Brian Speight | https://polyhaven.com/a/old_military_compressor | CC0 1.0 |
-| armoury.glb | Bolt Action Rifle 7.62 | Mateusz Sadek | https://polyhaven.com/a/bolt_action_rifle_7_62 | CC0 1.0 |
+| counter.glb | Kite Shield | Ulan Cabanilla | https://polyhaven.com/a/kite_shield | CC0 1.0 |
+| second_wind.glb | Old Gas Mask | Michał Wiśniewski | https://polyhaven.com/a/old_gas_mask | CC0 1.0 |
+| armoury.glb | Old Military Crate | Jack Mavar | https://polyhaven.com/a/old_military_crate | CC0 1.0 |
 | labour.glb | Picke Dirty 01 | Dennis Halbeck | https://polyhaven.com/a/picke_dirty_01 | CC0 1.0 |
 | hatch.glb | Mousetrap | GreenPixel | https://polyhaven.com/a/mousetrap | CC0 1.0 |
 | power.glb | Portable Generator | James Ray Cock | https://polyhaven.com/a/portable_generator | CC0 1.0 |
