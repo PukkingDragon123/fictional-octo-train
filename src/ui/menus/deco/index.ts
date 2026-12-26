@@ -173,7 +173,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
     fundTag(k, () => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom + 64 }; }, () => { el.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 420, easing: 'steps(6, end)' }); syncLab(); }, (t) => guide.now?.(t));
   };
   const codexKey: HTMLElement = icon(pixSheet('codex'), 'Codex', 'Codex: the files on every inhabitant and anomaly', gated('archive', () => codexKey, () => { if (J.codex) J.codex(); }));
-  const treeKey: HTMLElement = icon(pixSheet('tree'), 'Archive', 'The Archive: every upgrade, quest and inhabitant', gated('lattice', () => treeKey, () => { if (J.tree) J.tree(); }));
+  const treeKey: HTMLElement = icon(pixSheet('tree'), 'Skill tree', 'The skill tree: every upgrade, quest and inhabitant', gated('lattice', () => treeKey, () => { if (J.tree) J.tree(); }));
   const emoteKey: HTMLElement = icon(pixSheet('jukebox'), 'Emotes', 'Emote jukebox: emotes for the wheel', gated('jukebox', () => emoteKey, () => { void import('../../../social/emotes/shop').then((m) => m.openEmoteShop()); }));
   const bpKey: HTMLElement = icon(pixSheet('blueprint'), 'Decorate', 'Blueprint: decorate this room', gated('decorate', () => bpKey, () => enterBuild()));
   const STATION_OF = new Map<HTMLElement, StationKey>([[codexKey, 'archive'], [treeKey, 'lattice'], [emoteKey, 'jukebox'], [bpKey, 'decorate']]);
@@ -196,7 +196,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
   // Settings reaches the guide through these (guide/tour.ts): mute her, replay the tour
   guideHooks({ tour: J.tour ?? null, mute: (v) => guide.setMuted(v), muted: () => guide.muted });
   const tourHook = J.tour ?? null;
-  const KIND: Record<string, HubKind> = { Codex: 'codex', Archive: 'tree', Emotes: 'jukebox', Decorate: 'blueprint' };
+  const KIND: Record<string, HubKind> = { Codex: 'codex', 'Skill tree': 'tree', Emotes: 'jukebox', Decorate: 'blueprint' };
   const keysAll = [codexKey, treeKey, emoteKey, bpKey];
   for (const b of keysAll) {
     // a press: the model sinks with a clunk; under the pointer it lifts and lights

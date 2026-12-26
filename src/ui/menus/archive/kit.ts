@@ -1,7 +1,8 @@
 // WHAT A SCENE IS MADE WITH (round 41). A scene (./scenes.ts) is a function that gets a Kit and lays out a room: faceted
 // parts (k.b), props by name (k.glb, k.item, k.obj), units who act (k.unit), inhabitants (k.beast), its own lamp
-// (k.prac), sparks and puffs, sounds, and one tick. The origin is the middle of the free floor; the back wall is at
-// z = -1.8, the open front at +2.4, x runs to the right; parts that would stand outside a narrow room are left out.
+// (k.prac), sparks and puffs, sounds, and one tick. The origin is where the subject stands; the back wall is at
+// z = -1.8 (its holes are the place's: ./place.ts), the camera at about (2, 1.35, 4.2), x runs to the right; parts
+// that would stand in the passage on the right (x > 1.5) are left out.
 //   const a = k.unit(['hoodie', 'jeans'], { at: [0, -0.4], yaw: 0, hold: ['pipe'] });
 //   a.play([{ do: 'swing', dur: 0.6, hit: 0.5, on: () => ... }, { to: [1, 0] }, { wait: 0.8 }]);   // loops
 //   k.tick((dt, t) => ...)
@@ -22,7 +23,7 @@ import { objDef, objectGeometry } from '../../../world/objects';
 import { worldMaterial } from '../../../gfx/materials';
 import type { TileObject } from '../../../world/zone';
 import { GGSkin } from '../../../entities/gg/skin';
-import { litTree, roomLitOwn } from './light';
+import { litTree, roomLitOwn, type Lamp } from './lamps';
 import type { Fx } from './fx';
 import '../../../combat/anims';
 import '../../../entities/motionAnims';
@@ -100,6 +101,8 @@ export class Actor {
 }
 export interface Beast { g: THREE.Group; rig: unknown; size: THREE.Vector3; anim: (t: number) => void; walk: number; /** walking or standing, where its gallery knows the difference: its own pace, m/s */ gait(on: boolean): number }
 
+/** how far to the left and the right the subject's things may stand (the passage and the web begin on the right) */
+export const XL = -4.4, XR = 1.5;
 export class Kit {
   readonly g = new THREE.Group(); readonly b: FacetBuilder;
   actors: Actor[] = []; beasts: Beast[] = [];
@@ -112,16 +115,26 @@ export class Kit {
   rate = 1; audible = false; lit = 1; t = 0; dead = false;
   /** its units' skins, painted a few milliseconds a frame; the room shows when they are done */
   jobs: Generator<void>[] = [];
+  /** what the scene does the moment it is opened, if it has something for it */
+  cheer?: () => void;
   pump(until: number) { while (this.jobs.length && performance.now() < until) if (this.jobs[0].next().done) this.jobs.shift(); }
   set = { key: '', at: new THREE.Vector3(), yaw: 0, look: new THREE.Vector3(0, 1, 0), cam: new THREE.Vector3(), fov: 38, props: [] as THREE.Object3D[], pracK: (_t: number, _on: number): number => 1, tick: undefined as undefined | ((dt: number, t: number, hit: number, act: number) => void), dummy: undefined as undefined | { g: THREE.Group; w: Wobble; down: THREE.Group; bag: THREE.Group }, patient: undefined as undefined | { at: THREE.Vector3; yaw: number } };
-  constructor(readonly mats: FMats, readonly fx: Fx, /** the free floor's width and the room's height */ readonly w: number, readonly h: number, readonly low: boolean, readonly at0: V3) {
-    const half = w / 2 - 0.12, box = new THREE.Vector3();
+  /** the free floor's width and the height a lamp hangs from */
+  readonly w = 6.2; readonly h = 3.5;
+  /** lamps of its own beside the first (k.prac) */
+  lamps: Lamp[] = [];
+  constructor(readonly mats: FMats, readonly fx: Fx, readonly low: boolean, readonly at0: V3) {
+    const box = new THREE.Vector3(), h = this.h;
     this.b = new (class extends FacetBuilder {
-      add(key: FKey, g: THREE.BufferGeometry, color: number, m?: THREE.Matrix4, o: AddOpts = {}) { g.computeBoundingBox(); g.boundingBox!.getCenter(box); if (m) box.applyMatrix4(m); if (Math.abs(box.x) > half || box.y > h) { g.dispose(); return this as never; } return super.add(key, g, color, m, o); }
+      add(key: FKey, g: THREE.BufferGeometry, color: number, m?: THREE.Matrix4, o: AddOpts = {}) { g.computeBoundingBox(); g.boundingBox!.getCenter(box); if (m) box.applyMatrix4(m); if (box.x > XR || box.x < XL || box.y > h) { g.dispose(); return this as never; } return super.add(key, g, color, m, o); }
     })();
     this.g.position.set(...at0);
   }
-  fits(x: number, r = 0.25) { return Math.abs(x) + r < this.w / 2; }
+  fits(x: number, r = 0.25) { return x - r > XL && x + r < XR + 0.2; }
+  /** the place's own things: anywhere */
+  addFar(o: THREE.Object3D) { o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && !m.userData.raw) litTree(m); }); this.g.add(o); return o; }
+  /** another lamp of the scene's */
+  light(x: number, y: number, z: number, color: number, k = 1, r = 3): Lamp { const l: Lamp = { at: [x, y, z], color, k, r, lv: 1, tag: 'prac' }; this.lamps.push(l); return l; }
   add(o: THREE.Object3D) { if (!this.fits(o.position.x, 0.05)) return o; litTree(o); o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const mt = m.material as THREE.MeshBasicMaterial; if (mt.isMeshBasicMaterial && mt.transparent) { this.glows.push({ m: mt, o: mt.opacity }); if (mt.blending === THREE.AdditiveBlending) { mt.blending = THREE.CustomBlending; mt.blendSrc = THREE.SrcAlphaFactor; mt.blendDst = THREE.OneFactor; mt.blendSrcAlpha = THREE.ZeroFactor; mt.blendDstAlpha = THREE.OneFactor; } } else { m.castShadow = true; m.receiveShadow = true; } }); this.g.add(o); return o; }
   glb(a: string, p: V3, r = 0, s = 1) {
     if (!this.fits(p[0], 0.18)) return;
@@ -164,7 +177,7 @@ export class Kit {
     inner.scale.setScalar(k); inner.position.set(-((bb.min.x + bb.max.x) / 2) * k, -bb.min.y * k, -((bb.min.z + bb.max.z) / 2) * k); g.position.set(o.at?.[0] ?? 0, o.y ?? 0, o.at?.[1] ?? 0); g.rotation.y = o.yaw ?? 0; litTree(g); this.g.add(g);
     const b: Beast = { g, rig, size: s.multiplyScalar(k), anim, walk: 0, gait(on) { const u = root.userData, go = (u.poses as string[] | undefined)?.find((q) => /^(walk|slide|hop|stride|prowl|swim|run)$/.test(q)); u.pose = on && go ? go : 'idle'; return on && go ? ((u.fake?.speed as number) || 0) * k : 0; } }; this.beasts.push(b); then?.(b);
   }
-  prac(x: number, y: number, z: number, color: number, k = 1, r = 3, f?: (t: number) => number) { this.lamp = { at: [x, y, z], color, k, r }; if (f) this.lampK = f; }
+  prac(x: number, y: number, z: number, color: number, k = 1, r = 3, f?: (t: number) => number) { this.lamp = { at: [x, y, z], color, k: k * 0.75, r: r * 1.25 }; if (f) this.lampK = f; }
   tick(f: (dt: number, t: number) => void) { this.ticks.push(f); }
   puff(p: THREE.Vector3 | V3, col: number, life = 2, size = 0.12, rise = 0.25) { if (this.rate < 0.5) return; const [x, y, z] = Array.isArray(p) ? p : [p.x, p.y, p.z], o = this.g.position; this.fx.puff(o.x + x, o.y + y, o.z + z, col, life, size, rise); }
   sparks(p: THREE.Vector3 | V3, n: number, spread = 1, col = 0xffb050, dir = 0) { if (this.rate < 0.5) return; const [x, y, z] = Array.isArray(p) ? p : [p.x, p.y, p.z], o = this.g.position; this.fx.spark(o.x + x, o.y + y, o.z + z, n, spread, col, o.y, dir); }

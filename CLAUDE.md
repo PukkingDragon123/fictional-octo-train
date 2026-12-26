@@ -37,7 +37,9 @@
 - Recorded CC0 sound effects only. Bright, realistic lighting.
 - Never replace a system the user likes with a new design unless asked (the HUD body console and the green/yellow
   machine UI stay). The skill tree is a full live scene with the nodes on the right, not the old lattice and not a wall
-  of rooms; the Archive (creature files) is one branch of it. docs/CORE_LOOP.md is the design of the core loop, death,
+  of rooms; the Archive (creature files) is one branch of it. The nodes are a straight tree in rows, like a real
+  game's skill tree, one branch at a time, and everything on the screen is 3D, never a flat overlay. An icon or node is one
+  finished Blender model, never a bunch of shapes put together. docs/CORE_LOOP.md is the design of the core loop, death,
   the skill tree and building; read it before touching progression, quests, codex, building or death.
 - Models are built in Blender (tools/blender), low poly with pixel-art textures in the game's palette, never smooth.
 - Say "unit", never "subject". Monsters are "inhabitants". The facility is the Meridian Institute of Liminality.

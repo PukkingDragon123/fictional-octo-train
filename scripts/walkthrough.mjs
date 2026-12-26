@@ -7,7 +7,7 @@
 // on a second page, the side chain (fuses → numbers → render nodes → root key → core → bands unlatch → exit);
 // on a third, death: the report's "Go back in", waking in the same world, the body on the map, taking it all back,
 // an inhabitant at the body, dying again, "To the lab" and out through the airlock into the same world;
-// then the hub, the Archive (flown, a room opened by holding, a quest claimed, an inhabitant's room) and the opening film.
+// then the hub, the skill tree (its flights, a node opened by holding, a quest claimed, an inhabitant's home) and the opening film.
 // Timed actions and the transport's timeline are fast-forwarded once started.
 // round 43: building and crafting on a page of their own (scripts/walkBuild.mjs).
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only]
@@ -343,14 +343,14 @@ if (!buildOnly) {
     return { ending: document.querySelector('.dbt-end .l5')?.textContent, flags: T.flags().filter((f) => f.startsWith('contract') || f.startsWith('done:')) };
   });
   await page.screenshot({ path: 'scripts/out/walk_end.png' });
-  // round 40: a cell costs research points and nothing else, opens every old node in it, and its door leads on
+  // round 40: a node costs research points and nothing else, opens every old node in it, and leads on
   await step(page, 'archive: a cell costs RP only; opening one gives its effects and lights the next rooms', async () => {
     const T = window.T, A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts'), tal = await import('/src/survival/talents.ts');
     await import('/src/game/facilityTree.ts');
     const body = T.p.body, bare = tal.talentMul(body, 'fatigue'), M = await import('/src/game/economy/money.ts'), cash = M.dollars();
-    if (A.openCell('bunks')) throw new Error('a dark cell opened');
+    if (A.openCell('sentry')) throw new Error('a dark cell opened');
     const c = A.claimQuest('q_haul'); if (!c || c.rp !== 5 || c.cash !== 60) throw new Error('Haul Home did not pay: ' + JSON.stringify(c));
-    // walk the web to the bunks, paying for each room on the way
+    // go down the tree until the bunks are open, paying for each node on the way
     R.grantResearch(400, 'test');
     const path = [];
     for (let i = 0; i < 30 && !A.isOpen('bunks'); i++) { const next = A.canOpen('bunks') ? 'bunks' : A.nextUpgrades().find((u) => !path.includes(u.id))?.id; if (!next) break; const rp0 = R.researchPoints(), price = A.cell(next).rp; if (!A.openCell(next)) throw new Error('refused ' + next); if (rp0 - R.researchPoints() !== price) throw new Error(`${next} cost ${rp0 - R.researchPoints()}, not ${price}`); path.push(next); }
@@ -641,60 +641,63 @@ if (!mainOnly && !buildOnly) {
     T.section('room');
     return { start, keys: keys0 };
   });
-  // round 41: the Archive itself (src/ui/menus/archive): opened from the lab, flown, a room opened by holding, a quest
-  // claimed at its vault, an inhabitant's room with its prints; and back in the lab the room the quest opened plays in
-  const E = async (what, fn, ms = 240000) => { await page.waitForFunction(fn, null, { polling: 250, timeout: ms }).catch(() => { throw new Error('timeout ' + what); }); };
-  const eye = (id) => page.evaluate((id) => window.__archive.focus(id), id);
-  await step(page, 'archive: the hub\'s key flies up to the model and into the wall, which comes on and brings the frontier in', async () => {
+  // round 43: the skill tree (src/ui/menus/archive): opened from the lab, walked from node to node by its flights, a node
+  // opened by holding, a quest claimed, an inhabitant's home with its prints; and back in the lab the room it opened plays in
+  const E = async (what, fn, ms = 240000, arg = null) => { await page.waitForFunction(fn, arg, { polling: 250, timeout: ms }).catch(() => { throw new Error('timeout ' + what); }); };
+  const eye = async (id) => { await page.evaluate((id) => window.__archive.go(id), id); await E('the scene of ' + id, (id) => { const W = window.__archive, s = W.room.cur; return W.sel === id && !W.room.flight && s?.c.id === id && s.ready; }, 240000, id); };
+  await step(page, 'tree: the hub\'s key flies up to the model and into the first scene; the tree stands on the right', async () => {
     void window.__title.openLattice();
     const until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
-    await until(() => window.__archive, 60000, 'the wall');
-    const f = window.__archive.fly, d0 = f.d;
-    await until(() => f.d < 12 && !f.moving, 120000, 'the way down');
-    if (!window.__title.stage.paused) throw new Error('the lab still draws behind it');
-    return { from: Math.round(d0), to: Math.round(f.d) };
+    await until(() => window.__archive?.room.cur?.ready, 120000, 'the scene'); const W = window.__archive, w = W.room.web;
+    await until(() => window.__title.stage.paused, 20000, 'the lab going still'); await until(() => w.get(W.sel)?.load === 2, 60000, 'the chosen node\'s model');
+    if (!w.screen(W.sel)) throw new Error('the chosen node is not on the screen');
+    return { at: W.sel, branch: w.emb.on };
   });
-  const fly0 = await page.evaluate(() => [window.__archive.fly.x, window.__archive.fly.y, window.__archive.fly.d]);
-  await page.mouse.move(480, 270); await page.mouse.down(); for (let i = 1; i < 6; i++) await page.mouse.move(480 - i * 40, 270 + i * 12); await page.mouse.up();
-  await page.mouse.wheel(0, 300); await page.keyboard.down('KeyD'); await page.waitForTimeout(1500); await page.keyboard.up('KeyD');
-  await step(page, 'archive: a drag, the wheel and WASD move along the wall', async ([x, y, d]) => {
-    const f = window.__archive.fly; if (Math.abs(f.x - x) < 0.5 || Math.abs(f.y - y) < 0.1 || !(f.d > d)) throw new Error(`did not move: ${[x, y, d]} -> ${[f.x, f.y, f.d]}`);
-    return { moved: [f.x - x, f.y - y, f.d - d].map((v) => Math.round(v * 10) / 10) };
-  }, fly0);
+  const s0 = await page.evaluate(() => { const W = window.__archive; W.go('light_fingers'); return W.sel; });
+  await E('the first flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'light_fingers' && window.__archive.room.cur.ready);
+  await page.keyboard.press('KeyD'); await E('a step to the right', () => window.__archive.sel === 'keen_eye'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'keen_eye');
+  await page.keyboard.press('Tab'); await E('the next branch', () => window.__archive.room.web.emb.on === 'combat'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.ready);
+  const spot = await page.evaluate(() => { const W = window.__archive, w = W.room.web, r = W.hud.el.getBoundingClientRect(), id = [...w.nodes.values()].find((n) => n.b === 'combat' && n.id !== W.sel && w.screen(n.id)).id, q = w.screen(id); return { id, x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height }; });
+  await page.mouse.move(spot.x, spot.y); await page.waitForTimeout(300); await page.mouse.down(); await page.mouse.up();
+  await step(page, 'tree: keys step to a neighbour, Tab turns to the next branch, a click on a node flies there', async ([s0, id]) => {
+    const W = window.__archive, t = performance.now(); while (W.sel !== id || W.room.flight || W.room.cur?.c.id !== id) { if (performance.now() - t > 120000) throw new Error(`clicked ${id}, at ${W.sel}`); await new Promise((r) => setTimeout(r, 250)); }
+    return { from: s0, to: id };
+  }, [s0, spot.id]);
   await page.evaluate(async () => { const R = await import('/src/game/research.ts'), A = await import('/src/game/archive/index.ts'); R.grantResearch(8 - R.researchPoints(), 'test'); A.deed('photo', 1); });
   await eye('light_fingers'); await page.waitForTimeout(1500);
-  await page.mouse.move(420, 270); await page.mouse.down();
-  await E('the hold', () => window.__archive.s.drama.p > 0.4 || window.__archive.s.drama.busy); await page.screenshot({ path: 'scripts/out/walk_archive_hold.png' });
-  await E('the door', () => window.__archive.s.drama.busy); await page.mouse.up();
-  await step(page, 'archive: holding the lever opens a room: paid in points, its neighbours wake', async () => {
-    const A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts');
+  const act = await page.evaluate(() => { const r = document.querySelector('.arc-act').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(...act); await page.mouse.down();
+  await E('the hold', () => window.__archive.drama.p > 0.4 || window.__archive.drama.busy); await page.screenshot({ path: 'scripts/out/walk_archive_hold.png' });
+  await E('the eruption', () => window.__archive.drama.busy); await page.mouse.up();
+  await step(page, 'tree: holding the switch opens a node: paid in points, its neighbours wake', async () => {
+    const A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts'), W = window.__archive;
     if (!A.isOpen('light_fingers')) throw new Error('not open'); if (R.researchPoints() !== 0) throw new Error('points left: ' + R.researchPoints());
-    const t = performance.now(); while (window.__archive.s.drama.busy) { if (performance.now() - t > 120000) throw new Error('the light never got there'); await new Promise((r) => setTimeout(r, 250)); }
-    if (window.__archive.r.power.stateOf('soft_soles') !== 'reachable') throw new Error('the next room is ' + window.__archive.r.power.stateOf('soft_soles'));
-    return { next: ['soft_soles', 'edge_work', 'hatch'].map((k) => window.__archive.r.power.stateOf(k)) };
+    const t = performance.now(); while (W.drama.busy) { if (performance.now() - t > 120000) throw new Error('the current never got there'); await new Promise((r) => setTimeout(r, 250)); }
+    if (W.room.web.get('soft_soles').st !== 'reachable') throw new Error('the next node is ' + W.room.web.get('soft_soles').st);
+    return { next: W.room.web.get('light_fingers').links.map((n) => n.id + ' ' + n.st) };
   });
-  await eye('soft_soles'); await page.waitForTimeout(1500); await page.mouse.move(420, 270); await page.mouse.down(); await page.waitForTimeout(4000); await page.mouse.up();
-  await step(page, 'archive: without the points the lever jams', async () => { const A = await import('/src/game/archive/index.ts'); if (A.isOpen('soft_soles')) throw new Error('opened for nothing'); return A.cellState('soft_soles'); });
+  await eye('soft_soles'); await page.waitForTimeout(1500); await page.keyboard.down('KeyE'); await page.waitForTimeout(4000); await page.keyboard.up('KeyE');
+  await step(page, 'tree: without the points it fizzles', async () => { const A = await import('/src/game/archive/index.ts'); if (A.isOpen('soft_soles')) throw new Error('opened for nothing'); return A.cellState('soft_soles'); });
   await eye('q_print'); await page.waitForTimeout(1500);
   const purse = await page.evaluate(async () => { const M = await import('/src/game/economy/money.ts'), R = await import('/src/game/research.ts'), A = await import('/src/game/archive/index.ts'); if (A.cellState('q_print') !== 'claimable') throw new Error('First Print is ' + A.cellState('q_print')); return [M.dollars(), R.researchPoints()]; });
-  await page.keyboard.down('KeyE'); await E('the vault', () => window.__archive.s.drama.busy); await page.keyboard.up('KeyE'); await page.screenshot({ path: 'scripts/out/walk_archive_claim.png' });
-  await step(page, 'archive: a done quest is claimed at its vault, paid in dollars and points', async ([d0, rp0]) => {
+  await page.keyboard.down('KeyE'); await E('the claim', () => window.__archive.drama.busy); await page.keyboard.up('KeyE'); await page.screenshot({ path: 'scripts/out/walk_archive_claim.png' });
+  await step(page, 'tree: a done quest is claimed on it, paid in dollars and points', async ([d0, rp0]) => {
     const A = await import('/src/game/archive/index.ts'), M = await import('/src/game/economy/money.ts'), R = await import('/src/game/research.ts'), L = await import('/src/game/labUnlocks.ts'), want = A.cell('q_print').reward;
     const paid = [M.dollars() - d0, R.researchPoints() - rp0]; if (paid[0] !== want.cash || paid[1] !== want.rp) throw new Error('not paid: ' + paid.join(' / '));
     if (!L.facOpen('archive')) throw new Error('the quest did not open the room');
-    const t = performance.now(); while (window.__archive.s.drama.busy) { if (performance.now() - t > 120000) throw new Error('never settled'); await new Promise((r) => setTimeout(r, 250)); }
+    const t = performance.now(); while (window.__archive.drama.busy) { if (performance.now() - t > 120000) throw new Error('never settled'); await new Promise((r) => setTimeout(r, 250)); }
     return { paid };
   }, purse);
-  await step(page, 'archive: an inhabitant\'s room: dark until met, then the live creature; a print and its page hang once it is photographed', async () => {
-    const A = await import('/src/game/archive/index.ts'), W = window.__archive, c = A.creatureCellOf('mulcher'), until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
-    if (!c) throw new Error('no room for the mulcher'); if (W.r.power.stateOf(c.id) !== 'dark') throw new Error('lit before it was met');
-    (await import('/src/game/meridian.ts')).discover('mulcher'); await until(() => W.r.power.stateOf(c.id) === 'reachable', 20000, 'half light'); W.focus(c.id);
-    await until(() => W.r.live.on.get(c.id)?.kit.beasts.length === 1, 60000, 'the creature'); const spots = () => W.r.live.on.get(c.id)?.kit.spots.length ?? -1; if (spots() !== 0) throw new Error('something hangs there already: ' + spots());
-    A.fileShot('mulcher'); await until(() => spots() === 2, 60000, 'the first print and its page'); return { room: c.id, spots: spots() };
-  });
+  const beast = await page.evaluate(async () => { const A = await import('/src/game/archive/index.ts'), c = A.creatureCellOf('mulcher'); if (!c) throw new Error('no node for the mulcher'); if (window.__archive.room.web.get(c.id).st !== 'dark') throw new Error('lit before it was met'); (await import('/src/game/meridian.ts')).discover('mulcher'); return c.id; });
+  await eye(beast);
+  await step(page, 'tree: an inhabitant\'s home: the live creature; a print and its page hang once it is photographed', async (id) => {
+    const A = await import('/src/game/archive/index.ts'), W = window.__archive, until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
+    await until(() => W.room.cur.kit.beasts.length === 1, 60000, 'the creature'); const prints = () => W.hud.files.has.filter((r) => r === 'print').length; if (prints() !== 0) throw new Error('something hangs there already: ' + prints());
+    A.fileShot('mulcher'); await until(() => prints() === 1, 60000, 'the first print and its page'); return { room: id, prints: prints() };
+  }, beast);
   await page.screenshot({ path: 'scripts/out/walk_archive_creature.png' });
-  await page.evaluate(() => window.__archive.s.close());
-  await step(page, 'archive: closed, the lab is back and the room the quest opened plays in', async () => {
+  await page.evaluate(() => window.__archive.close());
+  await step(page, 'tree: closed, the lab is back and the room the quest opened plays in', async () => {
     const until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
     const T = window.__title, L = await import('/src/game/labUnlocks.ts'), keys = () => [...document.querySelectorAll('.mr-hud .mr-bar [data-k]')].map((b) => b.dataset.k).sort();
     await until(() => !document.querySelector('.arc') && !T.stage.paused, 20000, 'the lab');

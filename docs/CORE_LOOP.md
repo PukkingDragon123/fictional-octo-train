@@ -27,9 +27,11 @@ The user: "Archive is part of the skill tree. Skill tree is like a cool whole sc
 - **The screen is one live scene.** The chosen node's room fills the screen, acted out in 3D in the game's pixel look:
   a unit suturing, a press stamping, a turret firing, a creature pacing. Choosing another node flies the camera through
   the great building of rooms to that node's room. No wall-of-rooms map to steer around; the building is the journey.
-- **The nodes stand on the right**, over the scene: a non-linear web of physical 3D objects (Blender-made, each one the
-  thing it unlocks) hung on cables and pipes, springy, swinging, alive. Never rows of plinths (the old lattice), never
-  boxes, padlocks, dots or label spam.
+- **The tree stands on the right**, over the scene, and reads like a real game's skill tree: one branch at a time, from the
+  top down in rows, straight steel pipes from node to node, current running in the open ones. Each node is ONE finished
+  object (tools/blender/tree/node.py, from CC0 models), never shapes put together, in a turned steel ring that fills with
+  light: held to open, a quest's count, a creature's three photographs. No boxes, padlocks, dots or label spam.
+- **Everything on the screen is 3D**: letters cut from metal, the two counters, the way out, the pages. No flat overlay.
 - **Branches:** Unit, Combat, Building, Crafting, Lab, Quests, and **the Archive**: the inhabitants' files, one node per
   creature, opened by meeting it and by three photographs.
 - **The chosen node** says its name, plainly what it does, its price, and is opened by holding: the scene erupts.

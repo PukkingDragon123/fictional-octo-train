@@ -38,6 +38,8 @@ export interface PostUniforms {
   uScatter: { value: number };
   /** lens fringe at the frame's edges (render pixels at the corner) */
   uCA: { value: number };
+  /** the rush of a flight: the picture streaks away from a point (xy, 0..1) by this much (z) */
+  uRush: { value: THREE.Vector3 };
   /** the whole lit room blurred wide (a Bloom run at a near-zero threshold): bounce light and the shafts' source */
   tFill: { value: THREE.Texture };
   /** bounce: the room's own light spilled back into every surface (0 = off) */
@@ -154,7 +156,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
     tB1: { value: BLACK }, tB2: { value: BLACK }, tB3: { value: BLACK }, uBloom: { value: 0 },
     uSharp: { value: 0.08 }, uKeepSat: { value: 0.45 }, uHaze: { value: new THREE.Vector4(0.42, 0.5, 0.62, 0.0) }, uHalation: { value: 0.35 },
     uAO: { value: 0 }, uAORad: { value: 0.32 }, uFocal: { value: 300 }, uScatter: { value: 0 },
-    uCA: { value: 0 }, tFill: { value: BLACK }, uBounce: { value: 0 },
+    uCA: { value: 0 }, uRush: { value: new THREE.Vector3(0.5, 0.5, 0) }, tFill: { value: BLACK }, uBounce: { value: 0 },
     uShaft: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uShaftCol: { value: new THREE.Vector3(1, 0.96, 0.9) }, uAA: { value: 0 }, uLinOut: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
@@ -165,7 +167,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
       uniform vec2 uRes; uniform float uNear, uFar, uTime, uFlash, uRed, uExposure, uOutline, uSat, uContrast, uVig, uGrain, uLensOn, uLevels, uFloor;
       uniform vec4 uSide; uniform vec3 uLift, uGain;
       uniform float uSharp, uKeepSat, uHalation; uniform vec4 uHaze;
-      uniform float uAO, uAORad, uFocal, uScatter, uCA, uBounce, uAA, uLinOut; uniform sampler2D tFill; uniform vec4 uShaft[3]; uniform vec3 uShaftCol;
+      uniform float uAO, uAORad, uFocal, uScatter, uCA, uBounce, uAA, uLinOut; uniform vec3 uRush; uniform sampler2D tFill; uniform vec4 uShaft[3]; uniform vec3 uShaftCol;
       varying vec2 vUv;
       float linD(vec2 uv) { float z = texture2D(tDepth, uv).x; if (z >= 1.0) return uFar * 4.0; float n = z * 2.0 - 1.0; return (2.0 * uNear * uFar) / (uFar + uNear - n * (uFar - uNear)); }
       float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
@@ -178,6 +180,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
         vec3 c = texture2D(tColor, vUv).rgb;
         // the lens: red and blue drift apart toward the corners (a pixel or two, never at the centre)
         if (uCA > 0.0) { vec2 ca = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 4.0 * uCA * px; c.r = texture2D(tColor, vUv + ca).r; c.b = texture2D(tColor, vUv - ca).b; }
+        if (uRush.z > 0.0) { vec2 v = (uRush.xy - vUv) * uRush.z; float j = hash(vUv * uRes) * 0.125; for (int i = 1; i < 8; i++) c += texture2D(tColor, vUv + v * (float(i) / 8.0 + j)).rgb; c *= 0.125; }
         // anti-aliasing: where the luma steps hard against a neighbour, blend along the step (FXAA-lite)
         if (uAA > 0.0) {
           vec3 cN = texture2D(tColor, vUv + vec2(0.0, px.y)).rgb, cS = texture2D(tColor, vUv - vec2(0.0, px.y)).rgb;

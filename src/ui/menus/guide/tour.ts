@@ -41,14 +41,14 @@ interface Stop { room: TourRoom; hot?: string; pose?: string; el?: string; act?:
 // round 28: a new game has three places (src/game/labUnlocks.ts): the small lab, unit room 4 and the exit door
 const STOPS: Stop[] = [
   { room: 'wing', hot: 'sealed', line: 'The wing. A small lab, the unit room and the door out. The rest is sealed, for now.' },
-  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'Your lab. The archive: spend research points, open its rooms.' },
+  { room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', line: 'Your lab. The skill tree: spend research points, open what you need.' },
   { room: 'subject', line: 'Shape the next unit here. New unit sends them in.' },
   { room: 'wing', hot: 'exit', pose: 'exit', line: 'And the door. Through there, the run starts.' },
 ]
 // round 19, the lab from zero (../lab/stations.ts): a station not built yet is a taped build site; she names what
 // goes there instead, the archive stop waits until it is built, the hub keys stop waits until one of them shows
 const EMPTY: Partial<Record<StationKey, string>> = {
-  lattice: 'The archive goes here. Your runs pay for it.',
+  lattice: 'The skill tree goes here. Your runs pay for it.',
   fridge: 'A sample fridge, once we can afford one.',
   talent: 'And a talent bench. Everything in here is bought with runs.',
 };
@@ -65,7 +65,7 @@ function stopsNow(): Stop[] {
   }
   return out;
 }
-const LOOP: [PixKind, string][] = [['plug', 'Go in'], ['crate', 'Loot'], ['press', 'Press'], ['coin', 'Get paid'], ['tree', 'Archive']];
+const LOOP: [PixKind, string][] = [['plug', 'Go in'], ['crate', 'Loot'], ['press', 'Press'], ['coin', 'Get paid'], ['tree', 'Skill tree']];
 const KEY = 'noclip.tour.v1';
 
 /** seen already (or switched off for scripted runs and shots: ?notour) */
@@ -236,7 +236,7 @@ function introStops(met: boolean): IStop[] {
     ? ["There. It's awake. Before it goes down, let me show you the place properly.", 'Unit room four. Your unit sits in that chair, and you ride along from up here.']
     : ["Oh, good, you're awake. Hi! I'm Iris. Dr. Calder.", 'Welcome to the Meridian Institute of Liminality. This is unit room four: your unit sits in that chair, you ride along from up here.'] });
   // round 28: the small start (src/game/labUnlocks.ts): the lab, the unit room, the door; the rest is sealed
-  S.push({ room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ["This is the lab. Small, I know. The model on the wall is the archive.", 'Research points go in, new kit comes out.'] });
+  S.push({ room: 'research', hot: 'codex', pose: 'codex', act: 'lattice', lines: ["This is the lab. Small, I know. The model on the wall is the skill tree.", 'Research points go in, new kit comes out.'] });
   S.push({ room: 'wing', hot: 'sealed', pose: 'sealed', lines: ['Everything past here is sealed. Your runs open it, one room at a time.'] });
   S.push({ room: 'wing', hot: 'exit', pose: 'exit', lines: ['And that is the door out.', "Right. That's the tour. Your unit's waiting. Let's get you linked."] });
   return S;

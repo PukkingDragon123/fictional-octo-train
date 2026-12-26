@@ -43,6 +43,8 @@ export interface Grade {
   bounce?: number;
   /** world points of up to three lamps that throw screen-space shafts (scene/post.ts), their strength (default 0.6) and colour */
   shafts?: THREE.Vector3[]; shaftK?: number; shaftColor?: number;
+  /** the rush of a flight: the point the picture streaks from (0..1 across and up) and how far */
+  rush?: [number, number, number];
 }
 
 /** a room the stage can show */
@@ -410,7 +412,7 @@ export function applyGrade(u: PostUniforms, g: Grade, cam: THREE.PerspectiveCame
   u.uAO.value = low ? 0 : g.ao ?? 0.8; u.uAORad.value = g.aoRad ?? 0.3;
   u.uFocal.value = h / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
   u.uScatter.value = Math.min(0.26, g.scatter ?? 0.26);
-  u.uCA.value = 0.9;
+  u.uCA.value = 0.9; if (g.rush) u.uRush.value.set(...g.rush); else u.uRush.value.z = 0;
   u.uBounce.value = g.bounce ?? 0.22;
   const sc = g.shaftColor ?? 0xfff0d8;
   u.uShaftCol.value.set(((sc >> 16) & 255) / 255, ((sc >> 8) & 255) / 255, (sc & 255) / 255);

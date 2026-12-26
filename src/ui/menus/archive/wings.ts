@@ -1,7 +1,8 @@
 // THE ARCHIVE'S DISTRICTS (round 41): what each wing is built of and how it is lit. Data only.
 import type { Wing } from '../../../game/archive/cells';
 import type { Skin } from './skins';
-import type { RoomLook } from './light';
+/** a wing's light: its tubes, the air, what falls from behind, a lamp of its own */
+export interface RoomLook { tube: number; tubeK: number; amb: number; ambK: number; back: number; prac?: { at: [number, number, number]; color: number; k: number; r: number } }
 
 export interface WingLook {
   /** wall bands from the floor up: [height, surface, tint] */

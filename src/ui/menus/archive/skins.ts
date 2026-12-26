@@ -1,10 +1,10 @@
-// THE ARCHIVE'S SURFACES (round 41): one texture array of hand-pixelled 128 px surfaces for the whole wall (one draw a
-// block of rooms, whatever is in them): the backrooms' own (wallpaper, damp carpet, ceiling tile), each wing's, and the
-// insides of the slabs as the cut shows them. Several come straight from the menu rooms' kit (scene/pixtex.ts).
+// THE SCENES' SURFACES (round 41): hand-pixelled 128 px surfaces for walls, floors and ceilings: the backrooms' own
+// (wallpaper, damp carpet, ceiling tile), each wing's, and the insides of slabs where a wall is broken open. Several
+// come straight from the menu rooms' kit (scene/pixtex.ts).
 import * as THREE from 'three';
 import { PixelCanvas, makeRamp, scaleHex } from '../../../gfx/pixel';
 import { Rng, tileFbm } from '../../../core/rng';
-import type { FMats } from '../scene/pixtex';
+import type { FKey, FMats } from '../scene/pixtex';
 
 export const SKINS = ['white', 'wallpaper', 'carpet', 'ceiling', 'tile', 'concrete', 'floor', 'metal', 'paint', 'rust', 'wood', 'hazard', 'brick', 'core', 'damask', 'checker', 'planks', 'corrugated', 'insulation', 'pool', 'duct', 'grille', 'files', 'soil', 'steeldoor', 'panel', 'mesh', 'wallpaper2', 'haze', 'cable'] as const;
 export type Skin = typeof SKINS[number];
@@ -128,25 +128,21 @@ const PAINT: Partial<Record<Skin, (p: P, r: Rng) => void>> = {
 };
 
 const CALM: Partial<Record<Skin, number>> = { floor: 0.42, concrete: 0.5, metal: 0.55, paint: 0.4, tile: 0.8 };
-export function skinArray(mats: FMats): THREE.DataArrayTexture {
-  const buf = new Uint8Array(N * N * 4 * SKINS.length), cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const c = cv.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingEnabled = false;
-  SKINS.forEach((k, i) => {
-    const own = PAINT[k];
-    let d: Uint8ClampedArray | Uint8Array;
-    if (own) { const p = new PixelCanvas(N, N); own(p, new Rng('arch:' + k)); d = p.data; }
-    else {
-      const img = (mats[k as keyof FMats] as THREE.MeshLambertMaterial | undefined)?.map?.image as HTMLCanvasElement | undefined;
-      c.clearRect(0, 0, N, N); if (img) for (let y = 0; y < N; y += img.height) for (let x = 0; x < N; x += img.width) c.drawImage(img, x, y);
-      d = c.getImageData(0, 0, N, N).data;
-      // the kit's surfaces are made for things the size of a hand; spread over a wall their wear is laid down softer
-      const q = CALM[k] ?? 1; if (q < 1) { const m = [0, 0, 0]; for (let j = 0; j < d.length; j += 4) for (let e = 0; e < 3; e++) m[e] += d[j + e]; for (let e = 0; e < 3; e++) m[e] /= d.length / 4; for (let j = 0; j < d.length; j += 4) for (let e = 0; e < 3; e++) d[j + e] = m[e] + (d[j + e] - m[e]) * q; }
-    }
-    // (a canvas starts at its top, a texture at its bottom)
-    for (let y = 0; y < N; y++) buf.set(d.subarray(y * N * 4, (y + 1) * N * 4), i * N * N * 4 + (N - 1 - y) * N * 4);
-  });
-  const t = new THREE.DataArrayTexture(buf, N, N, SKINS.length);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
+/** a picture's pixels, its wear laid down softer (the kit's surfaces are made for things the size of a hand) */
+function calm(d: Uint8ClampedArray, q: number) { const m = [0, 0, 0]; for (let j = 0; j < d.length; j += 4) for (let e = 0; e < 3; e++) m[e] += d[j + e]; for (let e = 0; e < 3; e++) m[e] /= d.length / 4; for (let j = 0; j < d.length; j += 4) for (let e = 0; e < 3; e++) d[j + e] = m[e] + (d[j + e] - m[e]) * q; }
+/** the scenes' materials: the lab kit's own and every surface here, spread over walls and floors as `s_<skin>` */
+export type SKey = FKey | `s_${Skin}` | 'decal' | 'light';
+export type SMats = FMats & Record<string, THREE.Material>;
+const ROUGH: Partial<Record<Skin, [number, number]>> = { tile: [0.05, 0.34], pool: [0.05, 0.28], checker: [0.02, 0.4], duct: [0.55, 0.42], panel: [0.35, 0.5], corrugated: [0.4, 0.52], steeldoor: [0.35, 0.5], concrete: [0, 0.82], floor: [0, 0.5], wood: [0, 0.6], planks: [0, 0.68], metal: [0.45, 0.48], grille: [0.4, 0.5], mesh: [0.4, 0.5] };
+export function* skinMats(mats: FMats, low: boolean): Generator<void, SMats> {
+  const out = { ...mats } as SMats, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d', { willReadFrequently: true })!; c.imageSmoothingEnabled = false;
+  for (const k of SKINS) {
+    const own = PAINT[k]; const to = document.createElement('canvas'); to.width = to.height = N; const g = to.getContext('2d')!;
+    if (own) { const p = new PixelCanvas(N, N); own(p, new Rng('arch:' + k)); g.putImageData(p.toImageData(), 0, 0); }
+    else { const img = (mats[k as keyof FMats] as THREE.MeshLambertMaterial | undefined)?.map?.image as HTMLCanvasElement | undefined; c.clearRect(0, 0, N, N); if (img) for (let y = 0; y < N; y += img.height) for (let x = 0; x < N; x += img.width) c.drawImage(img, x, y); const d = c.getImageData(0, 0, N, N); if (CALM[k]) calm(d.data, CALM[k]!); g.putImageData(d, 0, 0); }
+    const t = new THREE.CanvasTexture(to); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    const [metalness, roughness] = ROUGH[k] ?? [0, 0.85]; out['s_' + k] = low ? new THREE.MeshLambertMaterial({ map: t, vertexColors: true, flatShading: true }) : new THREE.MeshStandardMaterial({ map: t, vertexColors: true, flatShading: true, metalness, roughness }); yield;
+  }
+  return out;
 }
+export function disposeSkinMats(m: SMats) { for (const k of Object.keys(m)) if (k.startsWith('s_') || k === 'decal') { (m[k] as THREE.MeshLambertMaterial).map?.dispose(); m[k].dispose(); } }

@@ -57,7 +57,8 @@ console.log(JSON.stringify({ page: 'dist/artifact.html', kb: Math.round(page.len
 // ---- the lab props: the artifact host does not serve .glb, so each ships beside it as base64 text (.glb.txt);
 // src/ui/menus/props/labProps.ts asks for the .txt in the sandboxed build and decodes it
 // (round 38: the converted item models in models/items and the Blender models in models/bl the same way,
-// src/items/glbModels.ts; round 44: the UI's own in models/ui, src/ui/kit/uiModel.ts)
-for (const pd of [path.join(dist, 'props', 'lab'), path.join(dist, 'models', 'items'), path.join(dist, 'models', 'bl'), path.join(dist, 'models', 'ui')]) {
+// src/items/glbModels.ts; round 43: the skill tree's in models/tree, src/ui/menus/archive/nodes.ts; round 44: the UI's
+// own in models/ui, src/ui/kit/uiModel.ts)
+for (const pd of [path.join(dist, 'props', 'lab'), ...['items', 'bl', 'tree', 'ui'].map((d) => path.join(dist, 'models', d))]) {
   if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd)) if (f.endsWith('.glb')) fs.writeFileSync(path.join(pd, f + '.txt'), fs.readFileSync(path.join(pd, f)).toString('base64'));
 }
