@@ -197,7 +197,7 @@ const WRONG = ['neck', 'tilt', 'arms', 'shoulders', 'turned', 'hands', 'neck', '
 type Wrong = typeof WRONG[number];
 function wrongOf(c: Creature): Set<Wrong> {
   const m = c.mem;
-  if (!m.wrong) {
+  if (!(m.wrong instanceof Set)) { // (a saved world gives it back as a bare object)
     const w = new Set<Wrong>([WRONG[Math.floor(hashId(c.id, 11) * WRONG.length)]]);
     if (hashId(c.id, 12) < 0.45) w.add(WRONG[Math.floor(hashId(c.id, 13) * WRONG.length)]);
     m.wrong = w;
