@@ -15,10 +15,12 @@ export interface UiModel { part(name: string): THREE.Group; has(name: string): b
 
 interface Gltf { accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }[]; bufferViews: { byteOffset?: number; byteLength: number }[]; meshes: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; material?: number }[] }[]; nodes: { name?: string; mesh?: number }[]; materials?: { name?: string; doubleSided?: boolean }[]; images?: { bufferView: number; mimeType: string }[] }
 
+/** the sandboxed page's host serves no .glb: there each ships as base64 text (scripts/artifact.mjs) */
+const SBX = import.meta.env.VITE_SANDBOXED ? '.txt' : '';
 async function read(name: string): Promise<UiModel> {
-  const r = await fetch(`${import.meta.env.BASE_URL}models/ui/${name}.glb?v=${UI_MODELS[name] ?? ''}`);
+  const r = await fetch(`${import.meta.env.BASE_URL}models/ui/${name}.glb${SBX}?v=${UI_MODELS[name] ?? ''}`);
   if (!r.ok) throw new Error('ui model ' + name + ' ' + r.status);
-  const buf = await r.arrayBuffer(), dv = new DataView(buf), jl = dv.getUint32(12, true), at = 20 + jl + 8;
+  const buf = SBX ? Uint8Array.from(atob(await r.text()), (c) => c.charCodeAt(0)).buffer : await r.arrayBuffer(), dv = new DataView(buf), jl = dv.getUint32(12, true), at = 20 + jl + 8;
   const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))) as Gltf;
   const acc = (i: number) => {
     const a = j.accessors[i], n = a.count * ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as Record<string, number>)[a.type], o = at + (j.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0);

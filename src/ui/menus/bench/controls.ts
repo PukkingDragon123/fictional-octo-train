@@ -2,6 +2,7 @@
 // for a level, a dial for a choice, a switch for yes or no, a push for a deed. This is the one list: the machine
 // (./machine.ts) builds itself from it, so a setting added here turns up on it. Order is the order on the bank.
 import { G } from '../../../game/G';
+import { bus } from '../../../core/events';
 import { gfxSettings, saveGfx, type GfxSettings } from '../common';
 import { uiSettings, saveUiSettings, currentPx, type UiTheme } from '../settings';
 import { labGuideHere, guideMuted, setGuideMuted, replayLabTour } from '../guide/tour';
@@ -74,7 +75,7 @@ function face(again: () => void): Ctl[] {
     { k: 'switch', id: 'flash', name: 'Less flashing', icon: 'bolt', fx: 'flash', get: () => uiSettings().reduceFlash, set: (v) => ui((u) => { u.reduceFlash = v; }) }, { k: 'switch', id: 'strip', name: 'Subtitles', icon: 'letter', get: () => !!uiSettings().subStrip, set: (v) => ui((u) => { u.subStrip = v; }) }, { k: 'switch', id: 'slow', name: 'Slower timing', icon: 'compass', get: () => !!uiSettings().qteSlow, set: (v) => ui((u) => { u.qteSlow = v; }) }, { k: 'switch', id: 'hints', name: 'Build keys', icon: 'keycap', get: () => !!uiSettings().buildHints, set: (v) => ui((u) => { u.buildHints = v; }) },
   ];
   // round 18: the lab guide (only in the lab menus): Dr. Calder's voice on or off, and her tour again
-  if (labGuideHere()) c.push({ k: 'switch', id: 'calder', name: 'Dr. Calder', icon: 'phone', get: () => !guideMuted(), set: (v) => setGuideMuted(!v) }, { k: 'push', id: 'tour', name: 'Lab tour', icon: 'flag', run: () => { setGuideMuted(false); replayLabTour(); } }); void again; return c;
+  if (labGuideHere()) c.push({ k: 'switch', id: 'calder', name: 'Dr. Calder', icon: 'phone', get: () => !guideMuted(), set: (v) => setGuideMuted(!v) }, { k: 'push', id: 'tour', name: 'Lab tour', icon: 'flag', run: () => { setGuideMuted(false); replayLabTour(); } }); if (!inRun()) c.push({ k: 'push', id: 'credits', name: 'Credits', icon: 'ledger', run: () => { bus.emit('credits'); } }); void again; return c;
 }
 
 function rules(): Ctl[] {

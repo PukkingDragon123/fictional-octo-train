@@ -10,10 +10,11 @@ import { snd } from '../../kit/feel';
 import { BenchMachine } from './machine';
 import { loadDisplay } from './controls';
 import { resetKeys } from './binds';
+import { bus } from '../../../core/events';
 import './bench.css';
 
 let open: { close(): void } | null = null;
-export const benchOpen = () => !!open;
+bus.on('credits', () => open?.close());
 export function openBench(page: 'settings' | 'controls' = 'settings', o: { onClose?: () => void } = {}) {
   if (open) return; const el = document.createElement('div'); el.className = 'bench uiscene'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', page === 'controls' ? 'Controls' : 'Settings'); const host = document.createElement('div'); host.className = 'bench-st'; const grab = document.createElement('button'); grab.type = 'button'; grab.className = 'bench-grab'; const head = document.createElement('div'); head.className = 'bench-word'; const tools = document.createElement('div'); tools.className = 'bench-tools'; el.append(host, grab, head, tools); document.body.append(el);
   let stage: MenuStage | null = null, room: BenchMachine | null = null, nav: FocusNav | null = null, gone = false; const last = Number(sessionStorage.getItem('noclip.optTab') || 0), ids = ['sound', 'display', 'picture', 'interface', 'game'] as const;

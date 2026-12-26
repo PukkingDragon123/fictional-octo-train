@@ -16,6 +16,7 @@
 // for the creator (intake.ts). SETTINGS sits beside a real 3D steel gear
 // (gears3d.ts); CONTROLS, ABOUT, CO-OP and the CASE FILES open on a green
 // phosphor terminal (terminal.ts).
+import { bus } from '../../core/events';
 import { Game } from '../../game/game';
 import { randomAppearance } from '../../entities/humanRig';
 import { randomLooks } from '../../entities/humanLooks';
@@ -221,6 +222,7 @@ class TitleRoom {
     listSaves().then((s) => { this.saves = s; if (this.mode === 'menu') this.menuItems(); }).catch(() => { /* none */ });
     window.addEventListener('keydown', this.onKey, true);
     bitReady().then(() => this.buildRooms()).catch(() => this.buildRooms());
+    bus.on('credits', this.credits);
     if (import.meta.env.DEV) (window as any).__title = this;
   }
 
@@ -1002,10 +1004,8 @@ class TitleRoom {
   }
   options() { this.bench('settings'); }
   controls() { this.bench('controls'); }
-  about() {
-    const note = creditsPanel();
-    this.openOver(note, 'About', '');
-  }
+  /** who made what, from the settings bench */
+  private credits = () => { if (this.root.isConnected) this.openOver(creditsPanel(), 'Credits', ''); };
 
   private play(s: SaveMeta) {
     sfx('confirm');
