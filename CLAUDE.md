@@ -25,6 +25,11 @@
   something is wrong (furniture grown into the walls, liminal, like the Backrooms film), and on down. The old menu scenes,
   the corridor film, the old lab icons and the old wrist device are to be removed once their replacements work: the user
   finds them ugly. The unit creator and the opening film get the same industrial, realistic standard.
+- **The watch, hologram map and settings cabinet of 2026-12-26 are liked** (docs/style/ui-watch.png, ui-map.png, ui-settings.png):
+  keep their design. **Icons on them are at the level of the skill tree's** (docs/style/ui-tree.png): one rich finished object in
+  a framed socket with coloured light behind it, never a small pale picture on a grey key. **An icon belongs to the thing that
+  shows it**: on the hologram map markers are holograms themselves (solid light, scan lines, floating over a beam, turning), on
+  a CRT they glow like its picture, on a metal device they are lit keys.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
   Blender (Cycles bakes) or its equal, lamps that make pools and fall off, soft shadows that touch what casts them, dark in the
   corners, true reflections on metal, glass and lacquer. First-person scenes, crafting tables, the watch, the unit room and the
