@@ -54,7 +54,6 @@ function termSpec(W: number, H: number, bz: { T: number; S: number; B: number; t
     const pw = Math.min(200, trayX - x - 16);
     if (pw >= 70) s.plates!.push({ x: x + 4, y: Math.round(by - 9), w: pw, h: 18, text: o.model.toUpperCase(), ground: 'brass', px: 12 });
     if (trayX - (x + 4 + pw) > 90) s.placards!.push({ x: x + 14 + pw, y: Math.round(by - 7), w: 66, h: 14, text: 'LIVE' });
-    if (bz.tray > 0) s.wells!.push({ x: trayX - 4, y: Math.round(H - bz.B + 7), w: bz.tray + 8, h: bz.B - 14 });
     s.hazards!.push({ x: cut + 10, y: H - 9, w: Math.min(120, Math.round(W * 0.22)), h: 6 });
   }
   const cab = [0x1a1a18, 0xc8a020, 0x7a1810];
