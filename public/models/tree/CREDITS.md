@@ -7,7 +7,7 @@ No attribution is required; the authors are credited with thanks.
 | file | Poly Haven asset | author(s) | source page | licence |
 |---|---|---|---|---|
 | b_unit.glb | Marble Bust 01 | Rico Cilliers | https://polyhaven.com/a/marble_bust_01 | CC0 1.0 |
-| b_combat.glb | Katana Stand 01 | Rico Cilliers | https://polyhaven.com/a/katana_stand_01 | CC0 1.0 |
+| b_combat.glb | Service Pistol | Mateusz Sadek | https://polyhaven.com/a/service_pistol | CC0 1.0 |
 | b_building.glb | Cross Pein Hammer | Tics | https://polyhaven.com/a/cross_pein_hammer | CC0 1.0 |
 | b_crafting.glb | Metal Toolbox | Mateusz Sadek | https://polyhaven.com/a/metal_toolbox | CC0 1.0 |
 | b_lab.glb | Industrial Microscope | Lukas Walzer | https://polyhaven.com/a/industrial_microscope | CC0 1.0 |
@@ -25,7 +25,7 @@ No attribution is required; the authors are credited with thanks.
 | salvagers_eye.glb | Round Spectacles | Sean Buckley | https://polyhaven.com/a/round_spectacles | CC0 1.0 |
 | haggler.glb | Cash Register 01 | Joe Seabuhr | https://polyhaven.com/a/CashRegister_01 | CC0 1.0 |
 | haulage.glb | Hand Truck | Mutanzom3D | https://polyhaven.com/a/hand_truck | CC0 1.0 |
-| dive_locker.glb | Old Gas Mask | Michał Wiśniewski | https://polyhaven.com/a/old_gas_mask | CC0 1.0 |
+| dive_locker.glb | Life Jacket | PierreB3D | https://polyhaven.com/a/life_jacket | CC0 1.0 |
 | patch_up.glb | Medical Box | Ulan Cabanilla | https://polyhaven.com/a/medical_box | CC0 1.0 |
 | clean_sutures.glb | Vintage Stapler | Mateusz Sadek | https://polyhaven.com/a/vintage_stapler | CC0 1.0 |
 | field_surgeon.glb | Wheelchair 01 | Garreth Dean | https://polyhaven.com/a/wheelchair_01 | CC0 1.0 |
@@ -35,19 +35,19 @@ No attribution is required; the authors are credited with thanks.
 | lucid.glb | Brass Diya Lantern | Bhargav Kubal | https://polyhaven.com/a/brass_diya_lantern | CC0 1.0 |
 | recall.glb | Book Encyclopedia Set 01 | John Malcolm | https://polyhaven.com/a/book_encyclopedia_set_01 | CC0 1.0 |
 | senses.glb | Vintage Binoculars | Luke | https://polyhaven.com/a/vintage_binocular | CC0 1.0 |
-| clot_driver.glb | Tire Pump | Garrison Gager | https://polyhaven.com/a/tire_pump | CC0 1.0 |
+| clot_driver.glb | Digital Wrist Watch | Adrian C | https://polyhaven.com/a/digital_wrist_watch | CC0 1.0 |
 | belly_back.glb | Wicker Basket 01 | Kuutti Siitonen | https://polyhaven.com/a/wicker_basket_01 | CC0 1.0 |
 | socket_two.glb | Circuit Board | Benny Weimer | https://polyhaven.com/a/circuit_board | CC0 1.0 |
 | socket_three.glb | Power Box 01 | Rico Cilliers, Yann Kervran | https://polyhaven.com/a/power_box_01 | CC0 1.0 |
 | field_notes.glb | Binder Notebook | DaDrood | https://polyhaven.com/a/binder_notebook | CC0 1.0 |
-| grant_writer.glb | Stationery Supplies | Mateusz Sadek | https://polyhaven.com/a/stationery_supplies | CC0 1.0 |
+| grant_writer.glb | Classic Laptop | Arrangemonk | https://polyhaven.com/a/classic_laptop | CC0 1.0 |
 | scrap_leg.glb | Pipe Wrench | Will Evarts | https://polyhaven.com/a/pipe_wrench | CC0 1.0 |
 | tool_hand.glb | Ratchet Wrench | John Hutcheson | https://polyhaven.com/a/ratchet_wrench | CC0 1.0 |
 | optics.glb | Vintage Video Camera | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/vintage_video_camera | CC0 1.0 |
 | servo_arm.glb | Drill 01 | Fernando Quinn | https://polyhaven.com/a/Drill_01 | CC0 1.0 |
 | piston_arm.glb | Ornate War Hammer | James Ray Cock, Ulan Cabanilla | https://polyhaven.com/a/ornate_war_hammer | CC0 1.0 |
 | coil_leg.glb | Old Tyre | MP | https://polyhaven.com/a/old_tyre | CC0 1.0 |
-| gantry_spine.glb | Overhead Crane | Timothy3D | https://polyhaven.com/a/overhead_crane | CC0 1.0 |
+| gantry_spine.glb | Tool Cart | Savva Zakharov | https://polyhaven.com/a/tool_cart | CC0 1.0 |
 | plate_dermis.glb | Kite Shield | Ulan Cabanilla | https://polyhaven.com/a/kite_shield | CC0 1.0 |
 | blunt.glb | Baseball Bat | Enrique Martín | https://polyhaven.com/a/baseball_bat | CC0 1.0 |
 | blunt_master.glb | Sledgehammer 01 | Dylan Guzman | https://polyhaven.com/a/sledgehammer_01 | CC0 1.0 |
@@ -64,9 +64,9 @@ No attribution is required; the authors are credited with thanks.
 | titan_lobe.glb | Carved Wooden Elephant | Greg Zaal | https://polyhaven.com/a/carved_wooden_elephant | CC0 1.0 |
 | hatch.glb | Mousetrap | GreenPixel | https://polyhaven.com/a/mousetrap | CC0 1.0 |
 | power.glb | Portable Generator | James Ray Cock | https://polyhaven.com/a/portable_generator | CC0 1.0 |
-| bunks.glb | Old Bed Frame | Luca B | https://polyhaven.com/a/old_bed_frame | CC0 1.0 |
+| bunks.glb | Gothic Bed 01 | Kirill Sannikov | https://polyhaven.com/a/GothicBed_01 | CC0 1.0 |
 | radio_post.glb | Megaphone 01 | Ethan Simon-Law | https://polyhaven.com/a/Megaphone_01 | CC0 1.0 |
-| mech_bench.glb | Drill Press 01 | Viktor | https://polyhaven.com/a/drill_press_01 | CC0 1.0 |
+| mech_bench.glb | Old Drill Press | Harsh Vardhan Singh | https://polyhaven.com/a/old_drill_press | CC0 1.0 |
 | steel_walls.glb | Rollershutter Door | MP | https://polyhaven.com/a/rollershutter_door | CC0 1.0 |
 | sentry.glb | Cannon 01 | Yann Kervran, James Ray Cock | https://polyhaven.com/a/cannon_01 | CC0 1.0 |
 | green_thumb.glb | Watering Can Metal 01 | Charles Nderitu | https://polyhaven.com/a/watering_can_metal_01 | CC0 1.0 |
@@ -85,14 +85,14 @@ No attribution is required; the authors are credited with thanks.
 | welder.glb | Portable Welding Cart | Georgii Gorbunov | https://polyhaven.com/a/portable_welding_cart | CC0 1.0 |
 | fab_bay.glb | Vintage Microwave | Adam Nekola | https://polyhaven.com/a/vintage_microwave | CC0 1.0 |
 | patterns.glb | Drawer Cabinet | Ulan Cabanilla | https://polyhaven.com/a/drawer_cabinet | CC0 1.0 |
-| patterns_parts.glb | Exterior Aircon Unit | Monsta3D | https://polyhaven.com/a/exterior_aircon_unit | CC0 1.0 |
-| patterns_lab.glb | Vintage Microscope | Luis José Fernández Rodríguez | https://polyhaven.com/a/vintage_microscope | CC0 1.0 |
+| patterns_parts.glb | Rusted Wheel Rim 01 | John Hutcheson | https://polyhaven.com/a/rusted_wheel_rim_01 | CC0 1.0 |
+| patterns_lab.glb | Russian Food Cans 01 | Kosan Aziz | https://polyhaven.com/a/russian_food_cans_01 | CC0 1.0 |
 | press_works.glb | Metal Trash Can | GurJas Studios | https://polyhaven.com/a/metal_trash_can | CC0 1.0 |
 | hearth.glb | Stone Fire Pit | Sebastian Platen | https://polyhaven.com/a/stone_fire_pit | CC0 1.0 |
 | butcher.glb | Wooden Cutting Board | Kuutti Siitonen | https://polyhaven.com/a/wooden_cutting_board | CC0 1.0 |
-| larder.glb | Wooden Barrels 01 | James Ray Cock | https://polyhaven.com/a/wooden_barrels_01 | CC0 1.0 |
+| larder.glb | Wine Barrel 01 | James Ray Cock | https://polyhaven.com/a/wine_barrel_01 | CC0 1.0 |
 | hearty.glb | Pot Enamel 01 | Kuutti Siitonen | https://polyhaven.com/a/pot_enamel_01 | CC0 1.0 |
-| lab_bench.glb | Chemistry Set | Jiří Ptáček | https://polyhaven.com/a/chemistry_set | CC0 1.0 |
+| lab_bench.glb | Vintage Microscope | Luis José Fernández Rodríguez | https://polyhaven.com/a/vintage_microscope | CC0 1.0 |
 | crt_bank.glb | Television 01 | Gabriel Radić | https://polyhaven.com/a/Television_01 | CC0 1.0 |
 | stores.glb | Metal Tool Chest | Yann Kervran, John Hutcheson | https://polyhaven.com/a/metal_tool_chest | CC0 1.0 |
 | containment.glb | Caged Hanging Light | Ulan Cabanilla | https://polyhaven.com/a/caged_hanging_light | CC0 1.0 |
@@ -107,7 +107,7 @@ No attribution is required; the authors are credited with thanks.
 | q_print.glb | Vintage Flashlight | Omar M. El-Safy | https://polyhaven.com/a/vintage_flashlight | CC0 1.0 |
 | q_home.glb | Vintage Oil Lamp | Monsta3D | https://polyhaven.com/a/vintage_oil_lamp | CC0 1.0 |
 | q_out.glb | Wooden Ladder | Miroslav Turura | https://polyhaven.com/a/wooden_ladder | CC0 1.0 |
-| q_big_haul.glb | Old Military Crate | Jack Mavar | https://polyhaven.com/a/old_military_crate | CC0 1.0 |
+| q_big_haul.glb | Ammo Box | DanKit | https://polyhaven.com/a/ammo_box | CC0 1.0 |
 | q_locks.glb | Gate Latch 01 | Desktoy | https://polyhaven.com/a/gate_latch_01 | CC0 1.0 |
 | q_map.glb | Postcard Set 01 | James Ray Cock, Jurita Burger | https://polyhaven.com/a/postcard_set_01 | CC0 1.0 |
 | q_deep_map.glb | Dutch Ship Medium | James Ray Cock, Rico Cilliers, Nicolò Zubbini | https://polyhaven.com/a/dutch_ship_medium | CC0 1.0 |
@@ -115,7 +115,7 @@ No attribution is required; the authors are credited with thanks.
 | q_signal.glb | Vintage Radio Transceiver | Mateusz Sadek | https://polyhaven.com/a/vintage_radio_transceiver | CC0 1.0 |
 | q_census.glb | Binoculars | Derek Wight | https://polyhaven.com/a/binoculars | CC0 1.0 |
 | q_risky.glb | Street Rat | Sean Buckley | https://polyhaven.com/a/street_rat | CC0 1.0 |
-| q_album.glb | Hanging Picture Frame 01 | James Ray Cock | https://polyhaven.com/a/hanging_picture_frame_01 | CC0 1.0 |
+| q_album.glb | Fancy Picture Frame 01 | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fancy_picture_frame_01 | CC0 1.0 |
 | q_tissue.glb | Bunsen Burner | BKS | https://polyhaven.com/a/bunsen_burner | CC0 1.0 |
 | q_eggs.glb | Wicker Basket 02 | Kuutti Siitonen | https://polyhaven.com/a/wicker_basket_02 | CC0 1.0 |
 | q_cams.glb | Security Camera 01 | Alexander Otterbeck, Yann Kervran | https://polyhaven.com/a/security_camera_01 | CC0 1.0 |
@@ -130,8 +130,8 @@ No attribution is required; the authors are credited with thanks.
 | q_press.glb | Can Rusted | Rahul Chaudhary | https://polyhaven.com/a/can_rusted | CC0 1.0 |
 | q_spool.glb | Measuring Tape 01 | Kuutti Siitonen | https://polyhaven.com/a/measuring_tape_01 | CC0 1.0 |
 | q_bed.glb | Rubber Duck Toy | Plat251 | https://polyhaven.com/a/rubber_duck_toy | CC0 1.0 |
-| q_own_bed.glb | Gothic Bed 01 | Kirill Sannikov | https://polyhaven.com/a/GothicBed_01 | CC0 1.0 |
-| q_lights.glb | Lightbulb 01 | Josh Dean | https://polyhaven.com/a/lightbulb_01 | CC0 1.0 |
+| q_own_bed.glb | Throw Pillows 01 | Serhii Khromov | https://polyhaven.com/a/throw_pillows_01 | CC0 1.0 |
+| q_lights.glb | Lightbulb Led | Josh Dean | https://polyhaven.com/a/lightbulb_led | CC0 1.0 |
 | q_harvest.glb | Bananas | Alexander Shulha | https://polyhaven.com/a/bananas | CC0 1.0 |
 | q_beast.glb | Horse Head | Tina | https://polyhaven.com/a/horse_head | CC0 1.0 |
 | q_cook.glb | Brass Pan 01 | Rico Cilliers | https://polyhaven.com/a/brass_pan_01 | CC0 1.0 |

@@ -341,14 +341,14 @@ const step = async (page, name, fn, arg) => {
     return { ending: document.querySelector('.dbt-end .l5')?.textContent, flags: T.flags().filter((f) => f.startsWith('contract') || f.startsWith('done:')) };
   });
   await page.screenshot({ path: 'scripts/out/walk_end.png' });
-  // round 40: a cell costs research points and nothing else, opens every old node in it, and its door leads on
+  // round 40: a node costs research points and nothing else, opens every old node in it, and leads on
   await step(page, 'archive: a cell costs RP only; opening one gives its effects and lights the next rooms', async () => {
     const T = window.T, A = await import('/src/game/archive/index.ts'), R = await import('/src/game/research.ts'), tal = await import('/src/survival/talents.ts');
     await import('/src/game/facilityTree.ts');
     const body = T.p.body, bare = tal.talentMul(body, 'fatigue'), M = await import('/src/game/economy/money.ts'), cash = M.dollars();
-    if (A.openCell('bunks')) throw new Error('a dark cell opened');
+    if (A.openCell('sentry')) throw new Error('a dark cell opened');
     const c = A.claimQuest('q_haul'); if (!c || c.rp !== 5 || c.cash !== 60) throw new Error('Haul Home did not pay: ' + JSON.stringify(c));
-    // walk the web to the bunks, paying for each room on the way
+    // go down the tree until the bunks are open, paying for each node on the way
     R.grantResearch(400, 'test');
     const path = [];
     for (let i = 0; i < 30 && !A.isOpen('bunks'); i++) { const next = A.canOpen('bunks') ? 'bunks' : A.nextUpgrades().find((u) => !path.includes(u.id))?.id; if (!next) break; const rp0 = R.researchPoints(), price = A.cell(next).rp; if (!A.openCell(next)) throw new Error('refused ' + next); if (rp0 - R.researchPoints() !== price) throw new Error(`${next} cost ${rp0 - R.researchPoints()}, not ${price}`); path.push(next); }
