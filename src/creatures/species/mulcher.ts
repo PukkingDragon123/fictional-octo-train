@@ -17,7 +17,6 @@ import {
   KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, kitEntry, attackCurve, flinchOf, hash, offset, lostParts,
 } from '../kit/humanoids';
 import { chain, sac, paintChitin, paintSkin, paintCap, paintEye } from '../kit/organic';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // MULCHERS — cat-sized insects that look assembled from spares: a glossy split

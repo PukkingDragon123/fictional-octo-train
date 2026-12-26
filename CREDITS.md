@@ -3,9 +3,10 @@
 Limbo Phobia is an original game. All names, places, inhabitants and story are original. Every model, texture,
 animation and inhabitant not listed below is built in code by the game itself.
 
-## Sound: CC0 1.0 (public domain), OpenGameArt.org
+## Sound: CC0 1.0 (public domain), OpenGameArt.org and the Internet Archive
 
-Every sound effect, ambience bed and music track is a recording from OpenGameArt.org released under CC0 1.0.
+Every sound effect, ambience bed and music track is a recording from OpenGameArt.org or the Internet
+Archive released under CC0 1.0. The game itself generates no sound effect.
 CC0 needs no attribution; the authors are credited with thanks. Full table with what each pack is used for: `CREDITS-AUDIO.md`.
 
 | Pack / track | Author | Source |
@@ -21,66 +22,52 @@ CC0 needs no attribution; the authors are credited with thanks. Full table with 
 | 16 Monster Growls | StarNinjas | <https://opengameart.org/content/16-monster-growls> |
 | 202 More Sound Effects | OwlishMedia | <https://opengameart.org/content/202-more-sound-effects> |
 | 25 CC0 mud sfx | rubberduck | <https://opengameart.org/content/25-cc0-mud-sfx> |
-| 30 CC0 SFX loops | rubberduck | <https://opengameart.org/content/30-cc0-sfx-loops> |
-| 30 weird CC0 SFX | rubberduck | <https://opengameart.org/content/30-weird-cc0-sfx> |
 | 4 Door Closes | StarNinjas | <https://opengameart.org/content/4-door-closes> |
 | 40 CC0 water / splash / slime SFX | rubberduck | <https://opengameart.org/content/40-cc0-water-splash-slime-sfx> |
 | 50 CC0 Sci-Fi SFX | rubberduck | <https://opengameart.org/content/50-cc0-sci-fi-sfx> |
 | 50 RPG sound effects | Kenney | <https://opengameart.org/content/50-rpg-sound-effects> |
-| 51 UI sound effects (buttons, switches and clicks) | Kenney | <https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks> |
 | 75 CC0 breaking / falling / hit sfx | rubberduck | <https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx> |
 | 80 CC0 creature SFX | rubberduck | <https://opengameart.org/content/80-cc0-creature-sfx> |
 | 80 CC0 creture SFX #2 | rubberduck | <https://opengameart.org/content/80-cc0-creture-sfx-2> |
 | 80 CC0 RPG SFX | rubberduck | <https://opengameart.org/content/80-cc0-rpg-sfx> |
 | Balloon Sounds | AntumDeluge | <https://opengameart.org/content/balloon-sounds> |
 | Car engine start 01 | looneybits | <https://opengameart.org/content/car-engine-start-01> |
-| Car Sound Effects Pack (Low Quality) | GGBotNet | <https://opengameart.org/content/car-sound-effects-pack-low-quality> |
 | Chain winch sounds | bart | <https://opengameart.org/content/chain-winch-sounds> |
 | Children voices | Yaroslav_Novikov | <https://opengameart.org/content/children-voices> |
-| Creaky Door Hinge Spooky | w.forster | <https://opengameart.org/content/creaky-door-hinge-spooky> |
 | Crickets Ambient Noise - loopable | Wolfgang_ | <https://opengameart.org/content/crickets-ambient-noise-loopable> |
 | Crowd Shouting/Speaking Ambience | StarNinjas | <https://opengameart.org/content/crowd-shoutingspeaking-ambience> |
-| Dark Ambiences | Ogrebane | <https://opengameart.org/content/dark-ambiences> |
 | Deep Bone Crack/Break SFX | Zane Little Music | <https://opengameart.org/content/deep-bone-crackbreak-sfx> |
 | Dialog vocal samples | MirceaKitsune | <https://opengameart.org/content/dialog-vocal-samples> |
 | Different steps on wood, stone, leaves, gravel and mud | TinyWorlds | <https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud> |
 | Do you remember laughter? | Supergeek | <https://opengameart.org/content/do-you-remember-laughter> |
 | Door Lock Sounds | Cough-E | <https://opengameart.org/content/door-lock-sounds> |
-| Doorbell ring | Dub | <https://opengameart.org/content/doorbell-ring> |
 | Dripping water loop | Independent.nu | <https://opengameart.org/content/dripping-water-loop> |
-| Electricity Game Sound Pack | faxcorp | <https://opengameart.org/content/electricity-game-sound-pack> |
 | Electronic device loop | qubodup | <https://opengameart.org/content/electronic-device-loop> |
 | Fireplace Sound loop | PagDev | <https://opengameart.org/content/fireplace-sound-loop> |
 | Fleshy Bone Break/Snap SFX | Zane Little Music | <https://opengameart.org/content/fleshy-bone-breaksnap-sfx> |
 | Footsteps | GboxMikeFozzy | <https://opengameart.org/content/footsteps-0> |
-| Frequency Static Sound Effects | bretbernhoft | <https://opengameart.org/content/frequency-static-sound-effects> |
 | Fridge Loop 1 | Kresiek The Furry | <https://opengameart.org/content/fridge-loop-1> |
 | General Household Sound Effects | bretbernhoft | <https://opengameart.org/content/general-household-sound-effects> |
 | Generator (loop) | YCbCr | <https://opengameart.org/content/generator-loop> |
 | Ghost breath | qubodup | <https://opengameart.org/content/ghost-breath> |
 | Glass Break | Till Behrend | <https://opengameart.org/content/glass-break> |
-| Gunshot Sounds | Tabasco | <https://opengameart.org/content/gunshot-sounds> |
 | Heartbeat (single sound) | Independent.nu | <https://opengameart.org/content/heartbeat-single-sound> |
 | Heartbeat sounds | bart | <https://opengameart.org/content/heartbeat-sounds> |
-| Horror SFX | TinyWorlds | <https://opengameart.org/content/horror-sfx> |
 | Interface Sounds | Kenney | <https://opengameart.org/content/interface-sounds> |
-| Keyboard Soundpack #1 [Typing and Single Keystrokes] | unicaegames | <https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes> |
-| Loopable Dungeon Ambience | JaggedStone | <https://opengameart.org/content/loopable-dungeon-ambience> |
 | Metal footsteps on concrete | Thimras | <https://opengameart.org/content/metal-footsteps-on-concrete> |
 | Mild Wind Background Noise | Bashar3A | <https://opengameart.org/content/mild-wind-background-noise> |
 | Monster Sound Pack, Volume 1 | Ogrebane | <https://opengameart.org/content/monster-sound-pack-volume-1> |
 | Old Man Cough | AntumDeluge | <https://opengameart.org/content/old-man-cough> |
 | Park ambiences | Thimras | <https://opengameart.org/content/park-ambiences> |
 | Rain (loopable) | Ylmir | <https://opengameart.org/content/rain-loopable> |
-| Sci-Fi Sounds | Kenney | <https://opengameart.org/content/sci-fi-sounds> |
 | SFX - Circuit breaker | CleytonKauffman | <https://opengameart.org/content/sfx-circuit-breaker> |
-| Sirens and Alarm Noise | aquinn | <https://opengameart.org/content/sirens-and-alarm-noise> |
 | Squeak toy sounds | bart | <https://opengameart.org/content/squeak-toy-sounds> |
 | Squish Sounds Effects | EZduzziteh | <https://opengameart.org/content/squish-sounds-effects> |
 | Steam release sounds | bart | <https://opengameart.org/content/steam-release-sounds> |
 | wind whoosh loop | SketchMan3 | <https://opengameart.org/content/wind-whoosh-loop> |
-| Zipper | AntumDeluge | <https://opengameart.org/content/zipper> |
 | Zombie noises and moans | ianzazz | <https://opengameart.org/content/zombie-noises-and-moans> |
+| The Free Firearm Sound Effects Library | Still North Media | <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media> |
+| The Complete Designer's Choice SFX Collection | Nicholas A. Judy | <https://archive.org/details/designers-choice-complete> |
 
 ## Voice
 

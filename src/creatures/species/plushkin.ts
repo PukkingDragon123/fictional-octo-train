@@ -14,7 +14,6 @@ import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
 import type { Zone } from '../../world/zone';
 import { net, netOf, snd, playersIn, dist, hold, hashId, fakeCreature, rng, fx, fxPoll, playAt, walkable, dropGift, localIn, thinkOnce, angleDiff, lineOfSightB, lightAt, reachTiles } from '../behaviors_b';
-import '../../audio/sounds_creatures_b';
 import { SkinKit, KRig, tube, blob, damp, wrapPi, toLocal, V3 } from '../kit/anomalies';
 import { creatureMaterial } from '../species';
 import '../kit/anomalyTextures';

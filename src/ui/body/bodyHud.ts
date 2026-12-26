@@ -24,7 +24,6 @@
 // setHidden(key, on), warm(secs), holeScreen(inj), propScreen(kind),
 // jarScreen(), openPack(), why, st (where it sits), layoutInfo().
 import './body.css';
-import './sounds';
 import * as THREE from 'three';
 import { G } from '../../game/G';
 import { bus } from '../../core/events';

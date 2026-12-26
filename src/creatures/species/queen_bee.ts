@@ -23,7 +23,6 @@ import { attachFilm, filmPersonalize, uprightDead } from '../kit/gel';
 import { buildBee, poseBee } from './bumble_bee';
 import { ruleShown } from '../rules';
 import { remainsIn, objCentre } from '../../world/remains';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE QUEEN BEE — the mother of the Giant Bumble Bees, three metres of fur and

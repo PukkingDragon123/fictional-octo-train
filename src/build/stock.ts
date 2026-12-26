@@ -86,7 +86,7 @@ export class Stock {
       const need = needsOf(o, pc), i = need.findIndex((n) => n.have < n.need && packHas(p, n.key) > 0);
       if (i >= 0) { const n = need[i], k = Math.min(n.need - n.have, packHas(p, n.key), n.need > 5 ? 3 : n.need > 3 ? 2 : 1); this.gap = Math.max(0.1, 0.26 - this.pace++ * 0.03); packTake(p, n.key, k); op('bldPut', { z: p.zoneKey, uid: o.uid, i, n: k, by: p.id }); return true; }
       if (siteFull(o, pc)) { this.held = false; this.pouring = 0; this.gap = 0.3; this.hooks.build(o); return true; }
-      if ((hit || this.pouring) && !this.crate) { this.float.shake('s' + o.uid); G.audio?.ui?.('dryfire', 0.6); const l = need.filter((n) => n.have < n.need).map((n) => `${n.need - n.have > 1 ? n.need - n.have + ' ' : 'a '}${itemDef(n.key).name.toLowerCase()}`); if (G.time - this.told > 3) { this.told = G.time; bus.emit('think', p, `It still wants ${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]}.`); } this.held = false; this.pouring = 0; return true; }
+      if ((hit || this.pouring) && !this.crate) { this.float.shake('s' + o.uid); G.audio?.ui?.('bp_no', 0.6); const l = need.filter((n) => n.have < n.need).map((n) => `${n.need - n.have > 1 ? n.need - n.have + ' ' : 'a '}${itemDef(n.key).name.toLowerCase()}`); if (G.time - this.told > 3) { this.told = G.time; bus.emit('think', p, `It still wants ${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]}.`); } this.held = false; this.pouring = 0; return true; }
     }
     if (this.crate?.o) { this.gap = 0.2; if (!this.takeOut(p, this.crate)) this.held = false; return true; }
     return !!o;

@@ -26,7 +26,6 @@ import { defDread } from '../dread';
 import { shake } from '../../gfx/juice';
 import { lineOfSight } from '../../world/collision';
 import { mixHex } from '../../gfx/pixel';
-import '../../audio/sounds_creatures_d';
 
 const PG = registerPage(new Page('c_moonpg', 128, 96, [
   ['ORB', 24, 24], ['CRES', 40, 20], ['TAIL', 8, 40], ['EYE', 8, 8], ['HAND', 12, 12],

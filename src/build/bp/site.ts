@@ -115,7 +115,7 @@ export class Sites {
     for (let i = s.loose; i < Math.min(to, s.parts.length); i++) { s.real[i].visible = true; s.ghost[i].visible = false; s.e[i].x = 2.6; s.e[i].v = -4; } s.loose = Math.max(s.loose, Math.min(to, s.parts.length)); s.sqv -= 1.1;
   }
   private land(s: Site, i: number) {
-    _v.copy(s.parts[i].c).applyMatrix4(s.g.matrix); s.sqv -= 1.2; if (s.pc.join === 'nail') { splinters(_v.x, _v.y, _v.z, 3); sparks(_v.x, _v.y, _v.z, 2, 1.6); } else sparks(_v.x, _v.y, _v.z, 6, 2.4); G.audio?.at?.(s.pc.join === 'nail' ? 'wood_hit' : i % 2 ? 'tc_clack' : 'metal_clank', _v.x, _v.z, 0.4);
+    _v.copy(s.parts[i].c).applyMatrix4(s.g.matrix); s.sqv -= 1.2; if (s.pc.join === 'nail') { splinters(_v.x, _v.y, _v.z, 3); sparks(_v.x, _v.y, _v.z, 2, 1.6); } else sparks(_v.x, _v.y, _v.z, 6, 2.4); G.audio?.at?.(s.pc.join === 'nail' ? 'bp_wood' : 'bp_metal', _v.x, _v.z, 0.6);
   }
 
   update(dt: number) {
@@ -127,12 +127,12 @@ export class Sites {
     if (z) for (const s of [...this.sites.values()]) this.step(z, s, dt);
     this.hops = this.hops.filter((h) => {
       h.t += dt / h.dur; const k = Math.min(1, h.t); h.m.position.lerpVectors(h.a, h.b, k); h.m.position.y += Math.sin(k * Math.PI) * 0.75; h.m.quaternion.setFromAxisAngle(h.ax, h.t * 9); h.m.scale.setScalar(1.5 - 0.5 * k); if (h.t < 1) return true;
-      G.pr.scene.remove(h.m); this.reveal(h.s, h.to); G.audio?.at?.(h.s.pc.join === 'nail' ? 'wood_hit' : 'tc_clack', h.b.x, h.b.z, 0.55); splinters(h.b.x, h.b.y, h.b.z, 2); return false;
+      G.pr.scene.remove(h.m); this.reveal(h.s, h.to); G.audio?.at?.(h.s.pc.join === 'nail' ? 'bp_wood' : 'bp_metal', h.b.x, h.b.z, 0.7); splinters(h.b.x, h.b.y, h.b.z, 2); return false;
     });
     const now = performance.now();
     this.bits = this.bits.filter((b) => {
       if (b.t > now) return true; const age = (now - b.t) / 1000; b.v.y -= 13 * dt; b.m.position.addScaledVector(b.v, dt);
-      if (b.m.position.y < b.floor) { b.m.position.y = b.floor; if (!b.hit) { b.hit = true; if (b.r > 0.25) G.audio?.at?.(b.r > 0.5 ? 'thud_soft' : 'tc_clack', b.m.position.x, b.m.position.z, 0.4); splinters(b.m.position.x, b.floor, b.m.position.z, 2); } b.v.y = Math.abs(b.v.y) > 1 ? -b.v.y * 0.32 : 0; b.v.x *= 0.6; b.v.z *= 0.6; b.w.multiplyScalar(0.45); }
+      if (b.m.position.y < b.floor) { b.m.position.y = b.floor; if (!b.hit) { b.hit = true; if (b.r > 0.25) G.audio?.at?.(b.r > 0.5 ? 'thud_soft' : 'dmg_debris_wood', b.m.position.x, b.m.position.z, 0.4); splinters(b.m.position.x, b.floor, b.m.position.z, 2); } b.v.y = Math.abs(b.v.y) > 1 ? -b.v.y * 0.32 : 0; b.v.x *= 0.6; b.v.z *= 0.6; b.w.multiplyScalar(0.45); }
       const w = b.w.length(); if (w > 0.01) b.m.quaternion.premultiply(_q.setFromAxisAngle(_v.copy(b.w).divideScalar(w), w * dt));
       if (age > 1.5) b.m.scale.setScalar(Math.max(0.001, 1 - (age - 1.5) / 0.35));
       if (age > 1.85) { G.pr.scene.remove(b.m); return false; } return true;

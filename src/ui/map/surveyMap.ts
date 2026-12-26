@@ -59,9 +59,9 @@ export class SurveyMap {
     if (on) {
       if (!p || p.body?.dead || document.body.classList.contains('noclip-cine')) return; if (!this.m) { void this.make().then(() => { if (!this.open) this.toggle(true); }); return; }
       this.open = true; if (G.input) G.input.pointerOverUI = true; G.hudBody?.setHidden?.('map', true); fpClaim('map', 1.3, { cinematic: 'full', eyePitch: 34 }); document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1'; this.el.style.pointerEvents = '';
-      this.up.set(0); this.up.to = 1; this.c.follow = true; this.c.vx = this.c.vy = this.c.yv = this.c.tv = 0; this.yaw.set(0); this.yaw.to = 0.0; this.tilt.set(0.95); this.tilt.to = 0.62; this.show(zoneNow()); this.makeCards(); snd('paper'); snd('raise', 0.7); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
+      this.up.set(0); this.up.to = 1; this.c.follow = true; this.c.vx = this.c.vy = this.c.yv = this.c.tv = 0; this.yaw.set(0); this.yaw.to = 0.0; this.tilt.set(0.95); this.tilt.to = 0.62; this.show(zoneNow()); this.makeCards(); snd('unfold'); snd('raise', 0.7); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
     } else {
-      this.open = false; this.up.to = 0; snd('back'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
+      this.open = false; this.up.to = 0; snd('fold'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
       setTimeout(() => { if (this.open) return; fpRelease('map'); G.hudBody?.setHidden?.('map', false); this.el.classList.remove('on'); this.el.remove(); cancelAnimationFrame(this.raf); }, motion() > 0.2 ? 230 : 60);
     }
   }

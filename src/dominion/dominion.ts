@@ -24,7 +24,6 @@ import { hasUnlock } from '../game/research';
 import { shake, slowmo } from '../gfx/juice';
 import { knockDown as cbKnockDown, isDown as cbIsDown } from '../combat/creatureState';
 import { BRAINS, brainTier, domBlock, maxThralls, NODE_RECIPES, tierNeeded } from './brains';
-import { domSounds } from './sounds';
 import { syncImplants, dropImplant } from './implants';
 import { DomUI } from './domUI';
 import { Operation } from './operate';
@@ -58,7 +57,6 @@ export class DominionSystem implements GameSystem {
 
   constructor() {
     G.dominion = this;
-    domSounds();
     this.ui = new DomUI(this);
     this.surgery = new Operation(this);
     bus.on('creatureHurt', (c: Creature, hit: any) => this.onHurt(c, hit));

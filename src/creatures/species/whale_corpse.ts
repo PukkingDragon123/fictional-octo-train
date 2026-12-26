@@ -17,7 +17,6 @@ import { KitDef, KitRig, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, fl
 import { chain, sac, blade, paintCap, paintSkin } from '../kit/organic';
 import { mkBones, skBlob, pin } from '../kit/fungal';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE WHALE CORPSE — a rorqual fourteen metres long, beached on dry tile where

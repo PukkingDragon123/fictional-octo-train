@@ -39,7 +39,6 @@ import type { MenuOption } from '../ui/ui';
 import {
   CYBER_PARTS, CYBER_SLOTS, CyberSlot, CyberDef, SLOT_COVERS, SLOT_KIND, cyberDef, cyberDefByItem, slotConflicts, slotCovering, partsFor,
 } from './cyberParts';
-import '../audio/sounds_cyber';
 
 export * from './cyberParts';
 

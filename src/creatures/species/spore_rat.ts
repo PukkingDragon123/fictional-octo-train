@@ -12,7 +12,6 @@ import { chain, sac, paintCap, paintSkin } from '../kit/organic';
 import { mkBones, skBlob, paintMycelium, paintCapTop, sporeCloud } from '../kit/fungal';
 import { larderNear, nibble } from '../../world/remains';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE SPORE RAT — a big sewer rat that a Fungus Mind has grown through. White

@@ -789,7 +789,7 @@ export class WorldSystems implements GameSystem {
   placementClick(button: number): boolean {
     const pl = this.placing; if (!pl) return false;
     if (button === 2) { this.cancelPlacing(); return true; }
-    if (!pl.ok) { G.audio?.ui?.('dryfire'); return true; }
+    if (!pl.ok) { G.audio?.ui?.('bp_no'); return true; }
     const { p, it, key, x, y, rot } = pl;
     const z = G.getZone(p.zoneKey);
     const state = { ...(it.data?.state || {}) };

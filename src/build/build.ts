@@ -141,7 +141,7 @@ export class BuildSystem implements GameSystem {
     document.body.classList.toggle('bld-on', on);
     if (!on) { this.held.hide(); if (this.overTray) { G.input.pointerOverUI = false; this.overTray = false; } }
     this.tray.show(on);
-    G.audio?.ui?.('paper', 0.6); G.audio?.ui?.(on ? 'carpet_rustle' : 'cloth', 0.4);
+    G.audio?.ui?.(on ? 'bp_open' : 'bp_shut', 0.7);
     bus.emit('buildMode', on);
   }
   /** true while build mode owns the mouse (combat / grab should leave clicks alone) */
@@ -166,9 +166,9 @@ export class BuildSystem implements GameSystem {
   /** out of the drawing (Esc, the touch pad) */
   putAway(_p?: Player) { this.toggle(false); }
   /** the touch pad's build plates */
-  rotateGhost() { this.rot = ((this.rot + 1) % 4) as 0 | 1 | 2 | 3; this.held.kick(); G.audio?.ui?.('tc_clack', 0.35); }
+  rotateGhost() { this.rot = ((this.rot + 1) % 4) as 0 | 1 | 2 | 3; this.held.kick(); G.audio?.ui?.('bp_turn', 0.5); }
   nextPiece(dir = 1) { this.cycle(dir); }
-  toggleDemolish() { this.demolish = !this.demolish; this.moving = null; this.viewT = 0; G.audio?.ui?.('tc_clack_up', 0.6); }
+  toggleDemolish() { this.demolish = !this.demolish; this.moving = null; this.viewT = 0; G.audio?.ui?.('bp_rub', 0.7); }
   select(key: string) { const i = PIECES.findIndex((p) => p.key === key); if (i >= 0) { this.sel = i; this.cat = PIECES[i].cat; this.last.set(this.cat, key); this.demolish = false; this.moving = null; this.viewT = 0; } }
   /** what the shelf holds: what the unit knows, then what the Archive opens next */
   shelf(cat: PieceCat): Piece[] { return PIECES.filter((q) => q.cat === cat && this.unlocked(q)); }
@@ -176,11 +176,11 @@ export class BuildSystem implements GameSystem {
   private pickFirst(cat: PieceCat) { const l = this.shelf(cat), k = this.last.get(cat); const pc = l.find((q) => q.key === k) ?? l[0]; if (pc) this.select(pc.key); else { const c = CATS.find((q) => this.shelf(q).length); if (c) this.pickFirst(c); } }
   private cycle(dir: number) {
     const list = this.shelf(this.cat), i = list.indexOf(this.current()), n = list[Math.max(0, Math.min(list.length - 1, i + dir))];
-    if (n && n !== this.current()) { this.select(n.key); this.tray.leap(n.key); G.audio?.ui?.('tc_knob', 0.4); } else this.tray.refuse();
+    if (n && n !== this.current()) { this.select(n.key); this.tray.leap(n.key); G.audio?.ui?.('bp_pick', 0.5); } else { this.tray.refuse(); G.audio?.ui?.('bp_no', 0.35); }
   }
   nextCat(dir = 1) {
     const cats = CATS.filter((c) => this.shelf(c).length), i = cats.indexOf(this.cat);
-    if (cats.length) { this.pickFirst(cats[(i + dir + cats.length) % cats.length]); this.tray.leap(this.current().key); G.audio?.ui?.('tab', 0.5); }
+    if (cats.length) { this.pickFirst(cats[(i + dir + cats.length) % cats.length]); this.tray.leap(this.current().key); G.audio?.ui?.('bp_page', 0.5); }
   }
 
   // ================================================================= materials
@@ -263,8 +263,8 @@ export class BuildSystem implements GameSystem {
   }
   /** draw a piece on the floor where it hangs: it costs nothing until its materials are carried to it */
   place(p: Player, pc: Piece, s: Spot): boolean {
-    if (!this.unlocked(pc)) { bus.emit('think', p, `I don't have the blueprint for that. ${whereToFind(pc)}.`); G.audio?.ui?.('dryfire'); return false; }
-    if (!s.ok) { this.held.refuse(); G.audio?.ui?.('dryfire', 0.6); return false; }
+    if (!this.unlocked(pc)) { bus.emit('think', p, `I don't have the blueprint for that. ${whereToFind(pc)}.`); G.audio?.ui?.('bp_no'); return false; }
+    if (!s.ok) { this.held.refuse(); G.audio?.ui?.('bp_no', 0.6); return false; }
     const key = FRAME_FOR(pc, s.rot), u = uid(); this.sites.from.set(u, this.held.root.visible ? this.held.lift : 0.9);
     op('objAdd', { z: p.zoneKey, obj: { uid: u, key, x: s.x, y: s.y, rot: key === 'bld_frame' ? s.rot : 0, state: { piece: pc.key, w: 0, m: pc.cost.map(() => 0), side: s.side, by: p.id, prot: pc.kind === 'obj' ? s.rot : 0 } } });
     this.laid.push({ zk: p.zoneKey, key: pc.key, uid: u, x: s.x, y: s.y, side: s.side }); if (this.laid.length > 24) this.laid.shift();
@@ -276,12 +276,12 @@ export class BuildSystem implements GameSystem {
       const l = this.laid.pop(); if (!l) { this.tray.refuse(); return false; } const z = G.zones.get(l.zk), pc = piece(l.key); if (!z || !pc || l.zk !== p.zoneKey) continue;
       const o = l.uid != null ? z.objects.get(l.uid) : undefined, site = isSite(o); if (o) { if (o.inv?.items.length) { bus.emit('think', p, 'Empty it first.'); this.laid.push(l); return false; } p.actions.clear(); if (site) this.empty(p, o, pc); op('objRemove', { z: l.zk, uid: l.uid }); }
       else if (l.uid == null && builtWalls(z)[edgeKey(l.x, l.y, l.side)] === l.key) op('bldWallDown', { z: l.zk, x: l.x, y: l.y, side: l.side }); else continue;
-      if (!site) this.refund(p, pc.cost, 1); G.audio?.ui?.('paper', 0.6); this.viewT = 0; return true;
+      if (!site) this.refund(p, pc.cost, 1); G.audio?.ui?.('bp_draw', 0.7); this.viewT = 0; return true;
     }
   }
   /** set a piece that was picked up down again: no cost, it keeps what is in it */
   private setDown(p: Player, s: Spot) {
-    const m = this.moving!; if (!s.ok) { this.held.refuse(); G.audio?.ui?.('dryfire', 0.6); return; }
+    const m = this.moving!; if (!s.ok) { this.held.refuse(); G.audio?.ui?.('bp_no', 0.6); return; }
     const h = m.h; this.sites.thump(G.getZone(p.zoneKey), m.pc, s.x, s.y, s.rot, s.side, this.held.lift);
     if (h.kind === 'wall') op('bldMove', { z: p.zoneKey, x: h.x, y: h.y, side: h.side, tx: s.x, ty: s.y, ts: s.side }); else op('objMove', { z: p.zoneKey, uid: h.o.uid, x: s.x, y: s.y, rot: s.rot });
     this.moving = null; this.viewT = 0; bump('bld_move');
@@ -299,7 +299,7 @@ export class BuildSystem implements GameSystem {
   /** everything is there: put it together by hand (src/build/joint.ts); false = nothing to join it with */
   join(p: Player, o: TileObject, warm = false): boolean {
     const pc = sitePiece(o); if (!pc || !siteFull(o, pc)) return false; const tool = welderFor(p, pc);
-    if (!tool) { bus.emit('think', p, pc.join === 'nail' ? 'I need a hammer for this.' : 'I need a welding torch.'); G.audio?.ui?.('dryfire'); this.floats.shake('s' + o.uid); return false; }
+    if (!tool) { bus.emit('think', p, pc.join === 'nail' ? 'I need a hammer for this.' : 'I need a welding torch.'); G.audio?.ui?.('bp_no'); this.floats.shake('s' + o.uid); return false; }
     const [x, z] = this.edgeOf(p, o); queueAt(p, x, z, new Assembly(p, o, tool, warm), 1.4); return true;
   }
   /** the last joint is home on the local unit's side: one op swaps the site for the piece; steady hands save a little salvage */
@@ -361,8 +361,8 @@ export class BuildSystem implements GameSystem {
   private trayClick(h: TrayHit) {
     if (h.kind === 'sheet') return;
     if (h.kind === 'hammer') this.toggleDemolish();
-    else if (h.kind === 'cat') { this.pickFirst(h.cat); this.tray.leap(this.current().key); G.audio?.ui?.('tab', 0.5); }
-    else { const pc = piece(h.key)!; if (!this.unlocked(pc)) { this.tray.refuse(); G.audio?.ui?.('dryfire', 0.4); if (G.local) bus.emit('think', G.local, `Not yet: ${whereToFind(pc)}.`); return; } this.select(h.key); this.tray.leap(h.key); G.audio?.ui?.('tc_clack_up', 0.5); }
+    else if (h.kind === 'cat') { this.pickFirst(h.cat); this.tray.leap(this.current().key); G.audio?.ui?.('bp_page', 0.5); }
+    else { const pc = piece(h.key)!; if (!this.unlocked(pc)) { this.tray.refuse(); G.audio?.ui?.('bp_no', 0.4); if (G.local) bus.emit('think', G.local, `Not yet: ${whereToFind(pc)}.`); return; } this.select(h.key); this.tray.leap(h.key); G.audio?.ui?.('bp_pick', 0.6); }
   }
 
   /** E on an object (popup-free default use); true = handled */

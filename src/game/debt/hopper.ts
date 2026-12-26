@@ -50,7 +50,6 @@ import type { Zone, TileObject } from '../../world/zone';
 import type { MenuOption } from '../../ui/ui';
 import { itemValue, objectValue, objKeyValue, isRejected } from './values';
 import { voss, bailiff, pick, fmt, L } from './voice';
-import '../../audio/sounds_press';
 import { crtScreen, phosphorText, fontsReady, cssFont, type CrtScreen } from '../../gfx/crt';
 import './debt.css';
 import { settleLoad, pressCold, fmtKg, matterKg, itemMatter } from '../economy';
