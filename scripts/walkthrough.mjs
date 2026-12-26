@@ -551,9 +551,8 @@ if (!mainOnly) {
     if (p.name === was.name || p.body.dead) throw new Error('not a new unit');
     if (b.length !== 1) throw new Error('the body is gone');
     if (p.allItems().some((i) => i.key === 'gold_watch')) throw new Error('the dead unit kept its things');
-    const K = await import('/src/ui/map/keepsakes.ts'), marks = [], c = document.createElement('canvas').getContext('2d');
-    K.drawKeepsakes({ c, z: g.zone, p, t: 0, X: (x) => x * 4, Y: (y) => y * 4, s: 4, cw: 900, ch: 700, icon: () => null, hot: () => false, marks });
-    if (!marks.some((m) => m.key.startsWith('body'))) throw new Error('not on the map');
+    const { plotMarks } = await import('/src/ui/map/plot.ts'), marks = plotMarks(g.zone, p);
+    if (!marks.some((m) => m.kind === 'body' && m.far > 0)) throw new Error('not on the map');
     return { unit: p.name, seed: g.worldSeed, woke: [Math.round(p.x), Math.round(p.z)], body: [Math.round(b[0].x), Math.round(b[0].y)], marks: marks.map((m) => m.name) };
   });
   await step(page, 'the body: an inhabitant can be bent over it, and leaves off when it notices the unit', async () => {

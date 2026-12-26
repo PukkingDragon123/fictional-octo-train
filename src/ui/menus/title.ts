@@ -867,7 +867,7 @@ class TitleRoom {
     if (this.mode !== 'hub') return;
     const k = this.view;
     const pt = this.portrait();
-    const KW = pt ? 40 : 50;
+    const KW = pt ? 44 : 64;
     const bar = h('div', 'mr-bar ikk-row');
     const key = (kind: IconKind, label: string, cls: string, fn: () => void, o: { hint?: string; tone?: 'olive' | 'yellow' | 'dark'; id?: string } = {}) => {
       const b = iconKey(kind, label, () => { if (!this.moving && !this.revealing) fn(); }, { model: KW, cls: 'mr-ik ' + cls + (o.tone === 'yellow' ? ' warm' : ''), hint: o.hint });
