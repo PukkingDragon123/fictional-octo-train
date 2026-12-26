@@ -33,7 +33,6 @@
 .nx-title .nx-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.32) 30%, transparent 52%); transition: opacity 0.8s steps(8); }
 .nx-title.lit .nx-stage::after { opacity: 0; }
 
-@keyframes tt3-cap { from { opacity: 0; transform: translateX(calc(var(--ks) * -6)); } }
 
 @media (max-aspect-ratio: 20/21) {
   .nx-title::before, .nx-title::after { height: 0; }

@@ -57,8 +57,7 @@ export function askCalder(opts: string[], o: { secs?: number } = {}): Promise<nu
       return b;
     });
     document.body.appendChild(el);
-    const fit = () => document.documentElement.style.setProperty('--cr-h', Math.round(el.getBoundingClientRect().height) + 'px');
-    requestAnimationFrame(() => { el.classList.add('on'); fit(); });
+    requestAnimationFrame(() => { el.classList.add('on'); });
     document.body.classList.add('cr-asking');
     G.audio?.ui?.('watchUp', 0.25);
     // the number keys answer her (and do not reach the hotbar)
