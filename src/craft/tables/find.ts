@@ -16,7 +16,7 @@ import { dryFind, dryLeft, isFind } from '../pages';
 import { grantResearch } from '../../game/research';
 import { itemParts } from '../../build/bp/parts';
 import { makeItemObj, fitItemObj, fpMat, clamp01 } from '../fpKit';
-import { Act, type Ctx } from './acts';
+import { Act, type Ctx } from './act';
 
 type P = Player;
 /** what a find is still good for: pages it would teach, a point for the first of its kind, or a dry one towards a page */

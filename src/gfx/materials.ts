@@ -1,3 +1,4 @@
+import { SHEET, sheetLight } from './sheet';
 import * as THREE from 'three';
 import { atlas, ATLAS_SIZE, HD_ATLAS_SIZE } from './atlas';
 
@@ -6,6 +7,7 @@ import { atlas, ATLAS_SIZE, HD_ATLAS_SIZE } from './atlas';
  * references these same objects so a single update per frame affects all.
  */
 export const U = {
+  ...SHEET,
   uTime: { value: 0 },
   uLightTex: { value: null as THREE.Texture | null },
   uLightInfo: { value: new THREE.Vector4(0, 0, 1, 1) },   // originX, originZ, 1/sizeX, 1/sizeZ (world metres)
@@ -194,6 +196,7 @@ vWNormal = normalize(mat3(modelMatrix) * nObj);
 
 const FRAG_DECL = /* glsl */`
 layout(location = 1) out highp vec4 gNormal;
+uniform float uSheet;
 varying vec4 vAtlas;
 varying vec4 vHd;
 uniform sampler2D uHdMap;
@@ -571,6 +574,7 @@ function inject(mat: THREE.MeshLambertMaterial, defines: Record<string, string |
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_WET)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_EMISSIVE)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + FRAG_LIGHTGRID)
+      .replace('#include <envmap_fragment>', sheetLight('0.22'))
       .replace('#include <fog_fragment>', FRAG_FOG)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + FRAG_OUT);
   };

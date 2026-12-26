@@ -12,7 +12,7 @@ import { checkRecipe, matches, type CraftCheck } from '../../interact/crafting';
 import { storeItems } from '../stores';
 
 export type Kind = 'wood' | 'sew' | 'med' | 'elec' | 'mat' | 'research' | 'cook';
-export type Move = 'saw' | 'file' | 'hone' | 'hammer' | 'screw' | 'cut' | 'stitch' | 'rip' | 'wind' | 'grind' | 'pour' | 'stir' | 'wrap' | 'solder' | 'pry' | 'carve' | 'knot';
+export type Move = 'nail' | 'thread' | 'saw' | 'file' | 'hone' | 'hammer' | 'screw' | 'cut' | 'stitch' | 'rip' | 'wind' | 'grind' | 'pour' | 'stir' | 'wrap' | 'solder' | 'pry' | 'carve' | 'knot';
 const TAGS: [string, Kind][] = [['craft_sew', 'sew'], ['craft_med', 'med'], ['craft_elec', 'elec'], ['craft_research', 'research'], ['workbench', 'wood']];
 
 export function kindOf(o: TileObject | null): Kind | null {
@@ -39,8 +39,9 @@ export function movesOf(r: Recipe): Move[] {
   if (k.startsWith('sharpen_')) return ['hone', 'hone'];
   if (k.startsWith('butcher_')) return ['carve', 'rip'];
   if (k === 'zh_planks') return ['saw', 'saw'];
-  if (h === 'wood') return k.startsWith('zh_') || k.startsWith('zr_') || /scrap|metal/.test(k) ? ['file', 'hammer', 'screw'] : k === 'saw_firewood' ? ['saw', 'saw'] : ['saw', 'hammer'];
-  if (h === 'sew') return /thread|lint|cord|silk/.test(k) ? ['wind', 'knot'] : /wrap/.test(k) ? ['cut', 'wrap'] : ['cut', 'stitch'];
+  if (k === 'make_pipe_club') return ['file', 'wrap'];   // (tape round a pipe: nothing to saw or nail)
+  if (h === 'wood') return k.startsWith('zh_') || k.startsWith('zr_') || /scrap|metal/.test(k) ? ['file', 'hammer', 'screw'] : k === 'saw_firewood' ? ['saw', 'saw'] : ['saw', 'nail'];
+  if (h === 'sew') return /thread|lint|cord|silk/.test(k) ? ['wind', 'knot'] : /wrap/.test(k) ? ['cut', 'wrap'] : ['thread', 'stitch'];
   if (h === 'med') return /tourniquet|splint|bandage|suture|butterfly|wrap/.test(k) ? (/^(wash|boil|disinfect|alcohol)/.test(k) ? ['pour', 'stir'] : ['cut', 'wrap']) : /tea|wash|boil|purify|charge|jar|epoxy/.test(k) ? ['pour', 'stir'] : ['grind', 'pour', 'stir'];
   if (h === 'elec') return /charge/.test(k) ? ['solder'] : ['screw', 'solder'];
   if (/seed|potato|cutting/.test(k)) return ['carve', 'pry'];

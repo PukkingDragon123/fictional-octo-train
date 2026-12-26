@@ -174,7 +174,7 @@ function plainMem(mem: Record<string, any> | undefined): Record<string, any> | u
   if (!mem) return undefined;
   const out: Record<string, any> = {};
   for (const [k, v] of Object.entries(mem)) {
-    if (v == null || typeof v === 'function') continue;
+    if (v == null || typeof v === 'function' || v instanceof Set || v instanceof Map) continue; // (a set or a map would come back as {})
     if (typeof v !== 'object') { out[k] = v; continue; }
     try { const j = JSON.stringify(v); if (j.length < 2000) out[k] = JSON.parse(j); } catch { /* cyclic or exotic: skip */ }
   }
