@@ -15,7 +15,7 @@ import { metalEnv } from './metal';
 export type TexKind =
   | 'bench' | 'plank' | 'crate' | 'pegboard' | 'masonite' | 'endgrain' | 'handle'
   | 'castIron' | 'rust' | 'steel' | 'stainless' | 'galv' | 'brass' | 'chrome'
-  | 'enamelGreen' | 'enamelCream' | 'enamelRed' | 'paintOlive' | 'paintYellow' | 'enamelYellow'
+  | 'enamelGreen' | 'enamelCream' | 'enamelRed' | 'paintOlive' | 'paintYellow' | 'enamelYellow' | 'enamelTop'
   | 'bakelite' | 'bakeliteCream' | 'rubber' | 'leather'
   | 'canvas' | 'burlap' | 'tarp' | 'rag' | 'felt'
   | 'stone' | 'firebrick' | 'embers' | 'ash' | 'charLog' | 'soot'
@@ -226,6 +226,18 @@ const R: Record<TexKind, Recipe> = {
     }
     scratch(p, r, ramp[5], 6, 9, 0.2, 0.3);
     scratch(p, r, 0x5a4012, 4, 6, -1, 0.25);
+  } },
+
+  // a clinic table's white enamel: even and matt with years of wiping, hairline crazing, pinhead chips, a ring or two
+  enamelTop: { w: 128, h: 128, rough: 0.62, metal: 0, env: 0.18, draw: (p, r) => {
+    const ramp = makeRamp(0xc2c4b8, 6, { hueShift: 0.02, spread: 0.2 });
+    p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.55 + (fbm(p, x, y, 2, 141, 2) - 0.5) * 0.3 + (fbm(p, x, y, 7, 143, 2) - 0.5) * 0.14)));
+    for (let i = 0; i < 5; i++) p.ellipseBlend(r.float(0, 128), r.float(0, 128), r.float(8, 20), r.float(5, 11), 0x9a988a, 0.16);
+    for (const [cx, cy, rr, c] of [[34, 88, 9, 0x8a7648], [92, 30, 7, 0x7a6a8a]] as const) for (let a = 0; a < 70; a++) { const t = a / 70 * Math.PI * 2; if (hashf(a >> 2, cx, 5) > 0.24) p.blend(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr, c, 0.3); }
+    for (let i = 0; i < 7; i++) { let x = r.float(0, 128), y = r.float(0, 128), d = r.float(0, 6.28); for (let k = 0, n = r.int(10, 26); k < n; k++) { p.blend(x, y, ramp[0], 0.55); d += r.float(-0.45, 0.45); x += Math.cos(d); y += Math.sin(d); } }
+    for (let i = 0; i < 46; i++) { const x = r.int(0, 127), y = r.int(0, 127), n = r.int(1, 3); for (let k = 0; k < n; k++) p.blend(x + k, y + (k & 1), k ? 0x86806e : 0x4e5650, 0.85); p.blend(x, y - 1, ramp[5], 0.9); if (n > 1) p.blend(x + 1, y + 2, 0x9a7a58, 0.35); }
+    scratch(p, r, ramp[5], 14, 12, 0.15, 0.4);
+    scratch(p, r, ramp[0], 8, 9, 0.15, 0.35);
   } },
 
   bakelite: { w: 64, h: 64, rough: 0.38, metal: 0, env: 0.6, draw: (p, r) => {

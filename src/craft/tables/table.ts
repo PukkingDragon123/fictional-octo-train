@@ -16,7 +16,7 @@ import { Spring } from '../../build/bp/held';
 import { CraftAction, checkRecipe, matches } from '../../interact/crafting';
 import { itemDef, itemName, allItemDefs, type Item } from '../../items/item';
 import type { TileObject } from '../../world/zone';
-import { makeArm, poseArm, makeItemObj, fitItemObj, itemAlign, pointerRay, Particles, keepEye, clamp01, type Arm, type ItemObj } from '../fpKit';
+import { makeArm, poseArm, makeItemObj, fitItemObj, standUp, itemAlign, pointerRay, Particles, keepEye, clamp01, type Arm, type ItemObj } from '../fpKit';
 import { shadowBlob } from '../fpScene';
 import { storeItems } from '../stores';
 import type { HandPose } from '../../fp/handRig';
@@ -115,7 +115,7 @@ export class TableView {
     this.sel = null; this.phase = 'idle'; this.root?.classList.remove('work'); this.holdT = this.laidT = this.wrap = 0; this.want.r.pose = this.want.l.pose = 'relaxed'; this.word(this.rpEl, null);
   }
   private lay(key: string, at: THREE.Vector3, size: number, keep: boolean, miss: boolean, delay: number) {
-    const o = miss ? inkItem(key) : makeItemObj(key); fitItemObj(o, 0, size, size, size * 0.8, 3); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
+    const o = miss ? inkItem(key) : makeItemObj(key); fitItemObj(o, 0, size, size, size * 0.8, 3); standUp(o); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
     const sh = shadowBlob((b.max.x - b.min.x) * 1.2, (b.max.z - b.min.z) * 1.2, miss ? 0 : 0.5); sh.position.set(at.x, 0.003, at.z); sh.visible = false; o.outer.visible = false; this.laid.add(o.outer, sh); this.parts.push({ o, sh, at, y, t: -delay, keep, miss, landed: false, gone: 0, to: null, aside: null });
   }
   private num(s: string, no: boolean, at: THREE.Vector3) { const el = document.createElement('div'); el.className = 'cwk-t cwk-n on' + (no ? ' no' : ''); el.textContent = s; this.root.appendChild(el); this.needs.push({ at, el }); }
@@ -174,7 +174,9 @@ export class TableView {
   }
   private reveal(keys: string[], big: boolean) {
     const from = this.wk.position.clone().setY(this.wk.position.y + 0.05); if (this.work) this.work.g.visible = false; for (const s of this.parts) if (!s.keep) { s.o.outer.visible = s.sh.visible = false; }
-    keys.slice(0, 4).forEach((k, i) => { const o = makeItemObj(k), g = new THREE.Group(), al = itemAlign(k)?.base, long = al ? Math.max(0, Math.min(1, al[1] / Math.max(al[0], al[2]) / 5 - 0.6)) : 0, s = i ? 0.13 : 0.36 + 0.34 * long; fitItemObj(o, 0, s, s, s, 6); if (al) { const f = THREE.MathUtils.clamp(al[1] / Math.max(al[0], al[2]) / 10, 1, 2.6); o.outer.scale.x *= f; o.outer.scale.y *= f; } o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2 - 0.35)).premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.4 - 0.5 * long)); g.add(o.outer); g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); g.position.copy(from); this.top.add(g); this.outs.push({ o, g, t: -i * 0.12, from, big: !i, dx: i ? (i % 2 ? 1 : -1) * (0.2 + 0.08 * i) : 0 }); });
+    keys.slice(0, 4).forEach((k, i) => { const o = makeItemObj(k), g = new THREE.Group(), al = itemAlign(k)?.base, long = al ? Math.max(0, Math.min(1, al[1] / Math.max(al[0], al[2]) / 5 - 0.6)) : 0, s = i ? 0.13 : 0.36 + 0.34 * long; fitItemObj(o, 0, s, s, s, 6); if (al) { const f = THREE.MathUtils.clamp(al[1] / Math.max(al[0], al[2]) / 10, 1, 2.6); o.outer.scale.x *= f; o.outer.scale.y *= f; }
+      if (standUp(o)) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.3)); else o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2 - 0.35)).premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.4 - 0.5 * long));
+      g.add(o.outer); g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); g.position.copy(from); this.top.add(g); this.outs.push({ o, g, t: -i * 0.12, from, big: !i, dx: i ? (i % 2 ? 1 : -1) * (0.2 + 0.08 * i) : 0 }); });
     this.endT = this.phase === 'quick' ? 0.75 : big ? 1.9 : 1.5; this.phase = 'show'; this.snd('vx_lift', 0.3);
   }
 

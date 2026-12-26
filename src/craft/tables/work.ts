@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { itemGeometry } from '../../items/itemMeshes';
 import { worldMaterial } from '../../gfx/materials';
-import { partsOf, type Part } from '../../build/bp/parts';
-import { makeItemObj, fitItemObj, fpMat, type ItemObj } from '../fpKit';
+import { itemParts, type Part } from '../../build/bp/parts';
+import { makeItemObj, fitItemObj, standUp, fpMat, type ItemObj } from '../fpKit';
 
 const lineM = new THREE.LineBasicMaterial({ color: 0xf2f9ff, toneMapped: false }), faint = new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.75, toneMapped: false });
 let washM: THREE.MeshLambertMaterial | null = null;
@@ -24,12 +24,13 @@ export class Work {
   readonly g = new THREE.Group(); readonly ghost: ItemObj; private real: THREE.Mesh[] = []; private parts: Part[] = []; private fly: Fly[] = []; private shown = 0; locked = 0; bump = 0; private bv = 0;
   /** `size` = how big it lies on the table */
   constructor(readonly key: string, size = 0.32) {
-    this.ghost = inkItem(key); fitItemObj(this.ghost, 0, size, size, size * 0.8, 4); this.g.add(this.ghost.outer);
-    const b = new THREE.Box3().setFromObject(this.ghost.outer); this.ghost.outer.position.y -= b.min.y; this.h = b.max.y - b.min.y;
+    this.ghost = inkItem(key); fitItemObj(this.ghost, 0, size, size, size * 0.8, 4); standUp(this.ghost); this.g.add(this.ghost.outer);
+    const b = new THREE.Box3().setFromObject(this.ghost.outer); this.ghost.outer.position.y -= b.min.y; this.h = b.max.y - b.min.y; this.w = b.max.x - b.min.x; this.d = b.max.z - b.min.z;
     const gm = this.ghost.mesh;
-    if (gm && itemGeometry(key)) { this.parts = partsOf('item:' + key, () => itemGeometry(key), 11); for (const p of this.parts) { const m = new THREE.Mesh(p.geo, fpMat()); m.visible = false; m.castShadow = m.receiveShadow = true; m.position.copy(gm.position); gm.parent!.add(m); this.real.push(m); } }
+    if (gm && itemGeometry(key)) { this.parts = itemParts(key); for (const p of this.parts) { const m = new THREE.Mesh(p.geo, fpMat()); m.visible = false; m.castShadow = m.receiveShadow = true; m.position.copy(gm.position); gm.parent!.add(m); this.real.push(m); } }
   }
-  h = 0.1;
+  /** how tall, wide and deep it lies */
+  h = 0.1; w = 0.2; d = 0.2;
   get n() { return this.parts.length; }
   /** bring in parts until `k` of it stands; they come from `from` (this group's space) */
   to(k: number, from: THREE.Vector3): number {

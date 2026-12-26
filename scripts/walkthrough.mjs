@@ -13,7 +13,7 @@
 //   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only]
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
-import { BUILD_STEPS, buildSteps } from './walkBuild.mjs';
+import { BUILD_STEPS, buildSteps, siteSteps } from './walkBuild.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173';
 const mainOnly = process.argv.includes('--main-only'), buildOnly = process.argv.includes('--build-only');
 // (the browser build moves between containers: the old fixed path, else the stable /opt/pw-browsers/chromium link)
@@ -730,6 +730,9 @@ if (!mainOnly) {
   const page = await session();
   await buildSteps(step, page);
   await page.context().close();
+  const page2 = await session('&seed=4343');
+  await siteSteps(step, page2);
+  await page2.context().close();
 }
 
 await browser.close();

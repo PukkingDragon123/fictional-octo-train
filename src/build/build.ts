@@ -481,6 +481,7 @@ export class BuildSystem implements GameSystem {
   /** E beside a site or a marked crate, whether the blueprint is out or not */
   private hands(dt: number, p: Player) {
     const inp = G.input, busy = this.joining, hov = G.ui?.hover, own = fpOwner(), other = !this.active && hov?.kind === 'object' && !isSite(hov.obj);
+    if (inp.hit('interact')) this.stock.look();
     this.stock.update(dt, p, this.active, this.active ? this.moving?.pc ?? this.current() : null, busy); if (busy) { consume('interact', 'jump'); return; }
     if (this.onward && !p.actions.busy) { this.onward = false; const o = this.stock.near().find((q) => reachTo(p, q) < 2.2 && siteFull(q, sitePiece(q)!)); if (o) { this.join(p, o, true); return; } }
     if (inp.textFocus || p.body.dead || p.inVehicle || (own && own !== 'tray') || G.transitioning) return;

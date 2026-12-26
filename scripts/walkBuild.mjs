@@ -2,7 +2,7 @@
 // a site fed from the pack by hand, the joining checks, taking down, a wall run, the mat, a piece of handwork at every
 // table, a find taken apart, and a save whose only tables are the old workbenches.
 //   node scripts/walkthrough.mjs [baseUrl] --build-only   runs these alone
-export const BUILD_STEPS = 10;
+export const BUILD_STEPS = 14;
 
 /** in the page: hands for the crafting table (they do each move the way a player's pointer would), and small helpers */
 function helpers() {
@@ -103,4 +103,49 @@ export async function buildSteps(step, page) {
   await S('a blow ends the work; nothing laid out is lost', async () => {
     const T = window.T, v = T.g.craft.benchV; T.empty(); T.give('twigs', 4); T.give('rag', 4); const n = T.p.allItems().length; await T.press('KeyN'); await T.until(() => v.open, 20000, 'the mat'); v.dirty = true; T.hands(() => v.rack.prods.some((q) => q.ok), 'the rack', 8); v.choose(v.rack.prods.find((q) => q.ok)); T.hands(() => v.phase === 'work', 'at work', 20); T.ev.bus.emit('playerHit', T.p, 'torso', 'blunt', { dmg: 0, by: 'walk', from: [T.p.x + 1, T.p.z], knock: 0 }); if (v.open) throw new Error('still at it'); if (T.p.allItems().length !== n) throw new Error('lost something'); return { items: n };
   });
+}
+
+/** in the page, after every load: what the steps below need */
+function siteHelpers() {
+  const until = async (fn, ms = 120000, what = '') => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 150)); } };
+  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }));
+  const S = window.S = {
+    until, key, get g() { return window.__game; }, get p() { return window.__game.local; }, get z() { return S.g.getZone(S.p.zoneKey); },
+    sites: () => [...S.z.objects.values()].filter((o) => o.key.startsWith('bld_frame')), sum: (o) => (o.state.m ?? []).reduce((a, n) => a + n, 0),
+    give(list) { for (const [k, n] of list) for (let i = 0; i < n; i++) S.p.inv.add(window.__dev.newItem(k)); },
+    /** lay a crate out on open floor near the unit and carry `n` of its materials to it by hand */
+    async half(n) {
+      const b = S.g.build, { x: X, y: Y } = { x: S.p.tileX(), y: S.p.tileY() }; let at = null;
+      for (let r = 1; r < 9 && !at; r++) for (let y = Y - r; y <= Y + r && !at; y++) for (let x = X - r; x <= X + r && !at; x++) { const w = (a, c) => S.z.floor[S.z.idx(a, c)] && !S.z.objectsAt(a, c).length && S.z.solid[S.z.idx(a, c)] !== 1; if (w(x, y) && w(x + 1, y) && !S.z.wallW[S.z.idx(x + 1, y)]) at = [x, y]; }
+      if (!at) throw new Error('no clear floor'); S.g.placePlayer(S.p, S.p.zoneKey, at[0], at[1], 0); if (!b.active) b.toggle(true); b.select('crate'); const pc = b.current(); S.p.knownRecipes?.add('bp:' + pc.key); S.give([['hammer', 1], ...pc.cost]);
+      if (!b.place(S.p, pc, { x: at[0] + 1, y: at[1], side: 0, rot: 0, ok: true, why: '' })) throw new Error('not placed'); await until(() => S.sites().length, 20000, 'the site'); const o = S.sites()[0];
+      key('keydown'); await until(() => S.sum(o) >= n, 60000, `something put in (${JSON.stringify([o.state, S.p.tileX() - at[0], S.p.tileY() - at[1], S.g.ui?.hover?.kind, S.p.actions.current?.constructor.name, S.p.allItems().map((i) => i.key).join(' ')])})`); key('keyup'); await new Promise((r) => setTimeout(r, 300)); b.toggle(false); return { uid: o.uid, x: o.x, y: o.y, m: o.state.m.slice(), at };
+    },
+    /** the site as it was left, then fed and joined until the crate stands */
+    async finish(was) {
+      const o = S.sites().find((q) => q.x === was.x && q.y === was.y); if (!o) throw new Error('the site is gone: ' + S.sites().length); if (o.state.piece !== 'crate' || o.state.m.join() !== was.m.join()) throw new Error(`the site holds ${o.state.m}, it was given ${was.m}`);
+      const M = await import('/src/build/pieces.ts'), pc = M.piece('crate'), b = S.g.build; S.g.creatures.creatures.clear(); S.g.placePlayer(S.p, S.p.zoneKey, was.at[0], was.at[1], 0); for (const it of [...S.p.allItems()]) if (!S.p.isWorn(it)) S.p.removeItem(it); S.give([['hammer', 1], ...pc.cost.map(([k, n], i) => [k, n - was.m[i]])]);
+      if (!b.active) b.toggle(true); key('keydown'); await until(() => !S.z.objects.has(o.uid) || S.p.actions.current?.ck, 90000, 'full'); key('keyup');
+      await until(() => S.z.objectsAt(was.x, was.y).some((q) => q.key === pc.obj), 120000, 'standing'); b.toggle(false); return { held: was.m, left: pc.cost.map(([k]) => S.p.allItems().filter((i) => i.key === k).length) };
+    },
+  };
+}
+/** a half-fed site through a real save and reload, and through the unit's death */
+export async function siteSteps(step, page) {
+  const load = async (go) => {
+    await page.evaluate(go); await page.waitForFunction(() => !window.__gone, null, { polling: 500 });
+    await page.waitForFunction(() => window.__game?.local && window.__game.view && window.__body && window.__death && !window.__game.transitioning, null, { polling: 1000 }); await page.evaluate(siteHelpers);
+  };
+  await page.evaluate(siteHelpers); const S = (name, fn, a) => step(page, 'build: ' + name, fn, a);
+  await S('a half-fed site is still there, with what it was given, after a save and a reload', async () => {
+    const { S } = window; localStorage.setItem('walk.site', JSON.stringify(await S.half(3))); if (!(await (await import('/src/game/save.ts')).saveGame('walk site'))) throw new Error('not saved'); return JSON.parse(localStorage.getItem('walk.site')).m;
+  });
+  await load(async () => { const id = window.__game.saveId; window.__gone = true; (await import('/src/game/launch.ts')).setLaunch({ mode: 'load', id }); });
+  await S('... and takes the rest and stands', () => window.S.finish(JSON.parse(localStorage.getItem('walk.site'))));
+  await S('a half-fed site when the unit dies: kept with the world', async () => {
+    const { S } = window; localStorage.setItem('walk.site', JSON.stringify(await S.half(2))); window.__death.kill('driller'); const id = await window.__body.kept(); if (!id) throw new Error('the world was not kept'); localStorage.setItem('walk.id', id); return JSON.parse(localStorage.getItem('walk.site')).m;
+  });
+  await page.waitForSelector('.dz-root', { timeout: 120000 });
+  await load(async () => { window.__gone = true; (await import('/src/game/body/world.ts')).goBackIn(localStorage.getItem('walk.id')); });
+  await S('... and the next unit finds it as it was and finishes it', () => window.S.finish(JSON.parse(localStorage.getItem('walk.site'))));
 }

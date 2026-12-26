@@ -12,7 +12,7 @@ import { itemGeometry } from '../../items/itemMeshes';
 import { allRecipes, recipe } from '../../items/recipes';
 import { storeItems, storeOf, takeFromStore, discoverFrom, teachesPiece } from '../stores';
 import { grantResearch } from '../../game/research';
-import { partsOf } from '../../build/bp/parts';
+import { itemParts } from '../../build/bp/parts';
 import { makeItemObj, fitItemObj, fpMat, clamp01 } from '../fpKit';
 import { Act, type Ctx } from './acts';
 
@@ -44,7 +44,7 @@ export class TakeApart extends Act {
   constructor() { super('pry'); }
   begin(c: Ctx) {
     this.g.position.copy(c.at); const o = makeItemObj(c.main, fpMat()), g = itemGeometry(c.main); fitItemObj(o, 0, 0.3, 0.3, 0.24, 4); this.g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y + 0.045;
-    if (g && o.mesh) { this.mid = o.mesh.parent!; const ps = partsOf('item:' + c.main, () => itemGeometry(c.main), 11); if (ps.length > 1) o.mesh.visible = false; this.g.updateWorldMatrix(true, true); for (const p of ps) { const q = new THREE.Mesh(p.geo, fpMat()); q.position.copy(o.mesh.position); q.castShadow = q.receiveShadow = true; q.visible = ps.length > 1; this.mid.add(q); this.parts.push({ m: q, c: p.c.clone().add(q.position), at: V(), r: p.r, v: null, seam: null, rest: false }); } }
+    if (g && o.mesh) { this.mid = o.mesh.parent!; const ps = itemParts(c.main); if (ps.length > 1) o.mesh.visible = false; this.g.updateWorldMatrix(true, true); for (const p of ps) { const q = new THREE.Mesh(p.geo, fpMat()); q.position.copy(o.mesh.position); q.castShadow = q.receiveShadow = true; q.visible = ps.length > 1; this.mid.add(q); this.parts.push({ m: q, c: p.c.clone().add(q.position), at: V(), r: p.r, v: null, seam: null, rest: false }); } }
     else this.mid = o.outer;
     this.n = this.left = Math.max(1, Math.min(3, this.parts.length)); const s = this.mid.getWorldScale(_a).x || 1;
     // the seams: on the highest parts, spread over it
