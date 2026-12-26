@@ -24,7 +24,7 @@ const books = (c: Ctx, x0: number, x1: number, z: number, h: number) => { const 
 export const PLACES2: Record<string, Place> = {
   // ---------------------------------------------------------------- the unit's own rooms: yellow paper, damp carpet, doors onto more of it
   core: {
-    air: { up: 0xffe6a8, down: 0x8a6a38, amb: 1.0, fill: 0.85, haze: 0x6a5220, hazeK: 0.045 }, key: { at: [-2.0, 3.0, 3.2], to: [0, 0.8, -0.3], color: 0xfff0cc, k: 24 }, grade: { hazeColor: 0xe0b860 },
+    air: { up: 0xdfe6ea, down: 0x7c7058, amb: 1.0, fill: 0.85, haze: 0x5a5440, hazeK: 0.045 }, key: { at: [-2.0, 3.0, 3.2], to: [0, 0.8, -0.3], color: 0xfff8ec, k: 24 }, grade: { hazeColor: 0xd8cc9c },
     make(c) {
       const { m } = c, v = c.v % 3, H = 2.85, wp: Bands = [[0, 'wallpaper', 0xffffff]], wd: Bands = [[0, 'wood', 0xb08050], [0.95, 'wallpaper', 0xffffff]], B = v === 1 ? wd : wp;
       c.slab(['carpet', 0xffffff], ['ceiling', 0xfff4d8], H, -12); const holes: H4[] = v === 0 ? [[-4.9, -3.3, 0, 2.3], [-1.3, 0.55, 0.95, 2.2]] : v === 1 ? [[-3.6, -1.9, 0, 2.3], [0.1, 1.15, 0, 2.2]] : [[-6.0, -2.2, 0, 2.45], [-0.9, 0.7, 1.1, 2.1]];
@@ -42,7 +42,7 @@ export const PLACES2: Record<string, Place> = {
   },
   // ---------------------------------------------------------------- out in the levels: a wrecked office floor, its ceiling down, dark behind it
   field: {
-    air: { up: 0xf0d8a0, down: 0x7a6040, amb: 0.9, fill: 0.85, haze: 0x54441e, hazeK: 0.05 }, key: { at: [-2.4, 3.2, 3.0], to: [0, 0.8, -0.3], color: 0xffe8bc, k: 25 }, grade: { hazeColor: 0xc8a050 },
+    air: { up: 0xd0dadf, down: 0x6e6450, amb: 0.95, fill: 0.85, haze: 0x48443a, hazeK: 0.05 }, key: { at: [-2.4, 3.2, 3.0], to: [0, 0.8, -0.3], color: 0xfff4e2, k: 25 }, grade: { hazeColor: 0xc4b888 },
     make(c) {
       const { m } = c, v = c.v % 3, H = 3.3, B: Bands = [[0, 'wallpaper2', 0xd8c8a8], [1.0, 'wallpaper', 0xf0e0c0]];
       c.slab(['carpet', 0xd8c8a0], null, H, -13); m.deck(H, -1, -8.5, 7, -13, 9, 'ceiling', 0xd8ccac, v === 0 ? [[-3.6, 0.4, -4.8, 1.2]] : v === 1 ? [[-1.6, 2.6, -1.6, 1.8]] : [[-6.2, -2.0, -1.6, 2.0]]); m.deck(H + 1.6, -1, -8.5, 7, -13, 9, 'concrete', 0x5a5244);

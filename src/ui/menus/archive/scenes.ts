@@ -14,7 +14,7 @@ import { SETS } from './sets';
 import { at, bolt, boxes, bulb, C, cbox, cot, crate, gem, glow, lampStand, lathe, legs, monitorSet, pegs, prism, rug, shelfWall, sleeper, table, tube } from './stuff';
 
 /** how a scene is shot: how far off, how high the eye, what it looks at (the subject's middle), the lens; `side` where the subject stands across the picture (-1..1), `roll` a tilt of the head */
-export interface Shot { d?: number; h?: number; x?: number; y?: number; z?: number; yaw?: number; fov?: number; side?: number; up?: number; roll?: number }
+export interface Shot { d?: number; h?: number; x?: number; y?: number; z?: number; yaw?: number; fov?: number; side?: number; up?: number; roll?: number; /** how much nearer than `d` (0.86) */ near?: number }
 export interface Scene { make(k: Kit): void; shot?: Shot; /** which variant of its branch's place it plays in; a place of its own */ variant?: number; place?: string; grade?: Grade; /** the old framing (metres off the middle, how wide) */ view?: { x?: number; y?: number; w?: number; h?: number }; dim?: number; post?: number }
 const P = Math.PI;
 /** the unit of a work set, at its spot */

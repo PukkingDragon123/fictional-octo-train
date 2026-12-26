@@ -59,7 +59,9 @@ try {
   const edges = CELLS.reduce((n, c) => n + c.links.length, 0) / 2;
   const cross = CELLS.reduce((n, c) => n + c.links.filter((l) => cell(l).wing !== c.wing).length, 0) / 2;
   const first = cell(START).links;
-  if (first.length < 3 || first.length > 5) P(`the first room has ${first.length} neighbours (3 or 4 wanted)`);
+  const TR = await load('/src/game/archive/tree.ts');
+  if (first.length !== TR.HEADS.size) P(`the first room has ${first.length} neighbours, ${TR.HEADS.size} branches start`);
+  { const at = new Map(); for (const [id, s] of TR.AT) { const k = `${s.b}|${s.x}|${s.y}`; if (at.has(k)) P(`${id} and ${at.get(k)} stand in one place`); at.set(k, id); for (const u of TR.UP.get(id) ?? []) { const q = TR.AT.get(u); if (q.b === s.b && q.y >= s.y) P(`${id} does not stand under ${u}`); } } for (const c of CELLS) if (!TR.AT.has(c.id)) P(`${c.id} has no place on the tree`); }
 
   // ---------------------------------------------------------------- the old nodes
   const nodes = R.researchNodes(), holder = new Map();

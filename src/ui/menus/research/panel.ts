@@ -87,7 +87,7 @@ export function openCodex(host: PanelHost) {
   // entries are their models with a state lamp and a bar, each name only on hover
   codexHead(body);
   // the way into the Archive (in a run: the same wall, to look at only)
-  const stats = codexStatIcons(st), arc = iconChip('lattice', 'Archive', () => { sfx('open', 0.6); openArchive({ readOnly: !!G.local }); }, { size: 40 }); arc.el.style.marginLeft = 'auto'; stats.append(arc.el);
+  const stats = codexStatIcons(st), arc = iconChip('lattice', 'Skill tree', () => { sfx('open', 0.6); openArchive({ readOnly: !!G.local }); }, { size: 40 }); arc.el.style.marginLeft = 'auto'; stats.append(arc.el);
   body.append(stats, bar('CODEX', st.pct, 'cx-big'));
   const grid = el('div', 'cx-grid cx21g');
   for (const e of entries()) {

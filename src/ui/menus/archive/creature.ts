@@ -24,7 +24,7 @@ function make(k: Kit, c: CreatureCell, sc: Scene) {
   k.prac(-1.5, 2.3, 1.1, 0xffe6c4, f.met ? 1.5 : 0.02, 4.5);
   k.beast(key, { at: [0, -0.3], y: (SINK[c.species] ?? 0) + lift, hmax: c.threat >= 5 ? 3.3 : 2.5, wmax: 3.3 }, (b: Beast) => {
     // how near it is shot: a small thing from the floor, a great one from below, so that everything looms
-    const h = Math.max(0.12, b.size.y), long = Math.max(b.size.x, b.size.z), m = Math.max(h, long * 0.8), sh = sc.shot!; const d = Math.max(1.5, Math.min(5.0, 0.9 + m * 1.95)); sh.d = d; sh.fov = 40; sh.y = lift + h * 0.55; sh.h = Math.max(0.22, lift + h * (h > 1.6 ? 0.3 : 0.62)); sh.z = -0.2; sh.yaw = 13; sh.side = -0.2; sh.up = 0.12; const y0 = b.g.position.y;
+    const h = Math.max(0.12, b.size.y), long = Math.max(b.size.x, b.size.z), m = Math.max(h, long * 0.8), sh = sc.shot!; const d = Math.max(1.5, Math.min(5.0, 0.9 + m * 1.95)); sh.d = d; sh.near = 1; sh.fov = 40; sh.y = lift + h * 0.55; sh.h = Math.max(0.22, lift + h * (h > 1.6 ? 0.3 : 0.62)); sh.z = -0.2; sh.yaw = 13; sh.side = -0.2; sh.up = 0.12; const y0 = b.g.position.y;
     if (!f.met) {
       // only its shape, and that it breathes
       const dark = new THREE.MeshBasicMaterial({ color: 0x07080a }); dark.userData.own = true; b.g.traverse((q) => { const e = q as THREE.Mesh; if (e.isMesh) { e.material = dark; e.castShadow = false; } }); b.g.position.z = -0.7; b.g.rotation.y = 0.35; k.tick((_d, t) => { const u = Math.sin(t * 1.5) * 0.5 + 0.5; b.g.scale.set(1 + 0.012 * u, 1 + 0.03 * u, 1 + 0.02 * u); b.g.rotation.y = 0.35 + 0.05 * Math.sin(t * 0.23); }); return;

@@ -90,7 +90,7 @@ const ACT_ICON: Record<string, IconKind> = {
 };
 // round 22: the short names floating under the icons
 const SHORT: Record<string, string> = {
-  tree: 'Archive', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
+  tree: 'Skill tree', contracts: 'Contracts', talent: 'Talents', process: 'Samples', req: 'Requisition', press: 'Press', fab: 'Fab bay', file: 'File',
   inhabitants: 'Inhabitants', items: 'Items', places: 'Places', anomalies: 'Anomalies', research: 'Files', new: 'New unit',
   dial: 'Tuner', lines: 'Lines',
   hive: 'Hive', honey: 'Bench', bloom: 'Flowers', feed: 'Feed',
@@ -299,7 +299,7 @@ class TitleRoom {
       if (doors.busy || this.moving) return;
       const n = nextSealed(), c = tracked();
       sfx('error', 0.35); gameSound('metal_clank', 0.4);
-      if (n?.cell) calderNow(c ? `Sealed. ${c.title} comes first, then I can get one more opened.` : 'Sealed. The archive decides what opens next.');
+      if (n?.cell) calderNow(c ? `Sealed. ${c.title} comes first, then I can get one more opened.` : 'Sealed. The skill tree decides what opens next.');
       else calderNow('Sealed. Not yet.');
     };
     this.wkeys.dataset.decoHide = '';
@@ -350,7 +350,7 @@ class TitleRoom {
   private told = new Set<string>();
   private pointToArchive() {
     sellOldDock(); const c = claimable().find((q) => !this.told.has(q.id)); if (!c || !this.live || this.mode !== 'hub' || this.view !== HOME || this.moving || this.revealing || tourRunning() || isLoading() || archiveOpen()) return;
-    for (const q of claimable()) this.told.add(q.id); calderNow(`${c.title}. Something in the archive is knocking to be let out.`); this.buildHud();
+    for (const q of claimable()) this.told.add(q.id); calderNow(`${c.title}. Your reward is waiting on the skill tree.`); this.buildHud();
   }
   private async playReveals() {
     const d = this.doors;

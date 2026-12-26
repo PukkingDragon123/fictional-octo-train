@@ -1,7 +1,7 @@
 // THE LAB HUB'S CORNER KEYS AS 3D MODELS (round 18): high-resolution machine-kit renders (src/ui/machine/core.ts),
 // each just the object floating with its soft dropped shadow: no plate, no frame, no label (the name shows under
-// the pointer in small type). A filing drawer with tabbed folders (the codex), a miniature research-lattice rig
-// with glowing nodes (the skill tree), a jukebox with neon
+// the pointer in small type). A filing drawer with tabbed folders (the codex), a small tree in its pot
+// (the skill tree), a jukebox with neon
 // (the emotes), a blueprint roll with a pencil (decorate). Rendered at the device pixel ratio, so they stay sharp
 // on a phone. They sway a little at rest; under the pointer they lift and light up; a click presses them down.
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { sheet, mxOk, mxMat } from '../../machine/core';
 import { Mold, M, STEEL, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../../touch/stage3d';
 import { fcyl, fbox, fdome, fring, frod, plate, clipRect } from '../../touch/facet';
 import { meshOf, R90 } from '../../machine/parts';
+import { addTree } from '../treeIcon';
 
 export type HubKind = 'codex' | 'tree' | 'jukebox' | 'blueprint';
 const FRAMES = 16;
@@ -54,28 +55,7 @@ function model(kind: HubKind, S: number, sway: number, hot: boolean): THREE.Obje
       m.add(fbox(10 * u, 4 * u, 0.3 * u, 0), M(1 * u, 9.5 * u, 4.5 * u, -0.35), 0xf6f2e8, PAPER);
       break;
     }
-    case 'tree': {
-      // the research lattice in miniature: a steel base, a glass pane in a frame, nodes linked by rods, the lit ones green
-      m.add(fbox(18 * u, 2 * u, 8 * u, 0.15), M(0, -10 * u, 0), 0x5a6060, STEEL);
-      m.add(fbox(16 * u, 0.6 * u, 6 * u, 0.1), M(0, -8.8 * u, 0), 0x2a2e2c, RUBBER);
-      for (const x of [-8.5, 8.5]) m.add(fbox(1.2 * u, 19 * u, 1.2 * u, 0.15), M(x * u, 0.5 * u, -1 * u), 0x9aa29e, CHROME);
-      m.add(fbox(18 * u, 1.2 * u, 1.2 * u, 0.15), M(0, 10 * u, -1 * u), 0x9aa29e, CHROME);
-      m.add(fbox(16 * u, 18 * u, 0.3 * u, 0), M(0, 0.5 * u, -1.6 * u), 0x0e1a14, GLASS);
-      const nodes: [number, number, number][] = [[0, 7, 2], [-5, 2.5, 2], [5, 2.5, 1], [-6.5, -3.5, 2], [-1.5, -3.5, 2], [3.5, -3.5, 1], [7, -4, 0]];
-      const links: [number, number][] = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [4, 5]];
-      for (const [a, b] of links) {
-        const A = nodes[a], B = nodes[b];
-        const on = A[2] === 2 && B[2] === 2;
-        (on ? L : m).add(frod([A[0] * u, A[1] * u, 0], [B[0] * u, B[1] * u, 0], 0.35 * u, 5), null, on ? 0x5ae07a : 0x3a4a40, on ? PLASTIC : STEEL);
-      }
-      for (const [x, y, s] of nodes) {
-        m.add(fcyl(1.6 * u, 0.8 * u, 8, 1.6 * u, 0.3), M(x * u, y * u, -0.3 * u, R90), 0x8a9290, CHROME);
-        if (s === 0) m.add(fdome(1.1 * u, 8, 3), M(x * u, y * u, 0.2 * u, R90), 0x2a3a30, GLASS);
-        else L.add(fdome(1.15 * u, 8, 3), M(x * u, y * u, 0.2 * u, R90), s === 2 ? 0x7aff9a : 0xffc040, GLASS);
-      }
-      lit(L, 0x5aff8a, glowK, g);
-      break;
-    }
+    case 'tree': addTree(m, 11.6 * u); break; // one small tree in its pot
     case 'jukebox': {
       // an arched jukebox: walnut cabinet, chrome trim, neon tubes round the arch, a record behind the glass, a grille
       m.add(fbox(16 * u, 14 * u, 8 * u, 0.08), M(0, -4 * u, -1 * u), (_x, _y, z) => (z > 2 * u ? 0x8a5428 : 0x6a3e1c), PAINT);

@@ -10,7 +10,7 @@ const W = WALL;
 export const PLACES: Record<string, Place> = {
   // ---------------------------------------------------------------- the yard: a loading hall where they fight
   yard: {
-    air: { up: 0xb0a094, down: 0x6a5648, amb: 0.95, fill: 0.8, haze: 0x4a3226, hazeK: 0.05 }, key: { at: [-2.2, 3.5, 3.1], to: [0.0, 0.8, -0.3], color: 0xffe2bc, k: 27 }, grade: { hazeColor: 0xa86a48 },
+    air: { up: 0xc0b4a8, down: 0x7a6656, amb: 1.25, fill: 1.0, haze: 0x4a3226, hazeK: 0.05 }, key: { at: [-2.2, 3.5, 3.1], to: [0.0, 0.8, -0.3], color: 0xffe2bc, k: 33 }, grade: { hazeColor: 0xa86a48 },
     make(c) {
       const { m, b } = c, v = c.v % 3, H = 4.6, br: Bands = [[0, 'paint', 0x4a5a54], [1.15, 'brick', 0xe0d8d4]];
       c.slab(['floor', 0xd8b8a0], null, H, -11); c.puddle(1.2, 1.9, 2.2, 1.1); c.puddle(-2.6, 0.9, 1.5, 0.7);

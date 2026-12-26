@@ -7,7 +7,7 @@ export interface Pose { p: THREE.Vector3; yaw: number; pitch: number; roll: numb
 const D = Math.PI / 180;
 /** the pose for a shot at a scene's origin; `aspect` narrower than the usual 16:9 steps back */
 export function pose(s: Shot, o: THREE.Vector3, aspect: number, out: Pose): Pose {
-  const fov = s.fov ?? 38, tv = Math.tan((fov / 2) * D), th = tv * aspect, wide = 16 / 9, d = (s.d ?? 4.5) * Math.max(1, Math.min(1.7, wide / aspect)), yaw = (s.yaw ?? 14) * D, side = aspect < 1.2 ? 0 : s.side ?? -0.36, up = s.up ?? 0.02, h = s.h ?? 1.42;
+  const fov = s.fov ?? 38, tv = Math.tan((fov / 2) * D), th = tv * aspect, wide = 16 / 9, d = (s.d ?? 4.5) * (s.near ?? 0.86) * Math.max(1, Math.min(1.7, wide / aspect)), yaw = (s.yaw ?? 14) * D, side = aspect < 1.2 ? 0 : s.side ?? -0.36, up = s.up ?? 0.02, h = s.h ?? 1.42;
   const x = s.x ?? 0, y = s.y ?? 1.02, z = s.z ?? 0;
   // the subject lies `side` across: turned from the way the camera looks by this much
   const rel = Math.atan(side * th), a = -yaw + rel, L = d / Math.cos(rel); // a: from -z, right is positive

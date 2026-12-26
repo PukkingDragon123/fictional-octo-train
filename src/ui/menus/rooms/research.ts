@@ -227,7 +227,7 @@ export class ResearchLab implements StageRoom {
     this.feedCam.position.set(W - 0.35, H - 0.3, FRONT - 0.4); this.feedCam.lookAt(-0.6, 0.9, -1.4);
     this.cam.position.copy(this.camP); this.cam.lookAt(this.camL);
     this.allActions = [
-      { key: 'tree', label: 'The Archive', run: () => this.focus('codex', () => this.onPanel?.('tree')) },
+      { key: 'tree', label: 'Skill tree', run: () => this.focus('codex', () => this.onPanel?.('tree')) },
       { key: 'talent', label: 'Talent bench', run: () => { void this.talent.open(); } },
       { key: 'process', label: 'Process a sample', run: () => this.focus('fridge', () => this.onPanel?.('fridge')) },
       { key: 'req', label: 'Requisition', run: () => this.focus('req', () => this.onPanel?.('req')) },
@@ -451,7 +451,7 @@ export class ResearchLab implements StageRoom {
     // the Archive itself, small, behind glass: pressed, the camera goes up to it and in
     this.model = new ArchiveModel(this.mats, { x: LAT.x, y: LAT.y, w: LAT.w, h: LAT.h, z: BACK + 0.336 });
     g.add(this.model.group);
-    this.hots.push({ key: 'codex', objs: [this.model.board], glow: [], label: 'The Archive', press: () => { uiSound('tick', 0.6); this.focus('codex', () => this.onPanel?.('tree')); } });
+    this.hots.push({ key: 'codex', objs: [this.model.board], glow: [], label: 'Skill tree', press: () => { uiSound('tick', 0.6); this.focus('codex', () => this.onPanel?.('tree')); } });
     return g;
   }
   // ================================================================== the sample fridge

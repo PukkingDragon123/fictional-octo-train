@@ -4,13 +4,14 @@
 // worn enamel, steel, brass and glass under the panels' light.
 //
 //   crt      a little olive CRT set, its green tube lit, a knob and a vent    (the monitors)
-//   lattice  brass nodes on chrome rods, one lit                             (the Archive)
+//   lattice  a little tree in its pot                                        (the skill tree)
 //   scale    the talent balance: a beam on a post, two pans, a marble        (the talent bench)
 //   flask    a conical flask of glowing green sample, corked                 (process a sample)
 //   spool    a filament spool: two flanges, wound orange filament, a strand  (the fab bay)
 //   cabinet  a steel filing cabinet, three drawers, card slots, one ajar     (the codex archive)
 import * as THREE from 'three';
 import './research/tradeIcons';
+import { addTree } from './treeIcon';
 import { ICON_EXTRA } from '../machine/decor';
 import { Mold, M, STEEL, CHROME, BRASS, RUBBER, PLASTIC, PAINT, GLASS, PAPER } from '../touch/stage3d';
 import { fcyl, fbox, fring, frod, plate, clipRect, gem, flathe } from '../touch/facet';
@@ -43,22 +44,8 @@ ICON_EXTRA.set('crt', {
   glow: [0.5, 1.1, 0.6],
 });
 
-ICON_EXTRA.set('lattice', {
-  build(m: Mold, g: THREE.Group, u: number) {
-    // five sockets in a branching tree, chrome rods between, the root on a steel foot; the top node lit
-    const N: [number, number, number][] = [[0, -6.5, 0], [-5.5, -1, 1.5], [5.5, -1.5, -1], [-2.5, 5.5, -1.5], [4, 6.5, 1.8], [-8, 6, 2]];
-    const E: [number, number][] = [[0, 1], [0, 2], [1, 3], [2, 4], [1, 5]];
-    for (const [a, b] of E) m.add(frod([N[a][0] * u, N[a][1] * u, N[a][2] * u], [N[b][0] * u, N[b][1] * u, N[b][2] * u], 0.55 * u, 5), null, 0xc8ccc4, CHROME);
-    N.forEach(([x, y, z], i) => {
-      m.add(gem(i === 0 ? 2.4 * u : 2 * u, 1, 0.03, 4 + i), M(x * u, y * u, z * u), i === 4 ? 0x7aff8a : i === 3 ? 0xffd25a : 0xb08a3a, i === 4 || i === 3 ? GLASS : BRASS, i === 4 ? 1 : i === 3 ? 0.6 : 0);
-      if (i) m.add(fring(2.2 * u, 0.35 * u, 10, 4), M(x * u, y * u, z * u, 0.3 * i, 0.5, 0), 0x3a3f38, STEEL);
-    });
-    m.add(fcyl(3 * u, 1.6 * u, 8, 4.2 * u, 0.25), M(0, -9.4 * u, 0), 0x3a3f38, STEEL);
-    m.add(frod([0, -9 * u, 0], [0, -6.5 * u, 0], 0.8 * u, 6), null, 0x9aa29c, STEEL);
-  },
-  glow: [0.6, 1.2, 0.6],
-  free: true,
-});
+// the skill tree: one small tree in its pot (./treeIcon.ts)
+ICON_EXTRA.set('lattice', { build(m: Mold, g: THREE.Group, u: number) { addTree(m, 10.8 * u); g.rotation.x = 0.16; }, free: true });
 
 ICON_EXTRA.set('scale', {
   build(m: Mold, g: THREE.Group, u: number) {

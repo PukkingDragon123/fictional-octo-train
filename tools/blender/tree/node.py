@@ -3,7 +3,7 @@
 #   hard edges kept hard; unwrapped afresh; then its colour, the shade in its corners, the worn light on its edges and the
 #   fine relief of its normal map are baked with Cycles into one small texture, levelled so it reads at eighty pixels, and
 #   brought down to a short palette. Its metal and polish go into a second, smaller one.
-#   python node.py job.json          [{key, src, turn, only, out}]
+#   python node.py job.json          [{key, src, turn, only, cut, out}]
 import bpy, json, math, os, re, struct, sys, io
 import numpy as np
 from mathutils import Matrix, Vector, Euler
@@ -17,7 +17,7 @@ def reset():
     s.render.bake.margin = 6; s.render.bake.use_selected_to_active = True; s.render.bake.use_clear = True
     return s
 
-def load(src, only):
+def load(src, only, cut=''):
     bpy.ops.import_scene.gltf(filepath=src)
     ms = [o for o in bpy.data.objects if o.type == 'MESH']
     if only: ms = [o for o in ms if re.search(only, o.name)] or ms
@@ -32,6 +32,9 @@ def load(src, only):
     bpy.context.view_layer.objects.active = ms[0]
     if len(ms) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; o.modifiers.clear()
+    if cut: # a pane that would hide what is behind it
+        import bmesh
+        b = bmesh.new(); b.from_mesh(o.data); no = {i for i, m in enumerate(o.data.materials) if m and re.search(cut, m.name, re.I)}; bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in no], context='FACES'); b.to_mesh(o.data); b.free()
     P = np.array([v.co for v in o.data.vertices]); lo, hi = P.min(0), P.max(0); k = 1 / (hi - lo).max()
     o.data.transform(Matrix.Diagonal((k, k, k, 1)) @ Matrix.Translation(-Vector((lo + hi) / 2))); return o
 
@@ -126,7 +129,7 @@ def write(l, turn, base, mr, out):
 def main():
     for q in json.load(open(sys.argv[1])):
         try:
-            sc = reset(); h = load(q['src'], q['only']); n0 = len(h.data.polygons); l = thin(h); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
+            sc = reset(); h = load(q['src'], q['only'], q.get('cut')); n0 = len(h.data.polygons); l = thin(h); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
             # (a ray that missed leaves nothing at all: no shade in its corner either)
             on = (col[..., 3] > 0.5) & (ao[..., 0] > 0.004); col, met, ro, ao, ed, cav = [fill(q, on) for q in (col, met, ro, ao, ed, cav)]; col[..., 3] = np.maximum(on, 0.0)
             base = png(grade(col, ao, ed, cav, met), 64); r = np.zeros((TEX, TEX, 3), np.uint8); r[..., 1] = np.clip(ro[..., 0] * 255, 0, 255); r[..., 2] = np.clip(met[..., 0] * 255, 0, 255); r = np.array(Image.fromarray(r).resize((MR, MR), Image.BILINEAR)) // 16 * 16

@@ -6,6 +6,7 @@
 // (a dark version of what it touches, black at the bottom), a dropped shadow pixel, a few hard glints.
 // A sheet holds three frames stacked: rest, hot (lit lamps, a brighter key light) and pressed (one pixel down).
 // Shown at whole multiples where possible (image-rendering: pixelated). No circles of blur, no rounded UI.
+import { TREE_PIX } from '../treeIcon.data';
 import { PixelCanvas } from '../../../gfx/pixel';
 
 export type PixKind = 'codex' | 'tree' | 'jukebox' | 'blueprint' | 'guide' | 'guideOff'
@@ -124,22 +125,8 @@ const SPR: Record<PixKind, (p: P) => void> = {
     if (p.hot) { p.px(15, 16, 0x2a9a46); p.px(16, 16, 0x2a9a46); }
     p.px(4, 7, OLIVE[3]); p.px(5, 10, OLIVE[3]);
   },
-  // the research lattice: a CRT square of linked nodes, the lit ones green, the next ones amber
-  tree(p) {
-    p.box(2, 3, 28, 25, STEEL);
-    p.r(4, 5, 24, 20, 0x08140c);
-    for (let y = 6; y < 25; y += 2) p.h(4, 27, y, 0x0c1c12);
-    const nodes: [number, number, number][] = [[16, 8, 2], [9, 13, 2], [23, 13, 1], [6, 20, 1], [13, 20, 2], [20, 20, 1], [26, 21, 0]];
-    const links: [number, number][] = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [4, 5]];
-    for (const [a, b] of links) { const A = nodes[a], B = nodes[b]; p.ln(A[0], A[1], B[0], B[1], A[2] === 2 && B[2] === 2 ? 0x3ad060 : 0x2a5a3a); }
-    for (const [x, y, s] of nodes) {
-      const c = s === 2 ? (p.hot ? 0xaaffbe : 0x5ae07a) : s === 1 ? (p.hot ? 0xffd070 : 0xd8902a) : 0x3a5a46;
-      p.r(x - 1, y - 1, 3, 3, mul(c, 0.6)); p.px(x, y, c); p.px(x - 1, y - 1, mul(c, 1.3));
-    }
-    // the bezel's foot: a plate and two lamps
-    p.box(8, 27, 16, 3, OLIVE);
-    p.lamp(10, 28, LIME); p.lamp(20, 28, AMBER);
-  },
+  // the skill tree: photographed (../treeIcon.ts)
+  tree() { /* a sheet of its own */ },
   // the emote jukebox: an arched cabinet, bubble tubes, a record behind the glass, a grille
   jukebox(p) {
     // the arch
@@ -335,7 +322,7 @@ const cache = new Map<PixKind, string>();
 /** the three-frame sheet (32 x 96 art px: rest, hot, pressed) as a data URL */
 export function pixSheet(kind: PixKind): string {
   let u = cache.get(kind);
-  if (!u) { u = drawSheet(SPR[kind]); cache.set(kind, u); }
+  if (!u) { u = kind === 'tree' ? TREE_PIX : drawSheet(SPR[kind]); cache.set(kind, u); }
   return u;
 }
 export const PIX_N = N;
