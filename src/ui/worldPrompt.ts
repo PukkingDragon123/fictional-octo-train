@@ -1,8 +1,6 @@
-// THE WORLD PROMPT (round 14). No buttons in a corner: what the hands can do floats over
-// the thing itself, as crisp Alagard text in a dark ink outline (no box):
-//      [E] Search: Filing Cabinet          the best target, bright
-//      [G] Carry                           its other verbs, small
-//      [U] Open door                       one or two other things in reach, dimmed
+// THE WORLD PROMPT (rounds 14 and 44). No buttons in a corner: what the hands can do floats over the thing itself: a bone
+// key cap that sinks when its key goes down (./kit/keycap.ts) and the thing's own picture; under it the other verbs, a
+// small cap and the verb's object each (./kit/icons.ts). A thing without a picture keeps its word or two in raised type.
 // The actions and their targets come from src/ui/hotbar/context.ts (contextActions: the
 // same targeting and keys as before); this file only draws them. Each label is projected
 // from its target's world position every frame (whole pixels, lightly smoothed, so it does
@@ -10,14 +8,16 @@
 // tracker (top right), the hotbar and the touch pad. On touch there are no keys: the label
 // itself is the button (tap the name for the main verb, a small verb for the others).
 // Actions with no target (Lamp, Swim, Strike) are keybind-only / on the touch pad.
-// An inhabitant or anomaly nobody has scanned reads "[Q] Scan: <name>" (hold Q).
+// An inhabitant or anomaly nobody has scanned has a label of its own: Q, the lens, its name (hold Q).
 import './worldPrompt.css';
 import * as THREE from 'three';
 import { G } from '../game/G';
 import type { CtxAction, V3 } from './hotbar/context';
 import { inputDevice, padGlyph } from '../core/gamepad';
 import { keyLabel, type Action } from '../core/input';
-import { CTX_ART, ctxIconUrl } from './hotbar/icons';
+import { icon } from './kit/icons';
+import { keycap, type KeyCap } from './kit/keycap';
+import { floatType, type Tone } from './kit/type';
 
 /** a printed key cap ("E", "G") as the controller button bound to the same action, while the pad is in use */
 function padFor(k: string): string {
@@ -26,7 +26,11 @@ function padFor(k: string): string {
   return KEYCAP[k] ?? k;
 }
 
-const esc = (s: string) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
+/** the object that stands for a deed when the thing has no picture of its own (a door needs no word at all) */
+const DEED: Record<string, string> = { body: 'tag', door: 'door', feed: 'gear', cp_press: 'gear', relay: 'key', scan: 'lens', sample: 'jar', searchbody: 'lens' };
+const MUTE = new Set(['door', 'feed', 'cp_press', 'relay']);
+/** the object that stands for each verb */
+const VERB: Record<string, string> = { carry: 'lift', place: 'putdown', drop: 'putdown', letgo: 'putdown', throw: 'toss', turn: 'gear', open: 'door', close: 'door', search: 'lens', pickup: 'lift', feed: 'crate', scan: 'lens', sample: 'jar', swim: 'drop', light: 'lamp', strike: 'club', push: 'push', quest: 'flag', sneak: 'boot', pack: 'pack', self: 'heart' };
 const KEYCAP: Record<string, string> = { Space: 'Space', Shift: 'Shift' };
 /** things the labels must not cover (refreshed a few times a second) */
 const KEEP_OUT = ['canvas.bh-ov', '.bh-lab', '.obj15.on', '.lp-track', '#hot12', '.lp-next.on', '#wpad', '#nc-touch .nc-tl', '#nc-touch .nc-tr'];
@@ -41,7 +45,7 @@ interface Group { tgt: string; acts: CtxAction[]; anchor: () => V3 | null }
 interface Tag {
   key: string; tgt: string; prim: boolean;
   el: HTMLDivElement; acts: CtxAction[]; anchor: () => V3 | null;
-  sig: string; w: number; h: number;
+  sig: string; caps: [string, KeyCap][]; w: number; h: number;
   x: number; y: number; placed: boolean; vis: boolean; seen: boolean;
 }
 
@@ -66,6 +70,8 @@ export class WorldPrompt {
     el.addEventListener('pointerdown', (e) => this.onTap(e));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     (G as any).worldPrompt = this;
+    const key = (e: KeyboardEvent, on: boolean) => { const k = e.key === ' ' ? 'space' : e.key.toLowerCase(); for (const t of this.tags.values()) for (const [n, c] of t.caps) if (n === k || !on) c.down(on && n === k); };
+    window.addEventListener('keydown', (e) => key(e, true), true); window.addEventListener('keyup', (e) => key(e, false), true);
   }
 
   /** the bright label's box on screen (tours, tutorials), or null */
@@ -89,6 +95,8 @@ export class WorldPrompt {
       }
     }
     const shown = groups.slice(0, 1 + (touch ? MAX_DIM_TOUCH : MAX_DIM));
+    // what can be scanned speaks for itself, beside what the hands can do, never instead of it
+    const sg = groups.find((g) => g.acts[0].id === 'scan'); if (sg && !shown.includes(sg)) shown.push(sg);
     for (const t of this.tags.values()) t.seen = false;
     shown.forEach((g, i) => {
       const prim = i === 0;
@@ -98,12 +106,12 @@ export class WorldPrompt {
         const el = document.createElement('div');
         el.className = 'wp-tag ' + (prim ? 'prim' : 'dim') + (HELD.has(g.tgt) ? ' held' : '');
         this.el.appendChild(el);
-        t = { key, tgt: g.tgt, prim, el, acts: g.acts, anchor: g.anchor, sig: '', w: 0, h: 0, x: 0, y: 0, placed: false, vis: false, seen: true };
+        t = { key, tgt: g.tgt, prim, el, acts: g.acts, anchor: g.anchor, sig: '', caps: [], w: 0, h: 0, x: 0, y: 0, placed: false, vis: false, seen: true };
         this.tags.set(key, t);
       }
       t.seen = true; t.acts = g.acts; t.anchor = g.anchor;
       const sig = this.sigOf(g.acts, prim);
-      if (sig !== t.sig) { t.sig = sig; t.el.innerHTML = this.html(g.acts, prim && !(HELD.has(g.tgt) && !this.touch)); this.measure(t); }
+      if (sig !== t.sig) { t.sig = sig; this.fill(t, prim && !(HELD.has(g.tgt) && !this.touch)); this.measure(t); }
     });
     for (const t of [...this.tags.values()]) if (!t.seen) this.kill(t);
     if (!this.tags.size) return;
@@ -128,21 +136,17 @@ export class WorldPrompt {
   private sigOf(acts: CtxAction[], prim: boolean) {
     return (this.touch ? 'T' : inputDevice() === 'pad' ? 'P' : 'D') + (prim ? 'p' : 'd') + acts.map((a) => a.id + '|' + a.key + '|' + (a.head ?? a.label) + '|' + (a.name ?? '') + '|' + (a.why ?? '') + '|' + (a.pic ? a.pic.length : 0)).join('/');
   }
-  private keyCap(k: string) { return this.touch || !k ? '' : `<b class="wp-key">[${esc(inputDevice() === 'pad' ? padFor(k) : KEYCAP[k] ?? k)}]</b>`; }
-  private html(acts: CtxAction[], prim: boolean): string {
-    const a = acts[0];
-    const verb = a.head ?? a.label, name = a.name ?? '';
+  private fill(t: Tag, prim: boolean) {
+    const a = t.acts[0], big = prim && window.innerWidth >= 1000 && window.innerHeight >= 600, el = (cls: string, ...c: (Node | null)[]) => { const d = document.createElement('div'); d.className = cls; d.append(...c.filter((x) => !!x) as Node[]); return d; };
+    const cap = (k: string, size: 24 | 36) => { if (this.touch || !k) return null; const c = keycap(inputDevice() === 'pad' ? padFor(k) : KEYCAP[k] ?? k, size); t.caps.push([k.toLowerCase(), c]); return c.cv; };
+    const say = (s: string, tone: Tone) => floatType(s, tone, big ? 2 : 1).cv, sr = (s: string) => { const e = document.createElement('span'); e.className = 'wp-sr'; e.textContent = s; return e; };
+    t.caps = []; const verb = a.head ?? a.label, name = a.name ?? '', head = el('wp-head' + (a.why ? ' no' : ''), cap(a.key, big ? 36 : 24)); head.dataset.a = '0';
     // round 30: a thing with its own icon is its key and its picture (no name, no verb); the rest keep a word or two
-    const words = a.pic ? `<img class="wp-pic" src="${a.pic}" alt="${esc(name)}">`
-      : verb && name ? `<span class="wp-v">${esc(verb)}:</span> <span class="wp-n">${esc(name)}</span>` : `<span class="wp-n">${esc(verb || name)}</span>`;
-    let s = `<div class="wp-in"><div class="wp-head${a.why ? ' no' : ''}" data-a="0">${this.keyCap(a.key)}${words}</div>`;
-    if (a.why) s += `<div class="wp-why">${esc(a.why)}</div>`;
-    if (prim && acts.length > 1) {
-      // (round 30: the other verbs are their key and the verb's own pixel icon, where it has one: no words)
-      const verb = (q: CtxAction) => CTX_ART[q.icon] ? `<img class="wp-sic" src="${ctxIconUrl(q.icon, 1.5)}" alt="${esc(q.label)}">` : esc(q.label);
-      s += '<div class="wp-subs">' + acts.slice(1).map((q, i) => `<span class="wp-sub${q.why ? ' no' : ''}" data-a="${i + 1}">${this.keyCap(q.key)}${verb(q)}</span>`).join('') + '</div>';
-    }
-    return s + '</div>';
+    if (a.pic) { const im = document.createElement('img'); im.className = 'wp-pic'; im.src = a.pic; im.alt = name; head.append(im); }
+    else { const d = DEED[a.id]; if (d) head.append(icon(d, big ? 48 : 32)); else if (verb && name) head.append(say(verb, 'dim')); if (!d || !MUTE.has(a.id)) head.append(say(name || verb, a.why ? 'dim' : a.id === 'body' ? 'gold' : 'bone')); }
+    head.append(sr(verb && name ? `${verb}: ${name}` : verb || name)); const box = el('wp-in', head); if (a.why) box.append(el('wp-why', floatType(a.why, 'red', 1).cv, sr(a.why)));
+    if (prim && t.acts.length > 1) box.append(el('wp-subs', ...t.acts.slice(1).map((q, i) => { const d = el('wp-sub' + (q.why ? ' no' : ''), cap(q.key, 24), VERB[q.icon] ? icon(VERB[q.icon], 32) : floatType(q.label, 'bone', 1).cv, sr(q.label)); d.dataset.a = String(i + 1); return d; })));
+    t.el.replaceChildren(box);
   }
   private measure(t: Tag) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
 

@@ -1,58 +1,10 @@
-/* the pause (round 15, src/ui/menus/pause.ts): a cinematic hold. Square and chamfered, Alagard, hi-res pixel plates. */
-.ps2 { position: fixed; inset: 0; z-index: 70; font-family: var(--font-new); color: #efe6d2; opacity: 0; transition: opacity .28s ease;
-  -webkit-backdrop-filter: grayscale(.92) brightness(.52) contrast(1.12); backdrop-filter: grayscale(.92) brightness(.52) contrast(1.12);
-  background: radial-gradient(ellipse 78% 72% at 52% 50%, rgba(0,0,0,0) 38%, rgba(0,0,0,.66) 100%); }
-.ps2.on { opacity: 1; }
-.ps2.live { -webkit-backdrop-filter: grayscale(.55) brightness(.66); backdrop-filter: grayscale(.55) brightness(.66); }
-/* the letterbox */
-.ps2-bar { position: absolute; left: 0; right: 0; z-index: 3; height: max(56px, 9.5vh); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 0 max(20px, 4vw); background: #040303; transition: transform .5s cubic-bezier(.16,.84,.24,1); pointer-events: none; }
-.ps2-bar.top { top: 0; transform: translateY(-101%); box-shadow: 0 1px 0 rgba(255,196,110,.12); }
-.ps2-bar.bot { bottom: 0; transform: translateY(101%); box-shadow: 0 -1px 0 rgba(255,196,110,.12); }
-.ps2.on .ps2-bar { transform: none; }
-.ps2-title { display: flex; align-items: baseline; gap: 18px; min-width: 0; }
-.ps2-title b { font-weight: normal; font-size: clamp(24px, 3.4vw, 38px); line-height: 1; color: #f6e7b4; letter-spacing: .05em; white-space: nowrap;
-  text-shadow: 0 2px 0 #3a2608, 2px 0 0 #3a2608, 0 0 18px rgba(255,190,90,.18); }
-.ps2-title small { font-size: 16px; color: rgba(236,226,204,.66); letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps2-id { font-size: 18px; color: #ffcf6a; letter-spacing: .18em; white-space: nowrap; text-shadow: 0 0 8px rgba(255,180,70,.35); }
-.ps2-hint { font-size: 15px; color: rgba(236,226,204,.5); letter-spacing: .08em; white-space: nowrap; }
-/* the plates */
-.ps2-col { position: absolute; z-index: 2; left: max(20px, 4vw); top: 50%; display: flex; flex-direction: column; gap: 4px; opacity: 0; transform: translate(-36px, -50%);
-  transition: transform .5s cubic-bezier(.16,.84,.24,1) .1s, opacity .3s ease .1s; }
-.ps2.on .ps2-col { opacity: 1; transform: translate(0, -50%); }
-.ps2-gap { display: block; height: 8px; }
-.ps2-right.ps-right { z-index: 1; top: calc(max(56px, 9.5vh) + 16px); bottom: calc(max(56px, 9.5vh) + 16px); right: max(16px, 3.5vw); opacity: 0; transform: translateX(28px);
-  transition: transform .5s cubic-bezier(.16,.84,.24,1) .16s, opacity .3s ease .16s; }
-.ps2.on .ps2-right { opacity: 1; transform: none; }
-.ps2 .ps-term { width: min(calc(var(--ks) * 236), calc(100vw - 300px - 9vw)); }
-.ps2 .ps2-right.with-gears .ps-term { width: min(calc(var(--ks) * 176), calc(100vw - 300px - 9vw - var(--t-m) * 9)); }
-@media (max-width: 720px), (orientation: portrait) {
-  .ps2-col { top: calc(max(56px, 9.5vh) + 10px); left: 12px; right: 12px; flex-direction: row; flex-wrap: wrap; transform: translateY(-12px); }
-  .ps2.on .ps2-col { transform: none; }
-  .ps2-gap { display: none; }
-  .ps2-right.ps-right { top: auto; left: 12px; right: 12px; height: 54vh; justify-content: center; }
-  .ps2 .ps-term, .ps2 .ps2-right.with-gears .ps-term { width: 100%; }
-  .ps2-title small, .ps2-hint:first-child { display: none; }
-}
-.reduce-flash .ps2, .reduce-flash .ps2-bar, .reduce-flash .ps2-col, .reduce-flash .ps2-right { transition: none; }
-
-/* round 15c: Institute paperwork in the letterbox */
-.ps2-bar.top { flex-wrap: wrap; align-content: center; row-gap: 4px; }
-.ps2-bar.top .px-banner { position: absolute; left: 0; right: 0; top: 0; height: 18px; padding-top: 1px; padding-bottom: 1px; }
-.ps2-bar.top .ps2-title, .ps2-bar.top .ps2-id { margin-top: 16px; }
-.ps2-bar.bot .px-log { flex: 1; min-width: 0; }
-.ps2-stamp { position: absolute; right: 8%; top: 22%; font-size: 26px; z-index: 5; }
-
-/* round 16: the column is a 3D control console (src/ui/machine) */
-.ps2-col.mx { padding: 30px 20px 12px; gap: 2px; }
-.ps2-col.mx .ps2-gap { height: 6px; }
-.ps2-foot { display: flex; align-items: center; gap: 12px; margin-top: 2px; padding-left: 4px; }
-.ps2-foot-l { font-size: 15px; color: #e8c440; letter-spacing: .06em; text-shadow: 1px 1px 0 #14160c; }
-.ps2-foot-l small { display: block; font-size: 11px; color: rgba(232,220,170,.6); }
-@media (max-width: 720px), (orientation: portrait) { .ps2-col.mx { padding: 30px 14px 14px; } .ps2-foot { display: none; } }
-/* the world's prompts never float over the held picture */
-body:has(.ps2) .wp-tag { visibility: hidden; }
-/* round 16: the specimen jar stands in the gap; the settings' gear works take its place */
-.ps2-right.with-gears .ps2-jar { display: none; }
-@media (max-width: 1180px) { .ps2-jar { display: none; } }
-.ps2:has(.ps2-right.with-gears) .ps2-col > .mxd-wrench { display: none; }
+/* time held (./pause.ts): the watch is in the picture itself; here only the type beside it */
+.hold { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: flex-start; opacity: 0; transition: opacity 0.16s; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(90deg, rgba(10, 8, 5, 0) 38%, rgba(10, 8, 5, 0.34) 62%, rgba(10, 8, 5, 0.5) 100%), radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.45) 100%); }
+.hold.on { opacity: 1; } .hold:not(.on) { pointer-events: none; } .hold.under { visibility: hidden; }
+.hold .fch { position: absolute; left: 57%; top: 50%; transform: translateY(-50%); }
+.hold-ok { margin-left: 10px; animation: hold-ok 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both; } @keyframes hold-ok { from { opacity: 0; translate: -14px 0; } }
+.hold-crew { position: absolute; left: 32px; bottom: 26px; display: flex; align-items: flex-end; gap: 18px; } .hold-code { display: flex; align-items: center; gap: 8px; } .hold-mate { display: flex; flex-direction: column; align-items: center; } .hold-mate canvas { image-rendering: pixelated; }
+@media (max-aspect-ratio: 19/20) { .hold .fch { left: 50%; top: auto; bottom: 3%; transform: translateX(-50%); gap: 2px; } }
+/* the run's own screen steps out of the still picture (and the pointer's tips with it) */
+.held-still > *:not(.hold):not(#view):not(.bench):not(style):not(script) { visibility: hidden !important; }

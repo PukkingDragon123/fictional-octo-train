@@ -104,14 +104,7 @@ html.nc-touch .sub-radio { top: calc(env(safe-area-inset-top, 0px) + 64px); }
 .k-toast.osd small { font-family: var(--font-vhs); font-size: calc(var(--px) * 8 + 4px); color: #bfe8c8; text-shadow: 1px 1px 0 #000; }
 
 /* entering a place: a film title card, low on the left */
-.k-place { position: fixed; left: max(5vw, 16px); bottom: 18vh; z-index: 47; pointer-events: none; max-width: 70vw; color: #f1ead6;
-  text-shadow: 2px 2px 0 #000, 0 0 12px rgba(0, 0, 0, 0.8); transition: opacity 1.4s ease-in; }
-.k-place b { display: block; font-family: var(--font-stamp); font-weight: 700; font-size: calc(var(--px) * 16 + 8px); line-height: 0.95; letter-spacing: 0.06em; text-transform: uppercase; }
-.k-place b i { font-style: normal; display: inline-block; animation: nc-place-in 0.5s steps(5) both; }
-.k-place small { display: block; margin-top: calc(var(--px) * 3); font-family: var(--font-hand); font-size: calc(var(--px) * 9 + 4px); line-height: 1.1; color: #d8cfb4; max-width: 46ch; white-space: normal; animation: nc-word 1s ease-in 0.8s both; }
-.k-place::before { content: ''; display: block; width: calc(var(--px) * 40); height: 2px; margin-bottom: calc(var(--px) * 4); background: #d8cfb4; box-shadow: 1px 1px 0 #000; animation: nc-rule 0.8s ease-out both; transform-origin: left; }
-.k-place.out { opacity: 0; }
-@keyframes nc-place-in { 0% { opacity: 0; } 30% { opacity: 1; } 45% { opacity: 0.2; } 60% { opacity: 1; } }
+
 @keyframes nc-rule { from { transform: scaleX(0); } }
 
 /* profile unlocks: a strip of tractor-feed paper printed by Meridian HR */
@@ -219,5 +212,4 @@ html.nc-touch .sub-radio { top: calc(env(safe-area-inset-top, 0px) + 64px); }
 
 /* calm mode: nothing flickers, nothing deals itself out; everything simply appears */
 .reduce-flash .sub-rl, .reduce-flash .k-toast.osd, .reduce-flash .sub-voss, .reduce-flash .w-bubble.shout i, .reduce-flash .k-center-msg.burn .k-cm-t, .reduce-flash .w-name.down,
-.reduce-flash .w-bubble.think i, .reduce-flash .w-bubble.say span, .reduce-flash .sub-voss span, .reduce-flash .sub-guard, .reduce-flash .sub-guard span, .reduce-flash .w-bubble.halo, .reduce-flash .sub-band > div,
-.reduce-flash .k-place b i, .reduce-flash .k-place small, .reduce-flash .k-place::before, .reduce-flash .k-toast.unlock.tape, .reduce-flash .k-menu.tg .mi, .reduce-flash .k-menu.tg .mh, .reduce-flash .k-center-msg.burn { animation: none !important; }
+.reduce-flash .w-bubble.think i, .reduce-flash .w-bubble.say span, .reduce-flash .sub-voss span, .reduce-flash .sub-guard, .reduce-flash .sub-guard span, .reduce-flash .w-bubble.halo, .reduce-flash .sub-band > div, .reduce-flash .k-toast.unlock.tape, .reduce-flash .k-menu.tg .mi, .reduce-flash .k-menu.tg .mh, .reduce-flash .k-center-msg.burn { animation: none !important; }

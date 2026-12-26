@@ -1,0 +1,15 @@
+/* choices that float (./choices.ts): an object, its name in pixel type, nothing behind them */
+.fch { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+.fch.row { flex-direction: row; align-items: flex-end; justify-content: center; gap: 34px; }
+.fch-i { position: relative; display: flex; align-items: center; gap: 14px; margin: 0; padding: 4px 26px 4px 6px; border: 0; background: none; cursor: pointer; pointer-events: auto; transform-origin: 0 50%; outline: none; -webkit-tap-highlight-color: transparent; }
+.fch.row .fch-i { flex-direction: column; gap: 4px; padding: 6px 8px; transform-origin: 50% 100%; }
+.fch.words { gap: 0; } /* words alone light the wall behind them */
+.fch.words .fch-i::before { left: -14%; bottom: auto; top: -90%; width: 128%; height: 280%; background: radial-gradient(closest-side, rgba(255, 200, 104, 0.34), rgba(255, 176, 70, 0.12) 55%, rgba(255, 170, 60, 0)); mix-blend-mode: screen; transition: opacity 0.22s; }
+.fch-i.off { cursor: default; } .fch-i.off .uic { filter: grayscale(0.8) brightness(0.55); }
+.fch-i canvas { flex: none; } .fch-n { margin-left: -4px; }
+/* the light a lit thing stands in */
+.fch-i::before { content: ''; position: absolute; left: -14px; bottom: -2px; width: 84px; height: 26px; background: radial-gradient(closest-side, rgba(255, 214, 120, 0.55), rgba(255, 190, 80, 0)); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.fch.row .fch-i::before { left: 50%; bottom: 22px; margin-left: -48px; width: 96px; }
+.fch-i:focus::before, .fch-i:hover::before { opacity: 1; } .fch-i.off::before { display: none; }
+.fch-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 560px) { .fch.row { gap: 16px; } }

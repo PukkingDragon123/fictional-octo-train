@@ -1,38 +1,16 @@
 /* Floating menu words: the game's font (Alagard) with a hard ink outline, no plates, no boxes.
    Sizes sit on the face's 16px grid so the pixels stay crisp. */
-.tt3-menu.ft-menu { gap: 2px; left: max(4vw, 24px); }
-.ft-item {
-  position: relative; display: flex; align-items: center; gap: 10px;
-  background: none; border: 0; padding: 4px 6px 4px 0; margin: 0; cursor: pointer;
-  color: #e9e2cf; text-shadow: var(--text-ink-2); letter-spacing: 0.02em; line-height: 1;
-  opacity: 0; transform: translateX(-14px);
-  transition: color 0.12s steps(3), transform 0.18s cubic-bezier(.2,.9,.3,1.3), opacity 0.4s;
-  outline: none; -webkit-tap-highlight-color: transparent;
-}
-.ft-menu.in .ft-item { opacity: 1; transform: none; transition-delay: calc(var(--ft-i) * 90ms), calc(var(--ft-i) * 90ms), calc(var(--ft-i) * 90ms); }
-.ft-lg .ft-lab { font-size: 48px; }
-.ft-md .ft-lab { font-size: 32px; }
-.ft-sm .ft-lab { font-size: 32px; color: #c9c1ad; }
+
 /* the pointer: a small ink-outlined chevron that slides in */
 .ft-ptr { width: 0; height: 16px; overflow: hidden; transition: width 0.15s steps(4); }
 .ft-ptr::before { content: '>'; display: block; font-size: 32px; line-height: 16px; color: #f2c46a; text-shadow: var(--text-ink-2); }
-.ft-item:hover, .ft-item:focus-visible, .ft-item:focus { color: #fff4cf; transform: translateX(10px); }
-.ft-item:hover .ft-ptr, .ft-item:focus .ft-ptr { width: 22px; }
-.ft-item:hover .ft-lab, .ft-item:focus .ft-lab { animation: ft-flick 2.6s steps(1) infinite; }
-.ft-item:active { transform: translateX(12px) translateY(2px); color: #d9b878; transition-duration: 0.04s; }
+
 @keyframes ft-flick { 0%, 100% { opacity: 1; } 61% { opacity: 0.82; } 62% { opacity: 1; } 87% { opacity: 0.9; } 88% { opacity: 1; } }
 /* the gear for SETTINGS sits under the words */
-.tt3-menu.ft-menu > .tt4-gear { margin-top: 10px; }
+
 /* portrait: the words gather at the bottom, centred */
-@media (max-aspect-ratio: 1/1.05) {
-  .tt3-menu.ft-menu { left: 0; right: 0; top: auto; bottom: 12vh; transform: none; align-items: center; }
-  .ft-lg .ft-lab { font-size: 32px; }
-  .ft-md .ft-lab, .ft-sm .ft-lab { font-size: 32px; }
-  .ft-item { padding: 6px 10px; }
-  .tt3-menu.ft-menu > .tt3-cap { left: 0 !important; right: 0; text-align: center; }
-  .tt3-menu.ft-menu > .tt3-cap small { margin: 0 auto; }
-}
-@media (prefers-reduced-motion: reduce) { .ft-item, .ft-ptr { transition: none; } .ft-item:hover .ft-lab, .ft-item:focus .ft-lab { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .ft-ptr { transition: none; }  }
 
 /* ================================================================ the monitor room (title.ts, monitor/*, rooms/*)
    Floating words, ink outlines, no boxes: the HUD of a room view, the captions
@@ -47,9 +25,9 @@
 .mr-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 9; image-rendering: pixelated; pointer-events: none; display: none; }
 .mr-fx.on { display: block; }
 /* round 28: the menu only in the wing (the hub); the HUD everywhere (in the wing: the rooms' floating keys) */
-.nx-title.mr:not([data-view="wing"]) .tt3-menu, .nx-title.mr:not([data-view="wing"]) .tt3-foot, .nx-title.mr:not([data-view="wing"]) .tt3-cap { display: none; }
+
 .nx-title.mr:not([data-view="monitor"]) .nx-stage::after { opacity: 0; }
-.nx-title.mr.revealing .tt3-menu, .nx-title.mr.revealing .mr-hud { opacity: 0; pointer-events: none; transition: opacity .3s steps(4); }
+.nx-title.mr.revealing .mr-hud { opacity: 0; pointer-events: none; transition: opacity .3s steps(4); }
 /* the wing's keys float over their rooms (title.ts places them every frame); a new room's key drops in */
 .mr-wkeys { position: absolute; inset: 0; pointer-events: none; }
 .mr-wkeys > * { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
@@ -58,7 +36,7 @@
 /* a room of the Archive waits to be claimed: its key hops and warms */
 .mr-ik.calling { animation: mr-calling 1.6s steps(8) infinite; }
 @keyframes mr-calling { 0%, 60%, 100% { translate: 0 0; filter: none; } 72% { translate: 0 -9px; filter: brightness(1.35) drop-shadow(0 0 7px #ffc860); } 84% { translate: 0 0; } 92% { translate: 0 -3px; } }
-.nx-title.mr.diving .tt3-menu, .nx-title.mr.diving .tt3-foot, .nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
+.nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
 .nx-title.mr.lit .mr-hud, .nx-title.mr.lit .mr-feeds, .nx-title.mr.lit .mr-hotcap { display: none; }
 /* the tubes' DOM twins: invisible until focused, then four pixel corner ticks round the glass */
 .mr-feeds { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
@@ -103,45 +81,29 @@
 @keyframes mr-ik-in { 0% { opacity: 0; transform: translateY(26px); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 .mr-bar .mr-ik.home { margin: 0 6px; }
 /* a cast brass chevron beside the prev / next keys: which way the channel turns */
-.ikk-arr { position: absolute; top: 34%; width: 16px; height: 22px; margin-top: -11px; pointer-events: none; z-index: 3;
-  background: linear-gradient(180deg, #f4d47a 0 30%, #c89a3a 30% 62%, #7a5a1a 62% 100%);
-  filter: drop-shadow(1px 0 0 #120c04) drop-shadow(-1px 0 0 #120c04) drop-shadow(0 1px 0 #120c04) drop-shadow(0 -1px 0 #120c04) drop-shadow(2px 3px 0 rgba(0,0,0,.4));
-  transition: transform 0.18s cubic-bezier(.2,.9,.3,1.35), filter 0.16s; }
-.ikk-arr.l { left: -20px; clip-path: polygon(100% 0, 55% 50%, 100% 100%, 45% 100%, 0 50%, 45% 0); }
-.ikk-arr.r { right: -20px; clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 45% 50%); }
-.mr-ik.hot .ikk-arr.l { transform: translateX(-5px); }
-.mr-ik.hot .ikk-arr.r { transform: translateX(5px); }
-.mr-word { white-space: nowrap; pointer-events: auto; position: relative; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 4px; min-height: 44px; margin: 0; cursor: var(--cur-hand, pointer); color: #e9e2cf; text-shadow: var(--text-ink-2); font-size: 32px; line-height: 1; outline: none; -webkit-tap-highlight-color: transparent; transition: color 0.12s steps(3), transform 0.16s cubic-bezier(.2,.9,.3,1.3); }
-.mr-word.act { font-size: 32px; color: #d8f0c8; }
-.mr-word.home { color: #f2c46a; }
-.mr-word .short { display: none; }
-@media (max-aspect-ratio: 20/21) { .mr-word .short { display: inline; } }
-.mr-word:hover, .mr-word:focus { color: #fff4cf; transform: translateY(-3px); }
-.mr-word:hover .ft-ptr, .mr-word:focus .ft-ptr { width: 22px; }
-.mr-word:active { transform: translateY(1px); color: #d9b878; transition-duration: 0.04s; }
-.mr-tip { position: absolute; left: max(4vw, 20px); top: calc(7vh + 56px); font-size: 16px; color: rgba(232, 222, 200, 0.7); text-shadow: var(--text-ink); }
+
 @media (max-aspect-ratio: 20/21) {
   .mr-cam { top: 14px; left: 14px; font-size: 16px; gap: 10px; flex-wrap: wrap; max-width: calc(100vw - 28px); }
   .mr-cam b, .mr-cam .nm { font-size: 32px; }
-  .mr-tip { display: none; }
+  
   /* above the decorator's keys (bottom right) */
   .mr-bar { bottom: 78px; }
   .mr-bar.ikk-row { gap: 34px; }
-  .mr-bar .mr-word { font-size: 16px; }
+  
   .mr-bar .home { font-size: 32px; }
-  .mr-word .long { display: none; }
+  
   .mr-hotcap b { font-size: 16px; }
   .mr-feed-n { font-size: 16px; top: -20px; }
 }
 @media (max-height: 519px) {
   .mr-cam { top: 10px; font-size: 16px; }
   .mr-cam b, .mr-cam .nm { font-size: 16px; }
-  .mr-tip { top: 34px; }
+  
   .mr-bar { bottom: 8px; }
-  .mr-word, .mr-word.act { font-size: 16px; }
+  
   .mr-bar .home { font-size: 32px; }
 }
-@media (prefers-reduced-motion: reduce) { .mr-word, .mr-feed i { transition: none; } .mr-feed:focus i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mr-feed i { transition: none; } .mr-feed:focus i { animation: none; } }
 
 /* bright, not gloomy: the booth keeps only a light shade behind the menu words, no letterbox bars */
 .nx-title.mr::before, .nx-title.mr::after { height: 0; }

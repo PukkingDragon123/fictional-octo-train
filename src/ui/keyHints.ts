@@ -1,6 +1,5 @@
 // FIRST-RUN KEY HINTS (round 18): the core keys, each shown once, at the moment it is needed, small and low over
-// the hotbar: pixel key caps (src/ui/menus/guide/tourArt.ts; the cap sinks when the key is pressed) and a word or
-// two in floating type. Move at the start; E the first time something can be used; Q when the first new thing
+// the hotbar: key caps (./kit/keycap.ts; the cap sinks when the key is pressed) and the object of what it does. Move at the start; E the first time something can be used; Q when the first new thing
 // that can be scanned is near; F the first time it is dark round the unit; B (build) the first time the unit
 // picks something up (there is now something to build with); Tab for the wrist terminal a while in; round 19: I the
 // first pickup, Space in front of something to vault, Ctrl in front of a table, C after a while. Each goes
@@ -10,26 +9,12 @@ import { G } from '../game/G';
 import { bus } from '../core/events';
 import { TUT } from '../game/tutorial/state';
 import { isTouchMode } from './touch/mode';
-import { capEl } from './menus/guide/tourArt';
-import { mxIconAnim, type IconKind } from './machine/decor';
+import { spinIcon } from './kit/icons';
+import { keycap, type KeyCap } from './kit/keycap';
 import { eyeActive } from '../fp/eye';
 
-// round 21: no words: each hint is its key caps and a little 3D model of what the key does (a boot to walk, the lens
-// to scan, the lamp...), or for the moves a pixel pictogram (over a bar, under a bar, down), the model swaying
-const HINT_IC: Record<string, IconKind> = { use: 'gear', scan: 'lens', lamp: 'lamp', build: 'wrench', craft: 'gear', watch: 'radio', pack: 'crate' };
-const PICTO: Record<string, string[]> = {
-  vault: ['....kkkk.....', '..kkyyyykk...', '.kyk....kyk..', 'kyk......kyk.', 'kyk.....kyyyk', '.......kkyyyk', 'kkkkkkkkkyk..', 'kbbbbbbbkk...', 'kkkkkkkkk....'],
-  crawl: ['kkkkkkkkkkkk.', 'kbbbbbbbbbbk.', 'kkkkkkkkkkkk.', 'k.........k..', '.........kk..', 'kkkkkkkkkyyk.', 'kyyyyyyyyyyyk', 'kkkkkkkkkyyk.', '.........kk..'],
-  crouch: ['...kkkkk...', '...kyyyk...', '...kyyyk...', '...kyyyk...', 'kkkkyyykkkk', '.kyyyyyyyk.', '..kyyyyyk..', '...kyyyk...', '....kyk....', '.....k.....', 'kkkkkkkkkkk', 'kbbbbbbbbbk', 'kkkkkkkkkkk'],
-};
-function picto(id: string): HTMLCanvasElement | null {
-  const rows = PICTO[id]; if (!rows) return null;
-  const q = 2, cv = document.createElement('canvas'); cv.width = rows[0].length * q; cv.height = rows.length * q;
-  const g = cv.getContext('2d')!, pal: Record<string, string> = { k: '#0b0a07', y: '#ffd27a', b: '#8a6a3a' };
-  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x * q, y * q, q, q); } }));
-  cv.className = 'kh-p';
-  return cv;
-}
+// no words: each hint is its key caps and the object of what the key does (./kit/icons.ts), swaying
+const HINT_IC: Record<string, string> = { use: 'hand', scan: 'lens', lamp: 'lamp', build: 'hammer', craft: 'wrench', watch: 'crt', pack: 'pack', vault: 'vault', crawl: 'crawl', crouch: 'crouch' };
 
 interface Hint { id: string; keys: string[]; word: string; done: string[]; when: (t: number) => boolean }
 const STORE = 'noclip.keyHints';
@@ -81,37 +66,33 @@ export function installKeyHints() {
   style.textContent = `.kh { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 25; display: flex; align-items: center; gap: 6px; pointer-events: none;
   font-family: var(--font-new); font-size: 17px; color: #f6ecd0; text-shadow: 2px 2px 0 #0b0a07, -1px -1px 0 #0b0a07, 1px -1px 0 #0b0a07, -1px 1px 0 #0b0a07; opacity: 0; transition: opacity .25s ease, transform .25s ease; }
 .kh.on { opacity: 1; transform: translate(-50%, 0); }
-.kh .tcap { background-position: 0 0; filter: drop-shadow(0 3px 0 rgba(11, 10, 7, 0.6)); }
-.kh .tcap.hot { background-position: 0 calc(var(--ch) * -1); }
-.kh .tcap.down { background-position: 0 calc(var(--ch) * -2); }
-.kh span { margin-left: 6px; }
+.kh .kcap { display: block; filter: drop-shadow(0 3px 0 rgba(11, 10, 7, .45)); }
 .kh .kh-i { display: inline-flex; margin-left: 8px; filter: drop-shadow(0 3px 0 rgba(11, 10, 7, .6)) drop-shadow(0 0 6px rgba(255, 190, 80, .35)); animation: kh-in .5s cubic-bezier(.2, .9, .3, 1.6) both; }
 .kh .kh-i canvas { display: block; image-rendering: pixelated; }
 @keyframes kh-in { from { transform: translateY(-10px) scale(.5) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }`;
   document.head.append(style);
-  let cur: Hint | null = null, shownT = 0, gap = 0, runT = 0, last = performance.now();
+  let caps: KeyCap[] = [], cur: Hint | null = null, shownT = 0, gap = 0, runT = 0, last = performance.now();
   const hide = (id: string) => { if (cur?.id === id) { el.classList.remove('on'); cur = null; gap = 4; } };
   bus.on('itemPickedUp', (p: { isLocal?: boolean } | null) => { if (!p || p.isLocal !== false) pickedUp = true; });
   window.addEventListener('keydown', (e) => {
     if (!G.local || runT < 1) return;
     for (const h of HINTS) if (h.done.includes(e.code) && !seen().has(h.id)) {
       // the cap on screen sinks under the finger, then the hint goes; a key already known needs no hint later
-      if (cur?.id === h.id) { const caps = el.querySelectorAll('.tcap'); caps[Math.max(0, h.keys.indexOf(e.key.toUpperCase()))]?.classList.add('down'); setTimeout(() => hide(h.id), 260); }
+      if (cur?.id === h.id) { caps[Math.max(0, h.keys.indexOf(e.key.toUpperCase()))]?.down(true); setTimeout(() => hide(h.id), 260); }
       mark(h.id);
     }
   }, true);
   // (nor over a first-person close-up in the unit's eyes: eating, the pack, the bench)
   const blocked = () => isTouchMode() || !G.local || !!G.paused || TUT.running || eyeActive() || document.body.classList.contains('noclip-cine')
-    || document.documentElement.classList.contains('lp-busy') || !!document.querySelector('.wt.on, .ptm, .ps2, .fpk.on');
+    || document.documentElement.classList.contains('lp-busy') || !!document.querySelector('.wt.on, .svm.on, .uiscene, .ptm, .fpk.on');
   G.addSystem({ name: 'keyHints', update: () => {
     const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!G.local) { runT = 0; return; }
     runT += dt;
     if (cur) {
       shownT += dt;
-      // a slow glow on the caps while it waits
-      const lit = Math.floor(shownT * 1.6) % 2 === 0;
-      el.querySelectorAll('.tcap:not(.down)').forEach((c) => c.classList.toggle('hot', lit));
+      // the cap taps itself while it waits
+      for (const c of caps) c.down(shownT % 1.5 > 1.28);
       if (shownT > 9 || blocked()) { if (shownT > 9) mark(cur.id); el.classList.remove('on'); cur = null; gap = 5; }
       return;
     }
@@ -122,12 +103,8 @@ export function installKeyHints() {
     const h = HINTS.find((q) => !s.has(q.id) && runT > 6 && q.when(runT));
     if (!h) return;
     cur = h; shownT = 0;
-    const ib = document.createElement('i'); ib.className = 'kh-i';
-    const k3 = HINT_IC[h.id] ? mxIconAnim(HINT_IC[h.id], 30) : null, pc = k3 ? null : picto(h.id);
-    if (k3) { ib.append(k3.cv); k3.hot(true); } else if (pc) ib.append(pc);
-    ib.setAttribute('aria-label', h.word);
-    // (without WebGL or a pictogram, the word stays)
-    el.replaceChildren(...h.keys.map((k) => capEl(k, 2)), ib.childNodes.length ? ib : Object.assign(document.createElement('span'), { textContent: h.word }));
+    const ib = document.createElement('i'), ic = spinIcon(HINT_IC[h.id] ?? 'hand', 32); ib.className = 'kh-i'; ic.hot(true); ib.append(ic.cv); ib.setAttribute('aria-label', h.word);
+    caps = h.keys.map((k) => keycap(k, 36)); el.replaceChildren(...caps.map((c) => c.cv), ib);
     void el.offsetWidth;
     el.classList.add('on');
   } });

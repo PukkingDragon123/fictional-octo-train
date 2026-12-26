@@ -1,0 +1,11 @@
+/* notices (./notice.ts): an object and raised type, nothing behind them */
+.ntc { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 10px; translate: -50% 10px; opacity: 0; transition: opacity 0.22s ease, translate 0.3s cubic-bezier(0.2, 1.5, 0.4, 1); pointer-events: none; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.5)); }
+.ntc.on { opacity: 1; translate: -50% 0; } .ntc canvas, .ntc-p canvas { display: block; image-rendering: pixelated; }
+.ntc-i { flex: none; } .ntc-i img { display: block; width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; } .ntc.on .ntc-i { animation: ntc-drop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.ntc-m { display: flex; flex-direction: column; } .ntc-m:empty { display: none; } .ntc.on .ntc-m { animation: ntc-wipe 0.35s 0.12s steps(14) both; }
+@keyframes ntc-drop { from { translate: 0 -26px; opacity: 0; } } @keyframes ntc-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* where the unit has come to */
+.ntc-p { position: fixed; left: max(5vw, 16px); bottom: 18vh; z-index: 47; pointer-events: none; transition: opacity 0.6s, translate 0.6s; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6)); } .ntc-p > canvas { animation: ntc-wipe 0.5s steps(18) both; } .ntc-pm { display: block; margin-top: 4px; animation: ntc-wipe 0.6s 0.35s steps(24) both; } .ntc-p.out { opacity: 0; translate: -18px 0; }
+.ntc.still *, .ntc-p.still, .ntc-p.still * { animation: none !important; } body.noclip-cine .ntc, body.held-still .ntc { visibility: hidden; }
+@media (max-width: 520px) and (orientation: portrait) { .ntc { bottom: auto; top: calc(var(--hb-bottom, 236px) + 74px); width: 90vw; justify-content: center; } }
+.ntc-r { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

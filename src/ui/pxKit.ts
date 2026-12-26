@@ -241,7 +241,7 @@ export function pxButton(label: string, fn: () => void, o: { tone?: PxTone; w?: 
 export function tactile(el: HTMLElement, sound: Sfx = 'key') { el.classList.add('px-tactile'); el.dataset.pxSound = sound; installTactile(); }
 
 /** what presses in and clunks: the kit's own keys plus the game's older buttons (dialogue replies, report keys, terminal widgets, hotbar slots) */
-const TACTILE = '.px-key, .px-tactile, [data-px-tactile], .hm-opt, .rs-key, .dz-key, .ptm-make, .ct-scr .t-tab, .ct-scr .t-seg-b, .ct-scr .t-toggle, .hb-slot, .mg-cal, .ft-item';
+const TACTILE = '.px-key, .px-tactile, [data-px-tactile], .hm-opt, .rs-key, .ptm-make, .ct-scr .t-tab, .ct-scr .t-seg-b, .ct-scr .t-toggle, .hb-slot, .mg-cal, .ft-item';
 let tactileOn = false;
 /** one delegated hook for the whole page: .px-key, .px-tactile and [data-px-tactile] press in and clunk */
 export function installTactile() {
@@ -306,7 +306,7 @@ export function pxToggle(label: string, on0: boolean, onChange: (on: boolean) =>
 // clearance levels; never anyone else's names, marks or numbering.
 //   canvas (art px):  pxText5 · pxSerial · pxHazard · pxVent · pxWeld · pxGland · pxLamps · pxKeySwitch
 //                     pxGauge · pxPlacard · pxBarcode · pxCrest · pxRedact
-//   elements:         pxStamp · pxRedactEl · pxBanner · pxSerialEl · pxCrestEl · pxAccessLog · pxPlacardEl · pxGaugeEl
+//   elements:         pxStamp · pxRedactEl · pxSerialEl · pxCrestEl · pxAccessLog · pxPlacardEl · pxGaugeEl
 //   ids:              nodeId(seed) · caseNo(seed) · CLEARANCE
 
 export const CLEARANCE = 'CLEARANCE: OPERATOR / LEVEL 2';
@@ -430,15 +430,6 @@ export function pxStamp(text: string, o: { tone?: 'red' | 'black' | 'green'; til
 }
 /** a redacted run of text (n characters wide) */
 export function pxRedactEl(n = 8) { const s = document.createElement('span'); s.className = 'px-redact'; s.style.width = n * 0.62 + 'em'; s.setAttribute('aria-label', 'redacted'); return s; }
-/** a classification banner: the crest, the Institute, the class, the clearance */
-export function pxBanner(right = CLEARANCE, cls = 'CLASSIFIED') {
-  const d = document.createElement('div'); d.className = 'px-banner';
-  d.append(pxCrestEl(14));
-  const l = document.createElement('span'); l.textContent = `MERIDIAN INSTITUTE OF LIMINALITY · ${cls}`;
-  const r = document.createElement('span'); r.textContent = right;
-  d.append(l, r);
-  return d;
-}
 export function pxSerialEl(text: string, o: { tone?: 'brass' | 'steel' } = {}) { const w = text.length * 6 + 14, h = 15; return canvasEl(w, h, (c) => pxSerial(c, 0, 0, text, o), 'px-serial'); }
 export function pxCrestEl(s = 16) { return canvasEl(s, s, (c) => pxCrest(c, 0, 0, s), 'px-crest'); }
 export function pxPlacardEl(text: string, kind: 'warn' | 'danger' | 'info' = 'warn') { const w = text.length * 6 + 24, h = 15; return canvasEl(w, h, (c) => pxPlacard(c, 0, 0, w, h, kind, text), 'px-placard'); }

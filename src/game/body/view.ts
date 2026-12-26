@@ -194,7 +194,7 @@ class BodyView {
     const n = this.nosing;
     if (!n) return;
     const { c } = n, aware = c.awareness.get(this.p.id) ?? 0;
-    if (c.dead || c.hp < n.hp || aware >= 0.95 || this.t > n.until || n.b.taken || c.zoneKey !== this.p.zoneKey) { this.nosing = null; return; }
+    if (c.dead || c.hp < n.hp || aware >= 0.95 || this.t > n.until || n.b.taken || c.zoneKey !== this.p.zoneKey) { this.nosing = null; if (!c.dead && c.state === 'eat') c.setState('wander'); return; }
     c.x += (n.x + Math.sin(this.t * 0.9) * 0.07 - c.x) * Math.min(1, dt * 8); c.z += (n.z - c.z) * Math.min(1, dt * 8);
     c.facing = n.f + Math.sin(this.t * 2.3) * 0.16; c.speed = 0; c.state = 'eat';
   }
@@ -231,11 +231,9 @@ export function installBody(g: Game, p: Player) {
     try { dropBody(p); } catch (e) { console.error('body', e); }
     kept = leaveWorld('died');
   });
-  let warm = 12;
   g.addSystem({ name: 'bodyLatch', update: (dt: number) => {
     // a crew's unit that is stood up again can fall again
     if (down && !p.body.dead) { down = false; stayOn(); }
-    if (warm > 0 && (warm -= dt) <= 0 && bodies().length) void import('../../ui/map/keepsakes').then((m) => m.warmKeepsakes());
   } });
   if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __body: unknown }).__body = { view: v, bodies, all: allBodies, kept: bodyKept, dev: () => v.dev() };
 }

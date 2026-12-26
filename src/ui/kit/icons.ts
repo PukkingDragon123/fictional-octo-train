@@ -1,0 +1,67 @@
+// THE UI'S ICONS (round 44): small objects modelled and rendered in Blender (tools/blender/ui/icons.py) at four true sizes,
+// already brought down to hard pixels with their outline and rim: this only draws them, whole pixels, never resized.
+//   icon(kind, size)        -> a still canvas (filled in as soon as the sheet is there)
+//   iconFrame(...)          -> one frame of the turntable into any 2D context (pages, tubes, maps)
+//   spinIcon(kind, size)    -> an animated canvas: rocks while idle, turns right round while hot
+import ROWS from '../../../public/art/icons/icons.json';
+import { UI_ICONS } from './uiManifest';
+import { motion } from './feel';
+
+export const ICON_FRAMES = ROWS.frames;
+const SIZES = ROWS.sizes as number[], ROW = new Map(ROWS.names.map((n, i) => [n, i]));
+/** names other code uses for the same object */
+const ALIAS: Record<string, string> = { eye: 'crt', tree: 'lattice', wrist: 'crt', speech: 'phone' };
+const sheets = new Map<number, HTMLImageElement>(), waiting = new Map<number, (() => void)[]>();
+export const hasIcon = (k: string) => ROW.has(ALIAS[k] ?? k);
+function sheet(s: number): HTMLImageElement {
+  let im = sheets.get(s);
+  if (!im) { im = new Image(); im.decoding = 'async'; im.src = `${import.meta.env.BASE_URL}art/icons/i${s}.png?v=${UI_ICONS['i' + s] ?? ''}`; sheets.set(s, im); const w: (() => void)[] = []; waiting.set(s, w); im.addEventListener('load', () => { waiting.delete(s); for (const f of w) f(); }); }
+  return im;
+}
+const ready = (s: number, fn: () => void) => { const im = sheet(s); if (im.complete && im.naturalWidth) fn(); else waiting.get(s)?.push(fn); };
+/** load the sheets early (the boot, the title) */
+export function warmIcons(): Promise<unknown> { return Promise.all(SIZES.map((s) => new Promise<void>((r) => ready(s, r)))); }
+/** the true size nearest a wanted one, never larger than it unless it is the smallest */
+export function iconSize(want: number): number { let b = SIZES[0]; for (const s of SIZES) if (s <= want + 3) b = s; return b; }
+/** one frame of the turntable (0..ICON_FRAMES) with its cell's top left at x, y; false while the sheet is loading */
+export function iconFrame(c: CanvasRenderingContext2D, kind: string, size: number, x: number, y: number, frame = 0): boolean {
+  const s = iconSize(size), im = sheet(s), row = ROW.get(ALIAS[kind] ?? kind), w = s + 4;
+  if (row === undefined || !im.complete || !im.naturalWidth) return false;
+  const f = ((Math.round(frame) % ICON_FRAMES) + ICON_FRAMES) % ICON_FRAMES, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+  c.drawImage(im, f * w, row * w, w, w, Math.round(x), Math.round(y), w, w); c.imageSmoothingEnabled = sm; return true;
+}
+const canvasFor = (size: number, cls: string) => { const w = iconSize(size) + 4, cv = document.createElement('canvas'); cv.width = cv.height = w; cv.className = cls; cv.style.width = cv.style.height = w + 'px'; cv.style.imageRendering = 'pixelated'; return cv; };
+/** a still icon in its own canvas */
+export function icon(kind: string, size = 32, cls = 'uic'): HTMLCanvasElement {
+  const cv = canvasFor(size, cls); ready(iconSize(size), () => { const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height); iconFrame(c, kind, size, 0, 0); }); return cv;
+}
+const painted = new Map<string, HTMLCanvasElement>();
+/** a cached still for drawing with (null until the sheet has loaded) */
+export function iconCv(kind: string, size: number): HTMLCanvasElement | null {
+  const k = kind + iconSize(size), hit = painted.get(k); if (hit) return hit;
+  const im = sheet(iconSize(size)); if (!hasIcon(kind) || !im.complete || !im.naturalWidth) return null;
+  const cv = canvasFor(size, ''); iconFrame(cv.getContext('2d')!, kind, size, 0, 0); painted.set(k, cv); return cv;
+}
+
+export interface SpinIcon { cv: HTMLCanvasElement; hot(on: boolean): void }
+interface Spin { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; kind: string; size: number; a: number; t: number; hot: boolean; cur: number; gone: number }
+const live = new Set<Spin>(); let raf = 0, last = 0;
+function loop(now: number) {
+  raf = 0; const dt = Math.min(0.1, (now - last) / 1000 || 0), F = ICON_FRAMES, m = motion(); last = now;
+  for (const s of live) {
+    if (!s.cv.isConnected) { if (++s.gone > 300) live.delete(s); continue; }
+    s.gone = 0; s.t += dt;
+    if (s.hot && m > 0.2) s.a += dt * F * 0.75;
+    else { const goal = Math.sin(s.t * 0.8) * 1.15 * m, r = ((s.a + F / 2) % F + F) % F - F / 2; s.a = r + (goal - r) * Math.min(1, dt * 5); }
+    const f = ((Math.round(s.a) % F) + F) % F; if (f === s.cur) continue;
+    s.c.clearRect(0, 0, s.cv.width, s.cv.height); if (iconFrame(s.c, s.kind, s.size, 0, 0, f)) s.cur = f;
+  }
+  if (live.size) raf = requestAnimationFrame(loop);
+}
+/** an icon on its turntable */
+export function spinIcon(kind: string, size = 48, cls = 'uic'): SpinIcon {
+  const cv = canvasFor(size, cls), s: Spin = { cv, c: cv.getContext('2d')!, kind, size, a: 0, t: Math.random() * 9, hot: false, cur: -1, gone: 0 };
+  ready(iconSize(size), () => { iconFrame(s.c, kind, size, 0, 0); });
+  live.add(s); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  return { cv, hot: (on) => { s.hot = on; live.add(s); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } } };
+}

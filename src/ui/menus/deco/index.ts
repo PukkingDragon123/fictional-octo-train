@@ -141,7 +141,7 @@ export function installDecoAndGuide(opts: { root?: HTMLElement; fallback?: unkno
       if (k === 'blueprint') return bpKey;
       if (k === 'guide') return null;
       if (k === 'tray') return layer.querySelector('.dk-tray') as HTMLElement | null;
-      return (document.querySelector('.tt3-menu .ft-item, .tt3-menu, [data-deco-menu]') as HTMLElement | null);
+      return (document.querySelector('[data-deco-menu]') as HTMLElement | null);
     },
   });
   if (!flag('gifted', false)) { for (const id of GIFTS) if (!owned(id)) addOwned(id, 1); setFlag('gifted', true); }

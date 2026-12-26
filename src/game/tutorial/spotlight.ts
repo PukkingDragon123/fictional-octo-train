@@ -3,7 +3,8 @@
 // third of the screen's resolution), brass pixel corner pieces glint round it (src/ui/menus/guide/tourArt.ts), and
 // the key to press stands under it as a pixel key cap that lights when it is pressed. No boxes, no text.
 //   const s = new Spotlight();  s.on(() => ({ x, y, r }));  s.keys(['E']);  s.off();  s.update(dt);  s.dispose();
-import { cornerSheet, CORNER, CORNER_F, capEl } from '../../ui/menus/guide/tourArt';
+import { cornerSheet, CORNER, CORNER_F } from '../../ui/menus/guide/tourArt';
+import { keycap, type KeyCap } from '../../ui/kit/keycap';
 
 /** a pool: its middle, its radius, and (for a wide, thin thing such as a line of type) a smaller vertical radius */
 export interface SpotAt { x: number; y: number; r: number; ry?: number }
@@ -50,11 +51,10 @@ body:has(.spot.on) .ct-layer, body:has(.spot.on) .ft-subs { z-index: 64; }
 @keyframes spot-pulse { 50% { transform: scale(1.04); } }
 .spot-caps { position: absolute; left: 0; top: 0; display: flex; gap: 4px; transform: translate(-50%, 0); opacity: 0; transition: opacity .25s; }
 .spot.on .spot-caps.vis { opacity: 1; }
-.spot-caps .tcap { background-position: 0 0; filter: drop-shadow(0 3px 0 rgba(11,10,7,.6)); }
-.spot-caps .tcap.hot { background-position: 0 calc(var(--ch) * -1); }
-.spot-caps .tcap.down { background-position: 0 calc(var(--ch) * -2); }
+.spot-caps .kcap { display: block; filter: drop-shadow(0 3px 0 rgba(11,10,7,.7)); }
+.spot-caps.vis .kcap { animation: spot-kc 1.2s steps(6) infinite; } @keyframes spot-kc { 50% { filter: drop-shadow(0 3px 0 rgba(11,10,7,.7)) brightness(1.25); } }
 .spot-caps.wasd { display: grid; grid-template-columns: repeat(3, auto); }
-.spot-caps.wasd .tcap:nth-child(1) { grid-column: 2; }`;
+.spot-caps.wasd .kcap:nth-child(1) { grid-column: 2; }`;
       document.head.append(st);
     }
     window.addEventListener('keydown', this.onKey, true);
@@ -65,19 +65,20 @@ body:has(.spot.on) .ct-layer, body:has(.spot.on) .ft-subs { z-index: 64; }
   on(at: (() => SpotAt | null) | null, dim = 0.74) { this.at = at; this.dim = dim; this.el.classList.add('on'); }
   off() { this.at = null; this.el.classList.remove('on'); this.keys(null); }
   get active() { return this.el.classList.contains('on'); }
+  private caps: [string, KeyCap][] = [];
   /** the key caps under the pool (null: none) */
   keys(keys: string[] | null) {
-    this.capRow.replaceChildren(...(keys ?? []).map((k) => { const c = capEl(k, 2); c.dataset.k = k; return c; }));
+    this.caps = (keys ?? []).map((k) => [k, keycap(k, 36)]); this.capRow.replaceChildren(...this.caps.map(([, c]) => c.cv));
     this.capRow.classList.toggle('wasd', !!keys && keys.join('') === 'WASD');
     this.capRow.classList.toggle('vis', !!keys?.length);
   }
   private onKey = (e: KeyboardEvent) => {
     const k = e.code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'Shift');
-    this.capRow.querySelectorAll<HTMLElement>('.tcap').forEach((c) => { if (c.dataset.k === k) c.classList.add('down'); });
+    for (const [n, c] of this.caps) if (n === k) c.down(true);
   };
   private onKeyUp = (e: KeyboardEvent) => {
     const k = e.code.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('ShiftRight', 'Shift');
-    this.capRow.querySelectorAll<HTMLElement>('.tcap').forEach((c) => { if (c.dataset.k === k) c.classList.remove('down'); });
+    for (const [n, c] of this.caps) if (n === k) c.down(false);
   };
 
   update(dt: number) {
@@ -96,9 +97,6 @@ body:has(.spot.on) .ct-layer, body:has(.spot.on) .ft-subs { z-index: 64; }
     this.ring.classList.toggle('vis', !!a);
     Object.assign(this.ring.style, { left: Math.round(this.cur.x - r) + 'px', top: Math.round(this.cur.y - ry) + 'px', width: r * 2 + 'px', height: ry * 2 + 'px' });
     Object.assign(this.capRow.style, { left: Math.round(this.cur.x) + 'px', top: Math.round(this.cur.y + ry + 10) + 'px' });
-    // a slow glow on the waiting caps
-    const lit = Math.floor(performance.now() / 600) % 2 === 0;
-    this.capRow.querySelectorAll<HTMLElement>('.tcap:not(.down)').forEach((c) => c.classList.toggle('hot', lit));
   }
 
   /** the dark with its dithered pool, at a third of the screen's resolution */

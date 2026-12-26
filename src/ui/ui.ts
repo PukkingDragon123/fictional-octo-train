@@ -12,11 +12,11 @@ import { Player } from '../entities/player';
 import { pick, PickTarget, targetName } from '../game/picking';
 import { OCCUPATIONS, TRAITS } from '../survival/traits';
 import { itemIcon, iconRes } from './icons';
+import { showNotice, showPlace } from './notice';
 import './discovery';
 import { sfx } from './menus/sfx';
 import { calm } from './menus/settings';
 import './holo/diegetic.css';
-import './bandline.css';
 import { initSubtitles, scrawl, speech, shout, radioLine, offscreen } from './holo/subs';
 import { debtorNo } from './holo/holo';
 import { openVerbTag } from '../interact/verbTag';
@@ -36,7 +36,6 @@ export interface MenuOption {
 }
 
 interface Bubble { el: HTMLDivElement; target: Player | { x: number; y: number; z: number }; until: number; born: number; rise: number; kind: string; }
-function strHash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 /** Generates the canvas-weave background used by every panel. */
 function weaveDataUrl(): string {
@@ -206,42 +205,10 @@ export class UI {
     this.bandLine(title, sub, secs);
   }
 
-  private bandEl: HTMLDivElement | null = null;
-  private bandTimer = 0;
-  /**
-   * one line from the unit's band (round 17, no pop-up boxes): a lit lamp, the word, what it means. No box, no
-   * stack: a newer line replaces the one showing; a soft tick says it arrived.
-   */
-  bandLine(title: string, sub = '', secs = 3.5, icon?: string) {
-    let el = this.bandEl;
-    if (!el || !el.isConnected) { el = this.bandEl = document.createElement('div'); el.className = 'k-band'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
-    el.innerHTML = `${icon ? `<img src="${icon}" alt="">` : '<i></i>'}<b>${escapeHtml(title)}</b>${sub ? `<span>${escapeHtml(sub)}</span>` : ''}`;
-    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
-    clearTimeout(this.bandTimer);
-    const e = el;
-    this.bandTimer = window.setTimeout(() => e.classList.remove('on'), Math.max(1.5, secs) * 1000);
-    G.audio?.ui?.('watchTick', 0.3);
-  }
-
-  private placeEl: HTMLDivElement | null = null;
-  /** a film title card low on the left: where you are */
-  placeCard(title: string, sub = '', secs = 5) {
-    this.placeEl?.remove();
-    const el = document.createElement('div');
-    el.className = 'k-place';
-    el.setAttribute('role', 'status');
-    const b = document.createElement('b');
-    [...title].forEach((ch, i) => {
-      if (ch === ' ') { b.appendChild(document.createTextNode(' ')); return; }
-      const s = document.createElement('i'); s.textContent = ch; s.style.animationDelay = calm() ? '0s' : (i * 0.035 + (strHash(title + i) % 5) * 0.03).toFixed(2) + 's'; b.appendChild(s);
-    });
-    el.appendChild(b);
-    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
-    document.body.appendChild(el);
-    this.placeEl = el;
-    setTimeout(() => el.classList.add('out'), secs * 1000);
-    setTimeout(() => { el.remove(); if (this.placeEl === el) this.placeEl = null; }, secs * 1000 + 1500);
-  }
+  /** one line low over the hotbar (./notice.ts); a newer one takes its place */
+  bandLine(title: string, sub = '', secs = 3.5, icon?: string) { showNotice(title, sub, secs, icon); G.audio?.ui?.('watchTick', 0.3); }
+  /** where you are, low on the left */
+  placeCard(title: string, sub = '', secs = 5) { showPlace(title, sub, secs); }
 
   /** profile unlock: a new occupation or trait is on the intake form */
   unlockToast(id: string) {
