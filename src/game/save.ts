@@ -44,7 +44,7 @@ export interface SaveData {
 }
 /** the last checkpoint held: a place to wake, not a way back in time (round 40) */
 export interface CheckpointInfo { id: string; label: string; zone: string; zoneName: string; at: number; x: number; y: number; day: number }
-export interface SaveMeta { id: string; name: string; savedAt: number; hours: number; zone: string; character: string; version: number; cp?: CheckpointInfo; vacant?: { how: 'died' | 'home'; bodies: number; bases: number } }
+export interface SaveMeta { id: string; name: string; savedAt: number; hours: number; zone: string; character: string; version: number; cp?: CheckpointInfo; vacant?: { how: 'died' | 'home'; bodies: number; bases: number }; /** the unit's looks, for its tape (round 44) */ app?: SaveData['player']['app'] }
 
 // ---------------------------------------------------------------- IndexedDB
 function db(): Promise<IDBDatabase> {
@@ -77,7 +77,7 @@ export async function deleteSave(id: string) {
 }
 export async function writeSave(d: SaveData) {
   await tx('saves', 'readwrite', (s) => s.put(d));
-  const meta: SaveMeta = { id: d.id, name: d.name, savedAt: d.savedAt, hours: d.hours, zone: d.player.zoneKey, character: d.player.name, version: d.version, ...(d.checkpoint ? { cp: d.checkpoint } : {}), ...(d.vacant ? { vacant: { how: d.vacant.how, bodies: d.vacant.bodies, bases: d.vacant.bases } } : {}) };
+  const meta: SaveMeta = { id: d.id, name: d.name, savedAt: d.savedAt, hours: d.hours, zone: d.player.zoneKey, character: d.player.name, version: d.version, app: d.player.app, ...(d.checkpoint ? { cp: d.checkpoint } : {}), ...(d.vacant ? { vacant: { how: d.vacant.how, bodies: d.vacant.bodies, bases: d.vacant.bases } } : {}) };
   await tx('meta', 'readwrite', (s) => s.put(meta));
 }
 // ---------------------------------------------------------------- body & player

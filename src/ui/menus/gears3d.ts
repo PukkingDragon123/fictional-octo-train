@@ -20,7 +20,6 @@ import './kit.css';
 import type { IconKind } from '../machine/decor';
 import { pixSprite } from '../floatIcon';
 import { mxOk } from '../machine/core';
-import './labIcons';
 
 /** the settings pages' models (round 21) */
 const PAGE_ICON: Record<string, IconKind> = { sound: 'radio', display: 'lamp', picture: 'crt', interface: 'joystick', game: 'clipboard' };

@@ -1,535 +1,174 @@
-// THE SURVEY MAP (round 15): M puts the suit's survey plot of this level up,
-// a dark plotter glass in a riveted steel frame (src/ui/pxKit.ts) on which
-// what the unit has seen is drawn in amber: floor, walls, furniture, the unit
-// as a cream arrow. Everything else is research bought in the lab
-// (src/game/mapUpgrades.ts): the survey echo that maps a ring round the unit
-// through walls as it walks (the fog lifts there in the world too), facility
-// icons, inhabitant pings, pins you drop with a click, the tracked task's next
-// step. The world keeps running while it is up. M or Esc puts it away.
-//
-// Round 21: no text on it at all. The plotter's hood carries a row of little 3D models (src/ui/iconChip.ts): the
-// level (its name on hover; a press fits the plot again), then one per layer (echo, facilities, pings, pins, trace)
-// that switches it on and off, a padlock on any not researched yet, a count on its corner; and a brass zoom knob.
-// On the glass the facilities are small 3D models, the pins real 3D pins that drop in and bounce, the unit sends a
-// sonar ring, pings pulse; a marker under the pointer grows and its name floats over it. Drag to pan (it carries on
-// and settles), the wheel or the knob to zoom about the pointer, a press without a drag drops or lifts a pin.
+// THE SURVEY BOARD (round 44; round 19's plotter before it): M, and the unit holds up a field board with the level on it. The
+// board is a Blender model (tools/blender/ui/map.py); on its sheet the rooms stand as cut paper walls that rise as they
+// become known (./relief.ts), and what matters stands on it as small things: the unit's own marker, its fallen bodies by
+// their faces, the bases, the ways out, the tracked job, the pins it pressed in, each with how far it is (./plot.ts).
+//   drag the sheet about, turn and tilt it with the other button, wheel to come closer; it glides and settles
+//   press the paper to push a pin in or pull it out; the compass brings the unit back to the middle; the cards at the side
+//   are the levels it has walked. Keys: arrows, + and -, Q and E, Enter for a pin, C the compass, 1 to 5 the cards
+import * as THREE from 'three';
 import { G } from '../../game/G';
 import { bus } from '../../core/events';
-import { mapRank, MAP_ECHO_R, MAP_PING_R } from '../../game/mapUpgrades';
-import { pxFrame } from '../pxKit';
-import { mxFrame, panelSpec, mxKnob } from '../machine/kit';
-import { mxMount, mxIcon, type MxDecor, type IconKind } from '../machine/decor';
-import { mxOk } from '../machine/core';
-import { rect, dprK } from '../hiPixel';
-import type { Zone } from '../../world/zone';
-import type { QuestRuntime } from '../../missions/questRuntime';
-import { isLoading } from '../loading';
-import { drawKeepsakes } from './keepsakes';
 import { zoneSpec } from '../../world/worldGraph';
-import { objDef } from '../../world/objects';
-import { iconChip, floatName, type IconChip } from '../iconChip';
-import './surveyMap.css';
-import { sfx } from '../menus/sfx';
+import type { Zone } from '../../world/zone';
+import { fpGroup, fpClaim, fpRelease, fpCamera, fpBlend } from '../../fp/fp';
+import { eyeActive } from '../../fp/eye';
+import { makeArm, poseArm, type Arm } from '../../craft/fpKit';
+import { portraitCanvas, portraitLater, portraitReady, type PortraitOpts } from '../../entities/portrait';
+import { uiModel, uiLit, type UiModel } from '../kit/uiModel';
+import { Spring, clamp, damp, motion, snd } from '../kit/feel';
+import { Page, inkText } from '../kit/px';
+import { Relief, thumb } from './relief';
+import { plotMarks, seenBox, surveyStep, togglePin, zoneNow, type Mark } from './plot';
 
-type Fac = 'exit' | 'press' | 'check' | 'gen' | 'term' | 'lock';
-const FAC_RX: [Fac, RegExp][] = [['press', /hopper|press|crusher/], ['check', /checkpoint/], ['gen', /generator/], ['term', /terminal|computer|kiosk|console/], ['lock', /locked|keypad|safe\b|vault_door/]];
-// 7x7 glyphs for the facility icons (without WebGL)
-const GLYPH: Record<Fac, string[]> = {
-  exit: ['.#####.', '.#...#.', '.#...#.', '.#..##.', '.#...#.', '.#...#.', '.#####.'],
-  press: ['#######', '#.....#', '#######', '..###..', '..###..', '.#####.', '#######'],
-  check: ['#......', '####...', '#######', '####...', '#......', '#......', '#......'],
-  gen: ['...##..', '..##...', '.####..', '...##..', '..##...', '.##....', '.#.....'],
-  term: ['#######', '#.....#', '#.#...#', '#.....#', '#######', '..###..', '.#####.'],
-  lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
-};
-const FAC_COL: Record<Fac, string> = { exit: '#7dff9e', press: '#ff9a5a', check: '#9cf0f8', gen: '#ffe066', term: '#9cf0f8', lock: '#ff8f7a' };
-// the same as small 3D models
-const FAC_IC: Record<Fac, IconKind> = { exit: 'door', press: 'gear', check: 'siren', gen: 'bolt', term: 'radio', lock: 'key' };
-const FAC_NAME: Record<Fac, string> = { exit: 'Way out', press: 'Press', check: 'Checkpoint', gen: 'Generator', term: 'Terminal', lock: 'Locked' };
-
-type Layer = 'echo' | 'plant' | 'ping' | 'pins' | 'trace';
-const LAYERS: { k: Layer; up: string; max: number; icon: IconKind; name: string }[] = [
-  { k: 'echo', up: 'map_echo', max: 3, icon: 'radio', name: 'Survey echo' },
-  { k: 'plant', up: 'map_plant', max: 1, icon: 'gear', name: 'Facilities' },
-  { k: 'ping', up: 'map_ping', max: 2, icon: 'jar', name: 'Inhabitants' },
-  { k: 'pins', up: 'map_pins', max: 1, icon: 'pin', name: 'Pins' },
-  { k: 'trace', up: 'map_trace', max: 1, icon: 'compass', name: 'Task' },
-];
-const store = { get(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
-const hidden = new Set<Layer>((store.get('map.hide') ?? '').split(',').filter(Boolean) as Layer[]);
-const ZMIN = 0.6, ZMAX = 5;
-
-/** a 3D icon drawn on the plot (cached per size) */
-const icCache = new Map<string, HTMLCanvasElement | null>();
-function plotIcon(k: IconKind, size: number): HTMLCanvasElement | null {
-  const key = k + size;
-  if (!icCache.has(key)) icCache.set(key, mxOk() ? mxIcon(k, size) : null);
-  return icCache.get(key)!;
-}
-
-interface Mark { x: number; y: number; r: number; name: string; key: string }
+const K = 0.001, FOV = 30, WIN = { x: -10, y: -4, w: 260, h: 176 };
+interface Stand { g: THREE.Group; up: Spring; kind: string; label: THREE.Mesh | null; txt: string; seen: number; mark: Mark; face: boolean }
+interface Card { g: THREE.Group; z: Zone; out: Spring; y: number }
+type Hit = { k: 'card'; c: Card } | { k: 'compass' } | { k: 'lamp' } | { k: 'mark'; m: Mark } | { k: 'sheet'; x: number; y: number } | null;
+const texOf = (cv: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return t; };
 
 export class SurveyMap {
-  private el: HTMLDivElement;
-  private plot: HTMLDivElement;
-  private cv: HTMLCanvasElement;
-  private rail: HTMLDivElement;
   open = false;
-  private bcn: MxDecor | null = null;
-  private t = 0; private drawT = 0; private echoT = 0; private openT = 0;
-  /** what was drawn last: the tile at the canvas centre, pixels per tile, the canvas size */
-  private view = { cx: 0, cy: 0, s: 2, cw: 0, ch: 0 };
-  // the physical view: zoom (eased to its goal about an anchor), pan in tiles off the fit centre, its fling
-  private zoom = 1; private zoomT = 1; private pan = { x: 0, y: 0 }; private vel = { x: 0, y: 0 };
-  private anchor: { sx: number; sy: number; tx: number; ty: number } | null = null;
-  private drag: { id: number; x: number; y: number; lx: number; ly: number; lt: number; moved: boolean } | null = null;
-  private fit = { cx: 0, cy: 0, s0: 4, hx: 10, hy: 8, at: -1 };
-  private hover: { x: number; y: number } | null = null;
-  private hot = '';
-  private marks: Mark[] = [];
-  private drops = new Map<string, number>();
-  private chips = new Map<Layer | 'zone', IconChip>();
-  private knob: ReturnType<typeof mxKnob> = null;
-  private tip = floatName();
-  private zoomTick = 0;
+  private el = document.createElement('div'); private g3: THREE.Group | null = null; private m: UiModel | null = null; private board = new THREE.Group(); private sheet = new THREE.Group(); private relief: Relief | null = null; private needle = new THREE.Group(); private lampL = new THREE.PointLight(0xffe2a8, 0, 0.9, 1.5); private bulb: THREE.Object3D | null = null;
+  private clip = [0, 1, 2, 3].map(() => new THREE.Plane()); private stands = new Map<string, Stand>(); private cards: Card[] = []; private armL!: Arm; private armR!: Arm; private dashes: THREE.Mesh[] = []; private made: Promise<void> | null = null;
+  private up = new Spring(0, 130, 0.7); private zoom = new Spring(6, 190, 0.85); private yaw = new Spring(0, 90, 0.9); private tilt = new Spring(0.62, 90, 0.9); private c = { x: 0, y: 0, vx: 0, vy: 0, yv: 0, tv: 0, follow: true }; private view: Zone | null = null; private lampOn = true; private lampK = 1;
+  private ptr = { x: 0, y: 0, down: 0, moved: 0, px: 0, py: 0, hit: null as Hit }; private hot = ''; private raf = 0; private last = 0; private t = 0; private echo = 0; private sig = 0; private touch = new Map<number, { x: number; y: number }>(); private pinch = 0;
+  private press = { t: 9, at: new THREE.Vector3() }; private handAt = new THREE.Vector3(); private tipOff = new THREE.Vector3(); private rc = new THREE.Raycaster(); private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private inv = new THREE.Matrix4(); private Y = new THREE.Vector3(0, 1, 0);
 
   constructor() {
-    const el = this.el = document.createElement('div');
-    el.className = 'map15';
-    const plot = this.plot = document.createElement('div');
-    plot.className = 'map15-plot';
-    this.rail = document.createElement('div'); this.rail.className = 'map15-rail';
-    this.cv = document.createElement('canvas'); this.cv.className = 'map15-cv';
-    plot.append(this.rail, this.cv);
-    el.append(plot);
-    document.body.appendChild(el);
-    this.buildRail();
-    try {
-      // round 16: the plotter is a 3D machine (src/ui/machine): a deep olive hood with its lamps and a vent,
-      // the plot glass set in a dark steel lip, grab handles, a hazard foot, cables out of the bottom
-      // (round 21: no nameplate, serial, sticker or placard: the hood carries the layer models instead)
-      if (mxOk()) {
-        plot.classList.add('mx');
-        mxFrame(plot, (w, h) => {
-          const s = panelSpec(w, h, { seed: 41, lamps: ['green', 'amber', 'red'], glands: 3, handles: true, knobs: 2, toggles: 3,
-            win: { l: 26, t: 44, r: 26, b: 34, cut: 9, lip: 6 } });
-          s.win!.back = true;
-          s.stickers = []; s.placards = []; s.stencils = [];
-          return s;
-        }, { pad: 16, grow: { l: 12, t: 30, r: 12, b: 20 } });
-        this.bcn = mxMount(plot, 'beacon', { right: 150, top: -62, z: 4 }, { col: 'red' });
-        // the side works only where the screen has room beside the plotter
-        if (window.innerWidth >= 1230) {
-          mxMount(plot, 'gears', { left: -88, top: 70, z: 4 }, { speed: 0.6 });
-          mxMount(plot, 'wrench', { right: -48, top: 40, z: 4 });
-          mxMount(plot, 'buttons', { right: -96, bottom: 40, z: 4 });
-        }
-      } else pxFrame(plot, { tone: 'steel', well: 16, wellTint: 0x0b0906, scan: true, hazard: true, chamfer: 12, seed: 41, crest: true, vents: true, lamps: ['g', 'a', 0], welds: true, gland: true });
-    } catch { /* no canvas */ }
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) {
-        if (G.input?.textFocus || !G.local) return;
-        if (!this.open && (G.paused || isLoading() || (G as any).pauseMenu?.el)) return;
-        e.preventDefault();
-        this.toggle();
-      } else if (this.open && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.toggle(false); }
-    }, true);
-    el.addEventListener('pointerdown', (e) => { if (e.target === el) this.toggle(false); });
-    this.wireGlass();
-    this.cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    bus.on('travelStart', () => this.toggle(false));
-    // on the real clock (the plot and the echo carry on while a cinematic holds the world's time); the pause stops it
-    let last = performance.now();
-    G.addSystem({ name: 'surveyMap', update: () => { const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; if (!G.paused || this.embedded) this.update(dt); } });
-    (G as any).surveyMap = this;
+    (G as unknown as { surveyMap: SurveyMap }).surveyMap = this; const e = this.el;
+    e.className = 'svm'; e.style.cssText = 'position:fixed;inset:0;z-index:60;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;transition:opacity .16s;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.5) 100%)';
+    e.addEventListener('pointerdown', (x) => this.onDown(x)); e.addEventListener('pointermove', (x) => this.onMove(x)); e.addEventListener('pointerup', (x) => this.onUp(x)); e.addEventListener('pointercancel', (x) => this.onUp(x)); e.addEventListener('contextmenu', (x) => x.preventDefault());
+    e.addEventListener('wheel', (x) => { x.preventDefault(); this.zoomAt(x.deltaY < 0 ? 1.22 : 1 / 1.22, x.clientX, x.clientY); }, { passive: false });
+    window.addEventListener('keydown', (x) => this.onKey(x), true); bus.on('fpLost', (n: string) => { if (n === 'map' && this.open) this.toggle(false); });
+    G.addSystem?.({ name: 'surveyMap', update: (dt: number) => { this.echo -= dt; if (this.echo <= 0) { this.echo = 0.5; surveyStep(); } if (this.open && (!G.local || G.local.body?.dead || document.body.classList.contains('noclip-cine'))) this.toggle(false); } });
+    setTimeout(() => void this.make(), 4000);
+  }
+  private make(): Promise<void> {
+    return this.made ??= (async () => {
+      const m = await uiModel('map'); uiLit(m, G.pr.renderer); this.m = m; G.pr.renderer.localClippingEnabled = true; const g = (this.g3 = fpGroup('map')), b = this.board; g.add(b); b.add(m.part('board'), (this.bulb = m.part('lamp')), this.sheet);
+      this.needle.add(m.part('needle')); this.needle.position.set(-137 * K, -91 * K, 5.4 * K); b.add(this.needle); const cf = new Page(72, 72); for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, r = i % 18 ? (i % 6 ? 33 : 30) : 27; cf.line(36 + Math.cos(a) * r, 36 + Math.sin(a) * r, 36 + Math.cos(a) * 35, 36 + Math.sin(a) * 35, i === 54 ? '#c0391f' : '#3a2f1a'); } const dial = new THREE.Mesh(new THREE.PlaneGeometry(33 * K, 33 * K), new THREE.MeshStandardMaterial({ map: texOf(cf.cv), transparent: true, roughness: 0.9 })); dial.position.set(-137 * K, -91 * K, 4.5 * K); b.add(dial);
+      this.lampL.position.set(-98 * K, 100 * K, 92 * K); b.add(this.lampL); this.armL = makeArm(-1, 0.95); this.armL.want = 'grip'; this.armR = makeArm(1, 0.95); this.armR.want = 'grip'; g.add(this.armL.root, this.armR.root);
+      const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); l.target.position.set(0, -0.15, -0.35); g.add(l, l.target); }; g.add(new THREE.HemisphereLight(0xf6f4ff, 0x5e564c, 1.55)); sun(0xfff3e2, 2.3, -0.8, 0.75, 0.35); sun(0x9ab0d8, 0.5, 0.6, 0.1, 0.25);
+      const dm = new THREE.MeshStandardMaterial({ color: 0xc23a1c, roughness: 1, clippingPlanes: this.clip }), dg = new THREE.BoxGeometry(2.6 * K, 1.1 * K, 0.5 * K); for (let i = 0; i < 46; i++) { const d = new THREE.Mesh(dg, dm); d.visible = false; b.add(d); this.dashes.push(d); }
+    })();
   }
 
-  // ---------------------------------------------------------------- the hood's models
-  private buildRail() {
-    const zc = iconChip('map', 'Survey', () => this.refit(), { size: 30, below: true, sound: 'tab' });
-    zc.el.classList.add('map15-zone');
-    this.chips.set('zone', zc);
-    this.rail.append(zc.el);
-    const sep = document.createElement('i'); sep.className = 'map15-sep';
-    this.rail.append(sep);
-    for (const L of LAYERS) {
-      const c = iconChip(L.icon, L.name, () => {
-        if (hidden.has(L.k)) hidden.delete(L.k); else hidden.add(L.k);
-        store.set('map.hide', [...hidden].join(','));
-        sfx(hidden.has(L.k) ? 'rocker' : 'relay', 0.35);
-        this.syncRail(); this.drawT = 0;
-      }, { size: 26, below: true, sound: 'toggle' });
-      this.chips.set(L.k, c);
-      this.rail.append(c.el);
-    }
-    // the zoom knob: turn it with the wheel, drag it up and down, or press its halves
-    const kw = document.createElement('button');
-    kw.type = 'button'; kw.className = 'map15-knob ic21 below'; kw.setAttribute('aria-label', 'Zoom');
-    const k = this.knob = mxKnob(30);
-    if (k) { kw.append(k.cv); k.set(this.knobV()); }
-    const nm = document.createElement('span'); nm.className = 'ic21-n'; nm.textContent = 'Zoom';
-    kw.append(nm);
-    kw.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); this.zoomBy(e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
-    let ky: number | null = null;
-    kw.addEventListener('pointerdown', (e) => { ky = e.clientY; kw.setPointerCapture(e.pointerId); });
-    kw.addEventListener('pointermove', (e) => { if (ky === null) return; const d = ky - e.clientY; if (Math.abs(d) >= 8) { this.zoomBy(d > 0 ? 1.15 : 0.87); ky = e.clientY; kw.dataset.dr = '1'; } });
-    kw.addEventListener('pointerup', (e) => {
-      if (ky !== null && !kw.dataset.dr) { const r = kw.getBoundingClientRect(); this.zoomBy(e.clientX > r.left + r.width / 2 ? 1.4 : 0.71); }
-      ky = null; delete kw.dataset.dr;
-    });
-    kw.addEventListener('pointerenter', () => sfx('hover', 0.2));
-    this.rail.append(kw);
-    this.syncRail();
-  }
-  private knobV() { return (Math.log(this.zoomT) - Math.log(ZMIN)) / (Math.log(ZMAX) - Math.log(ZMIN)); }
-  private syncRail() {
-    for (const L of LAYERS) {
-      const c = this.chips.get(L.k)!, rk = mapRank(L.up, L.max);
-      c.lock(rk < 1);
-      c.set(rk >= 1 && !hidden.has(L.k));
-    }
-  }
-  private on(k: Layer) { const L = LAYERS.find((q) => q.k === k)!; return mapRank(L.up, L.max) >= 1 && !hidden.has(k); }
-
-  // ---------------------------------------------------------------- the glass: drag, fling, wheel, press
-  private wireGlass() {
-    const cv = this.cv;
-    cv.addEventListener('pointerdown', (e) => {
-      if (e.button === 2) { this.pinAt(e, true); return; }
-      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), moved: false };
-      this.vel.x = this.vel.y = 0;
-      try { cv.setPointerCapture(e.pointerId); } catch { /* gone */ }
-    });
-    cv.addEventListener('pointermove', (e) => {
-      const r = cv.getBoundingClientRect();
-      this.hover = { x: e.clientX - r.left, y: e.clientY - r.top };
-      const d = this.drag;
-      if (!d || d.id !== e.pointerId) return;
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.moved = true; cv.classList.add('grab'); sfx('ratchet', 0.15); }
-      if (!d.moved) return;
-      const now = performance.now(), dt = Math.max(1, now - d.lt) / 1000, s = this.view.s;
-      const dx = (e.clientX - d.lx) / s, dy = (e.clientY - d.ly) / s;
-      this.pan.x -= dx; this.pan.y -= dy;
-      this.vel.x = this.vel.x * 0.4 + (-dx / dt) * 0.6; this.vel.y = this.vel.y * 0.4 + (-dy / dt) * 0.6;
-      d.lx = e.clientX; d.ly = e.clientY; d.lt = now;
-      this.anchor = null;
-      this.drawT = 0;
-    });
-    const up = (e: PointerEvent) => {
-      const d = this.drag;
-      if (!d || d.id !== e.pointerId) return;
-      this.drag = null;
-      cv.classList.remove('grab');
-      if (!d.moved) { this.vel.x = this.vel.y = 0; this.pinAt(e, false); }
-      else if (performance.now() - d.lt > 90) this.vel.x = this.vel.y = 0;
-    };
-    cv.addEventListener('pointerup', up);
-    cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointerleave', () => { this.hover = null; this.tip.hide(); });
-    cv.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const r = cv.getBoundingClientRect();
-      this.zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
-    }, { passive: false });
-    cv.addEventListener('dblclick', (e) => { const r = cv.getBoundingClientRect(); this.zoomBy(1.8, e.clientX - r.left, e.clientY - r.top); });
-  }
-  private zoomBy(f: number, sx?: number, sy?: number) {
-    const v = this.view;
-    const z = Math.max(ZMIN, Math.min(ZMAX, this.zoomT * f));
-    if (z === this.zoomT) { this.knobBump(); return; }
-    sx ??= v.cw / 2; sy ??= v.ch / 2;
-    this.anchor = { sx, sy, tx: v.cx + (sx - v.cw / 2) / v.s, ty: v.cy + (sy - v.ch / 2) / v.s };
-    this.zoomT = z;
-    this.knob?.set(this.knobV(), false);
-    const now = performance.now();
-    if (now - this.zoomTick > 70) { this.zoomTick = now; sfx('tick', 0.22); }
-    this.drawT = 0;
-  }
-  private knobBump() { const now = performance.now(); if (now - this.zoomTick > 160) { this.zoomTick = now; sfx('tab', 0.2); } }
-  /** fit the plot again (the level's model) */
-  private refit() { this.zoomT = 1; this.anchor = null; this.vel.x = this.vel.y = 0; this.knob?.set(this.knobV(), false); this.panHome = true; }
-  private panHome = false;
-
-  /** round 17: the band desktop's Map app shows the plot in its window: the canvas moves there while it is open */
-  private embedded = false;
-  embed(host: HTMLElement) { if (this.open) this.toggle(false); this.embedded = true; this.rail.classList.add('emb'); host.append(this.cv, this.rail); this.openT = 1; this.drawT = 0; this.echoT = 0; this.syncRail(); }
-  unembed() { if (!this.embedded) return; this.embedded = false; this.rail.classList.remove('emb'); this.plot.append(this.rail, this.cv); this.tip.hide(); }
-  /** the desktop drives the embedded plot (the game's systems sleep while time is held) */
-  embedTick(dt: number) { if (this.embedded) this.update(dt); }
+  // ---------------------------------------------------------------- up and down
   toggle(on = !this.open) {
-    if (on === this.open) return;
-    this.open = on;
-    this.el.classList.toggle('on', on);
-    if (G.input) G.input.pointerOverUI = on;
-    sfx(on ? 'relay' : 'lever', 0.6);
-    this.plot.classList.toggle('px-mech-in', on);
+    if (on === this.open) return; const p = G.local;
     if (on) {
-      this.openT = 0; this.drawT = 0; this.syncRail();
-      // the models come in one after another, each with a little bounce
-      [...this.rail.children].forEach((c, i) => { (c as HTMLElement).style.animationDelay = (0.12 + i * 0.05) + 's'; });
-      this.rail.classList.remove('in'); void this.rail.offsetWidth; this.rail.classList.add('in');
-    } else this.tip.hide();
+      if (!p || p.body?.dead || document.body.classList.contains('noclip-cine')) return; if (!this.m) { void this.make().then(() => { if (!this.open) this.toggle(true); }); return; }
+      this.open = true; if (G.input) G.input.pointerOverUI = true; G.hudBody?.setHidden?.('map', true); fpClaim('map', 1.3, { cinematic: 'full', eyePitch: 34 }); document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1'; this.el.style.pointerEvents = '';
+      this.up.set(0); this.up.to = 1; this.c.follow = true; this.c.vx = this.c.vy = this.c.yv = this.c.tv = 0; this.yaw.set(0); this.yaw.to = 0.0; this.tilt.set(0.95); this.tilt.to = 0.62; this.show(zoneNow()); this.makeCards(); snd('paper'); snd('raise', 0.7); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
+    } else {
+      this.open = false; this.up.to = 0; snd('back'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
+      setTimeout(() => { if (this.open) return; fpRelease('map'); G.hudBody?.setHidden?.('map', false); this.el.classList.remove('on'); this.el.remove(); cancelAnimationFrame(this.raf); }, motion() > 0.2 ? 230 : 60);
+    }
+  }
+  /** put a level on the board */
+  private show(z: Zone | null) {
+    if (!z) return; const p = G.local!; this.view = z; this.relief?.dispose(); this.relief = new Relief(z, this.clip); this.sheet.add(this.relief.root); for (const s of this.stands.values()) s.g.removeFromParent(); this.stands.clear();
+    const here = z === zoneNow(), b = here ? seenBox(z, p, 2, 7) : boxOf(z), w = Math.max(16, b.x1 - b.x0), h = Math.max(11, b.y1 - b.y0), fit = clamp(Math.min(WIN.w / w, WIN.h / h), 5, 14); this.zoom.set(fit * 0.7); this.zoom.to = fit;
+    this.c.x = here ? p.x : (b.x0 + b.x1) / 2; this.c.y = here ? p.z : (b.y0 + b.y1) / 2; this.c.follow = here; this.relief.take(this.t, { x: this.c.x, y: this.c.y }, true);
+  }
+  private makeCards() {
+    for (const c of this.cards) c.g.removeFromParent(); this.cards = []; let zs = [...G.zones.values()].filter((z) => z === zoneNow() || some(z)); const at = zs.indexOf(zoneNow()!); if (zs.length > 5) zs = zs.slice(clamp(at - 2, 0, zs.length - 5), clamp(at - 2, 0, zs.length - 5) + 5);
+    zs.forEach((z, i) => {
+      const g = new THREE.Group(); g.add(this.m!.part('card')); const f = new Page(80, 60); f.box(0, 9, 80, 1, '#c25a3a'); for (let y = 18; y < 60; y += 8) f.box(0, y, 80, 1, '#b8c4b0'); f.img(thumb(z, 40, 42).cv, 30, 13); const n = /-?\d+/.exec(String(zoneSpec(z.key)?.name ?? ''))?.[0] ?? String(i + 1); f.text(n, 4, 18, '#2a2014', { size: 32 });
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(37 * K, 28 * K), new THREE.MeshStandardMaterial({ map: texOf(f.cv), transparent: true, roughness: 0.95 })); face.position.set(-1.2 * K, 0, 0.85 * K); g.add(face); const y = 66 - i * 35; g.position.set(150 * K, y * K, 4.6 * K); this.board.add(g); this.cards.push({ g, z, y, out: new Spring(0, 260, 0.6) });
+    });
   }
 
-  private zone(): Zone | null { const p = G.local; return p ? (G as any).getZone?.(p.zoneKey) ?? (G as any).zones?.get?.(p.zoneKey) ?? null : null; }
-
-  private update(dt: number) {
-    this.t += dt;
-    // the hood's beacon turns while something hunts close by
-    if (this.open && this.bcn) this.bcn.alert(((G as any).survival?.threat ?? 0) > 0.45);
-    // the survey echo: map a ring round the unit, through walls
-    this.echoT -= dt;
-    if (this.echoT <= 0) {
-      this.echoT = 0.5;
-      // with the fog off nothing marks tiles explored: the suit's own survey takes what the unit walks past
-      const pw = G.local, zw = this.zone();
-      if (pw && zw && !(G as any).view?.vis?.enabled) {
-        const cx = Math.floor(pw.x), cy = Math.floor(pw.z), RW = 7;
-        for (let y = Math.max(0, cy - RW); y <= Math.min(zw.H - 1, cy + RW); y++) for (let x = Math.max(0, cx - RW); x <= Math.min(zw.W - 1, cx + RW); x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= RW * RW) zw.explored[y * zw.W + x] = 1;
-      }
-      const R = MAP_ECHO_R[mapRank('map_echo', 3)] || 0, p = G.local, z = this.zone();
-      if (R > 0 && p && z) {
-        const cx = Math.floor(p.x), cy = Math.floor(p.z);
-        for (let y = Math.max(0, cy - R); y <= Math.min(z.H - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(z.W - 1, cx + R); x++) {
-          if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= R * R) z.explored[y * z.W + x] = 1;
-        }
-      }
-    }
-    if (!this.open && !this.embedded) return;
-    if (this.open && (!G.local || G.local.body?.dead || document.body.classList.contains('noclip-cine'))) { this.toggle(false); return; }
-    this.openT += dt;
-    // the physical view: the zoom eases to its goal about its anchor, a fling carries on and settles, a pan past the
-    // survey springs back
-    let moving = false;
-    if (Math.abs(this.zoom - this.zoomT) > 0.001) { this.zoom += (this.zoomT - this.zoom) * (1 - Math.exp(-14 * dt)); moving = true; } else this.zoom = this.zoomT;
-    if (!this.drag && (Math.abs(this.vel.x) + Math.abs(this.vel.y) > 0.05)) {
-      this.pan.x += this.vel.x * dt; this.pan.y += this.vel.y * dt;
-      const k = Math.exp(-4.5 * dt); this.vel.x *= k; this.vel.y *= k; moving = true;
-    }
-    if (!this.drag) {
-      const f = this.fit, lx = f.hx + 4, ly = f.hy + 4, k = 1 - Math.exp(-8 * dt);
-      const goalX = this.panHome ? 0 : Math.max(-lx, Math.min(lx, this.pan.x)), goalY = this.panHome ? 0 : Math.max(-ly, Math.min(ly, this.pan.y));
-      if (Math.abs(goalX - this.pan.x) + Math.abs(goalY - this.pan.y) > 0.01) { this.pan.x += (goalX - this.pan.x) * k; this.pan.y += (goalY - this.pan.y) * k; moving = true; }
-      else if (this.panHome) this.panHome = false;
-    }
-    this.drawT -= dt;
-    if (moving || this.drag) this.drawT = 0;
-    if (this.drawT <= 0) { this.drawT = 1 / 24; this.draw(); this.syncCounts(); }
+  // ---------------------------------------------------------------- hands on it
+  private ray(x: number, y: number): THREE.Ray { this.rc.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), fpCamera()); return this.rc.ray; }
+  /** where a ray meets the board's plane, mm */
+  private onBoard(x: number, y: number, z = -3): { x: number; y: number } { const r = this.ray(x, y), m = this.inv.copy(this.board.matrixWorld).invert(), o = this.v1.copy(r.origin).applyMatrix4(m), d = this.v2.copy(r.direction).transformDirection(m), t = (z * K - o.z) / d.z; return { x: (o.x + d.x * t) / K, y: (o.y + d.y * t) / K }; }
+  private toTile(bx: number, by: number) { const s = this.zoom.v, a = -this.yaw.v, dx = (bx - WIN.x) / s, dy = (by - WIN.y) / s; return { x: this.c.x + dx * Math.cos(a) - dy * Math.sin(a), y: this.c.y - (dx * Math.sin(a) + dy * Math.cos(a)) }; }
+  private toBoard(tx: number, ty: number) { const s = this.zoom.v, a = this.yaw.v, dx = (tx - this.c.x) * s, dy = -(ty - this.c.y) * s; return { x: WIN.x + dx * Math.cos(a) - dy * Math.sin(a), y: WIN.y + dx * Math.sin(a) + dy * Math.cos(a) }; }
+  private hit(x: number, y: number): Hit {
+    const b = this.onBoard(x, y, 5); if (Math.hypot(b.x + 137, b.y + 91) < 24) return { k: 'compass' }; for (const c of this.cards) if (b.x > 140 && b.x < 178 + c.out.v * 12 && Math.abs(b.y - c.y) < 16) return { k: 'card', c };
+    const cam = fpCamera(); this.v1.set(-104 * K, 116 * K, 60 * K); this.board.localToWorld(this.v1).project(cam); if (Math.hypot((this.v1.x + 1) / 2 * innerWidth - x, (1 - this.v1.y) / 2 * innerHeight - y) < innerHeight * 0.07) return { k: 'lamp' };
+    let best: Mark | null = null, bd = innerHeight * 0.045; for (const s of this.stands.values()) { if (!s.g.visible || s.kind === 'me') continue; this.v1.set(0, 0, 9 * K); s.g.localToWorld(this.v1).project(cam); const d = Math.hypot((this.v1.x + 1) / 2 * innerWidth - x, (1 - this.v1.y) / 2 * innerHeight - y); if (d < bd) { bd = d; best = s.mark; } } if (best) return { k: 'mark', m: best };
+    const s = this.onBoard(x, y); return Math.abs(s.x - WIN.x) < WIN.w / 2 && Math.abs(s.y - WIN.y) < WIN.h / 2 ? { k: 'sheet', x: s.x, y: s.y } : null;
+  }
+  private onDown(e: PointerEvent) {
+    if (!this.open) return; try { this.el.setPointerCapture(e.pointerId); } catch { /* gone */ } this.touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); const q = this.ptr; if (this.touch.size === 2) { const [a, b] = [...this.touch.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); q.down = 3; return; }
+    q.down = e.button === 2 || e.button === 1 ? 2 : 1; q.moved = 0; q.px = q.x = e.clientX; q.py = q.y = e.clientY; q.hit = this.hit(e.clientX, e.clientY); this.c.vx = this.c.vy = 0; if (q.down === 1 && q.hit?.k === 'sheet') this.el.style.cursor = 'grabbing';
+  }
+  private onMove(e: PointerEvent) {
+    if (!this.open) return; const q = this.ptr, dx = e.clientX - q.px, dy = e.clientY - q.py; q.px = e.clientX; q.py = e.clientY; if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (q.down === 3 && this.touch.size === 2) { const [a, b] = [...this.touch.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (this.pinch) this.zoomAt(d / this.pinch, (a.x + b.x) / 2, (a.y + b.y) / 2, true); this.pinch = d; return; }
+    if (q.down) { q.moved += Math.abs(dx) + Math.abs(dy); if (q.moved < 6) return; if (q.down === 2 || q.hit?.k !== 'sheet') { this.yaw.to -= dx * 0.006; this.tilt.to = clamp(this.tilt.to - dy * 0.004, 0.12, 1.02); this.c.yv = -dx * 0.06; return; }
+      const a = this.onBoard(e.clientX - dx, e.clientY - dy), b = this.onBoard(e.clientX, e.clientY), A = this.toTile(a.x, a.y), B = this.toTile(b.x, b.y); this.c.follow = false; this.c.x += A.x - B.x; this.c.y += A.y - B.y; this.c.vx = (A.x - B.x) * 38; this.c.vy = (A.y - B.y) * 38; return; }
+    const h = this.hit(e.clientX, e.clientY), id = !h ? '' : h.k === 'mark' ? h.m.key : h.k === 'card' ? 'card' + h.c.y : h.k; if (id !== this.hot) { this.hot = id; if (id && id !== 'sheet') snd('hover'); } this.el.style.cursor = !h ? 'default' : h.k === 'sheet' ? 'crosshair' : 'pointer';
+  }
+  private onUp(e: PointerEvent) {
+    this.touch.delete(e.pointerId); const q = this.ptr, was = q.down; q.down = 0; this.el.style.cursor = 'default'; if (!this.open || was !== 1 || q.moved >= 6) return; const h = q.hit; if (!h) return;
+    if (h.k === 'compass') this.home(); else if (h.k === 'card') this.pick(h.c); else if (h.k === 'lamp') { this.lampOn = !this.lampOn; snd('switch'); } else if (h.k === 'mark') { if (h.m.kind === 'pin') this.pin(Math.floor(h.m.x), Math.floor(h.m.y)); else { this.c.follow = false; this.glide(h.m.x, h.m.y); snd('click', 0.6); } } else { const t = this.toTile(h.x, h.y); this.pin(Math.floor(t.x), Math.floor(t.y)); }
+  }
+  private pin(tx: number, ty: number) { if (!this.view) return; const b = this.toBoard(tx + 0.5, ty + 0.5); if (togglePin(this.view, tx, ty)) { this.press.t = 0; this.press.at.set(b.x, b.y, 12); } }
+  private go: { x: number; y: number } | null = null; private glide(x: number, y: number) { this.go = { x, y }; }
+  private home() { snd('notch'); this.yaw.to = 0; this.tilt.to = 0.62; if (this.view !== zoneNow()) this.show(zoneNow()); this.c.follow = true; this.c.vx = this.c.vy = 0; }
+  private pick(c: Card) { if (c.z === this.view) { this.home(); return; } snd('paper'); c.out.kick(9); this.show(c.z); }
+  private zoomAt(f: number, x?: number, y?: number, quiet = false) { const z = clamp(this.zoom.to * f, 2.6, 20); if (Math.abs(z - this.zoom.to) < 1e-3) return; if (x !== undefined && !this.c.follow) { const b = this.onBoard(x, y!), t = this.toTile(b.x, b.y), k = 1 - this.zoom.to / z; this.glide(this.c.x + (t.x - this.c.x) * k, this.c.y + (t.y - this.c.y) * k); } this.zoom.to = z; if (!quiet) snd('notch', 0.6); }
+  private onKey(e: KeyboardEvent) {
+    const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable="true"]'), g = G as unknown as { ui?: { modal?: unknown }; bandos?: { open: boolean } }, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (typing || e.ctrlKey || e.metaKey) return; if (!this.open) { if (e.code === 'KeyM' && !e.repeat && G.local && !G.input?.textFocus && !g.ui?.modal && !g.bandos?.open && !document.querySelector('.ipnl, .kd-veil, .uiscene, .mx-over:not(.mx-embed)')) { eat(); this.toggle(true); } return; }
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code], n = /^Digit([1-5])$/.exec(e.code);
+    if (e.code === 'KeyM' || e.code === 'Escape') { eat(); if (!e.repeat) this.toggle(false); } else if (e.code === 'Tab') { eat(); this.toggle(false); (G as unknown as { bandos?: { show(): void } }).bandos?.show(); }
+    else if (d) { eat(); this.c.follow = false; const a = this.yaw.v; this.c.vx += (d[0] * Math.cos(a) + d[1] * Math.sin(a) * -1) * 60 / this.zoom.v * 1.6; this.c.vy += (d[1] * Math.cos(a) + d[0] * Math.sin(a)) * 60 / this.zoom.v * 1.6; } else if (e.code === 'Equal' || e.code === 'NumpadAdd') { eat(); this.zoomAt(1.22); } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') { eat(); this.zoomAt(1 / 1.22); }
+    else if (e.code === 'KeyQ' || e.code === 'KeyE') { eat(); this.yaw.to += e.code === 'KeyQ' ? 0.35 : -0.35; } else if (e.code === 'KeyC' || e.code === 'Home') { eat(); this.home(); } else if (e.code === 'Enter' || e.code === 'Space') { eat(); this.pin(Math.floor(this.c.x), Math.floor(this.c.y)); } else if (n) { eat(); const c = this.cards[Number(n[1]) - 1]; if (c) this.pick(c); }
   }
 
-  private syncCounts() {
-    const z = this.zone();
-    const zc = this.chips.get('zone');
-    if (z && zc) zc.name(String(zoneSpec(z.key)?.name || z.key.replace(/[_-]+/g, ' ')));
-    this.chips.get('pins')?.count(this.on('pins') ? ((z?.meta.mapPins ?? []) as unknown[]).length || null : null);
-    this.chips.get('ping')?.count(this.on('ping') ? this.pingN || null : null);
-    this.chips.get('echo')?.count(this.on('echo') ? MAP_ECHO_R[mapRank('map_echo', 3)] || null : null);
+  // ---------------------------------------------------------------- every frame
+  private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame); const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)), p = G.local, z = this.view, c = this.c; this.last = now; this.t += dt; if (!p || !z) return;
+    const cam = fpCamera(), m = motion(), t = this.t; cam.position.set(0, 0, 0); cam.rotation.set(-0.5, 0, 0); if (cam.fov !== FOV) { cam.fov = FOV; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(true);
+    const vis = eyeActive() ? clamp((fpBlend() - 0.45) / 0.4) : 0; if (this.up.to && vis < 0.3) this.up.v = Math.min(this.up.v, vis); const r = this.up.step(dt * (this.open ? 1.2 : 1.7)), lo = 1 - r;
+    // the sheet glides, turns and settles
+    if (this.ptr.down !== 1 || this.ptr.hit?.k !== 'sheet') { c.x += c.vx * dt; c.y += c.vy * dt; const k = Math.exp(-4.6 * dt); c.vx *= k; c.vy *= k; } if (this.ptr.down !== 2) { this.yaw.to += c.yv * dt; c.yv *= Math.exp(-5 * dt); }
+    if (this.go) { c.x = damp(c.x, this.go.x, 9, dt); c.y = damp(c.y, this.go.y, 9, dt); if (Math.hypot(c.x - this.go.x, c.y - this.go.y) < 0.03 || Math.abs(c.vx) + Math.abs(c.vy) > 1) this.go = null; } if (c.follow && z === zoneNow()) { c.x = damp(c.x, p.x, 7, dt); c.y = damp(c.y, p.z, 7, dt); }
+    c.x = clamp(c.x, 0, z.W); c.y = clamp(c.y, 0, z.H); const s = this.zoom.step(dt), yaw = this.yaw.step(dt), tilt = this.tilt.step(dt);
+    const asp = innerWidth / innerHeight, half = Math.tan((FOV * Math.PI) / 360), d = Math.max(0.246 / (2 * half * 0.96), 0.355 / (2 * half * asp * 0.96)), B = this.board, mx = this.open ? (this.ptr.px / innerWidth - 0.5) * m : 0, sw = 0.3 + 0.7 * m;
+    this.v3.set(-0.006 + Math.sin(t * 0.8) * 0.0016 * sw, -0.004 + Math.sin(t * 1.4) * 0.002 * sw - lo * d * 0.8, -d - lo * d * 0.1); B.position.copy(this.v3).applyQuaternion(cam.quaternion); B.rotation.set(-tilt * 0.8 + lo * 0.9 + Math.sin(t * 1.1) * 0.005 * sw, mx * 0.05 + yaw * 0.05, Math.sin(t * 0.7) * 0.004 * sw + lo * 0.25); B.quaternion.premultiply(cam.quaternion); B.visible = r > 0.02; B.updateMatrixWorld(true);
+    // the window the sheet shows through
+    const e = WIN, pl = (i: number, nx: number, ny: number, x: number, y: number) => { this.v1.set(nx, ny, 0).transformDirection(B.matrixWorld); this.v2.set(x * K, y * K, 0); B.localToWorld(this.v2); this.clip[i].setFromNormalAndCoplanarPoint(this.v1, this.v2); }; pl(0, 1, 0, e.x - e.w / 2, 0); pl(1, -1, 0, e.x + e.w / 2, 0); pl(2, 0, 1, 0, e.y - e.h / 2); pl(3, 0, -1, 0, e.y + e.h / 2);
+    const S = this.sheet, k = s * K; S.position.set(e.x * K, e.y * K, -4 * K); S.rotation.z = yaw; if (this.relief) { const R = this.relief.root; R.scale.setScalar(k); R.position.set(-c.x * k, c.y * k, 0); this.relief.time(t); if ((this.sig -= dt) <= 0) { this.sig = 0.25; this.relief.take(t, { x: p.x, y: p.z }, false); } }
+    this.needle.rotation.z = yaw + Math.sin(t * 2.3) * 0.03 * m + this.yaw.vel * 0.05; this.lampK = damp(this.lampK, this.lampOn ? 1 : 0, 18, dt); this.lampL.intensity = 0.07 * this.lampK * (1 + Math.sin(t * 31) * 0.015);
+    for (const q of this.cards) { q.out.to = q.z === z ? 1 : this.hot === 'card' + q.y ? 0.6 : 0; q.g.position.x = (150 + q.out.step(dt) * 11) * K; q.g.position.z = (4.6 + q.out.v * 0.6) * K; }
+    this.marks(z, dt, yaw); this.hands(dt, d, r); if (r > 0.1) G.pr.overlayLight = Math.max(G.pr.overlayLight, 0.95);
+  };
+  private standFor(m: Mark): Stand {
+    const g = new THREE.Group(), body = new THREE.Group(); let face = false; g.add(body); const M = this.m!, model = { pin: 'pin', exit: 'door', base: 'camp', quest: 'flag', ping: 'skull', fac: m.icon }[m.kind as 'pin'] ?? 'pin';
+    if (m.kind === 'me') { body.add(M.part('arrow')); body.scale.setScalar(0.85); } else if (m.kind === 'body') { g.add(M.part('stand')); face = true; } else { const o = M.part(M.has(model) ? model : 'coin'); o.rotation.x = Math.PI / 2 - 0.5; o.position.z = 1.4 * K; if (m.kind !== 'pin') g.add(M.part('stand')); body.add(o); body.scale.setScalar(m.kind === 'fac' ? 0.7 : m.kind === 'pin' ? 1.05 : 1.12); }
+    this.board.add(g); const s: Stand = { g, up: new Spring(-1, 240, 0.45), kind: m.kind, label: null, txt: '', seen: 0, mark: m, face }; s.up.to = 0; this.stands.set(m.key, s); return s;
   }
-  private pingN = 0;
-
-  private tileAt(e: { clientX: number; clientY: number }) {
-    const r = this.cv.getBoundingClientRect(), v = this.view;
-    return { tx: Math.floor(v.cx + ((e.clientX - r.left) - v.cw / 2) / v.s), ty: Math.floor(v.cy + ((e.clientY - r.top) - v.ch / 2) / v.s) };
+  private marks(z: Zone, dt: number, yaw: number) {
+    const p = G.local!, t = this.t, here = z === zoneNow(), list = plotMarks(z, p).filter((m) => here || m.kind !== 'me'), e = WIN; for (const s of this.stands.values()) s.seen = 0; let me: { x: number; y: number } | null = null, job: { x: number; y: number } | null = null;
+    for (const m of list) {
+      const s = this.stands.get(m.key) ?? this.standFor(m); s.seen = 1; s.mark = m; let { x, y } = this.toBoard(m.x, m.y); const hw = e.w / 2 - 5, hh = e.h / 2 - 5, out = Math.abs(x - e.x) > hw || Math.abs(y - e.y) > hh, keep = m.kind !== 'exit' && m.kind !== 'fac' && m.kind !== 'pin' && m.kind !== 'ping'; if (m.kind === 'me') me = { x, y }; if (m.kind === 'quest') job = { x, y }; s.g.visible = !out || keep; if (!s.g.visible) continue;
+      x = clamp(x, e.x - hw, e.x + hw); y = clamp(y, e.y - hh, e.y + hh); const hot = this.hot === m.key, bob = m.kind === 'me' ? 3 + Math.sin(t * 3) * 1.1 : 0, drop = Math.max(0, -s.up.step(dt)) * 60; s.up.to = hot ? 0.35 : 0; s.g.position.set(x * K, y * K, (-3.4 + bob + drop + Math.max(0, s.up.v) * 14) * K); const zk = clamp(this.zoom.v / 7, 0.72, 1.25); s.g.scale.setScalar(zk * (1 + Math.max(0, s.up.v) * 0.5) * (m.kind === 'body' ? 1 + 0.05 * Math.max(0, Math.sin(t * 2.6)) ** 6 : 1));
+      if (m.kind === 'me') s.g.rotation.z = yaw - (m.turn ?? 0); if (m.kind === 'ping') s.g.visible = Math.sin(t * 7) > -0.5; if (s.face && m.body) this.faceOf(s, m);
+      const txt = m.far !== null && m.far > 0 && (keep || hot) ? String(m.far) : ''; if (txt !== s.txt) { s.txt = txt; this.label(s, txt); } if (s.label) { s.label.rotation.x = 0.5; }
+    }
+    for (const [k, s] of this.stands) if (!s.seen) { s.g.removeFromParent(); this.stands.delete(k); }
+    // red thread to the job
+    const n = this.dashes.length; let i = 0; if (me && job) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5; for (let q = 11 + run; q < L - 7 && i < n; q += 5) { const o = this.dashes[i++]; o.visible = true; o.position.set((me.x + Math.cos(a) * q) * K, (me.y + Math.sin(a) * q) * K, -2.4 * K); o.rotation.z = a; } } for (; i < n; i++) this.dashes[i].visible = false;
   }
-  private pinAt(e: PointerEvent, lift: boolean) {
-    if (mapRank('map_pins', 1) < 1) { sfx('error', 0.3); this.chips.get('pins')?.ping(); return; }
-    const z = this.zone(); if (!z) return;
-    const { tx, ty } = this.tileAt(e);
-    if (!z.inb(tx, ty)) return;
-    if (hidden.has('pins')) { hidden.delete('pins'); store.set('map.hide', [...hidden].join(',')); this.syncRail(); }
-    const pins: [number, number][] = (z.meta.mapPins ??= []);
-    const near = pins.findIndex(([x, y]) => Math.abs(x - tx) <= 2 && Math.abs(y - ty) <= 2);
-    if (near >= 0 || lift) { if (near >= 0) { pins.splice(near, 1); sfx('tink', 0.35); } }
-    else if (pins.length < 8) { pins.push([tx, ty]); this.drops.set(tx + ',' + ty, this.t); G.audio?.ui?.('bag_place', 0.3); }
-    else { sfx('error', 0.3); this.chips.get('pins')?.ping(); }
-    this.chips.get('pins')?.ping();
-    this.drawT = 0;
+  /** a fallen unit stands there as a card with its own face (HumanRig, src/entities/portrait.ts) */
+  private faceOf(s: Stand, m: Mark) {
+    s.face = false; const b = m.body!, o: PortraitOpts = { app: b.app, outfit: b.outfit, key: b.id, frame: 'bust', light: 'flash', bg: null, ink: true, yaw: 0.2, w: 46, h: 52 }, put = () => { const f = new Page(54, 62); f.box(0, 0, 54, 62, '#2a1a10'); f.box(1, 1, 52, 60, '#f0e4c0'); f.box(3, 3, 48, 52, '#8a3a26'); f.c.drawImage(portraitCanvas(o), 4, 3); f.box(3, 55, 48, 1, '#2a1a10'); f.line(20, 57, 34, 60, '#c0301c'); f.line(20, 60, 34, 57, '#c0301c'); const q = new THREE.Mesh(new THREE.PlaneGeometry(20 * K, 23 * K), new THREE.MeshStandardMaterial({ map: texOf(f.cv), roughness: 0.8, side: THREE.DoubleSide })); q.rotation.x = Math.PI / 2 - 0.55; q.position.set(0, 0, 11 * K); s.g.add(q); };
+    if (portraitReady(o)) put(); else portraitLater(o, () => put());
   }
-
-  private draw() {
-    const z = this.zone(), p = G.local;
-    if (!z || !p) return;
-    const k = dprK();
-    const cw = Math.max(40, Math.floor(this.cv.clientWidth)), ch = Math.max(40, Math.floor(this.cv.clientHeight));
-    if (this.cv.width !== cw * k || this.cv.height !== ch * k) { this.cv.width = cw * k; this.cv.height = ch * k; }
-    const c = this.cv.getContext('2d')!;
-    c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, cw, ch);
-    const px = Math.floor(p.x), py = Math.floor(p.z);
-    // what to frame: the explored part of the level (and the unit), with a margin (the bounds every half second)
-    const f = this.fit;
-    if (this.t - f.at > 0.5 || f.at < 0) {
-      f.at = this.t;
-      let x0 = z.W, y0 = z.H, x1 = 0, y1 = 0;
-      for (let y = 0; y < z.H; y++) for (let x = 0; x < z.W; x++) if (z.explored[y * z.W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const mx0 = this.embedded ? 6 : 10, my0 = this.embedded ? 4 : 8;
-      x0 = Math.min(x0, px - mx0) - 3; y0 = Math.min(y0, py - my0) - 3; x1 = Math.max(x1, px + mx0) + 3; y1 = Math.max(y1, py + my0) + 3;
-      // in a desktop window a small survey is drawn bigger, so the plot is never a speck
-      f.s0 = Math.max(2, Math.min(this.embedded ? 24 : 14, Math.min(cw / (x1 - x0 + 1), ch / (y1 - y0 + 1))));
-      f.cx = (x0 + x1 + 1) / 2; f.cy = (y0 + y1 + 1) / 2; f.hx = (x1 - x0 + 1) / 2; f.hy = (y1 - y0 + 1) / 2;
-    }
-    const s = f.s0 * this.zoom;
-    let cx = f.cx + this.pan.x, cy = f.cy + this.pan.y;
-    // a zoom about the pointer keeps the tile under it still
-    if (this.anchor) {
-      const a = this.anchor;
-      cx = a.tx - (a.sx - cw / 2) / s; cy = a.ty - (a.sy - ch / 2) / s;
-      this.pan.x = cx - f.cx; this.pan.y = cy - f.cy;
-      if (Math.abs(this.zoom - this.zoomT) < 0.001) this.anchor = null;
-    }
-    this.view = { cx, cy, s, cw, ch };
-    const X = (tx: number) => Math.round(cw / 2 + (tx - cx) * s), Y = (ty: number) => Math.round(ch / 2 + (ty - cy) * s);
-    const S = Math.max(1, Math.ceil(s));
-    const vx0 = Math.max(0, Math.floor(cx - cw / 2 / s) - 1), vx1 = Math.min(z.W - 1, Math.ceil(cx + cw / 2 / s) + 1);
-    const vy0 = Math.max(0, Math.floor(cy - ch / 2 / s) - 1), vy1 = Math.min(z.H - 1, Math.ceil(cy + ch / 2 / s) + 1);
-    // the plotter's grid
-    for (let gx = Math.ceil(vx0 / 8) * 8; gx <= vx1; gx += 8) rect(c, X(gx), 0, 1, ch, 0x3a2a10, 0.35);
-    for (let gy = Math.ceil(vy0 / 8) * 8; gy <= vy1; gy += 8) rect(c, 0, Y(gy), cw, 1, 0x3a2a10, 0.35);
-    // the sweep that draws it in when it opens
-    const sweep = Math.min(1, this.openT / 0.45), maxY = vy0 + (vy1 - vy0 + 1) * sweep;
-    const ex = z.explored;
-    for (let y = vy0; y <= vy1; y++) {
-      if (y > maxY) break;
-      for (let x = vx0; x <= vx1; x++) {
-        const i = y * z.W + x;
-        if (!ex[i] || !z.floor[i]) continue;
-        const sx = X(x), sy = Y(y), sw = X(x + 1) - sx, sh = Y(y + 1) - sy;
-        const sol = z.solid[i];
-        rect(c, sx, sy, sw, sh, sol === 1 ? 0x6a4c1c : sol ? 0x553c16 : ((x + y) & 1 ? 0x3c2c12 : 0x392a11));
-        if (s >= 6 && !sol && ((x * 7 + y * 13) % 11 === 0)) rect(c, sx + (sw >> 1), sy + (sh >> 1), 1, 1, 0x5a4420);
-      }
-    }
-    // walls on top (north and west edges), bright amber lines
-    const wt = s >= 6 ? 2 : 1;
-    for (let y = vy0; y <= vy1; y++) {
-      if (y > maxY) break;
-      for (let x = vx0; x <= vx1; x++) {
-        const i = y * z.W + x;
-        const seen = ex[i] || (y > 0 && ex[i - z.W]) || (x > 0 && ex[i - 1]);
-        if (!seen) {
-          // in a desktop window, the archive's old blueprint of the level shows faintly round the survey
-          if (this.embedded) { if (z.wallN[i]) rect(c, X(x), Y(y), S, 1, 0xffcf6a, 0.13); if (z.wallW[i]) rect(c, X(x), Y(y), 1, S, 0xffcf6a, 0.13); }
-          continue;
-        }
-        if (z.wallN[i]) rect(c, X(x) - (wt >> 1), Y(y) - (wt >> 1), S + wt, wt, 0xffcf6a);
-        if (z.wallW[i]) rect(c, X(x) - (wt >> 1), Y(y) - (wt >> 1), wt, S + wt, 0xffcf6a);
-      }
-    }
-    const marks: Mark[] = [];
-    const hv = this.hover, isHot = (key: string) => this.hot === key;
-    const ux = X(p.x - 0.5) + s / 2, uy = Y(p.z - 0.5) + s / 2;
-    // the echo ring: a slow sweep round its edge
-    const echoR = this.on('echo') ? MAP_ECHO_R[mapRank('map_echo', 3)] || 0 : 0;
-    if (echoR) {
-      c.strokeStyle = 'rgba(255,207,106,0.35)'; c.lineWidth = 1; c.setLineDash([2, 3]);
-      c.beginPath(); c.arc(ux, uy, echoR * s, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-      const a = this.t * 1.4;
-      c.strokeStyle = 'rgba(255,224,150,0.75)'; c.lineWidth = 2;
-      c.beginPath(); c.arc(ux, uy, echoR * s, a, a + 0.5); c.stroke();
-    }
-    const glyph = (fc: Fac, gx: number, gy: number, big: boolean) => {
-      const g = GLYPH[fc], col = FAC_COL[fc], q = (s >= 8 ? 2 : 1) * (big ? 2 : 1), w = 7 * q;
-      rect(c, gx - w / 2 - 1, gy - w / 2 - 1, w + 2, w + 2, 0x050404, 0.85);
-      g.forEach((row, j) => { for (let i2 = 0; i2 < 7; i2++) if (row[i2] === '#') rect(c, gx - w / 2 + i2 * q, gy - w / 2 + j * q, q, q, col); });
-    };
-    // a 3D model standing on the plot: a dark well under it, a slow bob, bigger while the pointer is on it
-    const model = (kind: IconKind, mx: number, my: number, key: string, ph: number, fb: () => void) => {
-      const big = isHot(key), sz = big ? 30 : s >= 9 ? 20 : 16;
-      const im = plotIcon(kind, sz);
-      if (!im) { fb(); return; }
-      const bob = Math.round(Math.sin(this.t * 2.2 + ph) * 1.2) - (big ? 3 : 0);
-      c.fillStyle = 'rgba(5,4,4,0.6)'; c.beginPath(); c.ellipse(mx, my + sz * 0.42, sz * 0.45, sz * 0.18, 0, 0, Math.PI * 2); c.fill();
-      c.drawImage(im, Math.round(mx - im.width / 2), Math.round(my - im.height / 2 + bob - 2));
-    };
-    // facilities
-    if (this.on('plant')) {
-      for (const pt of z.portals) {
-        if (pt.kind === 'loop' || !ex[z.idx(pt.x, pt.y)]) continue;
-        const mx = X(pt.x) + s / 2, my = Y(pt.y) + s / 2, key = 'p' + pt.x + ',' + pt.y;
-        model('door', mx, my, key, pt.x, () => glyph('exit', mx, my, isHot(key)));
-        marks.push({ x: mx, y: my, r: 12, name: FAC_NAME.exit, key });
-      }
-      for (const o of z.objects.values()) {
-        if (!z.inb(o.x, o.y) || !ex[z.idx(o.x, o.y)]) continue;
-        const fc = FAC_RX.find(([, rx]) => rx.test(o.key))?.[0];
-        if (!fc) continue;
-        const mx = X(o.x) + s / 2, my = Y(o.y) + s / 2, key = 'o' + o.x + ',' + o.y;
-        model(FAC_IC[fc], mx, my, key, o.x * 0.7 + o.y, () => glyph(fc, mx, my, isHot(key)));
-        marks.push({ x: mx, y: my, r: 12, name: objDef(o.key)?.name || FAC_NAME[fc], key });
-      }
-    }
-    // the tracked task's next step: a beating diamond and a dashed line from the unit
-    if (this.on('trace')) {
-      const q = G.missions?.quests as QuestRuntime | undefined, kq = q?.focus?.();
-      const t = kq ? q!.target(kq) : null;
-      if (t && t.zone === z.key) {
-        const tx = X(t.x - 0.5) + s / 2, ty = Y(t.z - 0.5) + s / 2, pulse = 5 + (Math.sin(this.t * 4) * 0.5 + 0.5) * 3 + (isHot('task') ? 4 : 0);
-        c.strokeStyle = 'rgba(255,210,122,0.35)'; c.lineWidth = 1; c.setLineDash([3, 4]); c.lineDashOffset = -this.t * 12;
-        c.beginPath(); c.moveTo(ux, uy); c.lineTo(tx, ty); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
-        c.strokeStyle = '#ffd27a'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty - pulse); c.lineTo(tx + pulse, ty); c.lineTo(tx, ty + pulse); c.lineTo(tx - pulse, ty); c.closePath(); c.stroke();
-        rect(c, tx - 1, ty - 1, 3, 3, 0xfff0bc);
-        const v = q!.view?.(kq!), step = v?.objectives?.find((o: { done: boolean; optional?: boolean }) => !o.done && !o.optional);
-        marks.push({ x: tx, y: ty, r: 12, name: String(step?.text ?? v?.title ?? 'Task').replace(/\s*\([^)]*\)/g, ''), key: 'task' });
-      }
-    }
-    // inhabitant pings: a blinking blip, its heading, a widening ring on the dangerous ones
-    const pr = this.on('ping') ? mapRank('map_ping', 2) : 0;
-    this.pingN = 0;
-    if (pr) {
-      const R = MAP_PING_R[pr], blink = (Math.sin(this.t * 6) * 0.5 + 0.5) > 0.3;
-      for (const cr of (G as any).creatures?.creatures?.values?.() ?? []) {
-        if (cr.dead || cr.zoneKey !== z.key) continue;
-        const d = Math.hypot(cr.x - p.x, cr.z - p.z);
-        if (d > R) continue;
-        this.pingN++;
-        const bx = X(cr.x - 0.5) + s / 2, by = Y(cr.z - 0.5) + s / 2, danger = pr >= 2 && (cr.sp?.threat ?? 0) >= 3, key = 'c' + (cr.id ?? this.pingN), hot = isHot(key);
-        const q = hot ? 2 : 1;
-        if (blink || d < R * 0.4 || hot) { rect(c, bx - 2 * q, by - 2 * q, 5 * q, 5 * q, 0x2a0604); rect(c, bx - q, by - q, 3 * q, 3 * q, 0xf05a3a); rect(c, bx - q, by - q, q, q, 0xffe0d4); }
-        if (pr >= 2) {
-          const fc = cr.facing ?? 0; rect(c, bx + Math.cos(fc) * 5 * q, by + Math.sin(fc) * 5 * q, 2, 2, 0xff9a7a);
-          if (danger) { c.strokeStyle = 'rgba(240,90,58,0.8)'; c.lineWidth = 1; c.beginPath(); c.arc(bx + 0.5, by + 0.5, 6 + (this.t * 6) % 4, 0, Math.PI * 2); c.stroke(); }
-        }
-        marks.push({ x: bx, y: by, r: 9, name: cr.scanned ? String(cr.sp?.name ?? cr.name ?? '???') : '???', key });
-      }
-    }
-    // pins: real 3D pins, dropped in with a bounce
-    const pins: [number, number][] = z.meta.mapPins ?? [];
-    if (this.on('pins')) {
-      const im = plotIcon('pin', 18), imH = plotIcon('pin', 26);
-      pins.forEach(([x, y], n) => {
-        const bx = X(x) + s / 2, by = Y(y) + s / 2, key = 'n' + x + ',' + y, hot = isHot(key);
-        const t0 = this.drops.get(x + ',' + y), dt = t0 === undefined ? 9 : this.t - t0;
-        // the drop: falls 40 px, bounces twice
-        const fall = dt < 0.25 ? -40 * (1 - (dt / 0.25) ** 2) : dt < 0.6 ? -10 * Math.sin(((dt - 0.25) / 0.35) * Math.PI) : dt < 0.8 ? -3 * Math.sin(((dt - 0.6) / 0.2) * Math.PI) : 0;
-        c.fillStyle = 'rgba(5,4,4,0.55)'; c.beginPath(); c.ellipse(bx, by, 5, 2, 0, 0, Math.PI * 2); c.fill();
-        const img = hot ? imH : im;
-        if (img) c.drawImage(img, Math.round(bx - img.width * 0.42), Math.round(by - img.height + 3 + fall));
-        else { rect(c, bx - 1, by - 9 + fall, 3, 9, 0x241808); rect(c, bx, by - 8 + fall, 1, 8, 0xd4b45e); rect(c, bx - 4, by - 16 + fall, 9, 8, 0x241808); rect(c, bx - 3, by - 15 + fall, 7, 6, 0xd4b45e); }
-        if (dt < 0.6) { c.strokeStyle = `rgba(255,207,106,${0.7 * (1 - dt / 0.6)})`; c.lineWidth = 1; c.beginPath(); c.arc(bx, by, 4 + dt * 30, 0, Math.PI * 2); c.stroke(); }
-        marks.push({ x: bx, y: by - 8, r: 10, name: '#' + (n + 1), key });
-      });
-    }
-    // the units that fell and the places they made, whatever has been researched, on this level or past which door
-    drawKeepsakes({ c, z, p, t: this.t, X, Y, s, cw, ch, icon: plotIcon, hot: isHot, marks });
-    // the unit: a cream arrow, a sonar ring going out from it every so often
-    const ring = (this.t % 1.8) / 1.8;
-    c.strokeStyle = `rgba(255,242,204,${0.55 * (1 - ring)})`; c.lineWidth = 1.5;
-    c.beginPath(); c.arc(ux, uy, 4 + ring * Math.max(18, s * 3), 0, Math.PI * 2); c.stroke();
-    const fa = p.facing, L = Math.max(6, Math.min(16, s * 1.4)) * (1 + Math.sin(this.t * 5) * 0.06);
-    c.fillStyle = '#050404';
-    c.beginPath(); c.moveTo(ux + Math.cos(fa) * (L + 2), uy + Math.sin(fa) * (L + 2)); c.lineTo(ux + Math.cos(fa + 2.5) * (L * 0.7 + 2), uy + Math.sin(fa + 2.5) * (L * 0.7 + 2)); c.lineTo(ux + Math.cos(fa - 2.5) * (L * 0.7 + 2), uy + Math.sin(fa - 2.5) * (L * 0.7 + 2)); c.closePath(); c.fill();
-    c.fillStyle = '#fff2cc';
-    c.beginPath(); c.moveTo(ux + Math.cos(fa) * L, uy + Math.sin(fa) * L); c.lineTo(ux + Math.cos(fa + 2.5) * L * 0.7, uy + Math.sin(fa + 2.5) * L * 0.7); c.lineTo(ux + Math.cos(fa - 2.5) * L * 0.7, uy + Math.sin(fa - 2.5) * L * 0.7); c.closePath(); c.fill();
-    marks.push({ x: ux, y: uy, r: 10, name: String(p.name ?? 'Unit'), key: 'me' });
-    // what is under the pointer: it grows on the next frame, its name floats over it
-    this.marks = marks;
-    let best: Mark | null = null, bd = 1e9;
-    if (hv && !this.drag?.moved) for (const m of marks) { const d = Math.hypot(m.x - hv.x, m.y - hv.y); if (d < m.r + 4 && d < bd) { bd = d; best = m; } }
-    const was = this.hot;
-    this.hot = best?.key ?? '';
-    if (best && this.hot !== was) sfx('hover', 0.15);
-    if (best) { const r = this.cv.getBoundingClientRect(); this.tip.show(best.name, r.left + best.x, r.top + best.y - 8); }
-    else this.tip.hide();
-    this.cv.style.cursor = this.drag?.moved ? 'grabbing' : best ? 'pointer' : 'crosshair';
+  private label(s: Stand, txt: string) {
+    if (s.label) { s.label.removeFromParent(); s.label.geometry.dispose(); const mm = s.label.material as THREE.MeshBasicMaterial; mm.map?.dispose(); mm.dispose(); s.label = null; } if (!txt) return;
+    const a = inkText(txt, '#fff6d8', 16), f = new Page(a.width + 4, a.height + 2); for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0], [1, 3]]) f.c.drawImage(inkText(txt, '#2a1608', 16), x + 1, y); f.c.drawImage(a, 2, 1); const w = f.w * 0.62, h = f.h * 0.62, q = new THREE.Mesh(new THREE.PlaneGeometry(w * K, h * K), new THREE.MeshBasicMaterial({ map: texOf(f.cv), transparent: true, depthTest: false })); q.renderOrder = 5; q.position.set((s.kind === 'body' ? 13 : 9) * K + (w * K) / 2, 0, 6 * K); s.label = q; s.g.add(q);
+  }
+  private hands(dt: number, d: number, r: number) {
+    const B = this.board, L = this.armL, R = this.armR, q = this.press; q.t += dt; const back = (a: Arm, k: number) => { const dir = this.v3.subVectors(a.target, a.elbow).normalize(); this.q1.setFromUnitVectors(this.Y, dir).invert(); const l = this.v1.copy(a.target).applyQuaternion(this.q1); poseArm(a, Math.atan2(l.x, l.z) * a.side + k, dt); };
+    L.target.copy(B.localToWorld(this.v2.set(-0.166, -0.066, -0.012))); L.elbow.copy(B.localToWorld(this.v1.set(-0.24, -0.33, 0.02))); L.root.visible = R.root.visible = r > 0.02; back(L, 0.4);
+    const go = q.t < 0.3 && this.open, rest = B.localToWorld(this.v1.set(0.176, -0.076, -0.014)); const goal = go ? B.localToWorld(this.v2.copy(q.at).multiplyScalar(K)).sub(this.tipOff) : rest; if (this.handAt.lengthSq() === 0) this.handAt.copy(rest); this.handAt.lerp(goal, 1 - Math.exp(-(go ? 30 : 12) * dt)); R.want = go ? 'point' : 'grip'; R.target.copy(this.handAt); R.elbow.copy(go ? this.v3.copy(this.handAt).add(this.v1.set(0.12, -0.25, 0.05)) : B.localToWorld(this.v1.set(0.25, -0.33, 0.02))); back(R, go ? -0.4 : 0.4); R.root.updateMatrixWorld(true); R.fp.tip.getWorldPosition(this.v3); if (go || !this.tipOff.lengthSq()) this.tipOff.lerp(this.v3.sub(R.target), 0.5); void d;
   }
 }
+const some = (z: Zone) => { for (let i = 0; i < z.explored.length; i++) if (z.explored[i]) return true; return false; };
+function boxOf(z: Zone) { let x0 = z.W, y0 = z.H, x1 = 0, y1 = 0; for (let y = 0; y < z.H; y++) for (let x = 0; x < z.W; x++) if (z.explored[y * z.W + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 < x0 ? { x0: 0, y0: 0, x1: z.W, y1: z.H } : { x0: x0 - 2, y0: y0 - 2, x1: x1 + 2, y1: y1 + 2 }; }

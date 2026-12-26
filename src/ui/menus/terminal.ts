@@ -13,7 +13,6 @@ import { mxOk } from '../machine/core';
 import { mxFrame } from '../machine/kit';
 import type { IconKind } from '../machine/decor';
 import { pixSprite } from '../floatIcon';
-import './labIcons';
 import type { HousingSpec } from '../machine/parts';
 import './kit.css';
 

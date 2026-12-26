@@ -1,18 +1,19 @@
 // THE FRONT (round 26, back in round 29): the main menu's choices, floating over the menu reel (src/game/opening/
-// reel.ts): plain words in Alagard, slightly raised, no icons, no frames, no logo or title anywhere. Hover or arrow onto
-// one and it leans out of the line and warms, with a relay tick. A grain layer sits over the whole screen. QUIT on the
+// reel.ts): plain words in raised pixel type (src/ui/kit/choices.ts), no icons, no frames, no logo or title anywhere. Hover
+// or arrow onto one and it leans out of the line and warms, with a tick. A grain layer sits over the whole screen. QUIT on the
 // web fades the screen to black; any key or click brings it back.
 //   const f = new FrontEnd(root)
 //   f.setItems([{ key, label, act }])   f.show(quick)   f.leave() -> Promise   f.hide()   f.powerDown(onWake)
 import { sfx, sample } from '../sfx';
 import { calm } from '../settings';
+import { Choices, type Choice } from '../../kit/choices';
 import './front.css';
 
 export interface FrontItem { key: string; label: string; act: () => void }
 
 export class FrontEnd {
   readonly el = document.createElement('div');
-  readonly menu = document.createElement('nav');
+  readonly menu = document.createElement('div'); private items: Choice[] = []; private choices: Choices | null = null;
   private film = document.createElement('canvas');
   private off = document.createElement('div');
   private raf = 0;
@@ -32,44 +33,25 @@ export class FrontEnd {
   }
 
   setItems(items: FrontItem[]) {
-    this.menu.innerHTML = '';
-    items.forEach((it, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'fr-item';
-      b.dataset.k = it.key;
-      b.style.setProperty('--n', String(i));
-      b.innerHTML = `<span class="fr-p"><span class="fr-t" data-t="${it.label}">${it.label}</span></span>`;
-      b.addEventListener('pointerenter', () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); });
-      b.addEventListener('focus', () => { if (this.shown) sfx('tick', 0.5); });
-      b.addEventListener('click', () => {
-        if (this.el.classList.contains('picked') || !this.shown) return;
-        sfx('confirm', 0.8);
-        b.classList.add('hit');
-        it.act();
-      });
-      this.menu.append(b);
-    });
+    this.items = items.map((it): Choice => ({ id: it.key, name: it.label, icon: 'gear', sound: 'ok', run: () => { if (this.shown) it.act(); } })); if (this.shown) this.raise();
   }
-  focusFirst() { requestAnimationFrame(() => (this.menu.querySelector('.fr-item') as HTMLElement | null)?.focus({ preventScroll: true })); }
+  /** the words swing in, each with its object (src/ui/kit/choices.ts) */
+  private raise(focus?: string) { if (this.choices) this.choices.set(this.items, focus); else { this.choices = new Choices(this.items, { scale: 4, icon: 0, focus }); this.menu.append(this.choices.el); } }
+  /** back from something that lay over the menu */
+  refocus(key: string) { if (this.shown) this.choices?.focus(key); }
+  focusFirst() { this.choices?.focus(); }
   get visible() { return this.shown; }
-  /** the choices drift in (quick: all at once) */
   show(quick = false) {
-    this.el.classList.remove('gone', 'picked', 'dark');
-    this.el.classList.add('on');
-    if (quick || calm()) this.el.classList.add('quick'); else this.el.classList.remove('quick');
-    requestAnimationFrame(() => this.el.classList.add('menu'));
-    this.shown = true;
-    this.menu.querySelectorAll('.hit').forEach((b) => b.classList.remove('hit'));
-    this.focusFirst();
+    this.el.classList.remove('gone', 'picked', 'dark'); this.el.classList.add('on'); this.el.classList.toggle('quick', quick || calm()); this.shown = true; this.raise();
   }
   /** a choice was made: the words go; resolves when they are out */
   leave(): Promise<void> {
     this.el.classList.add('picked');
     this.shown = false;
-    return new Promise((r) => setTimeout(() => { this.el.classList.add('gone'); this.el.classList.remove('on', 'menu'); r(); }, calm() ? 200 : 700));
+    return new Promise((r) => setTimeout(() => { this.el.classList.add('gone'); this.el.classList.remove('on'); this.drop(); r(); }, calm() ? 120 : 340));
   }
-  hide() { this.shown = false; this.el.classList.remove('on', 'menu'); this.el.classList.add('gone'); }
+  hide() { this.shown = false; this.el.classList.remove('on'); this.el.classList.add('gone'); this.drop(); }
+  private drop() { this.choices?.dispose(); this.choices = null; }
   /** QUIT on the web: the screen goes to black; any key or click brings it back */
   powerDown(onWake: () => void) {
     this.el.classList.add('dark');
@@ -103,5 +85,5 @@ export class FrontEnd {
     };
     this.raf = requestAnimationFrame(tick);
   }
-  dispose() { cancelAnimationFrame(this.raf); this.el.remove(); }
+  dispose() { this.drop(); cancelAnimationFrame(this.raf); this.el.remove(); }
 }

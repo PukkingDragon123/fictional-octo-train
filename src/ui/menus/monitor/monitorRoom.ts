@@ -29,7 +29,6 @@ import { Dresser } from '../rooms/dress';
 import { eyeJar, type EyeJar } from './eyeJar';
 import { mxIcon, type IconKind } from '../../machine/decor';
 import { mxOk } from '../../machine/core';
-import '../labIcons';
 
 /** an annunciator legend: the model's silhouette in dark ink (a little of its own shading kept) over the tile's glass */
 function inkPictogram(mat: THREE.MeshBasicMaterial, ic: HTMLCanvasElement) {

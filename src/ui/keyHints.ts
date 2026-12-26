@@ -101,7 +101,7 @@ export function installKeyHints() {
   }, true);
   // (nor over a first-person close-up in the unit's eyes: eating, the pack, the bench)
   const blocked = () => isTouchMode() || !G.local || !!G.paused || TUT.running || eyeActive() || document.body.classList.contains('noclip-cine')
-    || document.documentElement.classList.contains('lp-busy') || !!document.querySelector('.wt.on, .ptm, .ps2, .fpk.on');
+    || document.documentElement.classList.contains('lp-busy') || !!document.querySelector('.wt.on, .svm.on, .uiscene, .ptm, .fpk.on');
   G.addSystem({ name: 'keyHints', update: () => {
     const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!G.local) { runT = 0; return; }

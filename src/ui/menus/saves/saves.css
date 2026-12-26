@@ -1,0 +1,3 @@
+/* the shelf of tapes (./index.ts) */
+.tapes { position: fixed; inset: 0; z-index: 1300; opacity: 0; transition: opacity 0.16s; background: #0c0a07; user-select: none; -webkit-user-select: none; } .tapes.on { opacity: 1; } .tapes:not(.on) { pointer-events: none; } .tapes .bench-st { position: absolute; inset: 0; overflow: hidden; }
+.tapes .fch { position: absolute; right: 5%; bottom: 7%; }

@@ -119,7 +119,7 @@ export function installQuestTracker() {
       cOk = p.done; cIcon = cOk ? 'coin' : DEED_IC[cv.deed] ?? 'compass';
     }
     const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
-    const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
+    const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .svm.on, .uiscene, .fpk.on, .ptm, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
     if (flash && now > flash.until) { flash = null; sig = ''; }
     if (flash) {
@@ -135,7 +135,7 @@ export function installQuestTracker() {
       return;
     }
     if (el!.classList.contains('flash')) el!.className = 'qtk lp-track' + (el!.classList.contains('on') ? ' on' : '');
-    const hide = !v || v.status === 'done' || busy || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .fpk.on, .ptm, .ps2, .tour')
+    const hide = !v || v.status === 'done' || busy || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .svm.on, .uiscene, .fpk.on, .ptm, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
     el!.classList.toggle('on', !hide);
     if (!v) return;

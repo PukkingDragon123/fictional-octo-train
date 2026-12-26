@@ -231,11 +231,9 @@ export function installBody(g: Game, p: Player) {
     try { dropBody(p); } catch (e) { console.error('body', e); }
     kept = leaveWorld('died');
   });
-  let warm = 12;
   g.addSystem({ name: 'bodyLatch', update: (dt: number) => {
     // a crew's unit that is stood up again can fall again
     if (down && !p.body.dead) { down = false; stayOn(); }
-    if (warm > 0 && (warm -= dt) <= 0 && bodies().length) void import('../../ui/map/keepsakes').then((m) => m.warmKeepsakes());
   } });
   if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __body: unknown }).__body = { view: v, bodies, all: allBodies, kept: bodyKept, dev: () => v.dev() };
 }

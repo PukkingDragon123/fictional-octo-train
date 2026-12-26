@@ -5,7 +5,6 @@ import { mxIcon, type IconKind } from '../machine/decor';
 import { pxCrestEl } from '../pxKit';
 import type { Sfx } from './sfx';
 import { floatIcon, type FloatIcon } from '../floatIcon';
-import './labIcons';
 import './iconKey.css';
 
 export interface IconKeyOpts {

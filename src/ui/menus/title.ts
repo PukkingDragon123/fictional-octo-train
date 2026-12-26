@@ -81,7 +81,7 @@ import { installQuestTracker, trackerTick } from '../questTracker';
 
 // round 18: the keys' icons are detailed 2D pixel art (deco/pixIcons.ts), bigger, the hot frame lit under the pointer
 const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', free: 'reel', coop: 'radio', load: 'clipboard', controls: 'joystick', about: 'dossier' };
-// round 21: the rooms' keys (labIcons.ts adds the lattice, the balance, the flask, the spool, the CRT and the cabinet)
+// round 21: the rooms' keys
 const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
   inhabitants: 'jar', items: 'wrench', places: 'map', anomalies: 'siren', research: 'clipboard', new: 'plug',
@@ -1145,31 +1145,12 @@ class TitleRoom {
     this.focusKey(this.lastKey);
   }
 
-  /** settings: the pages hang on a gear train; turn a gear (click, Q / E) to change page */
-  options() {
-    let api: OptionsApi | null = null;
-    const panel = optionsPanel({ hideTabs: true, onApi: (a) => { api = a; } });
-    const a = api as OptionsApi | null;
-    const cl = gearCluster(a ? a.pages.map((p) => p[0] + p.slice(1).toLowerCase()) : ['Sound', 'Picture', 'Interface'], (i) => { if (a && a.index !== i) a.select(i); }, a ? a.index : 0);
-    a?.onChange((i) => { if (cl.index !== i) cl.select(i, true); });
-    const side = document.createElement('div'); side.className = 'tt4-gears';
-    side.append(cl.el);
-    // round 29: the opening film, again: the cassette under the gears
-    const tape = pixSprite('tape', 30);
-    if (tape) {
-      const ob = h('button', 'tt-op', '<span>Opening</span>') as HTMLButtonElement;
-      ob.type = 'button';
-      ob.prepend(tape.cv);
-      for (const ev of ['focus', 'pointerenter']) ob.addEventListener(ev, () => tape.hot(true));
-      for (const ev of ['blur', 'pointerleave']) ob.addEventListener(ev, () => tape.hot(false));
-      ob.addEventListener('click', () => { sfx('key', 0.7); import('../../game/opening').then((m) => m.replayOpening()).catch((e) => console.warn('opening', e)); });
-      side.append(ob);
-    }
-    this.openOver(panel, 'Settings', '', (d) => cl.turn(d), side);
-    this.cluster = cl;
-    requestAnimationFrame(() => cl.layout(this.portrait() ? 'h' : 'v'));
+  /** the settings machine takes the screen (./bench): the lab holds its breath behind it */
+  private bench(p: 'settings' | 'controls') {
+    const keep = [this.stage.paused, this.room.paused]; void import('./bench').then(({ openBench }) => { this.stage.paused = true; this.room.paused = true; openBench(p, { onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus(p === 'settings' ? 'options' : p); } }); });
   }
-  controls() { this.openOver(controlsPanel(), 'Controls', ''); }
+  options() { this.bench('settings'); }
+  controls() { this.bench('controls'); }
   about() {
     const note = creditsPanel();
     this.openOver(note, 'About', '');
@@ -1255,31 +1236,9 @@ class TitleRoom {
     return this.research.talent.open({ intake: true });
   }
 
-  /** the case files: one per save */
+  /** the saved runs: tapes on a shelf over the deck that plays them (./saves) */
   loads() {
-    const list = h('div', 'tt3-cases');
-    const draw = () => {
-      list.innerHTML = '';
-      if (!this.saves.length) list.append(h('p', 'ct-dim', 'No units on file.'));
-      this.saves.forEach((s, i) => {
-        const d = new Date(s.savedAt);
-        const f = h('div', 'tt3-case', `<span class="n">${String(i + 1).padStart(3, '0')}</span><span class="t"><b>${esc(s.character)}</b><small>${s.vacant ? (s.vacant.how === 'died' ? 'lost here · ' : 'home · ') : ''}day ${Math.floor(s.hours / 24) + 1} · ${esc(s.zone)} · ${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0, 5)}</small></span>`);
-        const acts = h('span', 'a');
-        acts.append(crtAct(s.vacant ? 'Go in' : 'Resume', () => { sfx('confirm'); f.classList.add('go'); setTimeout(() => setLaunch({ mode: 'load', id: s.id }), 450); }, { icon: 'play' }));
-        acts.append(crtAct('Delete', async () => {
-          const ok = await confirmDialog({ title: 'Delete case file', body: `Delete ${s.character}'s file? This world and everything in it will be gone for good.`, ok: 'Delete', cancel: 'Keep', danger: true });
-          if (!ok) return;
-          await deleteSave(s.id);
-          this.saves = this.saves.filter((q) => q !== s);
-          f.classList.add('gone');
-          setTimeout(() => { draw(); this.build(); (list.querySelector('button') as HTMLElement | null)?.focus(); }, 380);
-        }, { danger: true, icon: 'skull' }));
-        f.append(acts);
-        list.append(f);
-      });
-    };
-    draw();
-    this.openOver(list, 'Case files', String(this.saves.length));
+    const keep = [this.stage.paused, this.room.paused]; void import('./saves').then(({ openTapes }) => { this.stage.paused = true; this.room.paused = true; openTapes([...this.saves], { onPlay: (s) => setLaunch({ mode: 'load', id: s.id }), onErase: async (s) => { await deleteSave(s.id); this.saves = this.saves.filter((q) => q.id !== s.id); this.build(); }, onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('load'); } }); });
   }
 
   // ================================================================== round 34: the gate room

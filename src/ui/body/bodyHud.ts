@@ -190,7 +190,11 @@ export class BodyHud {
   // =================================================================== API
   get pumping(): boolean { return this.lungs.pumping; }
   canEat(): boolean { return this.jar.canEat(); }
-  setHidden(key: string, on: boolean) { if (on) this.hidden.add(key); else this.hidden.delete(key); }
+  setHidden(key: string, on: boolean) {
+    if (on) this.hidden.add(key); else this.hidden.delete(key);
+    // the pause and the report stop the clock this fades by: it goes at once
+    if (on && G.paused) { this.st.fade = 0; for (const el of [this.cvV, this.cvT, ...Object.values(this.labs)]) { el.style.opacity = '0'; el.style.visibility = 'hidden'; } }
+  }
   /** H, the scanner's breathe button, the PUMP prop, a thumb on the pump or the balloon */
   pumpPress() {
     const p = G.local; if (!p || p.body.dead) return;
