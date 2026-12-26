@@ -1,6 +1,7 @@
 // THE DRAWING BESIDE THE WORDS (round 43): what a node lets the player build or make, as a small blueprint in the air:
 // the thing itself, come apart along its own seams, slowly turning, each part edged in chalk, drifting home and out again.
 import * as THREE from 'three';
+import { slid } from './frame';
 import { objDef, objectGeometry } from '../../../world/objects';
 import type { TileObject } from '../../../world/zone';
 import { itemGeometry } from '../../../items/itemMeshes';
@@ -27,7 +28,7 @@ export class Draft {
     for (const p of parts(G, 9)) { p.computeBoundingBox(); const m = p.boundingBox!.getCenter(new THREE.Vector3()), o = new THREE.Group(), me = new THREE.Mesh(p, this.mat), e = new THREE.LineSegments(new THREE.EdgesGeometry(p, 32), this.line); me.frustumCulled = e.frustumCulled = false; me.renderOrder = 10; e.renderOrder = 11; o.add(me, e); const d = m.sub(c); d.y *= 1.15; this.ps.push({ o, d: d.multiplyScalar(0.85) }); o.position.copy(c).negate(); this.turn.add(o); o.userData.h = o.position.clone(); } this.turn.scale.setScalar(s); this.t = 0;
   }
   tick(dt: number, cam: THREE.PerspectiveCamera, x: number, y: number, size: number, hide: boolean) {
-    this.show += ((this.on && !hide ? 1 : 0) - this.show) * (1 - Math.exp(-7 * dt)); this.g.visible = this.show > 0.03; if (!this.g.visible) return; this.t += dt; const h = Math.tan((cam.fov * Math.PI) / 360) * 3; this.g.position.set(x * h * cam.aspect, y * h, -3).applyQuaternion(cam.quaternion).add(cam.position); this.g.quaternion.copy(cam.quaternion); this.g.scale.setScalar(size * h * (0.7 + 0.3 * this.show)); this.turn.rotation.set(0.32, this.t * 0.5, 0, 'XYZ');
+    this.show += ((this.on && !hide ? 1 : 0) - this.show) * (1 - Math.exp(-7 * dt)); this.g.visible = this.show > 0.03; if (!this.g.visible) return; this.t += dt; const h = Math.tan((cam.fov * Math.PI) / 360) * 3; this.g.position.set(x * h * cam.aspect, (y - slid(cam)) * h, -3).applyQuaternion(cam.quaternion).add(cam.position); this.g.quaternion.copy(cam.quaternion); this.g.scale.setScalar(size * h * (0.7 + 0.3 * this.show)); this.turn.rotation.set(0.32, this.t * 0.5, 0, 'XYZ');
     const b = 0.5 - 0.5 * Math.cos(this.t * 0.75), k = 0.25 + 0.75 * b * b * (3 - 2 * b); for (const p of this.ps) p.o.position.copy(p.o.userData.h as THREE.Vector3).addScaledVector(p.d, k); this.u.uFade.value = this.show; this.u.uLit.value = 0.95; this.line.uniforms.k.value = this.show;
   }
   private clear() { for (const p of this.ps) { p.o.traverse((q) => { const m = q as THREE.Mesh; m.geometry?.dispose(); }); p.o.removeFromParent(); } this.ps = []; this.mat?.dispose(); this.mat = null; }

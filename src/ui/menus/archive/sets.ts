@@ -427,9 +427,7 @@ export const SETS: Record<SetKey, SetDef> = {
     make(c: Kit) {
       const { b, set } = c;
       const z = -0.25;
-      b.add('enamel', cbox(2.2, 0.86, 0.66, 0.012), 0x5a6a5a, at(0, 0.43, z), { rep: 0.5 });
-      b.add('tile', cbox(2.26, 0.05, 0.72, 0.006), 0xf0f0e8, at(0, 0.885, z), { rep: 0.2 });
-      for (let i = 0; i < 4; i++) { b.add('metal', cbox(0.46, 0.18, 0.02, 0.006), 0x4a5a4a, at(-0.82 + i * 0.55, 0.65, z + 0.335)); b.add('chrome', cbox(0.16, 0.02, 0.03, 0.006), 0xffffff, at(-0.82 + i * 0.55, 0.72, z + 0.35)); }
+      c.prop('desk', [0, 0, z], 0, [2.3, 0.905, 0.8]);
       c.glb('microscope_old', [-0.55, 0.91, z], 200);
       c.glb('bunsen', [0.15, 0.91, z - 0.05]);
       c.glb('chem_set', [0.85, 0.91, z + 0.05], 0, 0.9);

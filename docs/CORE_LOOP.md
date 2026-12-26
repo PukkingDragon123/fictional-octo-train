@@ -23,18 +23,22 @@ Every system below serves this loop. If a mechanic does not, it is hidden or rem
 - Something may be waiting at the body: the longer you leave it, the likelier.
 
 ## The skill tree
-The user: "Archive is part of the skill tree. Skill tree is like a cool whole scene with nodes on the right."
-- **The screen is one live scene.** The chosen node's room fills the screen, acted out in 3D in the game's pixel look:
-  a unit suturing, a press stamping, a turret firing, a creature pacing. Choosing another node flies the camera through
-  the great building of rooms to that node's room. No wall-of-rooms map to steer around; the building is the journey.
-- **The tree stands on the right**, over the scene, and reads like a real game's skill tree: one branch at a time, from the
-  top down in rows, straight steel pipes from node to node, current running in the open ones. Each node is ONE finished
-  object (tools/blender/tree/node.py, from CC0 models), never shapes put together, in a turned steel ring that fills with
-  light: held to open, a quest's count, a creature's three photographs. No boxes, padlocks, dots or label spam.
-- **Everything on the screen is 3D**: letters cut from metal, the two counters, the way out, the pages. No flat overlay.
+The user, 2026-12-26: "make it like real skill tree ... but way way more cool and detailed", with a picture of a classic
+action RPG's tree; "background show cinematic backroom levels ... it's just a background; the showing that action have screen
+show you doing or 3d hologram instead".
+- **The tree fills the screen.** Each family of skills is a named row running left to right; a row branches off the node in
+  another row that leads to it, by straight pipes that turn at right angles and carry light where they are open. Behind it
+  a huge faint machine or emblem of the Institute turns slowly.
+- **A node is an ornate socket**: an industrial frame of worn steel and brass with a lamp on top and a small plate below (its
+  price, a quest's count, a creature's photographs), holding ONE finished object in the style of docs/style/ui-style.png,
+  lit in its branch's colour when open, grey when not, chained and padlocked when out of reach. Opening it breaks the chain.
+- **The background is a Backrooms level**, live, slow and cinematic (the lobby, the pools, the street, the tunnels ...),
+  bright enough to be beautiful and quiet enough to read the tree over. It changes with the branch.
+- **What a skill does plays on a device beside the tree**: an old screen or a hologram projector, showing the unit doing it (the
+  acted scenes of round 43), with the name, one plain sentence, the numbers before and after, and the price.
 - **Branches:** Unit, Combat, Building, Crafting, Lab, Quests, and **the Archive**: the inhabitants' files, one node per
   creature, opened by meeting it and by three photographs.
-- **The chosen node** says its name, plainly what it does, its price, and is opened by holding: the scene erupts.
+- **The chosen node** is opened by holding: the chain breaks, the current runs on, its neighbours wake.
 - A node opens when ANY linked neighbour is open. Upgrades cost RP; quests are deeds, claimed here for money, RP and
   what lies behind; creature files take three photographs (what it is; its rule; its weakness, a perk and RP).
 
@@ -45,6 +49,18 @@ The user: "Archive is part of the skill tree. Skill tree is like a cool whole sc
   it still needs; carry the materials over and put them in, in as many trips as it takes. Nothing teleports from storage.
 - **Then you build it by hand:** a short skill check in the piece's own trade (hammer on the beat, run the weld along the
   seam, turn the bolt home, land the wire). Good hands: faster and sturdier. Bad hands: slower, never lost materials.
+
+## Crafting by hand
+- Every table is first person and close: the work fills the view, the hands are in it, the camera leans in for each step.
+- Every step is a small game of its own with its own designed 3D gauge or tool on the screen (the nail and the hammer, the
+  seam and the iron, the thread and the needle, the pour and the line on the glass), different from table to table, readable
+  without a word of help, and rewarding: a better result for good hands, never lost materials.
+
+## Wounds
+- An injury is a real wound on the real rig: where it landed, what made it, how deep, and what it is doing now (bleeding,
+  clotting, swollen, dirty, infected, stitched, scarred). It shows on the unit in the world, on the watch and at the table.
+- It changes how the unit moves and works: a bad leg limps, a bad hand fumbles, blood loss greys the view.
+- Treatment is physical and in order (stop the bleeding, clean, close, cover, rest), and a treated wound heals over days.
 
 ## Look
 Props, creatures and UI objects are built in Blender (tools/blender), low poly with pixel-art textures.

@@ -149,10 +149,12 @@ def boot(): return [sl(LEATH, [(-10, -12), (15, -12), (17, -8), (15, -4.6), (4, 
 @icon
 def crt(): return [sl(OLIVE, chamfer(38, 30, 3, 0, 1), -10, 6, 1.6, [(chamfer(26, 20, 2.4, -3, 2), 2)]), sl(GLOWG, chamfer(25, 19, 2.4, -3, 2), 1, 3.2, 1.0), sl(DOLIVE, rect(20, 1.6, -4, 6), 3, 3.8, 0), sl(DOLIVE, rect(13, 1.6, -7, 2), 3, 3.8, 0), sl(DOLIVE, rect(17, 1.6, -5, -2), 3, 3.8, 0), tn(BRASS, [(0, 5.6), (2.6, 5.6), (2.6, 8), (0, 8)], 14, T(14.6, 8, 0)), tn(RED, [(0, 5.6), (1.9, 5.6), (1.9, 7.4), (0, 7.4)], 14, T(14.6, 0, 0)), bx(BLACK, -10, -15.6, -2, 6, 4, 14, 0.8), bx(BLACK, 10, -15.6, -2, 6, 4, 14, 0.8)]
 @icon
-def lattice():
-    o = [tb(BRASS, [(0, -20, 0), (0, -6, 0), (0, 2, 0), (0, 15, 0)], 2.0), tb(BRASS, [(0, -8, 0), (-7, -3, 1), (-13, 4, 2)], 1.6, 24, 8), tb(BRASS, [(0, -2, 0), (7, 3, 1), (13, 9, 2)], 1.6, 24, 8), tb(BRASS, [(0, -12, 0), (6, -9, 2), (12, -6, 3)], 1.4, 24, 8), lt(DARK, [(0, -21), (8, -21), (7, -17), (0, -16.4)], 8)]
-    for x, y, z, r, m in ((0, 15, 0, 5.6, GLOWG), (-13, 5, 2, 4.8, GLOWG), (13, 10, 2, 4.8, GLOWY), (12.6, -6, 3, 3.8, STEEL)): o += [bl(m, x, y, z, r), tor(BRASS, r * 0.98, 0.9, x, y, z, False)]
-    return o
+def lattice():  # the skill tree: one small tree in its clay pot, the finished model of ../tree/icon.py (src/ui/menus/treeIcon.data.ts)
+    import base64, re
+    d = open(os.path.join(ROOT_, 'src', 'ui', 'menus', 'treeIcon.data.ts')).read(); raw = lambda k: base64.b64decode(re.search(r"TREE_%s = '([^']+)'" % k, d).group(1))
+    p = np.frombuffer(raw('P'), np.int8).reshape(-1, 3) / 127 * 20.0; f = np.frombuffer(raw('I'), '<u2').reshape(-1, 3); pal = [int(v) for v in re.search(r'TREE_PAL = \[([^\]]+)\]', d).group(1).split(',')]; c = np.array([[(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255] for v in pal])[np.frombuffer(raw('C'), np.uint8)] ** 2.2; g = c @ [.3, .59, .11]; c = np.clip((g[:, None] + (c - g[:, None]) * 1.35) * 0.52, 0, 1)
+    me = bpy.data.meshes.new('tree'); me.from_pydata(np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1).tolist(), [], f.tolist()); a = me.color_attributes.new('Leaf', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', np.repeat(np.c_[c, np.ones(len(c))], 3, 0).astype(np.float32).ravel()); o = bpy.data.objects.new('tree', me); bpy.context.collection.objects.link(o)
+    m = bpy.data.materials.new('leaf'); m.use_nodes = True; n = m.node_tree; b = n.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.55; v = n.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Leaf'; n.links.new(v.outputs[0], b.inputs['Base Color']); return [give(o, m)]
 @icon
 def scale():
     o = [lt(BRASS, [(0, -20), (10, -20), (9, -17), (3, -15.6), (0, -15.6)], 24), cy(BRASS, 0, -1, 0, 1.7, 32), bl(BRASS, 0, 16, 0, 3), rot([cy(BRASS, 0, 0, 0, 1.4, 34, 'x')], M(T(0, 11, 0), RZ(0.14)))[0]]

@@ -24,6 +24,7 @@ import { worldMaterial } from '../../../gfx/materials';
 import type { TileObject } from '../../../world/zone';
 import { GGSkin } from '../../../entities/gg/skin';
 import { litTree, roomLitOwn, type Lamp } from './lamps';
+import { thing } from './things';
 import type { Fx } from './fx';
 import '../../../combat/anims';
 import '../../../entities/motionAnims';
@@ -140,6 +141,14 @@ export class Kit {
     if (!this.fits(p[0], 0.18)) return;
     loadProp(URL_OF(a), this.low).then((m) => { if (this.dead) return; m.position.set(...p); m.rotation.y = r * DEG; if (s !== 1) m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; litTree(m); this.g.add(m); }).catch((e) => console.warn('[archive] prop', a, e));
   }
+  /** things still on their way */
+  waits = 0;
+  /** a finished thing of the set (./things.ts) standing at a spot, turned by degrees; its size: times a number, or the
+   *  width, height and depth it must fill (0: as the others have it). The group is there at once, to be moved about */
+  prop(key: string, p: V3, r = 0, size: number | V3 = 1, tilt?: V3): THREE.Group {
+    const g = new THREE.Group(); g.position.set(...p); g.rotation.set(tilt?.[0] ?? 0, r * DEG, tilt?.[2] ?? 0); if (!this.fits(p[0], 0.05)) return g; this.g.add(g); this.waits++;
+    thing(key, this.low).then((m) => { this.waits--; if (this.dead) return; const o = new THREE.Mesh(m.geo, m.mat), s = Array.isArray(size) ? size.map((q, i) => q / m.size.getComponent(i)) : [size, size, size], on = s.filter((q) => q > 0), mean = on.reduce((a, q) => a + q, 0) / Math.max(1, on.length); o.name = 'prop:set:' + key; o.scale.set(s[0] || mean, s[1] || mean, s[2] || mean).multiplyScalar(m.k); o.castShadow = o.receiveShadow = true; litTree(o); g.add(o); }).catch((e) => { this.waits--; console.warn('[archive] thing', key, e); }); return g;
+  }
   item(keys: string | string[], p: V3, r: V3 = [0, 0, 0], s = 1, stand = false): THREE.Object3D | null {
     if (!this.fits(p[0], 0.05)) return null;
     const k = pick(keys), m = k ? makeHeldMesh(k) : null; if (!m) return null;
@@ -190,7 +199,7 @@ export class Kit {
     const a0 = this.actors[0], bt = a0?.beats[a0.i], act = bt?.do ? a0.st / (bt.dur ?? 1) : 0;
     this.set.tick?.(d, t, 0, act);
     const D = this.set.dummy; if (D) { const x = D.w.update(d); D.g.rotation.x = x * 0.35; D.g.rotation.z = x * 0.12; D.bag.rotation.x = x * 0.5; D.down.rotation.z = x * 0.04; }
-    for (const f of this.ticks) f(d, t);
+    const e = Math.min(d, 0.05); for (const f of this.ticks) f(e, t); // (a spring is never given a long step)
     for (const q of this.glows) q.m.opacity = q.o * lit;
   }
   prime(at = 2) { const r = this.rate; this.rate = 1; const f = this.audible; this.audible = false; for (let i = 0; i < 6; i++) this.update(at / 6, 1); this.rate = r; this.audible = f; }

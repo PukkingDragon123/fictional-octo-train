@@ -3,7 +3,8 @@
 #   hard edges kept hard; unwrapped afresh; then its colour, the shade in its corners, the worn light on its edges and the
 #   fine relief of its normal map are baked with Cycles into one small texture, levelled so it reads at eighty pixels, and
 #   brought down to a short palette. Its metal and polish go into a second, smaller one.
-#   python node.py job.json          [{key, src, turn, only, cut, out}]
+#   python node.py job.json          [{key, src, turn, only, cut, out, real, tris}]
+# `real`: a thing for the scenes instead: kept at its own size in metres, standing on its floor, its middle over the origin.
 import bpy, json, math, os, re, struct, sys, io
 import numpy as np
 from mathutils import Matrix, Vector, Euler
@@ -18,7 +19,8 @@ def reset():
     return s
 
 def load(src, only, cut=''):
-    bpy.ops.import_scene.gltf(filepath=src)
+    if src.startswith('made:'): sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import made; made.make(src[5:])
+    else: bpy.ops.import_scene.gltf(filepath=src)
     ms = [o for o in bpy.data.objects if o.type == 'MESH']
     if only: ms = [o for o in ms if re.search(only, o.name)] or ms
     for o in ms:
@@ -36,9 +38,9 @@ def load(src, only, cut=''):
         import bmesh
         b = bmesh.new(); b.from_mesh(o.data); no = {i for i, m in enumerate(o.data.materials) if m and re.search(cut, m.name, re.I)}; bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in no], context='FACES'); b.to_mesh(o.data); b.free()
     P = np.array([v.co for v in o.data.vertices]); lo, hi = P.min(0), P.max(0); k = 1 / (hi - lo).max()
-    o.data.transform(Matrix.Diagonal((k, k, k, 1)) @ Matrix.Translation(-Vector((lo + hi) / 2))); return o
+    o.data.transform(Matrix.Diagonal((k, k, k, 1)) @ Matrix.Translation(-Vector((lo + hi) / 2))); o['k'] = float(k); return o
 
-def thin(h):
+def thin(h, TRIS=TRIS):
     l = h.copy(); l.data = h.data.copy(); l.name = 'low'; bpy.context.collection.objects.link(l)
     bpy.ops.object.select_all(action='DESELECT'); l.select_set(True); bpy.context.view_layer.objects.active = l
     if l.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
@@ -108,12 +110,14 @@ def grade(col, ao, edge, cav, met):
 def png(a, colours=0):
     im = Image.fromarray(a, 'RGB'); im = im.quantize(colours, method=Image.Quantize.MEDIANCUT, kmeans=2, dither=Image.Dither.NONE) if colours else im; b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return b.getvalue()
 
-def write(l, turn, base, mr, out):
+def write(l, turn, base, mr, out, real=0.0):
     me = l.data; me.calc_loop_triangles(); uv = me.uv_layers[0].data; cn = me.corner_normals; T = np.array([list(t.loops) for t in me.loop_triangles]).reshape(-1); vi = np.array([me.loops[int(i)].vertex_index for i in T]); co = np.array([v.co for v in me.vertices], dtype=np.float32)
     P = co[vi]; N = np.array([cn[int(i)].vector for i in T], dtype=np.float32); U = np.array([uv[int(i)].uv for i in T], dtype=np.float32); U[:, 1] = 1 - U[:, 1]
     # Blender is z up; the game y up. Then its best side, and its own middle and size
     P, N = P[:, [0, 2, 1]] * [1, 1, -1], N[:, [0, 2, 1]] * [1, 1, -1]; x, y, z = [math.radians(float(q)) for q in turn.split(',')]; R = np.array(Matrix.Rotation(z, 3, 'Z') @ Matrix.Rotation(x, 3, 'X') @ Matrix.Rotation(y, 3, 'Y')); P, N = P @ R.T, N @ R.T
-    lo, hi = P.min(0), P.max(0); P = (P - (lo + hi) / 2) / max(hi[1] - lo[1], (hi[0] - lo[0]) * 0.94)
+    lo, hi = P.min(0), P.max(0); size = 1.0
+    if real: P = (P - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) / real; size = float(np.abs(P).max()); P = P / size
+    else: P = (P - (lo + hi) / 2) / max(hi[1] - lo[1], (hi[0] - lo[0]) * 0.94)
     key = np.round(np.concatenate([P * 8000, N * 60, U * 4000], 1)).astype(np.int32); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); P, N, U = P[first].astype('<f4'), N[first], U[first]; I = inv.reshape(-1).astype('<u2' if len(first) < 65536 else '<u4'); N /= np.maximum(1e-6, np.linalg.norm(N, axis=1, keepdims=True)); N8 = np.zeros((len(N), 4), 'i1'); N8[:, :3] = np.round(N * 127)
     U16 = np.clip(np.round(U * 65535), 0, 65535).astype('<u2'); S = np.clip(np.round(P * 32000), -32767, 32767).astype('<i2'); s4 = np.zeros((len(S), 4), '<i2'); s4[:, :3] = S; B, views_ = b'', []
     def add(d, t=None):
@@ -121,7 +125,7 @@ def write(l, turn, base, mr, out):
         if t: v['target'] = t[0]; v.update({'byteStride': t[1]} if t[1] else {})
         views_.append(v); return len(views_) - 1
     a = add(s4.tobytes(), (34962, 8)); b = add(N8.tobytes(), (34962, 4)); c = add(U16.tobytes(), (34962, 4)); d = add(I.tobytes(), (34963, 0)); e = add(base); f = add(mr); mn, mx = S.min(0), S.max(0)
-    J = dict(asset=dict(version='2.0', generator='limbo tree/node.py'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, scale=[1.0235625] * 3)], meshes=[dict(primitives=[dict(attributes=dict(POSITION=0, NORMAL=1, TEXCOORD_0=2), indices=3, material=0)])],
+    J = dict(asset=dict(version='2.0', generator='limbo tree/node.py'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, scale=[1.0239688 * size] * 3)], meshes=[dict(primitives=[dict(attributes=dict(POSITION=0, NORMAL=1, TEXCOORD_0=2), indices=3, material=0)])],
         accessors=[dict(bufferView=a, componentType=5122, normalized=True, count=len(S), type='VEC3', min=[int(q) for q in mn], max=[int(q) for q in mx]), dict(bufferView=b, componentType=5120, normalized=True, count=len(S), type='VEC3'), dict(bufferView=c, componentType=5123, normalized=True, count=len(S), type='VEC2'), dict(bufferView=d, componentType=5123 if I.dtype.itemsize == 2 else 5125, count=len(I), type='SCALAR')],
         materials=[dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1)))], textures=[dict(source=0, sampler=0), dict(source=1, sampler=1)], samplers=[dict(magFilter=9728, minFilter=9987), dict(magFilter=9729, minFilter=9987)], images=[dict(bufferView=e, mimeType='image/png'), dict(bufferView=f, mimeType='image/png')], bufferViews=views_, buffers=[dict(byteLength=len(B))])
     j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(out, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(B), 0x004E4942) + B); return len(I) // 3, len(S)
@@ -129,11 +133,11 @@ def write(l, turn, base, mr, out):
 def main():
     for q in json.load(open(sys.argv[1])):
         try:
-            sc = reset(); h = load(q['src'], q['only'], q.get('cut')); n0 = len(h.data.polygons); l = thin(h); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
+            sc = reset(); h = load(q['src'], q['only'], q.get('cut')); n0 = len(h.data.polygons); l = thin(h, q.get('tris') or TRIS); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
             # (a ray that missed leaves nothing at all: no shade in its corner either)
             on = (col[..., 3] > 0.5) & (ao[..., 0] > 0.004); col, met, ro, ao, ed, cav = [fill(q, on) for q in (col, met, ro, ao, ed, cav)]; col[..., 3] = np.maximum(on, 0.0)
             base = png(grade(col, ao, ed, cav, met), 64); r = np.zeros((TEX, TEX, 3), np.uint8); r[..., 1] = np.clip(ro[..., 0] * 255, 0, 255); r[..., 2] = np.clip(met[..., 0] * 255, 0, 255); r = np.array(Image.fromarray(r).resize((MR, MR), Image.BILINEAR)) // 16 * 16
-            t, v = write(l, q['turn'], base, png(r), q['out']); print('MODEL', q['key'], n0, '->', t, v, os.path.getsize(q['out']) // 1024, 'KB', flush=True)
+            t, v = write(l, q['turn'], base, png(r), q['out'], h['k'] if q.get('real') else 0.0); print('MODEL', q['key'], n0, '->', t, v, os.path.getsize(q['out']) // 1024, 'KB', flush=True)
         except Exception as e:
             import traceback; print('FAIL', q['key'], repr(e)[:300], traceback.format_exc().splitlines()[-3][:200], flush=True)
 main()
