@@ -27,6 +27,7 @@ import { TRIBES, type TribeKey } from './defs';
 import { bark, memberName, tribeOfCreature } from './npc';
 import type { TribeSystem } from './tribes';
 import { RECRUIT_COST, RECRUIT_REP } from './tribes';
+import { SHEET, TRAY_PRICE, buySheet, traySheet } from '../game/fn/tray';
 
 const TW = 0.56, TD = 0.4; // cloth size (m)
 const tagCache = new Map<string, PixTex>();
@@ -55,7 +56,7 @@ const cachedMats = new Set<THREE.Material>();
 const tagMat = (p: PixTex) => { let m = tagMats.get(p); if (!m) { m = flatMat(p.tex); tagMats.set(p, m); cachedMats.add(m); } return m; };
 let tokenGeo: THREE.BufferGeometry | null = null;
 
-interface Slot { g: THREE.Group; kind: 'buy' | 'sell' | 'job' | 'join'; key: string; it?: Item; price: number; label: string; y0: number; ok: boolean }
+interface Slot { g: THREE.Group; kind: 'buy' | 'sell' | 'job' | 'join' | 'sheet'; key: string; it?: Item; price: number; label: string; y0: number; ok: boolean }
 
 export class TradeUI {
   private worldTag = new WorldTag(132, 18);
@@ -255,6 +256,8 @@ export class TradeUI {
       const pr = this.T.buyPrice(t, k);
       this.place('buy', k, undefined, pr, -0.235 + (i % 5) * 0.085, -0.125 + Math.floor(i / 5) * 0.075, String(pr), tab >= pr ? PAL.ink : PAL.inkRed, false, `${itemDef(k).name}  -  ${pr} CREDITS`, tab >= pr);
     });
+    // the second tray: a rolled sheet with a page the book does not have (src/game/fn/tray.ts)
+    if (traySheet(t, p)) this.place('sheet', SHEET, undefined, TRAY_PRICE, 0.215, -0.045, String(TRAY_PRICE), tab >= TRAY_PRICE ? PAL.ink : PAL.inkRed, true, `${itemDef(SHEET).name}  -  ${TRAY_PRICE} CREDITS`, tab >= TRAY_PRICE);
     // yours: two rows on the near half
     this.sellable(p, t).slice(0, 10).forEach((it, i) => {
       const v = this.T.sellPrice(t, it), want = this.T.wanted(t, it);
@@ -280,7 +283,7 @@ export class TradeUI {
     this.drawSlip(this.hover?.label ?? `${TRIBES[t].name.toUpperCase()} - ${this.T.standing(t).label}`);
   }
 
-  private place(kind: 'buy' | 'sell', key: string, it: Item | undefined, price: number, x: number, z: number, tagText: string, ink: number, want: boolean, label: string, ok: boolean) {
+  private place(kind: 'buy' | 'sell' | 'sheet', key: string, it: Item | undefined, price: number, x: number, z: number, tagText: string, ink: number, want: boolean, label: string, ok: boolean) {
     const g = new THREE.Group();
     const geo = itemGeometry(key);
     if (geo) {
@@ -356,6 +359,9 @@ export class TradeUI {
     this.pinchT = 0.35;
     if (s.kind === 'buy') {
       if (this.T.buy(t, s.key)) this.fly(s, 0.12);
+      else { bark(c, 'trade', true); s.g.position.x += 0.006; G.audio?.ui?.('click', 0.4); }
+    } else if (s.kind === 'sheet') {
+      if (s.ok && buySheet(t, p)) { this.T.addTab(t, -TRAY_PRICE); this.T.traded(t, TRAY_PRICE); this.fly(s, 0.12); }
       else { bark(c, 'trade', true); s.g.position.x += 0.006; G.audio?.ui?.('click', 0.4); }
     } else if (s.kind === 'sell' && s.it) {
       if (this.T.sell(t, s.it) > 0) this.fly(s, -0.2);

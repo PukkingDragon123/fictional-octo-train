@@ -36,6 +36,8 @@ import { objMass, objMat, objMaxHp } from './debris';
 import type { TimedAction } from '../actions/action';
 import { noise } from '../actions/world';
 import { shake, hitstop } from '../gfx/juice';
+import { limbDoes } from '../survival/limbDo';
+import { loadOf } from '../game/fn/carts';
 
 const GRAV = 9.8;
 /** kinetic / static friction coefficients by floor (furniture feet on it) */
@@ -82,7 +84,7 @@ export class PushDrag {
   }
 
   /** the heaviest thing a survivor will even try to get hold of */
-  maxMass(p: Player) { return 600 + p.body.skill('strength') * 60; }
+  maxMass(p: Player) { return 600 + p.body.skill('strength') * 60 + (limbDoes(p, 'servo_arm') ? 400 : 0); }
   /** the most force a survivor can put into it (N) */
   force(p: Player, power: boolean) {
     const L = p.body.severed?.length ? p.body.limbs() : null;
@@ -93,14 +95,15 @@ export class PushDrag {
   carryMax(p: Player, power = false): number {
     const L = p.body.severed?.length ? p.body.limbs() : null;
     const hands = L ? (L.twoHand ? 1 : 0.4) : 1;
-    return (78 + p.body.skill('strength') * 7 + (p.body.has?.('strong') ? 18 : 0)) * (power ? 1.25 : 1) * hands;
+    // (a servo arm lifts alone what takes two: a fridge, a sofa, a vending machine)
+    return (78 + p.body.skill('strength') * 7 + (p.body.has?.('strong') ? 18 : 0) + (limbDoes(p, 'servo_arm') ? 190 : 0)) * (power ? 1.25 : 1) * hands;
   }
   /** carry tier by mass: 0 light, 1 medium, 2 heavy (two-handed haul) */
   carryTier(mass: number): 0 | 1 | 2 { return mass < 12 ? 0 : mass < 38 ? 1 : 2; }
   /** can be lifted whole and carried (whole furniture: the job; power: heave something heavier) */
   liftable(p: Player, o: TileObject, power = false): boolean {
     const d = objDef(o.key); if (!d || !pushable(d, o)) return false;
-    if (Math.max(d.w ?? 1, d.d ?? 1) > 2 || d.height > 2.3) return false;
+    if (Math.max(d.w ?? 1, d.d ?? 1) > (limbDoes(p, 'servo_arm') ? 3 : 2) || d.height > 2.3) return false;
     return objMass(d) <= this.carryMax(p, power);
   }
   isDrawer(d: ObjDef) { return DRAWERS.test(d.key) || !!d.containers?.length; }
@@ -111,7 +114,7 @@ export class PushDrag {
     const d = objDef(o.key);
     if (!d || !z.objects.has(o.uid) || !pushable(d, o)) return false;
     if (this.st) this.finish();
-    const mass = objMass(d);
+    const mass = objMass(d) + loadOf(o);
     if (mass > this.maxMass(p)) {
       bus.emit('think', p, mass > 800 ? "That's not moving. Not without a forklift." : "Not a chance. It weighs a ton.");
       G.audio?.at?.('dmg_stuck', p.x, p.z, 0.8);

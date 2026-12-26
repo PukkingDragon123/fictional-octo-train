@@ -11,6 +11,7 @@ import { homeOf } from '../craft/tables/kinds';
 import { storeItems, storeOf, takeFromStore, craftQuality, applyQuality, GRADES } from '../craft/stores';
 import { craftSpeed } from '../build/speed';
 import { talentMul } from '../survival/talents';
+import { handTool } from '../survival/limbDo';
 
 export function matches(it: Item, key: string): boolean {
   if (key.startsWith('#')) { const d = itemDef(it.key); return (d.tags || []).includes(key.slice(1)) || d.key === key.slice(1); }
@@ -31,6 +32,7 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
   for (const inp of r.inputs) {
     const need = inp.count ?? 1;
     const cands = pool.filter((i) => !used.has(i) && matches(i, inp.item) && (i.cond > 0 || !itemDef(i.key).durability));
+    if (inp.keep && !cands.length && inp.item[0] === '#') { const h = handTool(p, inp.item); if (h) cands.push(h); }
     let got: Item[] = [];
     if (inp.uses) got = cands.filter((i) => (i.uses ?? 1) >= inp.uses! - 1e-6).slice(0, 1);
     else if (inp.fluid) got = cands.filter((i) => i.fluid && i.fluid.type === inp.fluid![0] && i.fluid.amount >= inp.fluid![1] - 1e-6).slice(0, 1);

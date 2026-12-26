@@ -159,7 +159,7 @@ const UPGRADES: Up[] = [
   ['grant_writer', 'mind', 15, 'The Flashgun', 'It lights 15 m, and what looks into it staggers.', '', 'a flash, and a white shape in a doorway with its arms up'],
   // ---- hardware: limbs
   ['scrap_leg', 'hardware', 8, 'Scrapjack Parts', 'A steel leg that kicks, a vice for a hand.', 'cyber:scrap_leg cyber:vise_hand', 'a leg made of shock absorbers kicks on a stand'],
-  ['tool_hand', 'hardware', 10, 'Multitool Hand', 'A driver, pliers, a blade and a torch at the wrist.', 'cyber:tool_hand cyber:trap_jaw', 'five fingers become five tools'],
+  ['tool_hand', 'hardware', 10, 'Multitool Hand', 'A driver, pliers, a blade and a tin opener at the wrist.', 'cyber:tool_hand cyber:trap_jaw', 'five fingers become five tools'],
   ['optics', 'hardware', 12, 'Optics', 'One eye that lights, one that prices everything in the room.', 'cyber:lamp_optic cyber:ledger_optic', 'an eye on a bench looks round the room'],
   ['servo_arm', 'hardware', 12, 'Servo Arm', 'Lifts alone what takes two.', 'cyber:servo_arm', 'a unit walks past with a piano'],
   ['piston_arm', 'hardware', 44, 'The Piston Arm', 'Walls in two blows, locked doors in one.', 'cyber:piston_arm', 'a ram fires and the wall is not there'],

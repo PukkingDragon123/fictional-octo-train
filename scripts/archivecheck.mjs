@@ -85,7 +85,7 @@ try {
     if (/%|\b\d+ (percent|per cent)\b/.test(g.say + c.line)) P(`${c.id}: speaks of a percentage`);
     if (!g.rec && !g.pcs && !g.tool && !g.fn && !g.by) P(`${c.id}: gives nothing but numbers`);
     for (const k of (g.by ?? '').split(' ').filter(Boolean)) if (!c.keys.includes(k)) P(`${c.id}: ${k} is not one of its keys`);
-    if (g.fn && !new RegExp(`(hasNode|nodeOpen)\\('${c.id}'\\)`).test(src)) P(`${c.id}: its function is asked for nowhere (hasNode('${c.id}'))`);
+    if (g.fn && !new RegExp(`((hasNode|nodeOpen|doing)\\(|limbDoes\\([a-z.]+, )'${c.id}'\\)`).test(src)) P(`${c.id}: its function is asked for nowhere (hasNode('${c.id}'))`);
     for (const k of GV.recOf(c.id)) if (!RE.recipe(k)) P(`${c.id}: ${k}, no such recipe`);
     for (const k of GV.dishesOf(c.id)) { if (!DI.RECIPES.some((d) => d.node === k)) P(`${c.id}: ${k} is no dish's node`); if (!c.keys.includes(k)) P(`${c.id}: does not hold the key of the dish ${k}`); }
     for (const k of GV.piecesOf(c.id)) if (!PI.piece(k)) P(`${c.id}: ${k}, no such piece`);

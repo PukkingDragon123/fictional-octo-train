@@ -21,6 +21,8 @@ import { applyLoadout, cyberDefByItem } from '../survival/cyber';
 import { grantNode, hasUnlock } from './research';
 import { addStat, stat } from './profile';
 import { dispatchedKit } from './economy';
+import { nodeFnSystem } from './fn';
+import { installDepart, recallSkills } from './depart';
 
 /**
  * The unit as the unit room left it: every fitted chip's traits (each rank
@@ -55,7 +57,7 @@ function wireFiling() {
   });
 }
 
-export function startMetaRun(g: Game, p: Player, o: { fresh: boolean; give: (key: string) => void }) {
+export function startMetaRun(g: Game, p: Player, o: { fresh: boolean; reentry?: boolean; give: (key: string) => void }) {
   wireField();
   wireSampleBank();
   wireFiling();
@@ -67,6 +69,8 @@ export function startMetaRun(g: Game, p: Player, o: { fresh: boolean; give: (key
   bus.on('death', (pl: Player) => { if (pl === p) setTimeout(() => end('unknown'), 4000); });
   wireAchievements(() => G.local?.id);
   g.addSystem(researchToolSystem());
+  g.addSystem(nodeFnSystem());
+  installDepart(g, p, { fresh: o.fresh, reentry: !!o.reentry });
   if (!o.fresh) return;
   noteRunStart(p.zoneKey);
   addStat('sheet_due', 1 - stat('sheet_due')); // (one sheet for certain below the Lobby: src/build/blueprints.ts)
@@ -74,5 +78,6 @@ export function startMetaRun(g: Game, p: Player, o: { fresh: boolean; give: (key
   for (const k of startingKit()) { try { o.give(k); } catch { /* unknown item */ } }
   // what the lab's press terminal made between runs comes down the chute with the kit (src/game/economy)
   for (const k of dispatchedKit()) { try { o.give(k); } catch { /* unknown item */ } }
+  recallSkills(p);
   runStarted();
 }

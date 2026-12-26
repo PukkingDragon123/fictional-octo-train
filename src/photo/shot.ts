@@ -12,6 +12,7 @@ import type { Creature } from '../creatures/creature';
 import { concealed } from '../creatures/manager';
 import { lineOfSight } from '../world/collision';
 import { creatureCellOf, type CreatureCell } from '../game/archive/cells';
+import { flashReach } from '../game/fn/flashgun';
 
 /** the picture inside the finder: a 4:3 frame this tall in the view (ndc, 1 = the whole height) */
 export const FRAME_H = 0.74;
@@ -56,7 +57,7 @@ export function aim(p: Player, cam: THREE.PerspectiveCamera): Target | null {
     if (!cell) continue;
     const d = Math.hypot(c.x - p.x, c.z - p.z);
     if (d > FAR) continue;
-    if (d > FLASH && G.lightLevelAt(c.x, c.z) < 0.12) continue;
+    if (d > flashReach(FLASH) && G.lightLevelAt(c.x, c.z) < 0.12) continue;
     const { r, h } = sizeOf(c);
     let x0 = 9, y0 = 9, x1 = -9, y1 = -9, front = true;
     for (let i = 0; i < 8; i++) {

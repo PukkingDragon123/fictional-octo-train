@@ -20,6 +20,7 @@ import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import { crutchHeldModel } from './limbGear';
 import { size3 } from '../items/grid';
+import { handTool, limbDoes } from '../survival/limbDo';
 
 /** elbow crutch held in the fist (shared geometry) */
 const CRUTCH_GEO: Record<string, THREE.BufferGeometry> = {};
@@ -243,12 +244,14 @@ export class Player {
   /** tag lookup: '#hammer' style or plain key */
   findTool(tagOrKey: string, minUses = 0): Item | undefined {
     const tag = tagOrKey.startsWith('#') ? tagOrKey.slice(1) : null;
-    return this.findItem((it, d) => {
+    const had = this.findItem((it, d) => {
       if (tag ? !(d.tags || []).includes(tag) && d.key !== tag : d.key !== tagOrKey) return false;
       if (minUses > 0 && (it.uses ?? 1) < minUses) return false;
       if (it.cond <= 0 && d.durability) return false;
       return true;
     });
+    // (a multitool hand is a driver, pliers, a blade and a tin opener wherever one is asked for)
+    return had ?? (tag && minUses <= 0 ? handTool(this, tag) ?? undefined : undefined);
   }
   containerOf(it: Item): Container | null {
     for (const c of this.containers()) if (c.items.includes(it)) return c;
@@ -556,7 +559,7 @@ export class Player {
     if (this.carrying && !action) action = 'carry';
     // round 19: an armload of planks hugged to the belly, a body dragged by the ankle (src/interact/haul.ts)
     if (!action && local && (this as { armload?: unknown[] }).armload?.length) action = ((this as { armLong?: boolean }).armLong ? 'haul_long' : 'haul') as ActionAnim;
-    if (!action && local && (this as { dragging?: unknown }).dragging) action = 'drag_body' as ActionAnim;
+    if (!action && local && (this as { dragging?: unknown }).dragging) action = (limbDoes(this, 'gantry_spine') ? 'haul' : 'drag_body') as ActionAnim;
     if (!full) {
       if (this.body.dead) full = 'dead';
       else if (this.carriedBy) full = 'carried';

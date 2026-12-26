@@ -195,7 +195,7 @@ export function setReq(k: ToolKey, on: boolean): boolean {
 }
 /** the items a fresh run starts with: the milestones' allowance and the requisitioned tools */
 export function startingKit(): string[] {
-  const out = [...(hasMilestone('kit_torch') ? ['flashlight'] : []), ...(hasMilestone('kit_med') ? ['bandage', 'bandage'] : []), ...(hasNode('patch_up') ? ['bandage', 'bandage'] : [])];
+  const out = [...(hasMilestone('kit_torch') ? ['flashlight'] : []), ...(hasMilestone('kit_med') ? ['bandage', 'bandage'] : []), ...(hasNode('patch_up') ? ['bandage', 'bandage'] : []), ...(hasNode('light_fingers') ? ['lockpick'] : [])];
   for (const k of req()) { const t = TOOLS[k]; for (let i = 0; i < t.count(toolLevel(k)); i++) out.push(t.item); }
   // round 35: the Dive Locker (lattice, src/game/facilityTree.ts) issues the dive kit
   if (hasUnlock('fw_dive')) out.push('dive_mask', 'dive_tank', 'dive_fins');

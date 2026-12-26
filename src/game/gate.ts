@@ -9,6 +9,7 @@
 //   gatePortal(to)     a portal used: the tuned destination once per run when the cable is in (game.ts usePortal)
 import { bus } from '../core/events';
 import { file } from './meridian';
+import { hasNode } from './research';
 import { allZoneSpecs, zoneSpec } from '../world/worldGraph';
 
 export const MAP_VISITS = 3;
@@ -64,7 +65,7 @@ export function tuneGate(dest: string | null, portals = load().portals): boolean
 }
 export function clearGate() { tuneGate(null, false); }
 /** the destination still holds (a level can fall back below the bar only if the file is reset) */
-function liveDest(): string | null { const d = load().dest; return d && zoneSpec(d) && levelResearch(d).done ? d : null; }
+function liveDest(): string | null { const d = load().dest; return d && hasNode('gate_room') && zoneSpec(d) && levelResearch(d).done ? d : null; }
 export function gateRunStart() { portalUsed = false; }
 export function gateStartZone(): string | null { return liveDest(); }
 export function gatePortal(to: string): string | null {

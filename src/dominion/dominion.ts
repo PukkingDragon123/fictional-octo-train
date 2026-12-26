@@ -28,6 +28,7 @@ import { domSounds } from './sounds';
 import { syncImplants, dropImplant } from './implants';
 import { DomUI } from './domUI';
 import { Operation } from './operate';
+import { hurtThrall } from '../game/fn/leash';
 
 export type ThrallMode = 'follow' | 'stay' | 'guard' | 'station';
 export type StationKind = 'guard' | 'haul' | 'power' | 'farm';
@@ -86,6 +87,7 @@ export class DominionSystem implements GameSystem {
 
   // ---------------------------------------------------------------- knock-downs (host)
   private onHurt(c: Creature, hit: any) {
+    if (G.role !== 'client' && !c.dead && c.mem.dom) hurtThrall(c, hit?.by); // (a titan does not forgive it: src/game/fn/leash.ts)
     if (G.role === 'client' || c.dead || c.mem.dom || (c.mem.domDownUntil ?? 0) > G.time) return;
     const by = hit?.by as string | undefined;
     if (by) this.noteFoe(by, c);

@@ -322,7 +322,7 @@ export class TribeSystem implements GameSystem {
     this.traded(t, v);
     return v;
   }
-  private traded(t: string, v: number) {
+  traded(t: string, v: number) {
     this.bump('traded:' + t, v);
     const before = Math.floor((this.stat('traded:' + t) - v) / 60), after = Math.floor(this.stat('traded:' + t) / 60);
     if (after > before) this.bumpRep(t, Math.min(3, after - before), 'good trade');

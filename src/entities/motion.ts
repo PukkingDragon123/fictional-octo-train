@@ -41,6 +41,7 @@ import { fallImpact } from '../survival/impacts';
 import { setDown, stopDrag } from '../interact/haul';
 import { partGroup } from './humanReact';
 import { FEEL } from './feel';
+import { limbDoes } from '../survival/limbDo';
 
 const MV = FEEL.move;
 
@@ -204,7 +205,7 @@ export class UnitMotion {
   canRun(p: Player): boolean { return !this.blown && !this.prone && this.st === 'free' && !p.armload?.length && !p.dragging; }
   speedMul(p: Player): number {
     if (this.st === 'stagger') return 0.25;
-    if (p.dragging) return 0.58;
+    if (p.dragging) return limbDoes(p, 'gantry_spine') ? 0.85 : 0.58;
     if (p.armload?.length) { const n = p.armload.length; return Math.max(0.5, 0.82 - n * 0.04); }
     const E = p.body.endurance;
     if (this.blown) return 0.72;

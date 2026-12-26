@@ -10,12 +10,14 @@
 // then the hub, the skill tree (its flights, a node opened by holding, a quest claimed, an inhabitant's home) and the opening film.
 // Timed actions and the transport's timeline are fast-forwarded once started.
 // round 43: building and crafting on a page of their own (scripts/walkBuild.mjs).
-//   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only]
+// round 50: what each node of the skill tree does, on a page of its own (scripts/walkProgress.mjs).
+//   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only | --progress-only]
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { BUILD_STEPS, buildSteps, siteSteps } from './walkBuild.mjs';
+import { PROGRESS_STEPS, progressSteps } from './walkProgress.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173';
-const mainOnly = process.argv.includes('--main-only'), buildOnly = process.argv.includes('--build-only');
+const mainOnly = process.argv.includes('--main-only'), progOnly = process.argv.includes('--progress-only'), buildOnly = progOnly || process.argv.includes('--build-only');
 // (the browser build moves between containers: the old fixed path, else the stable /opt/pw-browsers/chromium link)
 const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f));
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -23,7 +25,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 58 + BUILD_STEPS;
+const EXPECT = 58 + BUILD_STEPS + PROGRESS_STEPS;
 
 async function session(q = '') {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -717,7 +719,7 @@ if (!mainOnly && !buildOnly) {
 }
 
 // ================================================================ round 43: building and crafting
-if (!mainOnly) {
+if (!mainOnly && !progOnly) {
   const page = await session();
   await buildSteps(step, page);
   await page.context().close();
@@ -726,8 +728,11 @@ if (!mainOnly) {
   await page2.context().close();
 }
 
+// ================================================================ round 50: what the nodes do
+if (!mainOnly && (progOnly || !buildOnly)) { const page = await session('&seed=5050'); await progressSteps(step, page); await page.context().close(); }
+
 await browser.close();
-console.log(`${passed} OK` + (mainOnly ? '' : ` of ${buildOnly ? BUILD_STEPS : EXPECT} expected`));
+console.log(`${passed} OK` + (mainOnly ? '' : ` of ${progOnly ? PROGRESS_STEPS : buildOnly ? BUILD_STEPS : EXPECT} expected`));
 if (!mainOnly && !buildOnly && !failed && passed !== EXPECT) { console.log(`expected ${EXPECT} steps, ran ${passed}`); failed++; }
 console.log(failed ? `${failed} step(s) failed` : 'walkthrough complete');
 process.exit(failed ? 1 : 0);

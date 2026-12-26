@@ -47,6 +47,8 @@ export function hasUnlock(key: string): boolean {
 }
 
 /** a skill tree node's own function (round 50): the cell with this id is open. Its key comes with the cell and has no node */
+/** says where a node's function lives when what it hands over is a thing (a brain, a limb) and the thing itself does it */
+export const doing = (id: string): string => id;
 export const hasNode = (cellId: string): boolean => isUnlocked('rp:nd_' + cellId);
 
 /** round 40: nodes are bought by the cell: a room of the Archive opens a bundle of them for research points and nothing

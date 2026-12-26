@@ -185,7 +185,7 @@ for (const { branch, lane: [row, label], nodes } of FIELD) {
 // ================================================================== CHIPS (traits, by rank)
 const CHIPS: (ChipDef & { row: number; col: number; req: string[]; costs: number[] })[] = [
   { key: 'chip_calm', name: 'Calm Loop', glyph: 'calm', color: 0x6ad0ff, row: 0, col: 0, req: [], costs: [3, 6, 10],
-    traits: [['brave'], ['box_breather'], ['iron_nerves']], lines: ['panics less, shakes off bad memories', 'breathing exercises work twice as well', 'never has panic attacks'] },
+    traits: [['brave'], ['box_breather'], []], lines: ['panics less, shakes off bad memories', 'breathing exercises work twice as well', 'swallows one whole panic a run'] },
   { key: 'chip_steady', name: 'Damper Coil', glyph: 'steady', color: 0x9ae86a, row: 0, col: 1, req: ['chip_calm'], costs: [5],
     traits: [['unbothered']], lines: ['stress and unhappiness build 30% slower'] },
   { key: 'chip_recall', name: 'Recall Lattice', glyph: 'recall', color: 0xd88aff, row: 0, col: 2, req: ['chip_steady'], costs: [5, 9],

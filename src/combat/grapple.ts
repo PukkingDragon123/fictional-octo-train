@@ -13,7 +13,11 @@ import { shake, punch, hitstop, kick } from '../gfx/juice';
 import { bus } from '../core/events';
 import { wielded } from './moves';
 import { angleDiff } from '../core/math';
-import { flinch } from './creatureState';
+import { flinch, stagger } from './creatureState';
+import { limbDoes } from '../survival/limbDo';
+import { hasNode } from '../game/research';
+import { op } from '../game/ops';
+import { serializeItem } from '../items/factory';
 import { masteryRank, moveOwned } from '../game/professions';
 import type { Creature } from '../creatures/creature';
 
@@ -68,6 +72,8 @@ interface Cur extends GrappleOpts {
   armed: 'blade' | 'blunt' | '';
 }
 
+/** seconds without a hold before the next one is the first of a fight again */
+const SLIP_AGAIN = 40;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export class Grapples {
@@ -94,7 +100,21 @@ export class Grapples {
     G.camera?.pushIn?.(0.12, 0.35, -4);
     G.audio?.at?.('body_thud', p.x, p.z, 0.8);
     G.audio?.at?.('cb_grunt', p.x, p.z, 0.6);
+    // plate under the skin: the first hold of a fight finds nothing to close on (src/survival/limbDo.ts)
+    if (limbDoes(p, 'plate_dermis') && G.time - this.slipT > SLIP_AGAIN) { this.cur.prog = 1; this.cur.odds = 1; this.cur.next = 0.3; G.audio?.at?.('dmg_scrape_metal', p.x, p.z, 1); bus.emit('noise', { x: p.x, z: p.z, radius: 14, kind: 'bang', zone: p.zoneKey, by: p.id }); }
+    this.slipT = G.time;
     return true;
+  }
+  private slipT = -1e9;
+  /** the last thing left to give it: out of the coat, or the pack, and it keeps that (the skill tree's Leave the Coat) */
+  private leaveCoat(p: Player, c: Cur): boolean {
+    if (!hasNode('second_wind')) return false;
+    const it = p.worn.get('jacket') ?? (p.worn.get('back')?.key === 'iron_cube' ? undefined : p.worn.get('back')); if (!it) return false;
+    const k = c.cid ? G.creatures?.creatures?.get?.(c.cid) as Creature | undefined : undefined, x = k?.x ?? p.x, z = k?.z ?? p.z;
+    p.unwear(it); p.removeItem(it); op('dropFloor', { z: p.zoneKey, item: serializeItem(it), x, zz: z, y: 0.6, v: [0, 0.2, 0] }); bus.emit('inventoryChanged', p);
+    G.audio?.at?.('cloth', p.x, p.z, 1); G.audio?.at?.('rip', p.x, p.z, 0.8);
+    if (k) stagger(k, 2.2);
+    this.finish(true); return true;
   }
 
   private finish(win: boolean) {
@@ -154,7 +174,7 @@ export class Grapples {
       c.next = c.t + 0.55 + Math.random() * 0.3 + (gain ? 0 : 0.15);
       if (c.prog >= 1) { this.finish(true); return; }
     }
-    if (c.t >= c.dur) this.finish(false);
+    if (c.t >= c.dur && !this.leaveCoat(p, c)) this.finish(false);
   }
 
   /** a heave seen and felt: the trunk wrenches, the camera jolts, breath goes, a blade or a club gets used */

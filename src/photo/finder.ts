@@ -24,6 +24,7 @@ import { addPrint, fileShot, photoRp, spareCash } from '../game/archive';
 import { grantResearch } from '../game/research';
 import { addDollars } from '../game/economy/money';
 import { discover } from '../game/meridian';
+import { fireGun } from '../game/fn/flashgun';
 import { learnRule } from '../creatures/rules';
 
 /** the camera's size in the hands' scene (0.14 m wide as an item) */
@@ -151,6 +152,7 @@ export class Viewfinder {
     G.audio?.flat?.('tc_shutter', 'sfx', 0.9, 0.97 + Math.random() * 0.06);
     const pic = this.expose(t?.d ?? 4);
     this.flash();
+    if (fireGun(p).length) G.audio?.at?.('zap', p.x, p.z, 0.7);
     bus.emit('noise', { x: p.x, z: p.z, radius: 4.5, kind: 'shutter', zone: p.zoneKey, by: p.id });
     // the flash is seen by whatever it lights
     if (t && g.role !== 'client') t.c.awareness.set(p.id, Math.min(1.4, (t.c.awareness.get(p.id) ?? 0) + (t.d < 9 ? 0.45 : 0.2)));

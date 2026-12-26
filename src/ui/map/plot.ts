@@ -10,6 +10,7 @@ import type { Player } from '../../entities/player';
 import type { Zone } from '../../world/zone';
 import { objDef } from '../../world/objects';
 import { snd } from '../kit/feel';
+import { heldPins, keepPins, pinCap } from '../../game/fn/survey';
 
 export type MarkKind = 'me' | 'body' | 'base' | 'exit' | 'fac' | 'quest' | 'pin' | 'ping';
 export interface Mark { kind: MarkKind; key: string; x: number; y: number; /** metres from the unit; on another level null */ far: number | null; icon: string; name: string; body?: Fallen; danger?: boolean; turn?: number }
@@ -36,20 +37,20 @@ export function plotMarks(z: Zone, p: Player): Mark[] {
   const q = G.missions?.quests as QuestRuntime | undefined, kq = q?.focus?.(), t = kq ? q!.target(kq) : null;
   if (t && t.zone === z.key) out.push({ kind: 'quest', key: 'task', x: t.x, y: t.z, far: far(t.x, t.z), icon: 'flag', name: String(q!.view?.(kq!)?.title ?? 'Task') });
   const pr = mapRank('map_ping', 2), R = MAP_PING_R[pr] || 0;
-  if (R) for (const cr of (G as unknown as { creatures?: { creatures?: Map<number, any> } }).creatures?.creatures?.values?.() ?? []) { if (cr.dead || cr.zoneKey !== z.key || Math.hypot(cr.x - p.x, cr.z - p.z) > R) continue; out.push({ kind: 'ping', key: 'c' + cr.id, x: cr.x, y: cr.z, far: far(cr.x, cr.z), icon: 'skull', name: cr.scanned ? String(cr.sp?.name ?? '???') : '???', danger: pr >= 2 && (cr.sp?.threat ?? 0) >= 3, turn: cr.facing ?? 0 }); }
+  if (R) for (const cr of (G as unknown as { creatures?: { creatures?: Map<number, any> } }).creatures?.creatures?.values?.() ?? []) { if (cr.dead || cr.zoneKey !== z.key || Math.hypot(cr.x - p.x, cr.z - p.z) > R) continue; out.push({ kind: 'ping', key: 'c' + cr.id, x: cr.x, y: cr.z, far: far(cr.x, cr.z), icon: 'skull', name: '???', turn: cr.facing ?? 0 }); }
   pinsOf(z).forEach(([x, y], i) => out.push({ kind: 'pin', key: 'n' + x + ',' + y, x: x + 0.5, y: y + 0.5, far: far(x + 0.5, y + 0.5), icon: 'pin', name: '#' + (i + 1) }));
   for (const b of bodies()) { const here = b.z === z.key, d = here ? null : doorToward(z, b.z); if (!here && !d) continue; const x = here ? b.x : d!.x + 0.5, y = here ? b.y : d!.y + 0.5; out.push({ kind: 'body', key: 'body' + b.id, x, y, far: here ? far(b.x, b.y) : null, icon: 'tag', name: b.name, body: b }); }
   out.push({ kind: 'me', key: 'me', x: p.x, y: p.z, far: 0, icon: 'hand', name: p.name, turn: p.facing });
   return out;
 }
-export const pinsOf = (z: Zone): [number, number][] => ((z.meta as { mapPins?: [number, number][] }).mapPins ??= []);
+export const pinsOf = (z: Zone): [number, number][] => ((z.meta as { mapPins?: [number, number][] }).mapPins ??= heldPins(z));
 /** press a pin in (or pull out the one there); false when there is no room for another */
 export function togglePin(z: Zone, tx: number, ty: number): 'in' | 'out' | false {
   if (!z.inb(tx, ty)) return false;
   const pins = pinsOf(z), i = pins.findIndex(([x, y]) => Math.abs(x - tx) <= 1 && Math.abs(y - ty) <= 1);
-  if (i >= 0) { pins.splice(i, 1); snd('hover', 2); return 'out'; }
-  if (pins.length >= 8) { snd('no'); return false; }
-  pins.push([tx, ty]); snd('pin'); return 'in';
+  if (i >= 0) { pins.splice(i, 1); keepPins(z, pins); snd('hover', 2); return 'out'; }
+  if (pins.length >= pinCap()) { snd('no'); return false; }
+  pins.push([tx, ty]); keepPins(z, pins); snd('pin'); return 'in';
 }
 /** the suit's own survey takes what the unit walks past, and with the echo a ring round it through the walls */
 export function surveyStep() {

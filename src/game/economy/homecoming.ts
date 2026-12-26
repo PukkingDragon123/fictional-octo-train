@@ -10,6 +10,7 @@ import { itemValue } from '../debt/values';
 import { createItem } from '../../items/factory';
 import { hasItemDef, itemDef, type Item } from '../../items/item';
 import { file, saveFile } from '../meridian';
+import { cartBy } from '../fn/carts';
 
 /** what the way home pays over the press */
 export const HOME_BONUS = 1.25;
@@ -20,10 +21,11 @@ export const valuablesOn = (items: Item[]): Item[] => items.filter((it) => valua
 bus.on('runEnded', () => {
   const p = G?.local;
   if (!p || p.body?.dead) return;
-  const vals = valuablesOn(p.allItems());
+  // (and what stands on the cart it pushed all the way: src/game/fn/carts.ts)
+  const cart = cartBy(p)?.inv, vals = [...valuablesOn(p.allItems()), ...valuablesOn(cart?.items ?? [])];
   if (!vals.length) return;
   const cash = Math.round(vals.reduce((s, it) => s + itemValue(it), 0) * HOME_BONUS);
-  for (const it of vals) p.removeItem(it);
+  for (const it of vals) if (cart?.items.includes(it)) cart.remove(it); else p.removeItem(it);
   addDollars(cash, 'home');
   bus.emit('soldHome', { n: vals.length, cash });
 });
