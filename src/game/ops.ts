@@ -44,7 +44,7 @@ export function hostApply(name: string, args: any, from: string) {
   G.net?.broadcastOp(name, args);
 }
 
-/** replay a recorded log (late join / loading a save) */
+/** replay a recorded log (late join / loading a save); it stays the start of this session's own log, so the next save and the next joiner have it too */
 export function replayOps(log: string[]) {
   replay = true;
   try {
@@ -52,7 +52,7 @@ export function replayOps(log: string[]) {
       try {
         const [name, args] = JSON.parse(rec);
         if (args && typeof args.z === 'string') G.getZone(args.z); // zones referenced by the log must exist
-        applyOp(name, args, 'replay', false);
+        applyOp(name, args, 'replay', false); opLog.push(rec);
       } catch (e) { console.warn('replay', e); }
     }
   } finally { replay = false; }

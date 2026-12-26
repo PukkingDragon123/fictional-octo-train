@@ -115,7 +115,7 @@ export class ResearchLab implements StageRoom {
   feedCam = new THREE.PerspectiveCamera(70, 4 / 3, 0.05, 30);
   hots: Hot[] = [];
   // the intake drag's look (introKit/stage.ts LOOKS.wing): cold blue shadows, warm highlights, readable
-  grade: Grade = { exposure: 1.72, lift: [0.82, 0.94, 1.14], gain: [1.1, 1.0, 0.88], vig: 0.6, sat: 1.12, contrast: 1.14, side: [1, 0, 0, 0.3], haze: 0.45, hazeColor: 0x4a5a7a, ao: 0.85, scatter: 0.4, bounce: 0.24, shafts: [new THREE.Vector3(-1.5, H - 0.4, -1.3), new THREE.Vector3(1.2, H - 0.4, -1.3), new THREE.Vector3(0, H - 0.4, 1.3)], shaftK: 0.42, shaftColor: 0xe8f0ff };
+  grade: Grade = { exposure: 1.72, lift: [0.82, 0.94, 1.14], gain: [1.1, 1.0, 0.88], vig: 0.3, sat: 1.12, contrast: 1.14, side: [1, 0, 0, 0.3], haze: 0.45, hazeColor: 0x4a5a7a, ao: 0.85, scatter: 0.4, bounce: 0.24, shafts: [new THREE.Vector3(-1.5, H - 0.4, -1.3), new THREE.Vector3(1.2, H - 0.4, -1.3), new THREE.Vector3(0, H - 0.4, 1.3)], shaftK: 0.42, shaftColor: 0xe8f0ff };
   deco = new THREE.Group();
   floor = { minX: -W + 1.2, maxX: W - 1.0, minZ: 0.4, maxZ: 2.4, y: 0 };
   surfaces = [{ minX: SCOPE.x - 0.25, maxX: SCOPE.x + 0.25, minZ: SCOPE.z - 0.75, maxZ: SCOPE.z + 0.75, y: 0.92 }, { minX: CENTRI.x - 0.3, maxX: CENTRI.x + 0.3, minZ: CENTRI.z - 0.8, maxZ: CENTRI.z + 0.8, y: 0.92 }];
@@ -147,6 +147,8 @@ export class ResearchLab implements StageRoom {
   private heldTick: ((t: number, dt: number) => void) | null = null;
   private puffs = new Puffs(80);
   private hemi = new THREE.HemisphereLight(0xb0c4dc, 0x8e8272, 0.76);
+  /** the bounce up the side walls and into the ceiling's corners, which the troughs (they throw down) never reach */
+  private wash = [-1, 1].map((s) => { const l = new THREE.PointLight(0xffecd0, 6, 5.2, 1.3); l.position.set(s * (W - 1.15), 2.35, -0.7); return l; });
   private tubes: { light: THREE.SpotLight; mat: THREE.MeshBasicMaterial; base: number; seed: number; flick: number; shaft?: ReturnType<typeof shaftMesh> }[] = [];
   private dust = new Dust(220, new THREE.Box3(new THREE.Vector3(-W + 0.5, 0.2, BACK + 0.5), new THREE.Vector3(W - 0.5, H - 0.4, FRONT - 0.8)));
   private surg = new THREE.SpotLight(0xfff0dc, 0, 4.2, 0.55, 0.6, 1.6);
@@ -341,7 +343,7 @@ export class ResearchLab implements StageRoom {
   private shell(): THREE.Group {
     const g = new THREE.Group();
     const b = new FacetBuilder();
-    const TILE = 0xd8e2dc, CONC = 0xa8aaa4;
+    const TILE = 0xd8e2dc, CONC = 0xf2e6cc; // (over the tiles the concrete is painted cream: it has to read in the light the troughs leave it)
     slab(b, 'floor', -W, W, -0.1, 0, BACK - 0.2, FRONT, 0x9aa49c, 0.004, 0.6);
     slab(b, 'concrete', -W, W, H, H + 0.12, BACK - 0.2, FRONT, 0x9a9c94);
     const wall = (x0: number, x1: number, z0: number, z1: number) => { slab(b, 'tile', x0, x1, 0, 1.3, z0, z1, TILE); slab(b, 'concrete', x0, x1, 1.3, H, z0, z1, CONC); };
@@ -423,7 +425,7 @@ export class ResearchLab implements StageRoom {
       const cc = glowCard(2.8, 2.8, 0xe8e4dc, 0.06); cc.rotation.x = Math.PI / 2; cc.position.set(cx, H - 0.008, cz); g.add(cc);
     }
     g.add(b.build(this.mats, { cast: false }));
-    this.wallGlow.position.set(0, 1.7, BACK + 0.9); g.add(this.wallGlow);
+    this.wallGlow.position.set(0, 1.7, BACK + 0.9); g.add(this.wallGlow, ...this.wash);
     return g;
   }
 

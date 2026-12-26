@@ -60,6 +60,12 @@ function code() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (;;) { let c = ''; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; if (!rooms.has(c)) return c; }
 }
+const NO = { room: 'No such room.', pass: 'Wrong password.', full: 'Room is full.' };
+/** why a call would not get in ('' = it would) */
+function refusal(m) {
+  const room = rooms.get(String(m.room || '').toUpperCase());
+  return !room ? 'room' : room.pass && room.pass !== m.pass ? 'pass' : room.peers.size + 1 >= MAX_PLAYERS ? 'full' : '';
+}
 function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); }
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32 * 1024 * 1024 });
@@ -78,11 +84,14 @@ wss.on('connection', (ws) => {
         send(ws, { t: 'hosted', room: room.code, id: 'p1' });
         break;
       }
+      case 'knock': {
+        // would this code and password get in? asked at the switchboard, before a unit is made for it
+        send(ws, { t: 'knock', no: refusal(m) });
+        break;
+      }
       case 'join': {
-        const room = rooms.get(String(m.room || '').toUpperCase());
-        if (!room) { send(ws, { t: 'error', error: 'No such room.' }); return; }
-        if (room.pass && room.pass !== m.pass) { send(ws, { t: 'error', error: 'Wrong password.' }); return; }
-        if (room.peers.size + 1 >= MAX_PLAYERS) { send(ws, { t: 'error', error: 'Room is full.' }); return; }
+        const room = rooms.get(String(m.room || '').toUpperCase()), no = refusal(m);
+        if (no) { send(ws, { t: 'error', error: NO[no] }); return; }
         const id = 'p' + room.next++;
         room.peers.set(id, ws);
         ws.room = room; ws.pid = id;

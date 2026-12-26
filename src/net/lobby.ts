@@ -4,6 +4,7 @@
 // rich presence says where the unit is, and a friend's "Join game" (or an accepted invite) dials that room.
 //   relayUrl() / setRelayUrl(u)    the exchange everyone dials (saved like the old co-op panel's field)
 //   listLines()                    the public browser: the relay's open rooms and the Steam lobbies, one list
+//   knock(server, room, pass)      would that call get in? asked before a unit is made for it
 //   announceHost(room, name, pub)  after Net.host: the Steam lobby (friends only, or public) and rich presence
 //   onInvite(fn) / takeInvite()    a Steam join request, resolved to a line (held until the hub can take it)
 import { defaultServerUrl } from './net';
@@ -54,6 +55,15 @@ export async function listLines(timeoutMs = 4000): Promise<{ lines: Line[]; rela
     for (const l of lobbies) { const line = lineOf(l); if (line && !out.some((q) => q.room === line.room && q.server === line.server)) out.push(line); }
   }
   return { lines: out, relay, steam };
+}
+/** does this code get in? '' = yes (or a relay that cannot say), else what is wrong: the code, the password, a full room, or nobody at the other end */
+export function knock(server: string, room: string, pass: string, ms = 8000): Promise<'' | 'room' | 'pass' | 'full' | 'relay'> {
+  return new Promise((res) => {
+    let ws: WebSocket, open = false; const done = (v: '' | 'room' | 'pass' | 'full' | 'relay') => { clearTimeout(to); try { ws.onclose = null; ws.close(); } catch { /* never opened */ } res(v); }, to = setTimeout(() => done(open ? '' : 'relay'), ms);
+    try { ws = new WebSocket(server); } catch { done('relay'); return; }
+    ws.onopen = () => { open = true; ws.send(JSON.stringify({ t: 'knock', room, pass })); }; ws.onclose = () => done('relay');
+    ws.onmessage = (e) => { try { const m = JSON.parse(String(e.data)); if (m.t === 'knock') done(m.no || ''); } catch { /* not ours */ } };
+  });
 }
 function lineOf(l: SteamLobby, friend = false): Line | null {
   const d = l.data ?? {};
