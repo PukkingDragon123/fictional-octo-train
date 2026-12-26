@@ -2,7 +2,8 @@
 //   BLENDER_PY=/path/to/python-with-bpy node scripts/hallModels.mjs <work dir> [sources | tiles | things [name ...] | light [floor ...] | pack | credits]
 // With no step: all of them, in that order. sources downloads the CC0 textures and models (scripts/hall.list.mjs); things makes
 // every model (what no library has is modelled in things.py, the rest are the found ones, made light and pixelled); light lays
-// out each floor and has Cycles light it once (HALL_Q: how well, 1 the usual, 2 what ships; minutes a floor); pack puts it in one file.
+// out each floor and has Cycles light it once (HALL_Q: how well, .8 is what ships, ten minutes a floor; HALL_ONLY=slab: only the
+// slab under it again); pack puts it in one file.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

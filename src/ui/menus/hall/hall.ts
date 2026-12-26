@@ -97,7 +97,7 @@ export class Hall implements StageRoom {
   // ---------------------------------------------------------------- into the glass and out of it
   /** the view goes into the screen until it is all there is */
   push(ms = 1250): Promise<void> { if (this.mode === 'sink') this.mode = 'home'; sample('whoosh', .3, .7); this.feed.fine(true); return this.flight(1, calm() ? 260 : ms); }
-  pull(ms = 1100): Promise<void> { return this.flight(0, calm() ? 260 : ms); }
+  pull(ms = 1100): Promise<void> { this.idle = 0; return this.flight(0, calm() ? 260 : ms); }
   private flight(to: number, ms: number) { return new Promise<void>((done) => { this.fly?.done(); this.fly = { from: this.inK, to, t: 0, dur: ms / 1000, done }; }); }
   get flying() { return !!this.fly; }
 
