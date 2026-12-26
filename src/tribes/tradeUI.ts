@@ -265,7 +265,7 @@ export class TradeUI {
     questDefs().filter((q) => q.category === 'tribe' && q.giver === TRIBES[t].name.toUpperCase()).slice(0, 3).forEach((q, i) => {
       const st = status(q.key);
       const locked = (q.requires || []).some((r) => r.startsWith('flag:') ? !G.missions?.flags?.has?.(r.slice(5)) : status(r) !== 'done');
-      const rw = [q.reward?.rp ? `${q.reward.rp} RP` : '', ...(q.reward?.items || []).map(([k]) => itemDef(k).name)].filter(Boolean).join(', ');
+      const rw = (q.reward?.items || []).map(([k]) => itemDef(k).name).join(', ');
       this.jobCard(q.key, q.title, rw, st, locked, -0.2 + i * 0.13);
     });
     // the recruit token

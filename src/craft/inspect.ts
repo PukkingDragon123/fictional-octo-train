@@ -561,9 +561,9 @@ ${!it || !this.pois.length ? `<div class="ip-desc">${esc(desc)}</div>` : ''}
     }
     if (h.xp) p.body.addXp(h.xp[0] as any, h.xp[1]);
     if (h.flag) G.missions?.set?.(h.flag);
-    const known: Set<string> = (p as any).knownRecipes || ((p as any).knownRecipes = new Set<string>());
+    const known = p.knownRecipes;
     const first = !known.has('hand:' + h.key);
-    if (first) { known.add('hand:' + h.key); grantResearch(1, 'discovery:' + h.key); }
+    if (first) known.add('hand:' + h.key);
     bus.emit('handCrafted', p, h.key, outs);
     bus.emit('inventoryChanged', p);
     G.audio?.ui?.('craft_done', 0.5);

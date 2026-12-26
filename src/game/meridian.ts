@@ -56,6 +56,8 @@ export interface FileData {
   fit: { chips: string[]; limbs: Record<string, string> };
   /** zones walked into, by key: times */
   places: Record<string, number>;
+  /** the levels this run has walked; the levels a unit came home alive from (src/game/gate.ts) */
+  walk: string[]; safe: string[];
   /** items carried, by key: times seen in a pack */
   found: Record<string, number>;
 }
@@ -64,7 +66,7 @@ let data: FileData | null = null;
 const blank = (): FileData => ({
   v: 1, seen: {}, runs: 0, deaths: 0, ach: {}, n: {}, killers: [], milestones: [], last: null, cos: [],
   bank: [], sampled: {}, research: {}, done: [], tools: {}, req: [], sid: 1,
-  fit: { chips: [], limbs: {} }, places: {}, found: {},
+  fit: { chips: [], limbs: {} }, places: {}, walk: [], safe: [], found: {},
 });
 export function file(): FileData {
   if (data) return data;
@@ -86,7 +88,7 @@ export function saveFile() {
   for (const cb of subs) { try { cb(); } catch (e) { console.warn('meridian', e); } }
 }
 /** a level a unit walked into, an item a unit carried (the codex archive's Places and Items) */
-export function notePlace(key: string) { if (!key || key.startsWith('intro')) return; const f = file(); const first = !f.places[key]; f.places[key] = (f.places[key] || 0) + 1; saveFile(); if (first) bus.emit('placeFiled', key); }
+export function notePlace(key: string) { if (!key || key.startsWith('intro')) return; const f = file(); const first = !f.places[key]; f.places[key] = (f.places[key] || 0) + 1; if (!f.walk.includes(key)) f.walk.push(key); saveFile(); if (first) bus.emit('placeFiled', key); }
 export function noteFound(keys: string[]) { const f = file(); let n = 0; for (const k of keys) if (!f.found[k]) { f.found[k] = 1; n++; } if (n) saveFile(); }
 /** cb() after every change to the file; returns an unsubscribe */
 export function onFile(cb: () => void): () => void { subs.add(cb); return () => subs.delete(cb); }
@@ -132,7 +134,9 @@ export function wireField() {
   bus.on('scanEntry', (e: { kind: string; key: string }) => { if (e?.kind === 'creature') discover(e.key); });
 }
 /** a run started (new world, not a loaded one) */
-export function noteRunStart() { const f = file(); f.runs++; run.banked = 0; saveFile(); bus.emit('meridianRun'); }
+export function noteRunStart(zone?: string) { const f = file(); f.runs++; f.walk = zone ? [zone] : []; run.banked = 0; saveFile(); bus.emit('meridianRun'); }
+/** a unit came home alive: every level it walked is one the gate can be dialled to */
+export function noteHome() { const f = file(); f.safe = [...new Set([...f.safe, ...f.walk])]; f.walk = []; saveFile(); }
 /** the local survivor died: the file remembers what this run filed and what ended it */
 export function noteRunEnd(cause: string, lost = 0) {
   const f = file();

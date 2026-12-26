@@ -23,7 +23,7 @@ import { moveCircle } from '../world/collision';
 import { hasUnlock } from '../game/research';
 import { shake, slowmo } from '../gfx/juice';
 import { knockDown as cbKnockDown, isDown as cbIsDown } from '../combat/creatureState';
-import { BRAINS, brainTier, domBlock, maxThralls, NODE_RECIPES, tierNeeded } from './brains';
+import { BRAINS, brainTier, domBlock, maxThralls, tierNeeded } from './brains';
 import { domSounds } from './sounds';
 import { syncImplants, dropImplant } from './implants';
 import { DomUI } from './domUI';
@@ -63,10 +63,6 @@ export class DominionSystem implements GameSystem {
     this.surgery = new Operation(this);
     bus.on('creatureHurt', (c: Creature, hit: any) => this.onHurt(c, hit));
     bus.on('creatureKilled', (c: Creature, killer: any) => this.onKilled(c, killer));
-    // schematics learned through research become known recipes
-    const learn = () => { const p = G.local as any; if (!p) return; const k: Set<string> = p.knownRecipes || (p.knownRecipes = new Set<string>()); for (const [n, r] of Object.entries(NODE_RECIPES)) if (hasUnlock(n)) k.add(r); };
-    bus.on('researchUnlocked', learn);
-    setTimeout(learn, 0);
   }
 
   // ---------------------------------------------------------------- queries

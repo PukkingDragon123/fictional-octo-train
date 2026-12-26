@@ -1,7 +1,7 @@
 // The core loop, played (docs/CORE_LOOP.md):
 //   quick start (band fitted at intake) → smash furniture → pick up a valuable → sell it to a press ($, at once)
 //   → the Archive's first quest cells count by themselves in the field → a photograph that counts (P)
-//   → Dr. Calder's quest board (J, the broadcast): a paid permit that uploads suit-scanner firmware, a courier run
+//   → Dr. Calder's quest board (J, the broadcast), the first node bought
 //   → the BAILIFF band (warning at the Seam, detonation, a replacement) → buy passage at the kiosk → the transport
 //   arrives → board → the ending;
 // on a second page, the side chain (fuses → numbers → render nodes → root key → core → bands unlatch → exit);
@@ -267,21 +267,12 @@ if (!buildOnly) {
     if (!(T.g.scan.range() > range0)) throw new Error('scan range did not grow');
     return { range: [range0, T.g.scan.range()] };
   });
-  await step(page, 'board: courier run (carry the sealed case to another level, hand it in)', async () => {
-    const T = window.T, Q = T.Q;
-    const { courierDest } = await import('/src/missions/researchQuests.ts');
-    await T.until(() => Q.status('rd_courier') === 'off', 30000, 'courier offered');
-    const credit0 = T.g.debt.surplus;
-    const e1 = Q.request('rd_courier', 'accept'); if (e1) throw new Error('accept: ' + e1);
-    await T.until(() => Q.status('rd_courier') === 'act' && T.p.allItems().some((i) => i.key === 'sealed_case'), 30000, 'case handed over');
-    const dest = courierDest();
-    await T.go(dest);
-    await T.until(() => Q.status('rd_courier') === 'ready', 60000, 'delivered');
-    const e2 = Q.request('rd_courier', 'pay'); if (e2) throw new Error('hand in: ' + e2);
-    await T.until(() => Q.status('rd_courier') === 'done', 30000, 'courier done');
-    const handed = !T.p.allItems().some((i) => i.key === 'sealed_case');
-    await T.go('lobby', 10, 10);
-    return { dest, handed, credited: T.g.debt.surplus - credit0, tally: [...Q.tallies] };
+  // round 50: one list of goals. The board keeps the story, the lessons and errands; research points come from the tree's quest cells
+  await step(page, 'board: nothing on it pays research points, and the retired field quests are gone', async () => {
+    const T = window.T, l = [...T.Q.list('offers'), ...T.Q.list('active')];
+    const rp = l.filter((v) => /\bRP\b/.test(v.rewardText ?? '')).map((v) => v.key), old = l.filter((v) => /^(rd_|res_)/.test(v.key)).map((v) => v.key);
+    if (rp.length || old.length) throw new Error('still there: ' + [...rp, ...old].join());
+    return { offers: l.map((v) => v.key) };
   });
   await step(page, 'band: warning at the Seam, detonation, refit', async () => {
     const T = window.T, b = T.g.band;
@@ -482,14 +473,14 @@ if (!mainOnly && !buildOnly) {
     await T.until(() => rd.state.ok === 1, 15000, 'reader lamp green');
     return { lampBefore, lampAfter: rd.state.ok };
   });
-  await S('stairwell landing 3 → the Halcyon (hotel): the keeper walks its round, Late Checkout is posted', async () => {
+  await S('stairwell landing 3 → the Halcyon (hotel): the keeper walks its round, its press is there', async () => {
     const T = window.T; await T.go('stairwell');
     const r = await T.through('p_stair_hotel', 'hotel');
     if (!r.walkable) throw new Error('arrived on an unwalkable tile');
     await T.until(() => [...T.g.creatures.creatures.values()].some((c) => c.zoneKey === 'hotel' && c.sp.key === 'unclaimed'), 60000, 'the Unclaimed');
-    await T.until(() => !!T.Q.status('ht_checkout'), 30000, 'Late Checkout offered');
+    if (!T.objs('hotel', (o) => o.key === 'hopper').length) throw new Error('the Halcyon has no press (the quest cell Late Checkout needs it)');
     const c = [...T.g.creatures.creatures.values()].find((c) => c.zoneKey === 'hotel' && c.sp.key === 'unclaimed');
-    return { ...r, keeper: [Math.round(c.x), Math.round(c.z)], quest: T.Q.status('ht_checkout'), press: !!T.objs('hotel', (o) => o.key === 'hopper').length };
+    return { ...r, keeper: [Math.round(c.x), Math.round(c.z)], press: !!T.objs('hotel', (o) => o.key === 'hopper').length };
   });
   await S('Level 0 sub-stages: lobby doorway → the Long Hall → the Tall Stairwell → the Void → down the chute', async () => {
     const T = window.T; await T.go('lobby');

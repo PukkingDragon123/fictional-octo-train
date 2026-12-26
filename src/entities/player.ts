@@ -4,6 +4,7 @@ import { HumanRig, Appearance, Outfit, RigCondition } from './humanRig';
 import { HAZMAT_YELLOW } from './gg/spec';
 import { HumanAnimator, Stance, FullBody, ActionAnim, AnimInput, ANIM_DUR } from './humanAnim';
 import { G } from '../game/G';
+import { book } from '../game/book';
 import { groundFn, ragWorldFor, pickLook, lodFor, gameTime, LookTarget } from './humanWorld';
 import { ActionQueue } from '../actions/action';
 import { Container } from '../items/container';
@@ -153,6 +154,12 @@ export class Player {
   ghostT = 0;
   scannerOpen = false;
   footstepCb?: (p: Player) => void;
+
+  /** what this player knows how to make: the Institute's book for the one at the keys (src/game/book.ts), a list of
+   *  their own for a companion. An old save's list is written into the book, never over it */
+  private pages = new Set<string>();
+  get knownRecipes(): Set<string> { return this.isLocal ? book() : this.pages; }
+  set knownRecipes(s: Set<string>) { if (this.isLocal) book().adopt(s); else this.pages = s; }
 
   constructor(id: string, name: string, app: Appearance, isLocal: boolean) {
     this.id = id; this.name = name; this.app = app; this.isLocal = isLocal;

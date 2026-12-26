@@ -24,8 +24,6 @@ import { MAT, worldMaterial } from '../gfx/materials';
 import { atlas } from '../gfx/atlas';
 import { moveCircle } from '../world/collision';
 import { shake, punch, hitstop } from '../gfx/juice';
-import { grantResearch } from '../game/research';
-import { defQuest } from '../game/quests';
 import type { Zone } from '../world/zone';
 import type { ChessPiece } from '../world/gen/z_chess';
 
@@ -36,21 +34,6 @@ GRADES.moon = { lift: [0.0, 0.0, 0.01], gain: [1.1, 1.1, 1.14], gamma: 1.05, sat
 ZONEFX.chess = { haze: [0.95, 0.85, 1.15], hazeDens: 0.004, volTop: 8, sunShafts: 0.5, mistDens: 0, bloom: 0.85, bloomTh: 0.7, ao: 1.05, sick: 0, motes: 0.2, dirt: 0.3, rim: 1.1, rimTint: [0.08, 0.04, 0.14], reflect: 0.8, sheen: 0.9 };
 ZONEFX.meadow = { haze: [1.1, 1.0, 1.12], hazeDens: 0.006, hazeFall: 0.12, volTop: 6, gridMul: 0.4, sunShafts: 0.6, mist: [0.9, 0.8, 0.92], mistDens: 0.03, mistFall: 0.9, mistMax: 0.16, bloom: 0.7, bloomTh: 0.9, ao: 0.55, sick: 0, motes: 1.5, dirt: 0.15, rim: 0.5, blob: 0.35 };
 ZONEFX.moon = { hazeDens: 0.0, mistDens: 0.0, sunShafts: 0, bloom: 0.45, bloomTh: 0.9, ao: 1.15, sick: 0, motes: 0, dirt: 0.9, rim: 0.25, blob: 0.85, reflect: 0.1, sheen: 0.1 };
-
-// ---------------------------------------------------------------- quests
-defQuest({ key: 'vx_fall', title: 'Further Down', giver: 'MERIDIAN R&D', category: 'floors',
-  desc: 'There are holes in the floor. Our instruments say there are floors under them. Jump in one and tell us what is there.',
-  objectives: [{ id: 'fell', text: 'Jump into a hole', check: (m) => !!m?.flags?.has?.('vx:fell') }], reward: { rp: 10 } });
-defQuest({ key: 'vx_board', title: 'Checkmate', giver: 'MERIDIAN R&D', category: 'floors', requires: ['vx_fall'],
-  desc: 'A board the size of a town, a clock that will not stop, pieces that crush. Take the king.',
-  objectives: [{ id: 'visit', text: 'Reach the Board', check: (m) => !!m?.flags?.has?.('visit:chess') }, { id: 'mate', text: 'Push a white piece into the black king', check: (m) => !!m?.flags?.has?.('vx:checkmate') }],
-  reward: { rp: 40 } });
-defQuest({ key: 'vx_meadow', title: 'Too Green', giver: 'MERIDIAN R&D', category: 'floors', requires: ['vx_fall'],
-  desc: 'A field from a future that went well. Something there is edible. Find the meadow and see what pops.',
-  objectives: [{ id: 'visit', text: 'Stand in the Meadow', check: (m) => !!m?.flags?.has?.('visit:meadow') }], reward: { rp: 15 } });
-defQuest({ key: 'vx_moon', title: 'Wrong Way Up', giver: 'MERIDIAN R&D', category: 'floors', requires: ['vx_fall'],
-  desc: 'The lander never reported back. Find it, and look down through the cracks.',
-  objectives: [{ id: 'visit', text: 'Walk on the Moon', check: (m) => !!m?.flags?.has?.('visit:moon') }], reward: { rp: 15 } });
 
 // ---------------------------------------------------------------- the Board
 const TICK = 4.4, WARN = 1.7, MOVE = 0.75;
@@ -343,7 +326,6 @@ class Board {
       shake(0.9, 0.8);
       G.ui?.say?.(G.local, 'CHECKMATE!', 'shout', 3);
       G.missions?.set?.('vx:checkmate');
-      try { grantResearch(30, 'Checkmate on the Board'); } catch { /* research optional */ }
       bus.emit('subtitle', { who: 'DR. CALDER', text: 'Checkmate. Huh. Nobody told me the unit could play.', style: 'voss' });
     }
   }

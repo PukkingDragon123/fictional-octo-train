@@ -12,10 +12,12 @@
 //   bankSample(..)       a sample arrives in the fridge
 //   processSample(id, s) a sample was worked at the benches (score 0..1)
 //   TOOLS / toolLevel / reqSlots / req / setReq / requisitionKit
+import { TOOL_NODE } from './archive/gives';
+import { SAMPLE } from './payslip';
 import { shotsOf } from './archive/state';
 import { bus } from '../core/events';
 import { species } from '../creatures/registry';
-import { grantResearch, hasUnlock } from './research';
+import { hasNode, grantResearch, hasUnlock } from './research';
 import { unlock } from './profile';
 import { file, saveFile, catalogue, isDiscovered, discover, discoveredCount, deathCount, runLog, type Sample, type SampleKind } from './meridian';
 import { WORLD_ANOMALIES, type WorldAnomaly } from '../world/anomalies/data';
@@ -119,13 +121,14 @@ export const KIND_GAMES: Record<SampleKind, BenchGame[]> = {
   residue: ['centrifuge', 'microscope', 'sequence'],
 };
 export function bankSample(kind: SampleKind, src: string, q: number): Sample {
-  const f = file();
+  const f = file(), first = !f.sampled[src];
   const s: Sample = { id: f.sid++, kind, src, q: Math.max(0.05, Math.min(1, q)), at: Date.now() };
   f.bank.push(s);
   f.sampled[src] = (f.sampled[src] || 0) + 1;
   saveFile();
   discover(src);
   runLog().banked++;
+  if (first) grantResearch(SAMPLE, 'sample:' + src);
   bus.emit('sampleBanked', s);
   return s;
 }
@@ -133,7 +136,7 @@ export function bank(): Sample[] { return file().bank; }
 export function sampleById(id: number): Sample | null { return file().bank.find((s) => s.id === id) ?? null; }
 
 export interface Processed { gain: number; before: number; after: number; spoiled: boolean; completed: boolean; prize: Prize | null }
-export interface Prize { tool: ToolKey; level: number; rp: number; text: string }
+export interface Prize { tool: ToolKey; level: number; text: string }
 /** the sample was worked at the benches: score 0..1 (the games' average), spoiled = it broke */
 export function processSample(id: number, score: number, spoiled: boolean): Processed | null {
   const f = file();
@@ -161,24 +164,24 @@ function complete(key: string): Prize {
   const e = entry(key)!;
   f.done.push(key);
   const tk = e.tool;
-  const was = f.tools[tk] || 0;
+  const was = toolLevel(tk);
   const level = Math.min(3, was + 1);
   f.tools[tk] = level;
-  const rp = (6 + e.threat * 3) * (was >= 3 ? 2 : 1);
   saveFile();
-  grantResearch(rp, 'codex:' + key);
   const t = TOOLS[tk];
-  const text = was === 0 ? `${t.name} issued` : was >= 3 ? `${t.name} at full issue · double RP` : `${t.name} upgraded to issue ${level}`;
-  const prize = { tool: tk, level, rp, text };
+  const text = was === 0 ? `${t.name} issued` : was >= 3 ? `${t.name} at full issue` : `${t.name} upgraded to issue ${level}`;
+  const prize = { tool: tk, level, text };
   bus.emit('codexComplete', { key, prize });
   checkMilestones();
   return prize;
 }
 
 // ================================================================== the requisition
-export function toolLevel(k: ToolKey): number { return file().tools[k] || 0; }
+/** issued by its node of the skill tree (src/game/archive/gives.ts), or by a finished codex entry, which also raises it */
+export function toolLevel(k: ToolKey): number { const n = TOOL_NODE.get(k); return Math.max(file().tools[k] || 0, n && hasNode(n) ? 1 : 0); }
 export function toolUnlocked(k: ToolKey): boolean { return toolLevel(k) > 0; }
-export function reqSlots(): number { return 1 + (hasMilestone('codex4') ? 1 : 0) + (hasMilestone('codex10') ? 1 : 0); }
+/** straps for tools on the way down: one, three with the stores room (the old codex milestones keep theirs) */
+export function reqSlots(): number { return hasNode('stores') ? 3 : 1 + (hasMilestone('codex4') ? 1 : 0) + (hasMilestone('codex10') ? 1 : 0); }
 export function req(): ToolKey[] { const f = file(); return (f.req as ToolKey[]).filter((k) => TOOLS[k] && toolUnlocked(k)).slice(0, reqSlots()); }
 export function setReq(k: ToolKey, on: boolean): boolean {
   const f = file();
@@ -192,7 +195,7 @@ export function setReq(k: ToolKey, on: boolean): boolean {
 }
 /** the items a fresh run starts with: the milestones' allowance and the requisitioned tools */
 export function startingKit(): string[] {
-  const out = [...(hasMilestone('kit_torch') ? ['flashlight'] : []), ...(hasMilestone('kit_med') ? ['bandage', 'bandage'] : [])];
+  const out = [...(hasMilestone('kit_torch') ? ['flashlight'] : []), ...(hasMilestone('kit_med') ? ['bandage', 'bandage'] : []), ...(hasNode('patch_up') ? ['bandage', 'bandage'] : [])];
   for (const k of req()) { const t = TOOLS[k]; for (let i = 0; i < t.count(toolLevel(k)); i++) out.push(t.item); }
   // round 35: the Dive Locker (lattice, src/game/facilityTree.ts) issues the dive kit
   if (hasUnlock('fw_dive')) out.push('dive_mask', 'dive_tank', 'dive_fins');
@@ -200,17 +203,15 @@ export function startingKit(): string[] {
 }
 
 // ================================================================== milestones
-export interface Milestone { key: string; name: string; text: string; need: string; done: () => boolean; rp?: number; cos?: string }
+export interface Milestone { key: string; name: string; text: string; need: string; done: () => boolean; cos?: string }
 const completeCount = () => file().done.length;
 export const MILESTONES: Milestone[] = [
-  { key: 'codex1', name: 'First entry filed', text: '+10 RP for the first finished page.', need: 'Complete 1 codex entry', done: () => completeCount() >= 1, rp: 10 },
-  { key: 'grant10', name: 'Field grant', text: '+15 RP, once, for a catalogue worth funding.', need: 'Discover 10 entries', done: () => discoveredCount() >= 10, rp: 15 },
   { key: 'kit_torch', name: 'Issue torch', text: 'Every run starts with a flashlight in your pocket.', need: 'Start 3 runs', done: () => file().runs >= 3 },
   { key: 'codex4', name: 'Second requisition slot', text: 'Carry two research tools into a run.', need: 'Complete 4 codex entries', done: () => completeCount() >= 4 },
   { key: 'kit_med', name: 'First-aid allowance', text: 'Every run starts with two bandages.', need: 'Die 5 times', done: () => deathCount() >= 5 },
   { key: 'codex10', name: 'Third requisition slot', text: 'Carry three research tools. Lab White suit dye.', need: 'Complete 10 codex entries', done: () => completeCount() >= 10, cos: 'suit_lab' },
-  { key: 'codex_half', name: 'Half the codex', text: 'Codex Teal suit dye and +40 RP.', need: 'Complete half the codex', done: () => completeCount() >= Math.ceil(entries().length / 2), cos: 'suit_codex', rp: 40 },
-  { key: 'codex_all', name: 'The complete codex', text: 'Curator Gold suit dye and +100 RP. There is nothing left to learn. Probably.', need: 'Complete every codex entry', done: () => completeCount() >= entries().length, cos: 'suit_curator', rp: 100 },
+  { key: 'codex_half', name: 'Half the codex', text: 'Codex Teal suit dye.', need: 'Complete half the codex', done: () => completeCount() >= Math.ceil(entries().length / 2), cos: 'suit_codex' },
+  { key: 'codex_all', name: 'The complete codex', text: 'Curator Gold suit dye. There is nothing left to learn. Probably.', need: 'Complete every codex entry', done: () => completeCount() >= entries().length, cos: 'suit_curator' },
 ];
 export function hasMilestone(k: string) { return file().milestones.includes(k); }
 export function checkMilestones() {
@@ -219,7 +220,6 @@ export function checkMilestones() {
   for (const m of MILESTONES) {
     if (f.milestones.includes(m.key) || !m.done()) continue;
     f.milestones.push(m.key); changed = true;
-    if (m.rp) grantResearch(m.rp, 'milestone:' + m.key);
     if (m.cos) unlock('cos:' + m.cos);
     bus.emit('milestone', m);
   }

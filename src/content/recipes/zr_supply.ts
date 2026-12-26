@@ -102,8 +102,8 @@ R({ key: 'zr_glass_shards', name: 'Score Bottle Glass', category: 'survival', ti
   desc: 'Score a bottle round and tap it: three clean, wicked edges instead of a hundred dangerous ones.' });
 R({ key: 'zr_stair_spear', name: 'Lash a Stair-Rod Spear', category: 'weapons', time: 14, anim: 'craft', xp: ['spear', 2], learned: true,
   discover: ['ht_stair_rod'],
-  inputs: [{ item: 'ht_stair_rod' }, { item: '#knife' }, { item: 'duct_tape', uses: 0.1 }], outputs: [{ item: 'spear_knife' }],
-  desc: 'A blade bound to the Halcyon\'s brass stair rod. The finial makes a good butt; the reach makes a good night.' });
+  inputs: [{ item: '#pipe' }, { item: '#knife' }, { item: 'duct_tape', uses: 0.1 }], outputs: [{ item: 'spear_knife' }],
+  desc: 'A blade bound to a stair rail, or any length of pipe. The reach makes a good night.' });
 
 // ---------------------------------------------------------------- wire and light
 R({ key: 'zr_signal_lantern', name: 'Build a Signal Lantern', category: 'electrical', time: 30, needs: ['workbench'], anim: 'craft', skill: ['electrical', 2], xp: ['electrical', 6], learned: true,

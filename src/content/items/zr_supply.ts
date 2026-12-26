@@ -137,7 +137,7 @@ I({ key: 'epoxy_tin', name: 'Two-Part Epoxy', cat: 'material', weight: 0.06, val
   desc: 'Twin syringes of resin and hardener on one plunger. Mix a bead and it sets hard enough to hold a hinge or seal a pipe.' });
 I({ key: 'brass_fittings', name: 'Brass Fittings', cat: 'material', weight: 0.3, value: 10, tags: ['brass', 'fitting', 'metal', 'valve'],
   desc: 'An elbow, a tee, a union and a small ball valve with a red lever, still on the shop card. Plumbing, or something that needs to hold pressure.' });
-I({ key: 'ht_stair_rod', name: 'Brass Stair Rod', cat: 'material', weight: 0.45, value: 12, tags: ['brass', 'rod', 'metal'],
+I({ key: 'ht_stair_rod', name: 'Brass Stair Rod', cat: 'material', weight: 0.45, value: 12, tags: ['brass', 'rod', 'pipe', 'metal'],
   desc: 'A brass carpet rod with acorn finials, prised off the Halcyon\'s main stair with its two eyes. Polished by a century of feet.' });
 I({ key: 'pool_tiles', name: 'Pool Tiles', cat: 'material', weight: 1.2, value: 6, tags: ['tile', 'ceramic'], grid: [2, 1],
   desc: 'A taped stack of glazed turquoise tiles from the pool store, one loose and chipped. Grout them into a floor, a wall, a hearth.' });
@@ -212,6 +212,7 @@ export function seedSupplyLoot() {
   seed('nurse_office', [['cold_pack', 0.8], ['smelling_salts', 0.5], ['elastic_wrap', 0.6]]);
   seed('bathroom_cabinet', [['cough_syrup', 0.4], ['butterfly_strips', 0.3]]);
   // the workshops
+  for (const t of ['camp_supplies', 'survivor_stash', 'maintenance', 'garage_shelf']) seed(t, [['field_radio_dead', 0.4]]);
   seed('toolbox', [['tin_snips', 0.5], ['glass_cutter', 0.4], ['hacksaw', 0.4], ['solder_spool', 0.4]]);
   seed('tool_shelf', [['hand_drill', 0.6], ['pipe_wrench', 0.6], ['spirit_level', 0.5], ['copper_pipe', 0.5], ['brass_fittings', 0.6], ['rubber_hose', 0.5]]);
   seed('maintenance', [['copper_pipe', 0.6], ['brass_fittings', 0.6], ['pipe_wrench', 0.4], ['rubber_hose', 0.4], ['epoxy_tin', 0.4]]);

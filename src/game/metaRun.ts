@@ -11,7 +11,7 @@ import type { Game } from './game';
 import type { Player } from '../entities/player';
 import { G } from './G';
 import { bus } from '../core/events';
-import { wireField, noteRunStart, noteRunEnd, notePlace, noteFound } from './meridian';
+import { wireField, noteRunStart, noteRunEnd, noteHome, notePlace, noteFound } from './meridian';
 import { startingKit } from './codex';
 import { wireAchievements, runStarted } from './achievements';
 import { wireSampleBank, carriedSamples } from '../research/bank';
@@ -19,6 +19,7 @@ import { researchToolSystem } from '../research/tools';
 import { chipTraits, fittedLimbs } from './unitTree';
 import { applyLoadout, cyberDefByItem } from '../survival/cyber';
 import { grantNode, hasUnlock } from './research';
+import { addStat, stat } from './profile';
 import { dispatchedKit } from './economy';
 
 /**
@@ -38,6 +39,7 @@ function wireFiling() {
   if (filing) return;
   filing = true;
   bus.on('enterZone', (z: any, pl: any) => { if (pl && pl === G.local && z?.key) notePlace(String(z.key)); });
+  bus.on('runEnded', () => { if (G.local && !G.local.body.dead) noteHome(); });
   let t = 0;
   bus.on('inventoryChanged', (pl: any) => {
     if (!pl || pl !== G.local || t) return;
@@ -66,7 +68,8 @@ export function startMetaRun(g: Game, p: Player, o: { fresh: boolean; give: (key
   wireAchievements(() => G.local?.id);
   g.addSystem(researchToolSystem());
   if (!o.fresh) return;
-  noteRunStart();
+  noteRunStart(p.zoneKey);
+  addStat('sheet_due', 1 - stat('sheet_due')); // (one sheet for certain below the Lobby: src/build/blueprints.ts)
   try { applyUnitFit(p); } catch (e) { console.warn('unit fit', e); }
   for (const k of startingKit()) { try { o.give(k); } catch { /* unknown item */ } }
   // what the lab's press terminal made between runs comes down the chute with the kit (src/game/economy)

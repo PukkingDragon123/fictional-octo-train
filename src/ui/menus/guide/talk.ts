@@ -7,7 +7,7 @@
 // hint, some research points.
 import { flag, setFlag } from '../deco/store';
 import { bump } from '../../../game/meridian';
-import { grantResearch } from '../../../game/research';
+import { addDollars } from '../../../game/economy/money';
 import { floatChoices, type FloatChoicesHandle } from '../../holo/floatChoices';
 import { TOPICS, HINTS, type Topic } from './talkLines';
 
@@ -63,8 +63,8 @@ export class Talk {
       setFlag('talk.hint', i + 1);
     } else if (t.reward === 'rp' && !flag('talk.rp', false) && bump('talk.oddRp') >= 3) {
       setFlag('talk.rp', true);
-      lines.push({ text: 'Here. Some research points I found in a drawer. Do not tell accounting.', emote: 'bow' });
-      grantResearch(15, 'calder');
+      lines.push({ text: 'Here. Sixty dollars I found in a drawer. Do not tell accounting.', emote: 'bow' });
+      addDollars(60, 'calder');
     }
     if (t.once) setFlag('talk.once.' + t.id, true);
     this.host.speak(lines, () => (t.id === 'bye' ? this.close() : this.menu(t.then?.length ? t.then : ROOTS)));

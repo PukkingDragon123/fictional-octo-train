@@ -4,6 +4,7 @@ import { G } from '../game/G';
 import { findPath, adjacentStand } from '../world/path';
 import { moveCircle, clearReach } from '../world/collision';
 import { Item, itemDef, freshness, FluidType, fluidName } from '../items/item';
+import { learnPages } from '../craft/pages';
 import { bus } from '../core/events';
 import { createItem } from '../items/factory';
 import { clamp } from '../core/math';
@@ -285,15 +286,12 @@ export class ReadAction extends TimedAction {
     if (lit.boredom) b.boredom = clamp(b.boredom + lit.boredom, 0, 100);
     if (lit.unhappy) b.unhappy = clamp(b.unhappy + lit.unhappy, 0, 100);
     if (lit.stress) b.stress = clamp(b.stress + lit.stress, 0, 100);
-    const known: Set<string> = (this.p as any).knownRecipes || ((this.p as any).knownRecipes = new Set<string>());
-    let learned = 0;
-    for (const r of lit.recipes || []) if (!known.has(r)) { known.add(r); learned++; }
+    learnPages(this.p, lit.recipes || [], 'sheet', this.it.key);
     if (lit.skill) {
       const mult: Record<string, number> = (this.p as any).xpMult || ((this.p as any).xpMult = {});
       mult[lit.skill] = Math.max(mult[lit.skill] ?? 1, lit.mult ?? 3);
       bus.emit('halo', this.p, `${lit.skill.toUpperCase()} XP ×${lit.mult ?? 3}`, 'good');
     }
-    if (learned) bus.emit('halo', this.p, `+${learned} schematic${learned > 1 ? 's' : ''}`, 'good');
     if (lit.text) G.ui?.read(d.name, lit.text);
     bus.emit('read', this.p, this.it);
   }

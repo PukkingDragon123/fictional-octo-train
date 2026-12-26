@@ -24,6 +24,7 @@ export interface Piece {
   weld: number;
   /** 'nail' pieces are hammered instead of welded (wood) */
   join?: 'weld' | 'nail';
+  /** the old research node (profiles from before the book). The node that gives it now: src/game/archive/gives.ts */
   node?: string;
   stats?: PieceStats;
   /** a station a worker (robot thrall) can be assigned to */

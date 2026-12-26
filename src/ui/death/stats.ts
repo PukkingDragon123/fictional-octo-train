@@ -1,7 +1,7 @@
 // What a run amounted to, for the death report: a small tracker that starts
 // with the session (distance walked, rooms entered, valuables pressed,
-// creatures killed, the last thing that hurt you) and, at the death, the
-// cause and the research points the Institute pays for the data.
+// creatures killed, nights lived through, the last thing that hurt you) and, at
+// the death, the cause and the pay slip (src/game/payslip.ts).
 import { allBodies } from '../../game/body/fallen';
 import { bus } from '../../core/events';
 import { G } from '../../game/G';
@@ -11,6 +11,8 @@ import { stat, addStat } from '../../game/profile';
 import { species } from '../../creatures/registry';
 import { runLog } from '../../game/meridian';
 import { carriedSamples } from '../../research/bank';
+import { file } from '../../game/meridian';
+import { paySlip } from '../../game/payslip';
 
 export type CauseKey =
   | 'creature' | 'harmless' | 'wounds' | 'press' | 'band' | 'chess' | 'custody'
@@ -49,6 +51,7 @@ export interface RunReport {
 
 interface LastHit { by: string; kind: string; part: string; t: number; dmg: number }
 
+const RUN = 'lp.run.v1';
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export class RunTracker {
@@ -58,6 +61,7 @@ export class RunTracker {
   private earned = 0;
   private valuables = 0; private scrip = 0; private kills = 0; private metres = 0;
   private rooms = new Set<string>();
+  private nights = 0; private secs = 0;
   private last: LastHit | null = null;
   private lastCreature: LastHit | null = null;
   private bandAt = -1e9;
@@ -80,14 +84,32 @@ export class RunTracker {
         this.last = hit;
         if (hit.by && species(hit.by)) this.lastCreature = hit;
       }),
+      bus.on('nightSurvived', () => { this.nights++; }),
       bus.on('bandDetonate', (e: { id?: string }) => { if (e?.id === p.id) this.bandAt = performance.now(); }),
     );
   }
 
+  // A run may be played over several evenings: its numbers are kept with the browser until the next unit goes down (the
+  // run's number is its name), so nothing done before a save is missing from the slip
+  private kept = false; private keepT = 0;
+  private recall() {
+    this.kept = true;
+    try {
+      const k = JSON.parse(localStorage.getItem(RUN) || 'null'); if (!k || k.run !== file().runs) return;
+      this.earned += k.earned; this.valuables += k.valuables; this.scrip += k.scrip; this.kills += k.kills; this.metres += k.metres; this.nights += k.nights; this.secs += k.secs; this.startH = Math.min(this.startH, k.startH);
+      for (const r of k.rooms) this.rooms.add(r);
+    } catch { /* storage blocked: this sitting alone counts */ }
+  }
+  private keep() {
+    try { localStorage.setItem(RUN, JSON.stringify({ run: file().runs, startH: this.startH, earned: this.earned, valuables: this.valuables, scrip: this.scrip, kills: this.kills, metres: this.metres, nights: this.nights, secs: Math.round(this.secs), rooms: [...this.rooms] })); } catch { /* storage blocked */ }
+  }
+
   /** per frame: metres walked (teleports and zone changes don't count), rooms entered */
-  update() {
+  update(dt = 0) {
     const p = this.p;
     if (p.body.dead) return;
+    if (!this.kept) this.recall();
+    this.secs += dt; if ((this.keepT += dt) > 12) { this.keepT = 0; this.keep(); }
     if (p.zoneKey === this.pzone && Number.isFinite(this.px)) {
       const d = Math.hypot(p.x - this.px, p.z - this.pz);
       if (d < 1.5) this.metres += d;
@@ -151,25 +173,18 @@ export class RunTracker {
     const rooms = this.rooms.size, metres = this.metres;
     const lines: RpLine[] = [];
     const dd = Math.floor(hours / 24), hh = Math.floor(hours % 24), mm = Math.floor((hours % 1) * 60);
-    lines.push({ key: 'days', label: 'TIME SURVIVED', short: 'SURVIVED', value: dd ? `${dd}d ${String(hh).padStart(2, '0')}h` : `${hh}h ${String(mm).padStart(2, '0')}m`, num: hours, rp: Math.min(30, Math.floor(hours / 12)) });
-    lines.push({ key: 'earned', label: 'EARNED', short: 'EARNED', value: '$' + fmt(this.earned), num: this.earned, rp: Math.min(15, Math.floor(this.earned / 500)) });
-    lines.push({ key: 'press', label: 'VALUABLES PRESSED', short: 'PRESSED', value: fmt(this.valuables), num: this.valuables, rp: Math.min(15, Math.floor(this.valuables / 3)) });
-    lines.push({ key: 'rooms', label: 'ROOMS EXPLORED', short: 'ROOMS', value: fmt(rooms), num: rooms, rp: Math.min(15, Math.floor(rooms / 5)) });
-    lines.push({ key: 'kills', label: 'CREATURES KILLED', short: 'KILLS', value: fmt(this.kills), num: this.kills, rp: Math.min(12, this.kills) });
-    lines.push({ key: 'dist', label: 'DISTANCE', short: 'DISTANCE', value: metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${fmt(metres)} m`, num: metres, rp: Math.min(10, Math.floor(metres / 400)) });
+    const pay = paySlip({ rooms, dollars: this.earned, nights: this.nights, novel: newCause, home: !!out, minutes: this.secs / 60, first: file().runs <= 1 });
+    if (out) lines.push({ key: 'out', label: 'MADE IT OUT', short: 'OUT', value: 'yes', num: 1, rp: pay.home });
+    lines.push({ key: 'rooms', label: 'ROOMS EXPLORED', short: 'ROOMS', value: fmt(rooms), num: rooms, rp: pay.rooms });
+    lines.push({ key: 'earned', label: 'EARNED', short: 'EARNED', value: '$' + fmt(this.earned), num: this.earned, rp: pay.dollars });
+    lines.push({ key: 'days', label: 'NIGHTS LIVED THROUGH', short: 'NIGHTS', value: dd ? `${dd}d ${String(hh).padStart(2, '0')}h` : `${hh}h ${String(mm).padStart(2, '0')}m`, num: this.nights, rp: pay.nights });
+    if (newCause) lines.push({ key: 'novel', label: 'NEW WAY TO DIE', short: 'NEW DEATH', value: 'logged', num: 1, rp: pay.novel });
     // what still lies down there with it (src/game/body)
     const left = p.body.dead ? allBodies().filter((b) => !b.taken).at(-1) : null;
     if (left?.n) lines.push({ key: 'left', label: 'LEFT WITH THE BODY', short: 'LEFT', value: String(left.n), num: left.n, rp: 0 });
-    if (newCause) lines.push({ key: 'novel', label: 'NEW WAY TO DIE', short: 'NEW DEATH', value: 'logged', num: 1, rp: 2 });
-    // the codex (src/game/codex.ts): entries first met this run, samples that reached the lab, samples lost on the body
-    const log = runLog();
-    const nm = (k: string) => String((species(k) as any)?.name ?? k);
-    const discovered = log.discovered.map(nm);
-    const lost = carriedSamples(p).length;
-    if (discovered.length) lines.push({ key: 'specimens', label: 'NEW CODEX ENTRIES', short: 'ENTRIES', value: `${discovered.length} new`, num: discovered.length, rp: Math.min(20, discovered.length * 2) });
-    if (log.banked || lost) lines.push({ key: 'samples', label: 'SAMPLES BANKED', short: 'SAMPLES', value: `${log.banked} banked · ${lost} lost`, num: log.banked, rp: Math.min(15, log.banked * 2) });
-    if (out) lines.unshift({ key: 'out', label: 'MADE IT OUT', short: 'OUT', value: 'yes', num: 1, rp: 15 });
-    const rp = Math.max(1, lines.reduce((s, l) => s + l.rp, 0));
+    const discovered = runLog().discovered.map((k: string) => String((species(k) as any)?.name ?? k)), lost = carriedSamples(p).length;
+    if (pay.floor) lines.push({ key: 'floor', label: 'FOR GOING DOWN', short: 'WENT DOWN', value: '', num: 0, rp: pay.floor });
+    const rp = pay.total;
     const deaths = stat('deaths');
     let h = 0; for (const c of p.name + this.startH) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
     return {
@@ -179,5 +194,5 @@ export class RunTracker {
   }
 
   /** remember this way of dying (the "new way to die" bonus is paid once per cause) */
-  commit(r: RunReport) { addStat('deathcause:' + r.cause.key); }
+  commit(r: RunReport) { addStat('deathcause:' + r.cause.key); try { localStorage.removeItem(RUN); } catch { /* storage blocked */ } }
 }
