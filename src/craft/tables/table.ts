@@ -16,7 +16,7 @@ import { Spring } from '../../build/bp/held';
 import { CraftAction, checkRecipe, matches } from '../../interact/crafting';
 import { itemDef, itemName, allItemDefs, type Item } from '../../items/item';
 import type { TileObject } from '../../world/zone';
-import { makeArm, poseArm, makeItemObj, fitItemObj, standUp, itemAlign, pointerRay, Particles, keepEye, clamp01, type Arm, type ItemObj } from '../fpKit';
+import { makeArm, poseArm, makeItemObj, fitItemObj, standUp, itemAlign, fpMat, pointerRay, Particles, keepEye, clamp01, type Arm, type ItemObj } from '../fpKit';
 import { shadowBlob } from '../fpScene';
 import { storeItems } from '../stores';
 import type { HandPose } from '../../fp/handRig';
@@ -24,14 +24,21 @@ import { kindOf, mended, movesOf, madeBefore, noteMade, partKey, type Entry, typ
 import { setFor, type SetUp } from './sets';
 import { Rack, tone, type Prod } from './rack';
 import { Work, inkItem } from './work';
-import { makeAct, isRaw, type Act, type Ctx } from './acts';
+import { makeAct, isRaw } from './acts';
+import type { Act, Ctx, View } from './act';
+import { craftModel, craftNow, sheetLights, type CraftModel } from './look';
+import { Glints } from './games/kit';
+import { qteAssist } from '../../core/assist';
 import { TakeApart, learnFrom, worth } from './find';
 import './tables.css';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _v = V(), _w = V(), UP = V(0, 1, 0);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _v = V(), _w = V(), _u = V(), UP = V(0, 1, 0), HUD = 0.3;
 const NAME = 'bench', PACK = V(-0.72, 0.13, 0.25);
 /** the camera's place over the top: at rest, and leaning in over the work */
 const IDLE = V(0, -0.33, -2), MAT = V(0, -0.04, -1.78), CLOSE = V(0, -0.09, -1.34);
+/** the tables rebuilt in the look of the sheets (round 47), and the models each stands on */
+const SHEETED: Partial<Record<Kind, CraftModel[]>> = { wood: ['cr_wood', 'cr_wood_top', 'cr_wood_kit'], sew: ['cr_wood', 'cr_sew', 'cr_sew_top', 'cr_sew_mc', 'cr_sew_kit'] };
+interface Want { p: THREE.Vector3; pose: HandPose; roll: number; from: [number, number, number] | null }
 /** one thing laid out for the work */
 interface Part { o: ItemObj; sh: THREE.Mesh; at: THREE.Vector3; y: number; t: number; keep: boolean; miss: boolean; landed: boolean; gone: number; to: THREE.Vector3 | null; aside: THREE.Vector3 | null }
 interface Need { at: THREE.Vector3; el: HTMLElement }
@@ -51,7 +58,11 @@ export class TableView {
   private px = 0; private py = 0; private down = false; private hit = false; private up = false; private lp = V(); private last = 0; private t = 0; private dirty = true; private suspended = false; private rep = false; private dread = 0;
   private zoom = new Spring(0, 70, 15); private foc = V(0, 0, 0.09); private rise = new Spring(1, 90, 13); private kickY = new Spring(0, 300, 14); private sway = new Spring(0, 40, 3); private lampAt: THREE.Vector3[] = [];
   private root!: HTMLDivElement; private nameEl!: HTMLDivElement; private rpEl!: HTMLDivElement; private nameSig = '';
-  private want = { r: { p: V(0.34, 0.02, 0.24), pose: 'relaxed' as HandPose, roll: Math.PI }, l: { p: V(-0.42, 0.02, 0.24), pose: 'relaxed' as HandPose, roll: Math.PI } };
+  private want: { r: Want; l: Want } = { r: { p: V(0.34, 0.02, 0.24), pose: 'relaxed', roll: Math.PI, from: null }, l: { p: V(-0.42, 0.02, 0.24), pose: 'relaxed', roll: Math.PI, from: null } };
+  /** the eye: what it looks at, that point's place before it, how far it is tipped and turned */
+  private eye = { at: V(), s: IDLE.clone(), pitch: 0.66, yaw: 0 }; private blow = new Spring(0, 260, 15); private hud = new THREE.Group(); private glints!: Glints; private oldL = new THREE.Group(); private newL = new THREE.Group();
+  /** the checks play the moves with the moves' own sure hand */
+  auto = false;
 
   private build() {
     if (this.root) return; setPadMenuCheck(() => this.open); const r = (this.root = document.createElement('div')); r.className = 'cwk'; document.body.appendChild(r); const el = (c: string) => { const d = document.createElement('div'); d.className = 'cwk-t ' + c; r.appendChild(d); return d; }; this.nameEl = el('cwk-name'); this.rpEl = el('cwk-rp');
@@ -62,7 +73,7 @@ export class TableView {
     // the room goes on: a blow ends the work, a noise swings the lamp and rattles what hangs
     bus.on('playerHit', (p: unknown) => { if (this.open && p === G.local) { this.snd('crash', 0.5); this.close(); } });
     bus.on('noise', (n: { x: number; z: number; radius: number; by?: string; zone?: string }) => { const p = G.local; if (!this.open || !p || n.by === p.id || (n.zone && n.zone !== p.zoneKey)) return; const k = clamp01(1 - Math.hypot(n.x - p.x, n.z - p.z) / Math.max(6, n.radius)); if (k > 0.05) this.shudder(k); });
-    const g = fpGroup(NAME); g.add(new THREE.HemisphereLight(0xfff2e0, 0x8a7a68, 1.25)); const f = new THREE.DirectionalLight(0xa8c8ff, 0.9); f.position.set(-0.9, 0.7, 0.6); g.add(f, f.target);
+    const g = fpGroup(NAME), L = this.oldL; L.add(new THREE.HemisphereLight(0xfff2e0, 0x8a7a68, 1.25)); const f = new THREE.DirectionalLight(0xa8c8ff, 0.9); f.position.set(-0.9, 0.7, 0.6); L.add(f, f.target); sheetLights(this.newL); this.hud.position.z = -HUD; this.hud.scale.setScalar(HUD); this.glints = new Glints(); g.add(L, this.newL, this.hud, this.glints.g);
     this.top.add(this.rack.g, this.laid, this.wk); g.add(this.top); this.spark = new Particles(220, true, 3); this.grit = new Particles(220, false, 3); g.add(this.spark.points, this.grit.points); for (const s of [1, -1] as const) { const a = makeArm(s, 1.42); g.add(a.root); this.arms.push(a); }
   }
   /** something out there: the lamp swings, what hangs rattles, grit comes down */
@@ -73,16 +84,19 @@ export class TableView {
   // ---------------------------------------------------------------- sit down, get up
   /** sit down at a table (null = unroll the mat where you stand) */
   show(o: TileObject | null) {
-    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; }
+    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; } const ms = SHEETED[k]; if (ms && !ms.every(craftNow)) { void this.warm(k).then(() => { if (ms.every(craftNow)) this.show(o); }); return; }
     this.build(); this.kind = k; if (!fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return;
     if (G.ui?.inventory?.open) G.ui.inventory.toggle(false); if (this.set) this.top.remove(this.set.g); this.set = setFor(k); this.top.add(this.set.g); this.lampAt = this.set.lamps.map((l) => l.spot.position.clone()); this.open = true; this.suspended = false;
-    G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); this.packUp();
+    G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; const sheet = !!SHEETED[k]; G.pr.overlaySheet = this.newL.visible = sheet; this.oldL.visible = !sheet; this.eye.at.set(0, 0, 0); this.eye.s.copy(this.set.rack.lie ? MAT : IDLE); this.eye.yaw = 0; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); this.packUp();
     this.snd(k === 'mat' ? 'carpet_rustle' : 'ct_open', k === 'mat' ? 0.5 : 0.8); if (k !== 'mat') this.snd('switch', 0.3); bus.emit('tableOpen', p, k);
   }
+  /** a table's models, fetched while there is time */
+  private warming = new Map<Kind, Promise<unknown>>();
+  warm(k: Kind) { let w = this.warming.get(k); if (!w) this.warming.set(k, (w = Promise.all((SHEETED[k] ?? []).map(craftModel)).catch((e) => { this.warming.delete(k); console.warn('craft models', e); }))); return w; }
   private get pitch() { return this.kind === 'mat' ? 50 : 24; }
   private resume() { if (!this.open || fpOwner() || !fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return; keepEye(NAME, this.pitch); this.suspended = false; this.root.classList.add('on'); G.input.pointerOverUI = true; this.dirty = true; }
   close() {
-    if (!this.open) return; this.open = false; this.clear(); this.root.classList.remove('on', 'work'); document.body.classList.remove('cwk-on'); G.hudBody?.setHidden?.('bench', false); G.pr.overlayLit = false; this.word(this.nameEl, null); this.word(this.rpEl, null);
+    if (!this.open) return; this.open = false; this.clear(); this.root.classList.remove('on', 'work'); document.body.classList.remove('cwk-on'); G.hudBody?.setHidden?.('bench', false); G.pr.overlayLit = G.pr.overlaySheet = false; this.word(this.nameEl, null); this.word(this.rpEl, null);
     if (fpOwner() === NAME) fpRelease(NAME); G.input.pointerOverUI = false; this.down = false; bus.emit('tableClose', G.local);
   }
   /** one step back: put the work down, or get up */
@@ -114,7 +128,7 @@ export class TableView {
   private page(d: number) { if (this.phase === 'idle' || this.phase === 'laid') { if (this.rack.page(d)) this.snd('cloth', 0.25); } }
   /** the pack leans at the left of the work: things come out of it and go back in */
   private packUp() {
-    if (this.pack) this.top.remove(this.pack); const it = G.local.worn.get('back' as never) as Item | undefined, o = makeItemObj(it?.key ?? 'cloth'), g = new THREE.Group(); fitItemObj(o, 0, 0.36, 0.36, 0.3, 3); if (it) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 1.15));
+    if (this.pack) this.top.remove(this.pack); const it = G.local.worn.get('back' as never) as Item | undefined, o = makeItemObj(it?.key ?? 'cloth', fpMat()), g = new THREE.Group(); fitItemObj(o, 0, 0.36, 0.36, 0.3, 3); if (it) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 1.15));
     g.add(o.outer); const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y; g.position.set(PACK.x, 0.004, PACK.z); g.rotation.y = 0.5; g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); const sb = shadowBlob(0.42, 0.3, 0.5); sb.position.y = 0.001; g.add(sb); this.pack = g; this.top.add(g);
   }
 
@@ -124,7 +138,7 @@ export class TableView {
     this.sel = null; this.phase = 'idle'; this.root?.classList.remove('work'); this.holdT = this.laidT = this.wrap = 0; this.want.r.pose = this.want.l.pose = 'relaxed'; this.word(this.rpEl, null);
   }
   private lay(key: string, at: THREE.Vector3, size: number, keep: boolean, miss: boolean, delay: number) {
-    const o = miss ? inkItem(key) : makeItemObj(key); fitItemObj(o, 0, size, size, size * 0.8, 3); standUp(o); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) { o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(o.outer, Math.max(0.7, this.set.rack.tone ?? 0.9)); }
+    const o = miss ? inkItem(key) : makeItemObj(key, fpMat()); fitItemObj(o, 0, size, size, size * 0.8, 3); standUp(o); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) { o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(o.outer, SHEETED[this.kind] ? 1 : Math.max(0.7, this.set.rack.tone ?? 0.9)); }
     const sh = shadowBlob((b.max.x - b.min.x) * 1.2, (b.max.z - b.min.z) * 1.2, miss ? 0 : 0.5); sh.position.set(at.x, 0.003, at.z); sh.visible = false; o.outer.visible = false; this.laid.add(o.outer, sh); this.parts.push({ o, sh, at, y, t: -delay, keep, miss, landed: false, gone: 0, to: null, aside: null });
   }
   private num(s: string, no: boolean, at: THREE.Vector3) { const el = document.createElement('div'); el.className = 'cwk-t cwk-n on' + (no ? ' no' : ''); el.textContent = s; this.root.appendChild(el); this.needs.push({ at, el }); }
@@ -133,38 +147,44 @@ export class TableView {
     this.clear(); const p = G.local; this.sel = q; this.phase = 'laid'; this.ok = q.ok; this.snd('bag_zip', 0.35); this.packS.v += 1.6;
     if (q.find) { this.lay(q.key, V(0, 0, 0.12), 0.26, false, false, 0.05); return; }
     const r = q.e!.r, chk = checkRecipe(p, r), pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], fix = mended(r), use = r.inputs.filter((i) => !i.keep || i === fix), tools = r.inputs.filter((i) => i.keep && i !== fix), place = chk.missing.map((m): [string, string] | null => { const k = PLACE.find(([re]) => re.test(m))?.[1], sk = /^([a-z_]+) (\d+)$/.exec(m); return k ? [k, ''] : sk ? [allItemDefs().some((d) => d.key === manual(sk[1])) ? manual(sk[1]) : 'mag_survival', sk[2]] : null; }).filter((k): k is [string, string] => !!k); this.ok = chk.ok; let i = 0;
-    const w = Math.min(0.17, 0.72 / Math.max(1, use.length)), x0 = -((use.length - 1) * w) / 2;
+    const big = SHEETED[this.kind] ? 1.3 : 1, w = Math.min(0.17 * big, 0.72 / Math.max(1, use.length)), x0 = -((use.length - 1) * w) / 2;
     use.forEach((inp, j) => {
       const n = inp.count ?? 1, got = inp === fix ? chk.picks.find((k) => k.inp === inp)?.items ?? [] : pool.filter((it) => matches(it, inp.item)), part = !!(inp.uses || inp.fluid || inp === fix), have = part ? (chk.picks.some((k) => k.inp === inp) ? 1 : 0) : got.length, key = got[0]?.key ?? partKey(inp.item, pool, () => allItemDefs()), x = x0 + j * w, show = Math.min(3, n);
-      for (let c = 0; c < show; c++) this.lay(got[Math.min(c, got.length - 1)]?.key ?? key, V(x + (c - (show - 1) / 2) * 0.045, 0, 0.185 - c * 0.03), Math.min(0.13, w * 0.85), false, part ? !have : c >= have, i++ * 0.075);
+      for (let c = 0; c < show; c++) this.lay(got[Math.min(c, got.length - 1)]?.key ?? key, V(x + (c - (show - 1) / 2) * 0.045 * big, 0, 0.185 - c * 0.03 * big), Math.min(0.13 * big, w * 0.85), false, part ? !have : c >= have, i++ * 0.075);
       this.num(part ? (inp.fluid ? `${inp.fluid[1]} L` : '') : `${Math.min(have, 99)}/${n}`, part ? !have : have < n, V(x, 0, 0.247));
     });
-    tools.forEach((inp, j) => { const got = pool.find((it) => matches(it, inp.item)); this.lay(got?.key ?? partKey(inp.item, pool, () => allItemDefs()), V(0.47 + j * 0.1, 0, 0.17 - j * 0.02), 0.2, true, !got, i++ * 0.075); });
-    place.forEach(([k, n], j) => { const at = V(0.5 + (tools.length + j) * 0.13, 0, 0.15); this.lay(k, at, 0.17, true, true, i++ * 0.075); if (n) this.num(n, true, V(at.x, 0, at.z + 0.1)); });
+    tools.forEach((inp, j) => { const got = pool.find((it) => matches(it, inp.item)); this.lay(got?.key ?? partKey(inp.item, pool, () => allItemDefs()), V(this.kind === 'sew' ? -0.4 - j * 0.12 : 0.47 + j * 0.1, 0, 0.17 - j * 0.02), 0.2, true, !got, i++ * 0.075); });
+    place.forEach(([k, n], j) => { const at = V(this.kind === 'sew' ? -0.42 - (tools.length + j) * 0.13 : 0.5 + (tools.length + j) * 0.13, 0, 0.15); this.lay(k, at, 0.17, true, true, i++ * 0.075); if (n) this.num(n, true, V(at.x, 0, at.z + 0.1)); });
   }
 
   // ---------------------------------------------------------------- the work
   private spot(m: Act | null) { return (m && this.set.at[m.move]) ?? V(0, 0.004, 0.09); }
   private main() { let m: Part | undefined; for (const q of this.parts) if (!q.keep && !q.miss && (this.sel?.find || q.o.key !== this.sel?.key) && (!m || itemDef(q.o.key).weight > itemDef(m.o.key).weight)) m = q; return m; }
   private ctx(dt: number): Ctx {
-    const a = this.acts[this.ai] ?? null, at = this.spot(a), p = this.onPlane(at.y + 0.02), v = Math.max(dt, 1e-3); const c: Ctx = {
-      top: this.top, set: this.set, at, t: this.t, dt, work: this.work!, main: this.main()?.o.key ?? this.sel?.key ?? 'cloth', out: this.sel?.key ?? '', p, vx: (p.x - this.lp.x) / v, vz: (p.z - this.lp.z) / v, down: this.down, hit: this.hit, up: this.up, taken: this.taken,
-      spark: (w, n, col, s) => this.emit(this.spark, w, n, col, s), dust: (w, n, col, s) => this.emit(this.grit, w, n, col, s), snd: (k, vol) => this.snd(k, vol), kick: (k) => { this.kickY.v -= k * 0.5; },
-      hand: (side, w, pose, roll) => { const h = side === 1 ? this.want.r : this.want.l; h.p.copy(w); h.pose = pose; h.roll = roll ?? Math.PI; },
+    const a = this.acts[this.ai] ?? null, at = this.spot(a), su = this.auto ? a?.sure ?? null : null, p = su ? su.p.clone() : this.onPlane(at.y + 0.02), v = Math.max(dt, 1e-3); const c: Ctx = {
+      top: this.top, set: this.set, at, t: this.t, dt, work: this.work!, main: this.main()?.o.key ?? this.sel?.key ?? 'cloth', out: this.sel?.key ?? '', p, vx: (p.x - this.lp.x) / v, vz: (p.z - this.lp.z) / v, down: this.down, hit: this.hit, up: this.up, taken: this.taken, hud: this.hud, ease: qteAssist().slow ? 1.4 : 1,
+      on: (y) => (su ? su.p.clone() : this.onPlane(y)), face: (w) => (su ? su.p.clone() : this.facing(w)), over: () => (su?.over ? su.p.clone() : this.before()),
+      spark: (w, n, col, s) => this.emit(this.spark, w, n, col, s), dust: (w, n, col, s) => this.emit(this.grit, w, n, col, s), snd: (k, vol) => this.snd(k, vol), kick: (k) => { this.kickY.v -= k * 0.5; }, punch: (k) => { this.blow.v += k * 9; },
+      flash: (w, k = 1) => { const q = this.top.localToWorld(w.clone()); this.glints.at(q, k); this.emit(this.spark, q, Math.round(8 + 14 * k), 0xffd98c, 0.3 + 0.25 * k); },
+      hand: (side, w, pose, roll) => { const h = side === 1 ? this.want.r : this.want.l; h.p.copy(w); h.pose = pose; h.roll = roll ?? Math.PI; h.from = null; },
+      hold: (side, w, pose, roll, from) => { const h = side === 1 ? this.want.r : this.want.l; h.p.copy(w); h.pose = pose; h.roll = roll ?? Math.PI; h.from = from ?? [side * 0.36, -0.4, -0.1]; },
     }; this.lp.copy(p); return c;
   }
   /** the pointer on the table, `y` over the boards (table space) */
   private onPlane(y: number) { const ray = pointerRay(this.rc, fpCamera(), this.px, this.py), m = new THREE.Matrix4().copy(this.top.matrixWorld).invert(), o = ray.origin.clone().applyMatrix4(m), d = ray.direction.clone().transformDirection(m), k = Math.abs(d.y) < 1e-4 ? 0 : (y - o.y) / d.y; return k > 0 ? o.addScaledVector(d, Math.min(k, 6)) : V(0, y, 0.09); }
+  /** the pointer on the plane through a point of the table that faces the eye (table space), and on the gauges' plane */
+  private facing(w: THREE.Vector3) { const ray = pointerRay(this.rc, fpCamera(), this.px, this.py), q = this.top.localToWorld(w.clone()), k = (q.z - ray.origin.z) / (ray.direction.z || -1); return this.top.worldToLocal(ray.origin.clone().addScaledVector(ray.direction, k)); }
+  private before() { const ray = pointerRay(this.rc, fpCamera(), this.px, this.py), k = (-1 - ray.origin.z) / (ray.direction.z || -1); return ray.origin.clone().addScaledVector(ray.direction, k).setZ(0); }
   private begin() {
     const q = this.sel!; this.phase = 'work'; this.taken = false; this.root.classList.add('work'); for (const n of this.needs) n.el.classList.remove('on');
     // what is not under the hands yet waits to the left
-    let k = 0; const mn = this.main(); for (const d of this.parts) if (!d.keep && d !== mn) d.aside = V(-0.3 - (k % 3) * 0.075, 0, 0.23 - Math.floor(k++ / 3) * 0.09);
+    let k = 0; const mn = this.main(); for (const d of this.parts) if (!d.keep && d !== mn) d.aside = V((SHEETED[this.kind] ? -0.46 : -0.3) - (k % 3) * 0.075, 0, 0.23 - Math.floor(k++ / 3) * 0.09);
     this.acts = q.find ? [new TakeApart()] : movesOf(q.e!.r).map(makeAct); this.newWork(); this.ai = -1; this.next();
   }
   private newWork() { if (this.work) this.wk.remove(this.work.g); const w = (this.work = new Work(this.sel!.key, 0.3)); w.g.visible = false; this.wk.add(w.g); }
   private next() {
     const c0 = this.ai >= 0 ? this.ctx(0) : null, was = this.acts[this.ai]; if (was) { was.end(c0!); this.top.remove(was.g); }
-    const a = this.acts[++this.ai]; this.taken = false; if (!a) { this.wrap = 0.001; this.root.classList.remove('work'); return; }
+    const a = this.acts[++this.ai]; this.taken = false; if (!a) { this.wrap = 0.001; if (this.acts.every((q) => isRaw(q.move))) this.wk.position.copy(this.spot(null)); this.root.classList.remove('work'); return; }
     const w = this.work!, at = this.spot(a); this.wk.position.copy(at); if (isRaw(a.move)) { const m = this.main(); if (m) m.to = at.clone(); } else if (!w.g.visible) { w.g.visible = !this.sel!.find; if (w.g.visible) this.snd('tc_paper', 0.35); }
     this.top.add(a.g); a.begin(this.ctx(0));
   }
@@ -183,7 +203,7 @@ export class TableView {
   }
   private reveal(keys: string[], big: boolean) {
     const from = this.wk.position.clone().setY(this.wk.position.y + 0.05); if (this.work) this.work.g.visible = false; for (const s of this.parts) if (!s.keep) { s.o.outer.visible = s.sh.visible = false; }
-    keys.slice(0, 4).forEach((k, i) => { const o = makeItemObj(k), g = new THREE.Group(), al = itemAlign(k)?.base, long = al ? Math.max(0, Math.min(1, al[1] / Math.max(al[0], al[2]) / 5 - 0.6)) : 0, s = i ? 0.13 : 0.36 + 0.34 * long; fitItemObj(o, 0, s, s, s, 6); if (al) { const f = THREE.MathUtils.clamp(al[1] / Math.max(al[0], al[2]) / 10, 1, 2.6); o.outer.scale.x *= f; o.outer.scale.y *= f; }
+    keys.slice(0, 4).forEach((k, i) => { const o = makeItemObj(k, fpMat()), g = new THREE.Group(), al = itemAlign(k)?.base, long = al ? Math.max(0, Math.min(1, al[1] / Math.max(al[0], al[2]) / 5 - 0.6)) : 0, s = i ? 0.13 : 0.36 + 0.34 * long; fitItemObj(o, 0, s, s, s, 6); if (al) { const f = THREE.MathUtils.clamp(al[1] / Math.max(al[0], al[2]) / 10, 1, 2.6); o.outer.scale.x *= f; o.outer.scale.y *= f; }
       if (standUp(o)) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.3)); else o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2 - 0.35)).premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.4 - 0.5 * long));
       g.add(o.outer); g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(g, this.set.rack.tone ?? 0.85); g.position.copy(from); this.top.add(g); this.outs.push({ o, g, t: -i * 0.12, from, big: !i, dx: i ? (i % 2 ? 1 : -1) * (0.2 + 0.08 * i) : 0 }); });
     this.endT = this.phase === 'quick' ? 0.75 : big ? 1.9 : 1.5; this.phase = 'show'; this.snd('vx_lift', 0.3);
@@ -203,8 +223,10 @@ export class TableView {
     if (!this.open) return; const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; if (this.suspended) return; const p = G.local; if (!p || p.body.dead) { this.close(); return; } if (fpOwner() !== NAME) return; this.t += dt; G.input.pointerOverUI = true; this.pad(dt); if (!this.open) return;
     if (this.dirty && this.phase === 'idle') { this.dirty = false; this.rack.fill(this.kind, p, () => { this.dirty = true; }); if (this.keyed && !this.rack.prods.includes(this.keyed)) this.keyed = null; }
     // the table's place under the eye
-    const busy = this.phase === 'work' || this.phase === 'quick', a = this.acts[this.ai] ?? null, z = clamp01(this.zoom.to(busy ? 1 : this.phase === 'laid' ? 0.4 : 0, dt)), aim = this.spot(a); this.foc.lerp(busy ? _v.set(aim.x, aim.y + 0.04, aim.z) : _v.set(0, this.phase === 'laid' ? -0.08 : 0, this.phase === 'laid' ? 0.26 : 0.09), 1 - Math.exp(-7 * dt)); this.rise.to(0, dt); this.kickY.to(0, dt); this.sway.to(0, dt); this.dread = Math.max(0, this.dread - dt * 0.25);
-    const lie = !!this.set.rack.lie; this.top.rotation.x = (lie ? 1.02 : 0.66) - (lie ? 0.3 : 0.1) * z; const away = _w.copy(this.foc).applyEuler(this.top.rotation).negate().add(CLOSE); this.top.position.copy(lie ? MAT : IDLE).lerp(away, z); this.top.position.y += this.kickY.x * 0.06 - this.rise.x * 0.75; this.top.rotation.z = this.sway.x * 0.006; this.top.updateMatrixWorld(true);
+    const busy = this.phase === 'work' || this.phase === 'quick', a = this.acts[this.ai] ?? null, z = clamp01(this.zoom.to(busy ? 1 : this.phase === 'laid' ? (SHEETED[this.kind] ? 0.58 : 0.4) : 0, dt)), aim = this.spot(a); this.foc.lerp(busy ? _v.set(aim.x, aim.y + 0.04, aim.z) : _v.set(0, this.phase === 'laid' ? -0.08 : 0, this.phase === 'laid' ? 0.26 : 0.09), 1 - Math.exp(-7 * dt)); this.rise.to(0, dt); this.kickY.to(0, dt); this.sway.to(0, dt); this.dread = Math.max(0, this.dread - dt * 0.25);
+    const lie = !!this.set.rack.lie, w = this.phase === 'work' && a ? a.view(this.ctx(0)) : null, E = this.eye, go = 1 - Math.exp(-(w ? 6 : 7.5) * dt); this.blow.to(0, dt);
+    if (w) { E.at.lerp(w.at, go); E.s.lerp(_w.set(w.sx ?? 0, w.sy ?? 0, -w.d), go); E.pitch += (w.pitch - E.pitch) * go; E.yaw += (w.yaw - E.yaw) * go; } else { E.at.lerp(_w.copy(this.foc).multiplyScalar(z), go); E.s.lerp(_w.copy(lie ? MAT : IDLE).lerp(CLOSE, z), go); E.pitch += ((lie ? 1.02 : 0.66) - (lie ? 0.3 : 0.1) * z - E.pitch) * go; E.yaw -= E.yaw * go; }
+    this.top.rotation.set(E.pitch, E.yaw, 0); this.top.position.copy(E.at).applyEuler(this.top.rotation).negate().add(E.s); this.top.position.z += this.blow.x * 0.05 * -E.s.z; this.top.position.y += this.kickY.x * 0.06 - this.rise.x * 0.75; this.top.rotation.z = this.sway.x * 0.006; this.top.updateMatrixWorld(true); this.glints.update(dt);
     this.set.lamps.forEach((l, i) => { const b = this.lampAt[i]; l.spot.position.set(b.x + Math.sin(this.t * 0.9 + i) * 0.006 + this.sway.x * 0.12, b.y, b.z + this.sway.x * 0.05); l.halo.position.copy(l.spot.position); l.update(dt, 0.04 + this.dread * 0.4); }); this.set.tick?.(this.t, dt);
     // the rack, and the thing under the pointer
     const canPick = (this.phase === 'idle' || this.phase === 'laid') && this.rise.x < 0.4, near = canPick ? this.keyed ?? this.rack.at(this.px, this.py, this.scr) : null; if (near !== this.hov) { this.hov = near; if (near) { this.snd('ct_pick', 0.4); near.rz.v += 3; } }
@@ -230,7 +252,7 @@ export class TableView {
   }
   /** the hands know it: the thing puts itself together while the button is held */
   private quickStep(dt: number) {
-    const q = this.quick; if (!this.down) { this.snd('bag_place', 0.3); this.clear(); this.dirty = true; return; } q.t += dt; const k = clamp01(q.t / q.dur); this.grow(k); const b = Math.floor(q.t / 0.26); if (b !== q.beat) { q.beat = b; const m = movesOf(this.sel!.e!.r), v = m[Math.min(m.length - 1, Math.floor(k * m.length))]; this.snd(v === 'saw' ? 'craft_saw' : v === 'hammer' ? 'jn_nail' : v === 'solder' ? 'ct_solder' : v === 'stitch' ? 'ct_sew' : v === 'pour' ? 'ct_pour' : v === 'stir' ? 'ct_stir' : 'craft_wrap', 0.3); this.work!.hit(0.5); this.kickY.v -= 0.12; this.emit(this.grit, this.wk.localToWorld(_v.set(0, 0.05, 0)), 4, 0xe8d8b0, 0.4); }
+    const q = this.quick; if (!this.down) { this.snd('bag_place', 0.3); this.clear(); this.dirty = true; return; } q.t += dt; const k = clamp01(q.t / q.dur); this.grow(k); const b = Math.floor(q.t / 0.26); if (b !== q.beat) { q.beat = b; const m = movesOf(this.sel!.e!.r), v = m[Math.min(m.length - 1, Math.floor(k * m.length))]; this.snd(v === 'saw' ? 'craft_saw' : v === 'hammer' || v === 'nail' ? 'jn_nail' : v === 'solder' ? 'ct_solder' : v === 'stitch' || v === 'thread' ? 'ct_sew' : v === 'pour' ? 'ct_pour' : v === 'stir' ? 'ct_stir' : 'craft_wrap', 0.3); this.work!.hit(0.5); this.kickY.v -= 0.12; this.emit(this.grit, this.wk.localToWorld(_v.set(0, 0.05, 0)), 4, 0xe8d8b0, 0.4); }
     const s = Math.sin(q.t * 12); this.want.r.p.set(0.1 + s * 0.02, 0.07 + Math.abs(Math.cos(q.t * 12)) * 0.05, 0.13); this.want.r.pose = 'pinch'; this.want.l.p.set(-0.12 - s * 0.015, 0.05, 0.12 + s * 0.02); this.want.l.pose = 'claw'; this.want.r.roll = this.want.l.roll = Math.PI; if (k >= 1 && !this.work!.flying) this.finish(null);
   }
   private workStep(dt: number) {
@@ -247,6 +269,17 @@ export class TableView {
   }
   private hands(dt: number) {
     if (this.phase === 'idle' || this.phase === 'laid') { const p = this.onPlane(0.03), r = this.want.r, l = this.want.l; r.p.set(Math.max(0.16, Math.min(0.62, 0.3 + p.x * 0.3)), 0.02, 0.28); r.pose = this.hov ? 'reach' : 'relaxed'; l.p.set(-0.4, 0.02, 0.29); l.pose = 'flat'; r.roll = l.roll = Math.PI; }
-    const k = 1 - Math.exp(-(this.phase === 'work' ? 26 : 12) * dt), [R, L] = this.arms; for (const [a, h] of [[R, this.want.r], [L, this.want.l]] as const) { this.top.localToWorld(_v.copy(h.p)); a.want = h.pose; _w.subVectors(_v, a.elbow).normalize(); _v.addScaledVector(_w, -0.1 * a.scale); a.target.lerp(_v, k); poseArm(a, h.roll, dt); }
+    if (this.phase !== 'work') this.want.r.from = this.want.l.from = null;
+    // close to the work the hands are at their own size, and reach in from beside the eye
+    const close = clamp01((1.25 + this.eye.s.z) / 0.6), size = 1.42 - 0.62 * close, k = 1 - Math.exp(-(this.phase === 'work' ? 26 : 12) * dt), [R, L] = this.arms;
+    for (const [a, h] of [[R, this.want.r], [L, this.want.l]] as const) {
+      a.root.scale.multiplyScalar(size / a.scale); a.scale = size; this.top.localToWorld(_v.copy(h.p)); a.want = h.pose; if (h.from) { this.grasp(a, h, dt); continue; }
+      _w.subVectors(_v, a.elbow).normalize(); _v.addScaledVector(_w, -0.1 * a.scale); a.target.lerp(_v, k); poseArm(a, h.roll, dt);
+    }
+  }
+  /** the hand shut on a point: the arm is laid toward it, then moved so that the grip itself is there */
+  private grasp(a: Arm, h: Want, dt: number) {
+    a.target.lerp(_v, 1 - Math.exp(-60 * dt)); const d = _w.fromArray(h.from!).sub(a.target).negate().normalize(); a.root.quaternion.setFromUnitVectors(UP, d).multiply(new THREE.Quaternion().setFromAxisAngle(UP, h.roll * a.side)); if ((a as { posed?: HandPose }).posed !== h.pose) { (a as { posed?: HandPose }).posed = h.pose; a.fp.pose(h.pose); } a.fp.update(dt);
+    a.root.position.set(0, 0, 0); a.fp.grip.getWorldPosition(_u); a.root.position.copy(a.target).sub(_u);
   }
 }

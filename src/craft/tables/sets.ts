@@ -9,6 +9,8 @@ import { itemModelPending, loadItemModel } from '../../items/glbModels';
 import { pixMat, type TexKind, type PixMatOpts } from '../fpTex';
 import { ink, shade, shadowBlob, WorkLamp } from '../fpScene';
 import { Shape } from '../shapes';
+import { craftNow, part as crPart, craftMat, type CraftModel } from './look';
+import { LEVER_Y } from './games/thread';
 import type { Kind, Move } from './kinds';
 
 export interface SetUp {
@@ -18,7 +20,7 @@ export interface SetUp {
   /** moving parts of the tools */
   part: Record<string, THREE.Object3D>;
   /** the rack: middle, how far apart, how many across; `tone` holds back what hangs right under the lamp */
-  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number };
+  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number; box?: number };
   tick?: (t: number, dt: number) => void;
 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -38,14 +40,18 @@ class Dress {
     const g = new THREE.Group(); if (!parts.length && !glow) g.add(bl(name)); else { g.add(bl(name, 'main')); for (const p of parts) { const m = bl(name, p); g.add(m); this.part[p] = m; } if (glow) { const m = bl(name, glow, 1); g.add(m); this.part[name + '_glow'] = m; } }
     this.part[name] = this.put(g, x, y, z, yaw, s, blob); return this.part[name];
   }
+  /** parts of a craft room model (tools/blender/ui/cr_*.py), each kept by its name; a lit bulb needs no light */
+  craft(model: CraftModel, names: string[], x = 0, y = 0, z = 0, s = 1, to: THREE.Object3D = this.g) { const m = craftNow(model)!; for (const n of names) { const g = crPart(m, n); g.position.set(x, y, z); g.scale.setScalar(s); if (n === 'glow') g.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.material = new THREE.MeshBasicMaterial({ map: m.map, color: 0xfffaf0, toneMapped: false }); q.castShadow = false; } }); to.add(g); this.part[n] = g; } return this; }
   item(key: string, x: number, y: number, z: number, size: number, yaw = 0, stand = false) {
-    const o = makeItemObj(key), g = this.put(o.outer, x, y, z, yaw);
+    const o = makeItemObj(key, fpMat()), g = this.put(o.outer, x, y, z, yaw);
     const fit = () => { fitItemObj(o, 0, size, size, size, 3); o.outer.position.set(0, 0, 0); if (stand) { o.outer.rotateX(-Math.PI / 2); return; } g.remove(o.outer); o.outer.position.y = -new THREE.Box3().setFromObject(o.outer).min.y; g.add(o.outer); };
     fit(); if (itemModelPending(key)) void loadItemModel(key).then(fit); return g; // (its real model may still be on its way: it is fitted anew)
   }
-  done(kind: Kind, r: Partial<SetUp> & { lamp: [THREE.Vector3, THREE.Vector3, number, number][] }): SetUp {
+  done(kind: Kind, r: Partial<SetUp> & { sheet?: boolean; lamp: [THREE.Vector3, THREE.Vector3, number, number][] }): SetUp {
     for (const { s, k, o } of this.sh.values()) this.g.add(new THREE.Mesh(s.build(), pixMat(k, o)));
-    ink(this.g, 0.0024); shade(this.g);
+    if (!r.sheet) { ink(this.g, 0.0024); shade(this.g); } else for (const o of this.g.children) if (!(o as THREE.Group).isGroup && (o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    // the dark of the shop round it all, so that nothing of the level shows in a gap
+    if (r.sheet) { const b = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, 5), new THREE.MeshBasicMaterial({ color: 0x15120e, side: THREE.BackSide })); b.position.set(0, 0.74, 2.07); b.raycast = () => {}; this.g.add(b); }
     const lamps = r.lamp.map(([a, b, c, i], n) => new WorkLamp(this.g, a, b, { color: c, intensity: i, angle: 1.05, dist: 4, shadow: n === 0, mapSize: 1024 }));
     for (const l of lamps) l.spot.decay = 0.6; // (a soft fall-off: what hangs close to the lamp is not burnt out by it)
     return { g: this.g, kind, lamps, at: r.at ?? {}, part: this.part, rack: r.rack ?? { y: 0.415, dy: 0.2, dx: 0.225, z: -0.29, nx: 5, ny: 2 }, tick: r.tick };
@@ -62,36 +68,20 @@ function pegs(d: Dress, k: TexKind = 'brass', x0 = 0, dx = 0.225, nx = 5, y0 = 0
 
 const board = (d: Dress, k: TexKind, tints: number[], uv = 2.3) => { const s = d.s(k, uv), n = tints.length, w = 0.74 / n; for (let i = 0; i < n; i++) s.jbox(0, -0.06, -0.37 + w * (i + 0.5), 2.7, 0.06, w - 0.002, tints[i], 0.0022, 11 + i); };
 
+/** the hooks things hang from, one for every place on the rack: a bent steel pin on its plate */
+function hooks(d: Dress, r: SetUp['rack'], back: number, lift = 0.08) { const st = d.s('chrome', 8); for (let j = 0; j < r.ny; j++) for (let i = 0; i < r.nx; i++) { const x = (r.x ?? 0) + (i - (r.nx - 1) / 2) * r.dx, y = r.y - j * r.dy + lift; st.rod([x, y, back], [x, y + 0.002, r.z - 0.01], 0.0026, 0xd8dcde, 7); st.rod([x, y + 0.001, r.z - 0.011], [x, y + 0.013, r.z - 0.008], 0.0026, 0xd8dcde, 7); st.box(x, y - 0.011, back + 0.002, 0.014, 0.022, 0.004, 0xb8bcbe, 0.0015); } }
 function wood(): SetUp {
-  const d = new Dress(); board(d, 'bench', [0xffffff, 0xf4e6d6, 0xe6d6c4]); frame(d, 'plank', 0xe8d8c0, 'pegboard', 0xffffff); pegs(d, 'steel');
-  d.s('steel', 6).box(0, -0.07, 0.374, 2.7, 0.075, 0.012, 0xd8d8d0, 0.003);
-  d.tool('set_vise', ['jaw', 'bar'], -0.42, 0, 0.02, 0.5, 1.45, 0.34); d.tool('set_bins', [], -0.86, 0.045, -0.3, 0.1, 1.05); d.tool('set_lamp', [], 0.93, 0, -0.16, 2.9, 1.25, 0.24, 'glow');
-  d.item('saw', -0.98, 0.35, -0.33, 0.34, 0, true); d.item('hammer', 0.62, 0.0, -0.17, 0.25, 0.7); d.item('pliers', 0.72, 0, 0.14, 0.17, -0.5); d.item('screwdriver', 0.52, 0, 0.24, 0.17, 1.9); d.item('tape_measure', 0.9, 0, 0.12, 0.09, 0.4); d.item('glue', -0.62, 0, -0.24, 0.12, 0.2); d.item('nails', 0.5, 0, -0.27, 0.11, 0.3);
-  const st = d.s('steel', 6), h = d.s('handle', 9), g = d.s('galv', 6);
-  for (let i = 0; i < 4; i++) { const x = 0.7 + i * 0.07, l = 0.15 + i * 0.028; st.box(x, 0.52 - l, -0.366, 0.018, l, 0.006, 0xffffff, 0.002); st.ring(x, 0.53, -0.363, 0.016, 0.006, 0xffffff, 8); st.ring(x, 0.51 - l, -0.363, 0.018, 0.007, 0xffffff, 8); }
-  for (let i = 0; i < 3; i++) { h.box(1.0 + (i - 1) * 0.045, 0.4, -0.35, 0.022, 0.1, 0.022, [0xe05038, 0xf0b030, 0x4a90d0][i], 0.006); st.cyl(1.0 + (i - 1) * 0.045, 0.27, -0.35, 0.0045, 0.13, 0xffffff, 6); }
-  g.lathe(0.36, 0, -0.27, [[0, 0], [0.045, 0], [0.047, 0.005], [0.047, 0.08], [0.05, 0.085], [0, 0.085]], 0xffffff, 10);
-  for (let i = 0; i < 12; i++) st.rod([0.36 + Math.sin(i * 2.3) * 0.028, 0.06, -0.27 + Math.cos(i * 1.7) * 0.028], [0.36 + Math.sin(i * 2.3) * 0.036, 0.105 + (i % 3) * 0.007, -0.27 + Math.cos(i * 1.7) * 0.036], 0.003, 0xc8c8c0, 4);
-  const dust = d.s('plank', 9, { color: 0xfff0d0 });
-  for (let i = 0; i < 110; i++) { const a = i * 2.39996, r = Math.sqrt(i / 110) * 0.2; dust.gem(-0.36 + Math.cos(a) * r * 1.4, 0.002, 0.1 + Math.sin(a) * r * 0.8, 0.004 + (i % 4) * 0.0016, i % 3 ? 0xf6e2b8 : 0xdcbc8c, 0.4, i, [1.5, 0.35, 1.1]); }
-  for (let i = 0; i < 16; i++) dust.lathe(-0.2 + Math.sin(i * 4.1) * 0.55, 0.004, 0.14 + Math.cos(i * 2.7) * 0.2, [[0.005, 0], [0.015, 0.004], [0.007, 0.01]], 0xffeec8, 6, [Math.PI / 2, i, 0.3]);
-  return d.done('wood', { at: { saw: V(-0.38, 0.27, 0.05), file: V(-0.38, 0.27, 0.05), hone: V(0, 0.02, 0.08) }, lamp: [[V(0.62, 0.62, 0.12), V(-0.1, 0, 0.02), 0xffd08a, 11], [V(-1.0, 0.75, 0.3), V(-0.2, 0.1, -0.1), 0xffe6c0, 5]] });
+  const d = new Dress(), rack = { y: 0.425, dy: 0.215, dx: 0.215, z: -0.27, nx: 5, ny: 2, x: -0.03, tone: 1, box: 0.19 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'tools', 'drawers', 'vise', 'jaw', 'bar', 'lamp', 'glow', 'dust', 'odds']); d.part.dust.position.x = -0.19; hooks(d, rack, -0.385);
+  d.item('pliers', 0.6, 0, 0.12, 0.17, -0.5); d.item('screwdriver', 0.48, 0, 0.2, 0.17, 1.9); d.item('tape_measure', 0.82, 0, 0.06, 0.085, 0.4); d.item('glue', -0.66, 0, -0.16, 0.12, 0.2);
+  return d.done('wood', { sheet: true, rack, at: { saw: V(0, 0, 0.262), nail: V(0, 0, 0.13), file: V(-0.41, 0.245, 0.035), hone: V(0, 0.02, 0.08) }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xfff8ec, 3.8], [V(0.76, 0.5, -0.1), V(0.4, 0, 0.05), 0xffdca8, 1.7]] });
 }
 
 function sew(): SetUp {
-  const d = new Dress(); board(d, 'plank', [0xffe2b8, 0xf8d8ac, 0xf0cc9e]); frame(d, 'plank', 0xd8b080, 'burlap', 0xf2dcc0, 4); pegs(d, 'brass', -0.04, 0.195, 4, 0.54, 0.19);
-  // a brass rule let into the front edge
-  const br = d.s('brass', 8); br.box(0, 0.0005, 0.345, 2.6, 0.002, 0.03, 0xffffff, 0.0008); const bk = d.s('rubber', 8); for (let i = -60; i <= 60; i++) bk.box(i * 0.02, 0.0026, 0.345 - (i % 5 ? 0.004 : 0), 0.0016, 0.0008, i % 5 ? 0.01 : 0.02, 0x201810, 0.0002);
-  d.tool('set_sew', ['wheel', 'needle'], 0.55, 0, -0.1, 0, 1.6, 0.6); d.tool('set_rolls', [], -0.8, 0, -0.14, 0.25, 1.35, 0.5); d.tool('set_spools', [], 0.98, 0, -0.2, -0.3, 1.2, 0.4); d.tool('set_lamp', [], -0.7, 0, -0.24, 0.9, 1.15, 0.2, 'glow');
-  d.item('scissors', 0.72, 0, 0.18, 0.2, 0.6); d.item('sewing_kit', -0.9, 0, 0.2, 0.15, 0.5); d.item('chalk', 0.55, 0, 0.27, 0.06, 1.1); d.item('tape_measure', 0.9, 0, 0.2, 0.09, 0.2);
-  // a tomato pin cushion, bunting of swatches on the board, folded cloth
-  const fe = d.s('felt', 6), st = d.s('steel', 6); fe.gem(-0.6, 0.026, 0.06, 0.045, 0xe04838, 0.05, 4, [1, 0.7, 1]); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.012 + (i % 4) * 0.007, x = -0.6 + Math.cos(a) * r, z = 0.06 + Math.sin(a) * r; st.rod([x, 0.045, z], [x + Math.cos(a) * 0.012, 0.085 + (i % 3) * 0.006, z + Math.sin(a) * 0.012], 0.0014, 0xffffff, 4); fe.gem(x + Math.cos(a) * 0.012, 0.087 + (i % 3) * 0.006, z + Math.sin(a) * 0.012, 0.0055, [0xf8d040, 0x50b0e8, 0xf4f0e0, 0x70d070][i % 4], 0.1, i); }
-  const cv = d.s('canvas', 6); [0x4a90b8, 0xe0a040, 0xc85a4a, 0x7aa860].forEach((c, i) => { cv.jbox(0.75 + i * 0.1, 0.4 - (i % 2) * 0.05, -0.37, 0.085, 0.13, 0.006, c, 0.004, i + 2, [0, 0, (i - 1.5) * 0.05]); cv.jbox(-1.0, 0.0 + i * 0.022, 0.02, 0.24, 0.022, 0.16, [0xe8d8b8, 0x5a88b0, 0xc86a50, 0x86a868][i], 0.004, i + 9, [0, 0.2 + i * 0.04, 0]); });
-  for (let i = 0; i < 9; i++) d.s('handle', 9).cyl(-0.98 + (i % 5) * 0.075, i < 5 ? 0.5 : 0.36, -0.35, 0.02, 0.055, [0xd84a3a, 0x3a88c8, 0xe8b838, 0x58a058, 0xe8e0d0, 0x8a58a8, 0xe07838, 0x38a0a0, 0x504840][i], 8);
-  const m = d.part.set_sew, w = d.part.wheel;
-  // the wheel turns about its own shaft
-  const sh = new THREE.Group(); w.parent!.add(sh); sh.position.set(0.186, 0.25, 0); w.position.set(-0.186, -0.25, 0); sh.add(w); d.part.wheel = sh; void m;
-  return d.done('sew', { rack: { x: -0.04, y: 0.45, dy: 0.19, dx: 0.195, z: -0.29, nx: 4, ny: 2, tone: 0.6 }, at: { stitch: V(0.55 - 0.137 * 1.6, 0.012, -0.1), cut: V(-0.1, 0.004, 0.1), rip: V(-0.1, 0.02, 0.1) }, lamp: [[V(-0.4, 0.6, 0), V(0.1, 0, 0.05), 0xffd694, 8.4], [V(0.8, 0.8, 0.35), V(0.2, 0, -0.1), 0xffeacc, 5.5]] });
+  const d = new Dress(), rack = { x: -0.33, y: 0.45, dy: 0.21, dx: 0.2, z: -0.28, nx: 4, ny: 2, tone: 1, box: 0.182 }; d.craft('cr_sew_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_sew', ['wall', 'back', 'cones', 'rolls', 'pins', 'odds']); hooks(d, rack, -0.386); d.craft('cr_wood', ['lamp', 'glow'], 0.06);
+  // the machine stands on its needle: its moving parts about their own middles
+  const Q = 1.28, m = new THREE.Group(); m.position.set(0.34, 0, 0.03); m.scale.setScalar(Q); d.craft('cr_sew_mc', ['body', 'plate', 'bar', 'foot', 'lever', 'wheel'], 0, 0, 0, 1, m); d.g.add(m); d.part.machine = m; d.part.lever.position.set(-0.016, LEVER_Y, 0.043); d.part.wheel.position.set(0.298, 0.206, 0);
+  d.item('scissors', 0.05, 0, 0.24, 0.2, 0.6); d.item('chalk', -0.12, 0, 0.27, 0.06, 1.1);
+  return d.done('sew', { sheet: true, rack, at: { thread: V(0.34, 0.01, 0.06), stitch: V(0.34, 0.01, 0.03), cut: V(-0.1, 0.004, 0.1), rip: V(-0.1, 0.02, 0.1) }, lamp: [[V(-0.5, 1.05, 0.8), V(0.1, 0.06, 0.02), 0xfff8ec, 3.8], [V(0.82, 0.5, -0.1), V(0.4, 0, 0.05), 0xffdca8, 1.7]] });
 }
 
 function med(): SetUp {
