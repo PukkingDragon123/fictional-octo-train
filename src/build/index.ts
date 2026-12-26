@@ -10,7 +10,6 @@ import type { Game } from '../game/game';
 import { lootTable } from '../items/loot';
 import { BuildSystem } from './build';
 import './ops';
-import './sounds';
 import './content';
 import './kit2';
 import { wireFirstCamp } from './firstCamp';

@@ -11,7 +11,6 @@ import type { Player } from '../../entities/player';
 import type { Zone } from '../../world/zone';
 import { net, netOf, snd, playersIn, dist, hold, face, hashId, fakeCreature, rng, fx, fxPoll, playAt, live, seenByAny, localIn, thinkOnce, partB, matB } from '../behaviors_b';
 import { part } from '../species';
-import '../../audio/sounds_creatures_b';
 
 // The Lifeguard: lives in the deep end of the Poolrooms and never leaves the
 // water. From above it is only a shadow under the surface and a faded red

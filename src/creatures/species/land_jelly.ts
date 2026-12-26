@@ -16,7 +16,6 @@ import { chain, sac, paintCap } from '../kit/organic';
 import { attachFilm, attachInner, filmPersonalize } from '../kit/gel';
 import { mkBones, skBlob, addMount, setMount } from '../kit/fungal';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE LAND JELLYFISH — a jellyfish that came up out of the Poolrooms' water and

@@ -58,14 +58,14 @@ class Stroke extends Act {
     if (m === 'carve') this.tool.g.rotation.y = this.x * 1.2; this.bit.g.rotation.z = Math.sin(this.t * 40) * (bite ? Math.min(0.012, Math.abs(dx) * 0.3) : 0);
     if (bite) {
       const sp = Math.abs(dx) / Math.max(1e-4, c.dt), s = Math.sign(dx); this.vmax = Math.max(this.vmax, sp);
-      if (Math.abs(dx) > 5e-4 && s !== this.dir) { if (this.len > 0.04) { const good = clamp01(this.len / 0.15) * (this.vmax > 2.6 ? 0.45 : 1); this.marks.push(good); if (this.vmax > 2.6) { this.shake = 1; c.kick(0.3); c.snd('metal_clank', 0.25); } } this.dir = s; this.len = 0; this.vmax = 0; c.snd(m === 'saw' ? 'craft_saw' : m === 'carve' ? 'craft_wrap' : 'craft_grind', 0.4); }
+      if (Math.abs(dx) > 5e-4 && s !== this.dir) { if (this.len > 0.04) { const good = clamp01(this.len / 0.15) * (this.vmax > 2.6 ? 0.45 : 1); this.marks.push(good); if (this.vmax > 2.6) { this.shake = 1; c.kick(0.3); c.snd('metal_clank', 0.25); } } this.dir = s; this.len = 0; this.vmax = 0; c.snd(m === 'saw' ? 'craft_saw' : m === 'carve' ? 'ct_carve' : m === 'hone' ? 'ct_hone' : 'ct_file', m === 'saw' ? 0.4 : 0.7); }
       this.len += Math.abs(dx); this.L += Math.abs(dx) * (sp > 2.6 ? 0.4 : 1); this.k = Math.min(1, this.L / this.need); this.snd -= Math.abs(dx);
       if (this.snd < 0) { this.snd = 0.018; const w = this.g.localToWorld(_a.set(m === 'saw' ? 0 : this.x * 0.6, this.y0 - this.k * 0.02, z)); if (m === 'saw') c.dust(w, 3, 0xf2d8a0, 0.5); else if (m === 'carve') c.dust(w, 3, 0xf8e4b8, 0.7); else c.spark(w, 3, 0xffc860, 0.8); }
     }
     if (m === 'saw') { this.kerf.visible = this.k > 0.02; this.kerf.scale.set(1, this.k * this.bit.h * 0.8, 1); this.kerf.position.set(0, this.y0 - this.k * this.bit.h * 0.4, z); this.kerf.scale.x = Math.min(1, this.bit.w / 0.2); }
     c.hand(1, c.top.worldToLocal(this.g.localToWorld(this.tool.hold())), m === 'hone' ? 'flat' : 'grip'); c.hand(-1, _b.copy(c.at).add(V(-0.13, this.y0, -0.02 + 0.06 * (m === 'saw' ? -1 : 1))), m === 'saw' ? 'brace' : 'flat');
     if (this.k >= 1) {
-      c.snd(m === 'saw' ? 'wood_hit' : 'metal_clank', 0.45); c.kick(0.25);
+      c.snd(m === 'saw' || m === 'carve' ? 'ct_offcut' : 'ct_lay', 0.7); c.kick(0.25);
       if (m !== 'saw') { this.done = true; return; }
       // the offcut lets go
       const o = stock(c, 0.36, 0); o.g.scale.set(1, 1, 0.32); o.g.position.set(0, this.bit.g.position.y, z + this.bit.d * 0.18); this.g.add(o.g); this.bit.g.scale.z = 0.66; this.bit.g.position.z = -this.bit.d * 0.16; this.kerf.visible = false; this.off = o.g; this.offV.set(0.1, 0.35, 0.3);
@@ -85,7 +85,7 @@ class Hammer extends Act {
   step(c: Ctx) {
     this.t += c.dt; const nl = this.nails[this.i]; if (!nl) { this.hitT += c.dt; if (this.hitT > 0.25) this.done = true; return; }
     const T = 0.92, was = this.ph; this.ph = (this.ph + c.dt / T) % 1; const lift = 0.5 - 0.5 * Math.cos(this.ph * TAU);  // 0 down .. 1 at the top of the swing
-    if (was < 0.5 && this.ph >= 0.5) c.snd('tc_clack', 0.16);
+    if (was < 0.5 && this.ph >= 0.5) c.snd('ct_swing', 0.5);
     if (c.hit && this.sw <= 0 && c.taken) { this.sw = 0.13; this.from = Math.max(0.5, 0.22 + lift * 0.62); const a = Math.abs(this.ph - 0.5); this.miss = clamp01((a - 0.07) / 0.3); }
     this.back = Math.min(1, this.back + c.dt / 0.2); const b = this.back * this.back;   // the head sits on the nail for a moment, then bounces off it
     let up = (0.02 + lift * 0.035) * b, tilt = (0.22 + lift * 0.62) * b;   // the wrist hardly rises: the head swings up from it, in plain sight
@@ -93,7 +93,7 @@ class Hammer extends Act {
       this.sw -= c.dt; const k = clamp01(this.sw / 0.13); up = 0.05 * k; tilt = this.from * k;
       if (this.sw <= 0) {
         const g = 1 - this.miss; this.marks.push(g); nl.d += 0.24 + g * 0.3; this.lean += this.miss * 0.35 * (Math.random() < 0.5 ? -1 : 1); nl.g.position.y = c.work.h + 0.035 * (1 - Math.min(1, nl.d)); nl.g.rotation.z = this.lean;
-        const w = this.g.localToWorld(_a.copy(nl.g.position)); c.spark(w, 6 + g * 16, 0xffd070, 0.6 + g * 0.5); c.snd('hammer', 0.35 + g * 0.35); c.kick(0.25 + g * 0.55); c.work.hit(0.5 + g * 0.6); this.ph = 0.05; this.back = 0;
+        const w = this.g.localToWorld(_a.copy(nl.g.position)); c.spark(w, 6 + g * 16, 0xffd070, 0.6 + g * 0.5); c.snd(g > 0.3 ? 'jn_nail' : 'jn_bent', 0.4 + g * 0.4); c.kick(0.25 + g * 0.55); c.work.hit(0.5 + g * 0.6); this.ph = 0.05; this.back = 0;
         if (nl.d >= 1) { this.i++; this.lean = 0; c.snd('wood_hit', 0.4); } this.k = Math.min(1, (this.i + (this.i < 3 ? Math.min(1, nl.d >= 1 ? 0 : nl.d) : 0)) / 3);
       }
     }
@@ -128,16 +128,16 @@ class Turn extends Act {
       const wild = this.sp > 19; if (wild && this.slip < 0.2) { this.slip = 1; this.marks.push(0.2); c.kick(0.3); c.snd(m === 'stir' || m === 'grind' ? 'glass_clink' : 'metal_clank', 0.3); if (m === 'stir') c.dust(this.g.localToWorld(_a.set(0, 0.12, 0)), 10, hue(c.out), 0.7); }
       this.sum += (Math.abs(d) / TAU) * (wild ? 0.3 : 1); this.spd += Math.abs(d); if (this.spd > TAU * 0.5) { this.spd = 0; this.marks.push(1); }
       this.k = Math.min(1, this.sum / this.need); this.snd -= Math.abs(d);
-      if (this.snd < 0) { this.snd = m === 'screw' ? 1.6 : 2.6; c.snd(m === 'screw' ? 'tc_knob' : m === 'grind' ? 'craft_grind' : m === 'stir' ? 'bubble_pop' : 'craft_wrap', m === 'grind' ? 0.35 : 0.3); if (m === 'grind') c.dust(this.g.localToWorld(_a.set(0, 0.04, 0)), 3, hue(c.out), 0.4); }
+      if (this.snd < 0) { this.snd = m === 'screw' ? 1.6 : 2.6; c.snd(m === 'screw' ? 'tc_ratchet' : m === 'grind' ? 'ct_grind' : m === 'stir' ? 'ct_stir' : m === 'wind' ? 'ct_wind' : 'ct_tape', m === 'screw' ? 0.35 : 0.6); if (m === 'grind') c.dust(this.g.localToWorld(_a.set(0, 0.04, 0)), 3, hue(c.out), 0.4); }
     }
     const R = 0.026 + 0.004 * Math.sin(this.t * 9), w = V();
     if (m === 'screw') {
-      const i = Math.min(1, Math.floor(this.k * 2)), kk = clamp01(this.k * 2 - i); if (i !== this.n || this.k >= 1) { if (this.n < 2 && i !== this.n) { c.spark(this.g.localToWorld(_a.copy(this.bits[this.n].position)), 8, 0xffe0a0, 0.5); c.snd('tc_clack', 0.4); } this.n = i; }
+      const i = Math.min(1, Math.floor(this.k * 2)), kk = clamp01(this.k * 2 - i); if (i !== this.n || this.k >= 1) { if (this.n < 2 && i !== this.n) { c.spark(this.g.localToWorld(_a.copy(this.bits[this.n].position)), 8, 0xffe0a0, 0.5); c.snd('jn_bolt', 0.4); } this.n = i; }
       const undo = !!this.bit, s = this.bits[i]; const h = undo ? this.bit!.h : c.work.h; s.position.y = h + (undo ? kk : 1 - kk) * 0.024 - 0.002; s.rotation.y = -this.a; if (undo && i === 1) { const s0 = this.bits[0]; s0.position.y = near(s0.position.y, 0.002, 8, c.dt); s0.position.x = near(s0.position.x, -0.19, 8, c.dt); } this.tool!.g.position.set(near(this.tool!.g.position.x, s.position.x, 14, c.dt), s.position.y + 0.013, s.position.z); this.tool!.g.rotation.set(0, 0, 0); this.tool!.g.children[0].rotateZ(0); this.tool!.g.rotation.y = -this.a * 0.25; w.copy(this.tool!.hold()); c.hand(1, _b.copy(c.at).add(w), 'grip'); c.hand(-1, _b.copy(c.at).add(V(-0.16, 0.03, 0.02)), 'brace');
     } else if (m === 'grind') { this.obj!.position.set(Math.cos(this.a) * 0.02, 0.018, Math.sin(this.a) * 0.02); this.obj!.rotation.set(Math.sin(this.a) * 0.42, 0, -Math.cos(this.a) * 0.42); const p = c.set.part.set_mortar; w.set(Math.cos(this.a) * 0.075, 0.24, Math.sin(this.a) * 0.075).add(p.position); c.hand(1, w, 'fist'); c.hand(-1, _b.copy(p.position).add(V(-0.12, 0.05, 0.03)), 'cup'); this.liq!.scale.set(1, 1 - this.k * 0.25, 1); }
     else if (m === 'stir') { this.obj!.position.set(Math.cos(this.a) * R, 0.0, Math.sin(this.a) * R); this.obj!.rotation.set(Math.sin(this.a) * 0.3, 0, -Math.cos(this.a) * 0.3); w.set(Math.cos(this.a) * 0.07, 0.24, Math.sin(this.a) * 0.07).add(c.at); c.hand(1, w, 'pinch', -Math.PI / 2); c.hand(-1, _b.copy(c.at).add(V(-0.12, 0.05, 0.04)), 'cup'); tint(this.liq!, hue(c.out), 0.75 - this.k * 0.75); this.liq!.rotation.y = -this.a; if (Math.random() < this.sp * c.dt * 0.6) c.dust(this.g.localToWorld(_a.set((Math.random() - 0.5) * 0.05, 0.1, (Math.random() - 0.5) * 0.05)), 1, 0xffffff, 0.25); }
     else { const rr = m === 'wind' ? 0.1 : 0.12, y = this.coil[0].position.y + this.k * (m === 'wind' ? 0.08 : c.work.h * 0.8); this.obj!.position.set(Math.cos(this.a) * rr, y, Math.sin(this.a) * rr); this.obj!.rotation.y = -this.a * 2; this.coil.forEach((q, i) => { const v = i < this.k * this.coil.length; if (v && !q.visible) q.scale.setScalar(1.35); q.visible = v; q.scale.setScalar(near(q.scale.x, 1, 12, c.dt)); }); w.copy(this.obj!.position).add(c.at).add(V(0.02, 0.03, 0.02)); c.hand(1, w, 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.13, 0.03, 0.05)), 'cup'); }
-    if (this.k >= 1) { this.done = true; c.snd(m === 'stir' ? 'bubble_pop' : 'tc_clack', 0.5); }
+    if (this.k >= 1) { this.done = true; c.snd(m === 'stir' || m === 'grind' ? 'glass_clink' : m === 'screw' ? 'jn_bolt' : 'ct_snip', 0.5); }
   }
   end() { if (this.keep) { this.keep[0].position.copy(this.keep[1]); this.keep[0].rotation.copy(this.keep[2]); } }
 }
@@ -167,7 +167,7 @@ class Pour extends Act {
   step(c: Ctx) {
     this.t += c.dt; const show = !c.taken, want = show ? 0.75 + Math.sin(this.t * 2.2) * 0.25 : c.down ? 1.95 : 0.55; this.tilt = near(this.tilt, want, c.down ? 4.5 : 9, c.dt); this.flask.position.set(0.105, 0.17 + (show ? Math.sin(this.t * 2.2) * 0.008 : 0), 0); this.flask.rotation.z = this.tilt;
     const flow = clamp01((this.tilt - 1.35) / 0.5); const lip = _a.set(0, 0.124, 0).applyEuler(this.flask.rotation).add(this.flask.position), top = 0.006 + this.lv * 0.115; this.stream.visible = flow > 0.05 && !this.done; if (this.stream.visible) { this.stream.position.copy(lip); this.stream.position.x = THREE.MathUtils.clamp(lip.x, -0.035, 0.035); this.stream.scale.set(0.6 + flow, Math.max(0.01, lip.y - top), 0.6 + flow); }
-    if (flow > 0.05) { this.lv = Math.min(1.02, this.lv + flow * 0.3 * c.dt); this.b.level(this.lv); tint(this.b.liq, hue(c.out), 1 - clamp01((this.lv - 0.12) / (this.mark - 0.12))); this.snd -= c.dt; if (this.snd < 0) { this.snd = 0.35; c.snd('pour', 0.35); } if (Math.random() < 0.5) c.dust(this.g.localToWorld(_b.set(this.stream.position.x, top + 0.004, 0)), 1, hue(c.out), 0.25); }
+    if (flow > 0.05) { this.lv = Math.min(1.02, this.lv + flow * 0.3 * c.dt); this.b.level(this.lv); tint(this.b.liq, hue(c.out), 1 - clamp01((this.lv - 0.12) / (this.mark - 0.12))); this.snd -= c.dt; if (this.snd < 0) { this.snd = 0.35; c.snd('ct_pour', 0.6); } if (Math.random() < 0.5) c.dust(this.g.localToWorld(_b.set(this.stream.position.x, top + 0.004, 0)), 1, hue(c.out), 0.25); }
     this.k = clamp01(this.lv / this.mark); this.ring.scale.setScalar(1 + (this.lv > this.mark - 0.12 && this.lv < this.mark + 0.06 ? 0.04 * Math.sin(this.t * 24) : 0));
     c.hand(1, _b.copy(this.flask.position).add(c.at).add(V(0.05, 0.03, 0.02)), 'bottle'); c.hand(-1, _b.copy(c.at).add(V(-0.12, 0.05, 0.04)), 'cup');
     if ((!c.down && flow < 0.05 && this.lv > this.mark - 0.1) || this.lv >= 1.01) { this.out += c.dt; if (this.out > 0.25) { const off = Math.abs(this.lv - this.mark); this.marks.push(clamp01(1.12 - off * 5)); if (off < 0.05) { c.spark(this.g.localToWorld(_a.set(0, 0.12, 0)), 20, 0xffffff, 0.5); c.snd('glass_clink', 0.4); } else c.snd('bubble_pop', 0.4); this.done = true; } } else this.out = 0;
@@ -198,11 +198,11 @@ class Cut extends Act {
     if (this.out > 0) { this.out += c.dt; this.b.position.z += c.dt * 0.25; this.b.position.x += c.dt * 0.05; this.b.rotation.y -= c.dt * 0.35; for (const m of [...this.chalk, ...this.gap]) m.visible = false; if (this.out > 0.4) this.done = true; return; }
     const px = c.p.x - c.at.x, pz = c.p.z - c.at.z; let open = 0.1 + 0.05 * Math.sin(this.t * 3);
     if (c.down && !show) {
-      const want = Math.max(-CL / 2, Math.min(this.x, px)), mv = Math.min(this.x - want, 0.42 * c.dt); if (mv > 1e-5) { this.x -= mv; const cz = curve(this.x, this.s), z = near(this.z, THREE.MathUtils.clamp(pz, cz - 0.05, cz + 0.05), 20, c.dt); this.z = z; this.dev += Math.abs(z - cz) * mv; this.n += mv; this.snip -= mv; const i = Math.floor((CL / 2 - this.x) / (CL / 40)); const m = this.gap[Math.min(39, i)]; if (!m.visible) { m.visible = true; m.position.set(CL / 2 - (i + 0.5) * (CL / 40), 0.0056, z); } if (this.snip < 0) { this.snip = 0.05; c.snd('craft_tear', 0.22); this.marks.push(clamp01(1.15 - (this.dev / Math.max(1e-4, this.n)) * 40)); this.dev = this.n = 0; } open = 0.12 + 0.12 * Math.abs(Math.sin(this.x * 60)); }
+      const want = Math.max(-CL / 2, Math.min(this.x, px)), mv = Math.min(this.x - want, 0.42 * c.dt); if (mv > 1e-5) { this.x -= mv; const cz = curve(this.x, this.s), z = near(this.z, THREE.MathUtils.clamp(pz, cz - 0.05, cz + 0.05), 20, c.dt); this.z = z; this.dev += Math.abs(z - cz) * mv; this.n += mv; this.snip -= mv; const i = Math.floor((CL / 2 - this.x) / (CL / 40)); const m = this.gap[Math.min(39, i)]; if (!m.visible) { m.visible = true; m.position.set(CL / 2 - (i + 0.5) * (CL / 40), 0.0056, z); } if (this.snip < 0) { this.snip = 0.05; c.snd('ct_snip', 0.6); this.marks.push(clamp01(1.15 - (this.dev / Math.max(1e-4, this.n)) * 40)); this.dev = this.n = 0; } open = 0.12 + 0.12 * Math.abs(Math.sin(this.x * 60)); }
       for (const m of this.chalk) if (m.position.x > this.x) m.visible = false;
     } else this.z = near(this.z, curve(this.x, this.s), 10, c.dt);
     const q = show ? Math.sin(this.t * 2.4) * 0.03 : 0; this.tool.g.position.set(this.x + 0.004 - q, 0.012 + open * 0.05, this.z || curve(this.x, this.s)); this.tool.g.rotation.set(open * 0.6 - 0.06, -Math.atan((curve(this.x, this.s) - curve(this.x - 0.01, this.s)) / 0.01) * 0.7, 0); this.k = clamp01((CL / 2 - this.x) / (CL - 0.01));
-    c.hand(1, _b.copy(c.at).add(this.tool.hold()), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.16, 0.02, -0.06)), 'flat'); if (this.k >= 1) { this.out = 0.01; c.snd('craft_tear', 0.5); }
+    c.hand(1, _b.copy(c.at).add(this.tool.hold()), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.16, 0.02, -0.06)), 'flat'); if (this.k >= 1) { this.out = 0.01; c.snd('ct_snipe', 0.7); }
   }
 }
 // ---------------------------------------------------------------- pulling: tear cloth, draw a knot tight, lift a thing's parts off it
@@ -225,7 +225,7 @@ class Pull extends Act {
     const px = c.p.x - c.at.x; if (c.hit && !show) { this.grab = true; this.x0 = px; } if (!c.down) this.grab = false;
     const pull = show ? 0.02 + 0.02 * Math.sin(this.t * 3) : this.grab ? Math.abs(px - this.x0) : 0; this.d = near(this.d, Math.min(pull, 0.2), 16, c.dt); this.snap = near(this.snap, 0, 7, c.dt); this.v = Math.max(this.v, Math.abs(c.vx) * (this.grab ? 1 : 0));
     const base = this.i * 0.018, st = base + this.d * (this.move === 'knot' ? 0.12 : 0.22) + this.snap * 0.05, jit = this.d > 0.07 ? Math.sin(this.t * 70) * 0.0016 : 0; this.L.position.x = -st + jit; this.R.position.x = st - jit; this.L.rotation.y = this.d * 0.5; this.R.rotation.y = -this.d * 0.5;
-    if (this.grab && this.d > 0.125) { this.grab = false; this.i++; this.snap = 1; this.marks.push(this.v > 4 ? 0.5 : 1); this.v = 0; c.kick(0.4); c.snd(this.move === 'knot' ? 'craft_wrap' : 'craft_tear', 0.6); c.dust(this.g.localToWorld(_a.set(0, 0.02, 0)), 14, 0xf0e8d8, 0.7); c.work.hit(0.6); }
+    if (this.grab && this.d > 0.125) { this.grab = false; this.i++; this.snap = 1; this.marks.push(this.v > 4 ? 0.5 : 1); this.v = 0; c.kick(0.4); c.snd(this.move === 'knot' ? 'ct_knot' : 'ct_rip', 0.8); c.dust(this.g.localToWorld(_a.set(0, 0.02, 0)), 14, 0xf0e8d8, 0.7); c.work.hit(0.6); }
     this.k = clamp01((this.i + this.d) / need); if (this.i >= need && this.snap < 0.15) this.done = true;
     c.hand(1, _b.copy(c.at).add(V(0.15 + st, 0.02, 0.03)), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.15 - st, 0.02, 0.03)), 'pinch');
   }
@@ -236,7 +236,7 @@ class Pull extends Act {
       this.glint.visible = true; this.glint.position.copy(at).add(_b.set(0.02, p.r * 0.6 + 0.03, 0.01)); this.glint.scale.setScalar(0.7 + 0.5 * Math.sin(this.t * 7)); this.glint.rotation.y = this.t * 3; const lx = c.p.x - c.at.x, lz = c.p.z - c.at.z;
       if (c.hit && !show && Math.hypot(lx - at.x, lz - at.z) < 0.13) { this.pick = this.i; this.x0 = lx; this.pz = lz; } if (!c.down) this.pick = -1;
       const pull = this.pick >= 0 ? Math.hypot(lx - this.x0, lz - this.pz) : show ? 0.012 + 0.012 * Math.sin(this.t * 4) : 0; this.d = near(this.d, Math.min(0.2, pull), 18, c.dt); const s = mid.getWorldScale(_b).x || 1; const dir = V(0, 1, 0).applyQuaternion(mid.getWorldQuaternion(new THREE.Quaternion()).invert()); p.m.position.copy(p.base).addScaledVector(dir, (this.d * 0.35) / s); p.m.rotation.z = this.d > 0.05 ? Math.sin(this.t * 60) * 0.02 : 0;
-      if (this.pick >= 0 && this.d > 0.11) { p.v = V(0.55 + Math.random() * 0.2, 0.75, 0.1 - Math.random() * 0.3); this.pick = -1; this.d = 0; this.i++; this.marks.push(1); c.kick(0.3); c.snd('tc_clack', 0.5); c.spark(this.g.localToWorld(at.clone()), 12, 0xffe0a0, 0.6); }
+      if (this.pick >= 0 && this.d > 0.11) { p.v = V(0.55 + Math.random() * 0.2, 0.75, 0.1 - Math.random() * 0.3); this.pick = -1; this.d = 0; this.i++; this.marks.push(1); c.kick(0.3); c.snd('ct_pry', 0.8); c.spark(this.g.localToWorld(at.clone()), 12, 0xffe0a0, 0.6); }
     } else this.glint.visible = false;
     let all = true; for (const q of this.parts) if (q.v) { const s = mid.getWorldScale(_b).x || 1; q.v.y -= 2.8 * c.dt; const inv = mid.getWorldQuaternion(new THREE.Quaternion()).invert(); q.m.position.add(q.v.clone().multiplyScalar(c.dt / s).applyQuaternion(inv)); q.m.rotation.x += c.dt * 6; q.m.scale.multiplyScalar(1 - c.dt * 0.9); if (q.v.y > -0.9) all = false; else q.m.visible = false; }
     this.k = clamp01(this.i / need); if (this.i >= need && all) this.done = true; c.hand(1, _b.copy(at).add(c.at).add(V(0.02, 0.05 + this.d * 0.35, 0.02)), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.15, 0.03, 0.03)), 'brace');
@@ -255,13 +255,13 @@ class Solder extends Act {
     this.t += c.dt; const show = !c.taken, nx = this.js.find((j) => j.st === 0); const want = show ? (nx ? _a.copy(nx.g.position).add(V(0, 0.02 + 0.02 * Math.sin(this.t * 4), 0)) : _a.set(0.1, 0.06, 0.1)) : _a.set(c.p.x - c.at.x, c.down ? 0.012 : 0.034, c.p.z - c.at.z); this.p.lerp(want, 1 - Math.exp(-(show ? 8 : 26) * c.dt)); this.iron.position.copy(this.p);
     let hot = false; for (const j of this.js) {
       if (j.st) continue; const on = c.down && !show && Math.hypot(this.p.x - j.g.position.x, this.p.z - j.g.position.z) < 0.022, m = j.blob.material as THREE.MeshBasicMaterial; j.ring.scale.setScalar(1 + (j === nx ? 0.12 * (0.5 + 0.5 * Math.sin(this.t * 8)) : 0));
-      if (on) { hot = true; j.h += c.dt; const k = clamp01(j.h / 0.55); j.blob.scale.setScalar(0.25 + k * 0.85); m.color.setHex(0x8a94a0).lerp(_c1.setHex(0xffffff), k); if (j.h > 0.55 && j.h - c.dt <= 0.55) { c.snd('scan_tick', 0.35); c.spark(this.g.localToWorld(_a.copy(j.g.position)), 9, 0xffffff, 0.35); } if (j.h > 1.15) { m.color.setHex(0x3a2c20); this.lock(j, 0.25, c); c.dust(this.g.localToWorld(_a.copy(j.g.position)), 14, 0x6a6460, 0.5); } }
+      if (on) { hot = true; j.h += c.dt; const k = clamp01(j.h / 0.55); j.blob.scale.setScalar(0.25 + k * 0.85); m.color.setHex(0x8a94a0).lerp(_c1.setHex(0xffffff), k); if (j.h > 0.55 && j.h - c.dt <= 0.55) { c.snd('ct_bead', 0.6); c.spark(this.g.localToWorld(_a.copy(j.g.position)), 9, 0xffffff, 0.35); } if (j.h > 1.15) { m.color.setHex(0x3a2c20); this.lock(j, 0.25, c); c.dust(this.g.localToWorld(_a.copy(j.g.position)), 14, 0x6a6460, 0.5); } }
       else if (j.h > 0.3) { this.lock(j, j.h > 0.5 ? 1 : 0.55, c); }
     }
-    if (hot) { this.snd -= c.dt; if (this.snd < 0) { this.snd = 0.3; c.snd('sizzle', 0.25); } if (Math.random() < 0.5) c.dust(this.g.localToWorld(_a.copy(this.p).add(V(0, 0.01, 0))), 1, 0xe8f0f8, 0.35); }
+    if (hot) { this.snd -= c.dt; if (this.snd < 0) { this.snd = 0.3; c.snd('ct_solder', 0.8); } if (Math.random() < 0.5) c.dust(this.g.localToWorld(_a.copy(this.p).add(V(0, 0.01, 0))), 1, 0xe8f0f8, 0.35); }
     this.k = this.js.filter((j) => j.st).length / this.js.length; c.hand(1, _b.copy(this.p).add(c.at).add(V(0.13, 0.19, 0.07)), 'pinch'); c.hand(-1, _b.copy(c.at).add(V(-0.2, 0.02, 0.1)), 'flat'); if (this.k >= 1) this.done = true;
   }
-  private lock(j: Solder['js'][number], g: number, c: Ctx) { j.st = 1; this.marks.push(g); j.ring.scale.setScalar(1); if (g > 0.4) (j.blob.material as THREE.MeshBasicMaterial).color.setHex(0xdfe8f0); c.snd(g > 0.6 ? 'tc_clack' : 'metal_clank', 0.35); }
+  private lock(j: Solder['js'][number], g: number, c: Ctx) { j.st = 1; this.marks.push(g); j.ring.scale.setScalar(1); if (g > 0.4) (j.blob.material as THREE.MeshBasicMaterial).color.setHex(0xdfe8f0); c.snd(g > 0.6 ? 'ct_bead' : 'jn_slip', g > 0.6 ? 0.8 : 0.3); }
   end() { if (this.keep) { this.keep[3].add(this.keep[0]); this.keep[0].position.copy(this.keep[1]); this.keep[0].rotation.copy(this.keep[2]); } }
 }
 

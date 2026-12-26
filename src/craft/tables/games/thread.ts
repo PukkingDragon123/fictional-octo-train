@@ -48,7 +48,7 @@ export class Threading extends Act {
       const dx = q.x - go.x, dy = q.y - go.y, dz = q.z - go.z, L = Math.hypot(dx, dy, dz), m = 0.17; if (L > m) q.copy(go).add(V(dx, dy, dz).multiplyScalar(m / L)); this.fingers.lerp(q.add(V(0.013, 0.006, 0.012)), 1 - Math.exp(-(show ? 5 : 18) * dt));
       // the end trails the fingers on its short length of thread
       const want = V(this.fingers.x - 0.016, this.fingers.y - 0.007 - 0.004 * Math.abs(Math.sin(this.t * 3)), this.fingers.z - 0.006); this.tv.addScaledVector(want.sub(this.tip), 320 * dt).multiplyScalar(Math.exp(-17 * dt)); this.tip.addScaledVector(this.tv, dt); const d = Math.hypot(this.tip.x - go.x, this.tip.y - go.y);
-      if (!show && this.T > 0.25 && d < 0.0095 * c.ease) { this.got.push(go.clone()); if (this.i === 2) this.got.push(...HOOKS.map((h) => onMachine(c, h))); this.i++; this.k = this.i * 0.2; this.T = 0; c.snd('tc_tick', 0.35); c.snd('mn_tink', 0.16); c.flash(go, 0.7); c.kick(0.1); if (this.i === 3) { this.lens(c); c.snd('switch', 0.25); } }
+      if (!show && this.T > 0.25 && d < 0.0095 * c.ease) { this.got.push(go.clone()); if (this.i === 2) this.got.push(...HOOKS.map((h) => onMachine(c, h))); this.i++; this.k = this.i * 0.2; this.T = 0; c.snd('ct_pick', 0.5); c.snd('mn_tink', 0.16); c.flash(go, 0.7); c.kick(0.1); if (this.i === 3) { this.lens(c); c.snd('switch', 0.25); } }
       this.draw(this.tip); c.hold(1, this.fingers, 'pinch', 4.0, [0.36, -0.3, -0.1]); c.hold(-1, onMachine(c, [-62, 40, 46]), 'relaxed', Math.PI, [-0.4, -0.34, -0.2]); return;
     }
     const eye = onMachine(c, EYE); this.look.lerp(V(eye.x, eye.y + 0.016, eye.z), 1 - Math.exp(-5 * dt)); const e = this.strand!, S = LS;

@@ -20,7 +20,6 @@ import { chain, sac, blade, plate, paintCap } from '../kit/organic';
 import { filmKitMaterial } from '../kit/gel';
 import { MEMORIES, ADULT_MEMORIES, waxify, pageData, pageTexture as replicaTex, replicaPose } from '../kit/replica';
 import './still_life';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE BEE KEEPER — a Still Life (still_life.ts: the place's wax copies of

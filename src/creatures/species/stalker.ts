@@ -17,7 +17,6 @@ import { PK } from '../../gore/particles';
 import { ModelBuilder } from '../../gfx/modelBuilder';
 import { defDread } from '../dread';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE STALKER — Level 0's copy of you. It is the unit you are linked into, made

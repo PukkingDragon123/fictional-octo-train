@@ -82,7 +82,7 @@ export function learnBlueprint(p: Player | null | undefined, key: string, how: s
   if (!pc || !s || !p || knowsBlueprint(p, pc)) return false;
   s.add('bp:' + key);
   if (!quiet && p === G.local) {
-    G.audio?.ui?.('nodeUnlock', 0.55);
+    G.audio?.ui?.('bp_new', 0.6);
     bus.emit('halo', p, 'Blueprint: ' + pc.name, 'good');
     bus.emit('subtitle', { who: 'BUILD KIT', text: `BLUEPRINT LEARNED · ${pc.name.toUpperCase()} · ${how}`, dur: 3.2, style: 'radio' });
   }

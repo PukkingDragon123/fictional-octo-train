@@ -28,7 +28,6 @@ import { pulse } from '../behaviors_a';
 import { ruleShown } from '../rules';
 import { defDread } from '../dread';
 import { shake } from '../../gfx/juice';
-import '../../audio/sounds_creatures_d';
 
 const PG = registerPage(new Page('c_chesspg', 128, 96, [
   ['STONE', 64, 48], ['TRIM', 32, 16], ['EYE', 8, 8], ['MOUTH', 16, 16], ['TOOTH', 8, 8], ['MANE', 16, 24], ['CUT', 12, 12],

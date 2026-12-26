@@ -53,7 +53,6 @@ import { buildHolesMesh, HOLE_STYLE } from './wallHoles';
 import { PushDrag } from './pushDrag';
 import './destructTextures';
 import './fractureTextures';
-import './destructSounds';
 import './destructActions';
 import { RigidWorld } from './rigid';
 import { PropPhysics } from './propPhys';

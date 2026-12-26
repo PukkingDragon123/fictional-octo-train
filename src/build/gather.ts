@@ -234,10 +234,10 @@ export class Gathering {
   work(p: Player, o: TileObject): boolean {
     const d = nodeDef(o.key); if (!d) return false;
     // round 19: breaking a wall out is done with the tool in hand, never from a pocket
-    if (BREAKS_WALL.has(d.key) && !heldFor(p, d)) { bus.emit('think', p, `I need a ${d.tools.map((t) => t[2].toLowerCase()).slice(0, 2).join(' or a ')} in my hands for that.`); G.audio?.ui?.('dryfire'); return false; }
+    if (BREAKS_WALL.has(d.key) && !heldFor(p, d)) { bus.emit('think', p, `I need a ${d.tools.map((t) => t[2].toLowerCase()).slice(0, 2).join(' or a ')} in my hands for that.`); G.audio?.ui?.('bp_no'); return false; }
     if (leftOf(o) <= 0) { bus.emit('think', p, `${d.name}: picked clean. Back in about ${this.backIn(o)} hours.`); return false; }
     const tool = toolFor(p, d);
-    if (!tool) { bus.emit('think', p, `I need a ${d.tools[0][2].toLowerCase()} for that${d.tools.length > 1 ? ' (or a ' + d.tools.slice(1).map((t) => t[2].toLowerCase()).join(', a ') + ')' : ''}.`); G.audio?.ui?.('dryfire'); return false; }
+    if (!tool) { bus.emit('think', p, `I need a ${d.tools[0][2].toLowerCase()} for that${d.tools.length > 1 ? ' (or a ' + d.tools.slice(1).map((t) => t[2].toLowerCase()).join(', a ') + ')' : ''}.`); G.audio?.ui?.('bp_no'); return false; }
     queueAt(p, o.x + 0.5, o.y + 0.5, new GatherAction(p, o, d, tool), 1.3);
     return true;
   }

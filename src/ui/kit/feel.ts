@@ -1,7 +1,7 @@
 // HOW THE UI MOVES AND SOUNDS (round 44), shared by every screen: springs that overshoot a little, one set of recorded
 // sounds by name, and the "Camera motion" setting, which eases all of it down (0 = things arrive without swinging).
 // Everything opens and closes inside OPEN seconds and never waits for a tap: the action runs at once, the motion follows.
-import { sfx, sample, type Sfx } from '../menus/sfx';
+import { sample } from '../menus/sfx';
 
 export const OPEN = 0.35;
 /** 0 (still) .. 1 (full): the player's own motion setting, and the reduced-flash comfort switch */
@@ -32,7 +32,8 @@ export class Spring {
 export const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const ease = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-/** the UI's own noises, by what happens */
-const SND: Record<string, [Sfx, number]> = { hover: ['tick', 0.22], press: ['key', 0.5], click: ['relay', 0.5], notch: ['ratchet', 0.4], switch: ['rocker', 0.6], ok: ['confirm', 0.5], back: ['back', 0.45], no: ['error', 0.4], raise: ['servo', 0.4], paper: ['swap', 0.4], heavy: ['clamp', 0.5], drawer: ['slam', 0.5], pin: ['thunk', 0.5], coin: ['ding', 0.4], turn: ['gear', 0.35] };
-export function snd(k: string, vol = 1) { const s = SND[k]; if (s) sfx(s[0], s[1] * vol); }
+/** the UI's own noises, by what happens: the recording's key and its level */
+const SND: Record<string, [string, number]> = { hover: ['mn_tick', 0.22], press: ['wt_key', 0.7], click: ['wt_click', 0.7], notch: ['wt_notch', 0.7], switch: ['mn_rocker', 0.6], ok: ['mn_confirm', 0.5], back: ['wt_back', 0.7], no: ['mn_error', 0.4], raise: ['wt_raise', 0.8], paper: ['tc_paper', 0.6], unfold: ['map_open', 0.8], fold: ['map_shut', 0.8], heavy: ['mn_clamp', 0.5], drawer: ['mn_slam', 0.5], pin: ['wt_pin', 0.8], coin: ['coins', 0.5], turn: ['mn_gear', 0.35], wake: ['crtOn', 0.4] };
+let said = '', saidT = 0;
+export function snd(k: string, vol = 1) { const s = SND[k], t = performance.now(); if (!s || (k === said && t - saidT < 40)) return; said = k; saidT = t; sample(s[0], s[1] * vol, 0.96 + Math.random() * 0.08); }
 export { sample };

@@ -22,7 +22,6 @@ import type { MenuOption } from '../ui/ui';
 import { objDef } from '../world/objects';
 import { queueAt } from '../actions/basic';
 import { InstantAction } from '../actions/action';
-import '../build/sounds';
 
 export class CookSystem implements GameSystem {
   name = 'cook';

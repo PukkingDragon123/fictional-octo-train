@@ -81,7 +81,7 @@ export class Viewfinder {
     document.body.classList.add('finder-up');
     const el = this.g.pr.renderer.domElement;
     try { const r = el.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => { /* no lock: the edges turn it */ }); } catch { /* the same */ }
-    G.audio?.ui?.('mclick', 0.5);
+    G.audio?.ui?.('cam_up', 0.8);
     bus.emit('cameraRaised', true);
   }
   lower() {
@@ -91,7 +91,7 @@ export class Viewfinder {
   }
   private drop() {
     if (!this.up) return;
-    this.up = false; this.target = null;
+    this.up = false; this.target = null; G.audio?.ui?.('cam_down', 0.7);
     this.print?.dispose(); this.print = null;
     document.body.classList.remove('finder-up');
     if (this.hud) this.hud.style.display = 'none';
@@ -122,7 +122,7 @@ export class Viewfinder {
     if (!this.up) return;
     e.stopImmediatePropagation(); e.preventDefault();
     this.fovGoal = clamp(this.fovGoal + Math.sign(e.deltaY) * 7, TELE, WIDE); this.tele = this.fovGoal < (WIDE + TELE) / 2;
-    G.audio?.ui?.('watchTick', 0.2);
+    G.audio?.ui?.('cam_zoom', 0.6);
   };
   private onKey = (e: KeyboardEvent) => {
     if (!this.up) return;
@@ -140,7 +140,7 @@ export class Viewfinder {
     }
     e.stopImmediatePropagation(); e.preventDefault();
   };
-  private zoom(on: boolean) { this.tele = on; this.fovGoal = on ? TELE + 4 : WIDE; G.audio?.ui?.('watchTick', 0.3); }
+  private zoom(on: boolean) { this.tele = on; this.fovGoal = on ? TELE + 4 : WIDE; G.audio?.ui?.('cam_zoom', 0.9); }
 
   // ================================================================== the shutter
   shoot() {
@@ -148,7 +148,7 @@ export class Viewfinder {
     if (!this.up || this.cock > 0 || this.rise < 0.9 || !eyeActive() || !p) return;
     this.cock = 0.7; this.kickV -= 3.2;
     const t = aim(p, eyeCamera());
-    G.audio?.flat?.('tc_shutter', 'sfx', 0.9, 0.97 + Math.random() * 0.06);
+    G.audio?.flat?.('cam_snap', 'sfx', 0.9, 0.97 + Math.random() * 0.06);
     const pic = this.expose(t?.d ?? 4);
     this.flash();
     bus.emit('noise', { x: p.x, z: p.z, radius: 4.5, kind: 'shutter', zone: p.zoneKey, by: p.id });

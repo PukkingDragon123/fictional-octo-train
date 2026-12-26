@@ -34,15 +34,15 @@ export class Stitching extends Act {
     const b2 = this.beat * 2, f = b2 - Math.floor(b2); this.feed = near(this.feed, (Math.floor(b2) + clamp01(f * 1.7) ** 0.8) / 2, 40, dt); if (!show && Math.floor(this.beat) !== this.wasB) { this.wasB = Math.floor(this.beat); c.snd('tc_tick', this.beat < -0.5 ? 0.3 : 0.14); this.gauge.jolt(0.12); }
     const next = this.ticks.find((q) => q.st === 0), win = 0.17 * c.ease; this.sure = { p: V(this.g.position.x, 0, this.g.position.z), down: this.held ? this.beat < this.held.at + this.held.len : !!next && this.beat >= next.at - 0.03 }; let press = c.hit && !show;
     if (press) {
-      this.dip = 1; c.snd('tc_clack', 0.42); c.kick(0.12); const q = next && Math.abs(this.beat - next.at) < win * 2 ? next : null, e = q ? this.beat - q.at : 0, fine = !!q && Math.abs(e) < win * 0.55;
+      this.dip = 1; c.snd('ct_sew', 0.8); c.kick(0.12); const q = next && Math.abs(this.beat - next.at) < win * 2 ? next : null, e = q ? this.beat - q.at : 0, fine = !!q && Math.abs(e) < win * 0.55;
       if (q) { q.good = fine ? 1 : clamp01(1 - (Math.abs(e) - win * 0.55) / (win * 1.6)); if (q.len) { this.held = q; q.st = 1; this.heldFor = 0; this.last = this.beat; } else this.finish(c, q); this.sew(this.beat, fine ? 0 : e, q.good); if (fine) this.hitFine(c, 0.8); }
       else { this.sew(this.beat, 0.6 * (Math.random() < 0.5 ? -1 : 1), 0); if (this.beat > -0.6 && this.beat < end.at) this.marks.push(0.35); this.sway += 0.004 * (Math.random() < 0.5 ? -1 : 1); }
     }
-    if (this.held) { const q = this.held, stop = q.at + q.len; if (this.beat - this.last > 0.24) { this.last += 0.24; this.dip = 1; this.sew(this.last, 0, 1); c.snd('tc_clack_up', 0.3); c.kick(0.05); } if (!c.down && !show && !press) { const e = Math.abs(this.beat - stop); q.good = Math.min(q.good, clamp01(1.25 - e / (win * 2.2))); this.finish(c, q); if (e < win) this.hitFine(c, 1.2); this.held = null; } else if (this.beat > stop + win) { this.finish(c, q); this.held = null; } }
+    if (this.held) { const q = this.held, stop = q.at + q.len; if (this.beat - this.last > 0.24) { this.last += 0.24; this.dip = 1; this.sew(this.last, 0, 1); c.snd('ct_sew', 0.55); c.kick(0.05); } if (!c.down && !show && !press) { const e = Math.abs(this.beat - stop); q.good = Math.min(q.good, clamp01(1.25 - e / (win * 2.2))); this.finish(c, q); if (e < win) this.hitFine(c, 1.2); this.held = null; } else if (this.beat > stop + win) { this.finish(c, q); this.held = null; } }
     if (next && !this.held && this.beat > next.at + next.len + win * 1.5 && next.st === 0) { next.st = 2; this.marks.push(0.2); (next.m.material as THREE.MeshBasicMaterial).color.setHex(0x9a8f80); c.snd('cloth', 0.12); }
     this.k = clamp01(this.beat / (end.at + 0.4)); this.sway = near(this.sway, 0, 5, dt); this.off = near(this.off, this.sway + Math.sin(this.beat * 1.3) * 0.0012, 12, dt); this.place(); this.machine(c, dt);
     G.beat_wheel.rotation.z = this.feedAngle(); const r = 1 - this.k * 0.42; G.beat_yarn.scale.set(r, r, 1); G.beat_yarn.rotation.z = G.beat_hub.rotation.z = -this.beat * 1.7;
-    if (this.beat > end.at + 0.55) { this.over = 0; this.gauge.out = true; c.snd('craft_wrap', 0.3); c.snd('cloth', 0.35); if (this.good > 0.8) c.flash(onMachine(c, [0, 12, 4]), 1.6); }
+    if (this.beat > end.at + 0.55) { this.over = 0; this.gauge.out = true; c.snd('ct_seam', 0.7); c.snd('cloth', 0.35); if (this.good > 0.8) c.flash(onMachine(c, [0, 12, 4]), 1.6); }
   }
   /** a tooth stands under the pointer on every beat, and waits there a moment */
   private feedAngle() { const b = this.beat, i = Math.floor(b), f = b - i, e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) ** 2; return ((i + f * 0.55 + e * 0.45) / 8) * Math.PI * 2; }

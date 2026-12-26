@@ -11,10 +11,8 @@ import './quests';
 import { ScanSystem } from '../scan/scan';
 import { DominionSystem } from '../dominion/dominion';
 import { TribeSystem } from './tribes';
-import { tribeSounds } from './sounds';
 
 export function installFactions(g: Game) {
-  tribeSounds();
   g.addSystem(new ScanSystem());
   g.addSystem(new DominionSystem());
   g.addSystem(new TribeSystem());

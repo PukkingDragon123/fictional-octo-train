@@ -18,7 +18,6 @@ import { consume } from '../build/keys';
 import { openItemPanel, closeItemPanel } from '../ui/itemPanel';
 import { opsForObject, HAND_OPS } from './handOps';
 import { syncKnowledge } from './knowledge';
-import { registerCraftSounds } from './craftSounds';
 
 const REACH = 2.0;
 
@@ -28,7 +27,6 @@ export class CraftSystem {
   private synced = false;
 
   constructor() {
-    registerCraftSounds();
     window.addEventListener('dblclick', (e) => this.onDbl(e));
     window.addEventListener('pointermove', (e) => { this.px = e.clientX; this.py = e.clientY; }, { passive: true });
     bus.on('handCrafted', () => { /* quests read the mission flags */ });

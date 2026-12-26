@@ -16,7 +16,6 @@ import { infestPlayer, infestCreature } from '../../survival/parasite';
 import { defDread } from '../dread';
 import { ruleShown } from '../rules';
 import type { BodyPart } from '../../items/item';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE PARASITE SALAMANDER — a pale, wet amphibian a forearm long that lives inside

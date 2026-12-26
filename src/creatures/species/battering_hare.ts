@@ -19,7 +19,6 @@ import { op } from '../../game/ops';
 import { PK } from '../../gore/particles';
 import { defDread } from '../dread';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE BATTERING HARE — a rabbit the size of an elephant, grotesquely fat, on three legs.

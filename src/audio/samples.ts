@@ -1,7 +1,7 @@
-// Recorded sound effects (CC0 packs, see CREDITS-AUDIO.md and credits.ts) behind the engine's
-// sound keys. The manifest maps a key to one or more sample files (variants) with a gain matched
-// to the loudness the game was tuned for; the engine routes them exactly like the old recipes
-// (buses, distance, walls, reverb, pitch jitter, loops). Files are fetched and decoded lazily;
+// Recorded sound effects (CC0, see CREDITS-AUDIO.md and credits.ts) behind the engine's sound
+// keys. The manifest maps a key to one or more sample files (variants) with a gain matched to the
+// loudness the game was tuned for; the engine routes them (buses, distance, walls, reverb, pitch
+// jitter, loops). Files are fetched and decoded lazily;
 // a core set is decoded right after the first gesture. Decoded AudioBuffers are kept per page,
 // not per AudioContext (the title screen and the session each make one), since a buffer can be
 // played by any context.
@@ -59,6 +59,20 @@ function tidyLoop(ctx: BaseAudioContext, b: AudioBuffer): AudioBuffer {
   return out;
 }
 
+/** One-shots: what is quieter than a fiftieth of the peak before the sound proper is a late start, not a sound; drop it. */
+function tidyHead(ctx: BaseAudioContext, b: AudioBuffer): AudioBuffer {
+  const d = b.getChannelData(0), sr = b.sampleRate, pad = Math.floor(0.006 * sr);
+  let pk = 0, a = 0;
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+  while (a < d.length && Math.abs(d[a]) < pk * 0.02) a++;
+  a -= pad;
+  if (a < 0.012 * sr || d.length - a < 0.02 * sr) return b;
+  const out = ctx.createBuffer(1, d.length - a, sr), o = out.getChannelData(0);
+  o.set(d.subarray(a));
+  for (let i = 0; i < pad; i++) o[i] *= i / pad;
+  return out;
+}
+
 function load(ctx: BaseAudioContext, i: number): Promise<AudioBuffer | null> {
   const have = decoded.get(i);
   if (have) return Promise.resolve(have);
@@ -77,7 +91,7 @@ function load(ctx: BaseAudioContext, i: number): Promise<AudioBuffer | null> {
     // a closed context cannot decode: let the next caller (with a live context) try again
     if (!b && (ctx as AudioContext).state === 'closed') return null;
     if (!b) { failed.add(i); return null; }
-    if (LOOP_SAMPLES.has(i)) b = tidyLoop(ctx, b);
+    b = LOOP_SAMPLES.has(i) ? tidyLoop(ctx, b) : tidyHead(ctx, b);
     decoded.set(i, b);
     return b;
   });
@@ -103,7 +117,7 @@ export function sampleReady(ctx: BaseAudioContext, key: string, v: number): Prom
   const s = info.get(key);
   return s ? load(ctx, fileFor(s, v)) : Promise.resolve(null);
 }
-/** true when this key's sample could not be fetched/decoded: use the recipe instead */
+/** true when this key's sample could not be fetched/decoded */
 export function sampleFailed(key: string, v: number) {
   const s = info.get(key);
   return !s || failed.has(fileFor(s, v));
@@ -126,6 +140,11 @@ export function preloadSamples(ctx: BaseAudioContext) {
     }
   };
   next();
+}
+
+/** decode every take of these keys ahead of a scene that needs them at once */
+export function warmSamples(ctx: BaseAudioContext | null | undefined, keys: readonly string[]) {
+  if (ctx) for (const k of keys) for (const i of info.get(k)?.files ?? []) void load(ctx, i);
 }
 
 /** for tests and the dev console: how many samples are decoded / failed */

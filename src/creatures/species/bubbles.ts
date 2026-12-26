@@ -25,7 +25,6 @@ import { ruleShown } from '../rules';
 import { defDread, dreadOnFrame } from '../dread';
 import { defOp, op } from '../../game/ops';
 import { lineOfSight } from '../../world/collision';
-import '../../audio/sounds_creatures_d';
 
 const PG = registerPage(new Page('c_bubpg', 96, 96, [
   ['FILM', 48, 40], ['MITE', 20, 14], ['TEND', 6, 24], ['PEARL', 32, 24], ['EYE', 8, 8], ['NOSE', 6, 6], ['CUT', 10, 10],
