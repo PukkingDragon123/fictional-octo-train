@@ -30,7 +30,7 @@ export class DrawerScene {
   private hook = () => { G.pr.overlayLight = 1; (G.pr as unknown as { overlayFilm?: number }).overlayFilm = 0; G.pr.overlayEnabled = true; };
   private move = (e: PointerEvent) => { this.px = e.clientX / innerWidth - 0.5; this.py = e.clientY / innerHeight - 0.5; };
   private build(m: UiModel) {
-    const at = (o: THREE.Object3D, x: number, y: number, z: number, p: THREE.Object3D) => { o.position.set(x * K, y * K, z * K); p.add(o); return o; }, g = this.g; g.add(m.part('wall')); g.add(this.box); this.box.add(m.part('drawer')); const bag = m.part('bag'); at(bag, 0, -104, 0, this.box);
+    const at = (o: THREE.Object3D, x: number, y: number, z: number, p: THREE.Object3D) => { o.position.set(x * K, y * K, z * K); p.add(o); return o; }, g = this.g; const wall = m.part('wall'), low = wall.clone(), wb = new THREE.Box3().setFromObject(wall); low.position.y -= wb.max.y - wb.min.y; g.add(wall, low); g.add(this.box); this.box.add(m.part('drawer')); const bag = m.part('bag'); at(bag, 0, -104, 0, this.box);
     // the counter: as many drums as the number needs, right to left
     const n = Math.max(3, String(Math.round(this.o.rp)).length), tex = drumFace(); for (let i = 0; i < n; i++) { const d = new THREE.Group(); d.add(m.part('drum')); d.add(new THREE.Mesh(drumGeo(), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }))); at(d, 24 + (n - 1) * 11.4 - i * 22.8, -58, -7, this.box); this.drums.push(d); this.spun.push(0); }
     const cp = new Page(192, 64); cp.box(0, 0, 192, 64, '#f2e6c0'); for (let y = 12; y < 64; y += 17) cp.box(0, y, 192, 1, '#c8b88c'); cp.box(0, 0, 192, 2, '#b8a878'); const nm = this.o.name.split(' ')[0], nw = inkText(nm, '#2a1c10'), z2 = nw.width * 2 < 186 ? 2 : 1; cp.c.drawImage(nw, 96 - (nw.width * z2) / 2, 32 - (nw.height * z2) / 2, nw.width * z2, nw.height * z2); const ct = new THREE.CanvasTexture(cp.cv); ct.colorSpace = THREE.SRGBColorSpace; ct.magFilter = THREE.NearestFilter; ct.minFilter = THREE.LinearMipmapLinearFilter; ct.anisotropy = 8; at(new THREE.Mesh(new THREE.PlaneGeometry(132 * K, 46 * K), new THREE.MeshStandardMaterial({ map: ct, roughness: 0.95 })), -118, -58, 7.2, this.box);
@@ -72,7 +72,7 @@ export class DrawerScene {
 }
 /** ten figures round a drum, cream on black with a worn edge */
 function drumFace(): THREE.Texture {
-  const c = document.createElement('canvas'); c.width = 20; c.height = 260; const x = c.getContext('2d')!; for (let i = 0; i < 10; i++) { const q = new Page(20, 26); q.clear('#f0e4bc'); q.box(0, 0, 20, 2, '#fffbe4'); q.box(0, 23, 20, 3, '#b49a64'); q.box(0, 0, 1, 26, '#b49a64'); q.box(19, 0, 1, 26, '#b49a64'); q.text(String(i), 10, 3, '#1c140a', { align: 'c', shade: null }); for (const y of i ? [247 - i * 26] : [247, -13]) x.drawImage(q.cv, 0, y); }
+  const c = document.createElement('canvas'); c.width = 20; c.height = 260; const x = c.getContext('2d')!; for (let i = 0; i < 10; i++) { const q = new Page(20, 26); q.clear('#f0e4bc'); q.box(0, 0, 20, 2, '#fffbe4'); q.box(0, 23, 20, 3, '#b49a64'); q.box(0, 0, 1, 26, '#b49a64'); q.box(19, 0, 1, 26, '#b49a64'); q.c.drawImage(inkText(String(i), '#1c140a', 7), 0, 0, 5, 7, 5, 6, 10, 14); for (const y of i ? [247 - i * 26] : [247, -13]) x.drawImage(q.cv, 0, y); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t;
 }
 /** the band round a drum: figure 0 to the front, the others over the top of it */

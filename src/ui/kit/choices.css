@@ -3,6 +3,7 @@
 .fch.row { flex-direction: row; align-items: flex-end; justify-content: center; gap: 34px; }
 .fch-i { position: relative; display: flex; align-items: center; gap: 14px; margin: 0; padding: 4px 26px 4px 6px; border: 0; background: none; cursor: pointer; pointer-events: auto; transform-origin: 0 50%; outline: none; -webkit-tap-highlight-color: transparent; }
 .fch.row .fch-i { flex-direction: column; gap: 4px; padding: 6px 8px; transform-origin: 50% 100%; }
+.fch.words { gap: 0; } .fch.words .fch-i::before { display: none; }
 .fch-i.off { cursor: default; } .fch-i.off .uic { filter: grayscale(0.8) brightness(0.55); }
 .fch-i canvas { flex: none; } .fch-n { margin-left: -4px; }
 /* the light a lit thing stands in */

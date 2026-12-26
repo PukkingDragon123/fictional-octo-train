@@ -17,13 +17,8 @@
 .ikb > span:hover > canvas { filter: brightness(1.25); }
 
 /* the title console's icons, three to a row under the way in */
-.tt-ikrow { display: flex; gap: 6px; margin-top: 6px; justify-content: space-around; align-self: stretch; }
-html .ft-menu.mx .ft-item.tt-ik { padding: 0 4px !important; opacity: 1; transform: none; color: inherit; }
-html .ft-menu.mx .ft-item.tt-ik:is(:hover, :focus, :focus-visible, :active, .px-down) { transform: none; }
+
 /* the settings gear names itself only while hot */
-.tt3-menu.mx > .tt4-gear .gb-l { opacity: 0; transform: translateX(-6px); transition: opacity .12s steps(3), transform .18s cubic-bezier(.2,.9,.3,1.35);
-  text-shadow: -1px 0 0 #120c04, 0 -1px 0 #120c04, 1px 1px 0 #b08a2a, 2px 2px 0 #7a5a16, 3px 3px 0 #1a1206; }
-.tt3-menu.mx > .tt4-gear:is(:hover, :focus-visible) .gb-l { opacity: 1; transform: none; }
 
 /* the room's hover caption (title.ts showHotcap): the name alone, raised letters, no steel plate behind it */
 html body .mr-hotcap { border: 0; border-image: none; padding: 0; background: none; }

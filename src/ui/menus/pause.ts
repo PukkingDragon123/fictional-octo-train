@@ -21,13 +21,15 @@ export class PauseMenu {
   constructor() { const flip = () => (this.el ? this.close() : this.open()); bus.on('pauseMenu', flip); bus.on('pauseMenuClassic', flip); }
   open(page?: 'options' | 'controls' | string) {
     this.close(true); const solo = G.role === 'solo'; if (solo) G.paused = true; const el = document.createElement('div'); el.className = 'hold uiscene' + (solo ? '' : ' live'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', solo ? 'Time held' : 'Time does not stop'); this.el = el;
-    this.watch = new Stopwatch({ drain: solo }); G.input.pointerOverUI = true; G.hudBody?.setHidden?.('pause', true); this.menu = new Choices(this.main(), { onBack: () => this.close(), scale: 3, icon: 48, side: 'r' }); el.append(this.menu.el); if (G.net) el.append(this.crew()); document.body.append(el); void el.offsetWidth; el.classList.add('on'); sfx(solo ? 'freeze' : 'open', 0.8);
+    this.watch = new Stopwatch({ drain: solo }); G.input.pointerOverUI = true; G.hudBody?.setHidden?.('pause', true); this.menu = new Choices(this.main(), { onBack: () => { if (this.deep) this.root('leave'); else this.close(); }, scale: 3, icon: 48, side: 'r' }); el.append(this.menu.el); if (G.net) el.append(this.crew()); document.body.append(el); document.body.classList.add('held-still'); void el.offsetWidth; el.classList.add('on'); sfx(solo ? 'freeze' : 'open', 0.8);
     el.addEventListener('pointerdown', (e) => { if (e.target === el) this.close(); }); if (page === 'options') this.bench('settings'); else if (page === 'controls') this.bench('controls');
   }
   private main(): Choice[] {
-    return [{ id: 'resume', name: 'Resume', icon: 'play', run: () => this.close() }, ...(G.role !== 'client' ? [{ id: 'save', name: 'Save', icon: 'tape', run: () => void this.save(), sound: 'click' }] : []), { id: 'settings', name: 'Settings', icon: 'switches', run: () => this.bench('settings') }, { id: 'controls', name: 'Controls', icon: 'keycap', run: () => this.bench('controls') }, { id: 'leave', name: 'Leave', icon: 'door', run: () => this.menu?.set(this.ways(), 'lab') }];
+    return [{ id: 'resume', name: 'Resume', icon: 'play', run: () => this.close() }, ...(G.role !== 'client' ? [{ id: 'save', name: 'Save', icon: 'tape', run: () => void this.save(), sound: 'click' }] : []), { id: 'settings', name: 'Settings', icon: 'switches', run: () => this.bench('settings') }, { id: 'controls', name: 'Controls', icon: 'keycap', run: () => this.bench('controls') }, { id: 'leave', name: 'Leave', icon: 'door', run: () => { this.deep = true; this.menu?.set(this.ways(), 'lab'); } }];
   }
-  private ways(): Choice[] { return [{ id: 'lab', name: 'To the lab', icon: 'flask', run: () => void this.leave(false) }, ...(isDesktop() ? [{ id: 'quit', name: 'Close the game', icon: 'plug', run: () => void this.leave(true), tone: 'red' as const }] : []), { id: 'stay', name: 'Stay', icon: 'back', run: () => this.menu?.set(this.main(), 'leave'), sound: 'back' }]; }
+  private ways(): Choice[] { return [{ id: 'lab', name: 'To the lab', icon: 'flask', run: () => void this.leave(false) }, ...(isDesktop() ? [{ id: 'quit', name: 'Close the game', icon: 'plug', run: () => void this.leave(true), tone: 'red' as const }] : []), { id: 'stay', name: 'Stay', icon: 'back', run: () => this.root('leave'), sound: 'back' }]; }
+  /** the first choices again (Esc steps back here from the ways out) */
+  private deep = false; private root(focus: string) { this.deep = false; this.menu?.set(this.main(), focus); }
   private async save() { const ok = await saveGame(), it = this.menu?.el.querySelector('[data-id="save"]'); snd(ok ? 'ok' : 'no'); if (!it || !this.el) return; const t = floatType(ok ? 'Saved' : 'Not saved', ok ? 'green' : 'red', 2); t.cv.classList.add('hold-ok'); it.append(t.cv); setTimeout(() => t.cv.remove(), 1600); }
   private async leave(out: boolean) {
     if (G.role !== 'client') await saveGame(); this.close(); if (out) { desktopQuit(); return; }
@@ -42,7 +44,7 @@ export class PauseMenu {
     return d;
   }
   close(quiet = false) {
-    const el = this.el; if (!el) return; this.el = null; this.menu?.dispose(); this.menu = null; const w = this.watch; this.watch = null; w?.release(); el.classList.remove('on'); G.paused = false; G.input.pointerOverUI = false; G.hudBody?.setHidden?.('pause', false); if (!quiet) { sfx('back', 0.7); snd('click', 0.6); }
+    const el = this.el; if (!el) return; this.el = null; this.menu?.dispose(); this.menu = null; this.deep = false; const w = this.watch; this.watch = null; w?.release(); el.classList.remove('on'); document.body.classList.remove('held-still'); G.paused = false; G.input.pointerOverUI = false; G.hudBody?.setHidden?.('pause', false); if (!quiet) { sfx('back', 0.7); snd('click', 0.6); }
     const off = () => { w?.dispose(); el.remove(); }; if (quiet) off(); else setTimeout(off, motion() > 0.2 ? 300 : 80);
   }
 }

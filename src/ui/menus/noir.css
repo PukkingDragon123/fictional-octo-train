@@ -36,46 +36,26 @@
 /* the dark side the plates hang over */
 .nx-title .nx-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.32) 30%, transparent 52%); transition: opacity 0.8s steps(8); }
 .nx-title.lit .nx-stage::after { opacity: 0; }
-.tt3-menu { position: absolute; z-index: 5; left: max(calc(var(--ks) * 8), 3vw); top: 50%; transform: translateY(-48%); display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
-.tt3-menu > .hs-post { left: 0; top: calc(var(--ks) * -6); bottom: calc(var(--ks) * 4); }
-.tt3-menu > .hs + .hs { margin-top: -6px; }
-.tt3-menu > .hs { position: relative; z-index: 1; }
-.tt3-menu > .tt4-gear { margin: 4px 0 0 0; z-index: 2; }
-.tt3-cap { position: absolute; left: 0; top: 0; z-index: 5; transform: translateY(-50%); pointer-events: none; white-space: nowrap; }
-.tt3-cap small { display: block; font-size: var(--t-m); color: #e8dcc0; letter-spacing: 0.04em; text-shadow: var(--text-halo); background: rgba(14, 12, 8, 0.82); border: 1px solid rgba(232, 220, 192, 0.22); border-left: 3px solid #d8a040; padding: 3px 10px 4px; }
-.tt3-cap.in small { animation: tt3-cap 0.4s steps(6) both; }
+
 @keyframes tt3-cap { from { opacity: 0; transform: translateX(calc(var(--ks) * -6)); } }
-.tt3-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 7vh; z-index: 6; display: flex; justify-content: space-between; align-items: center; padding: 0 max(calc(var(--ks) * 18), 6vw); pointer-events: none;
-  font-size: var(--t-s); font-style: normal; letter-spacing: 0.06em; color: rgba(232, 222, 200, 0.62); }
-.nx-title.lit .tt3-menu, .nx-title.lit .tt3-cap, .nx-title.lit .tt3-foot, .nx-title.paneled .tt3-cap { display: none; }
-.nx-title.paneled .tt3-menu { opacity: 0.35; filter: saturate(0.5); }
+
 @media (max-aspect-ratio: 20/21) {
   .nx-title::before, .nx-title::after { height: 0; }
   .nx-title .nx-stage::after { background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 40%, transparent 62%); }
-  .tt3-menu { left: 8px; top: auto; bottom: calc(var(--ks) * 4); transform: none; }
-  .tt3-menu > .tt4-gear { position: fixed; right: 6px; top: 10px; margin: 0; flex-direction: column; }
-  .tt3-cap { left: 0 !important; top: auto !important; bottom: calc(100% + var(--ks) * 3); transform: none; }
-  .tt3-cap small { font-size: var(--t-s); white-space: normal; max-width: calc(100vw - 24px); }
-  .tt3-foot { height: calc(var(--ks) * 10); font-size: var(--t-s); padding: 0 16px; }
-  .tt3-foot span:first-child { display: none; }
-  .nx-title.paneled .tt3-menu { display: none; }
-}
-@media (max-height: 519px) {
-  .tt3-menu { top: 50%; }
-  .tt3-foot { display: none; }
+
 }
 
 /* ---------------------------------------------------------------- title panels: the terminal lowered out of the dark */
 .nx-over { position: absolute; inset: 0; z-index: 7; display: none; align-items: center; justify-content: flex-end; padding: 7vh max(4vw, 16px); background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 40%, rgba(0, 0, 0, 0.6)); }
 .nx-over.on { display: flex; }
-.tt4-gears { align-self: center; flex: none; }
+
 .nx-over.with-side { gap: calc(var(--t-m) * 8.5); }
 .tt3-term { width: min(calc(var(--ks) * 236), 62vw); height: min(calc(var(--ks) * 196), 86vh); animation: tt3-drop 0.42s steps(7) both; }
 @keyframes tt3-drop { 0% { transform: translateY(-70vh); } 70% { transform: translateY(calc(var(--ks) * 4)); } 100% { transform: none; } }
 @media (max-aspect-ratio: 20/21) {
   .nx-over { justify-content: center; padding: 8px; background: rgba(0, 0, 0, 0.5); }
   .nx-over.with-side { flex-direction: column; justify-content: flex-start; gap: calc(var(--ks) * 2); }
-  .tt4-gears { padding-bottom: calc(var(--t-s) * 1.6); }
+  
   .nx-over.with-side { gap: calc(var(--ks) * 2); }
   .nx-over.with-side .tt3-term { height: min(calc(100vh - var(--ks) * 40), calc(var(--ks) * 230)); }
   .tt3-term { width: calc(100vw - 16px); height: min(calc(100vh - 16px), calc(var(--ks) * 260)); }
@@ -340,4 +320,4 @@
   .ik4-arrow.l { left: -8px; }
   .ik4-arrow.r { right: -8px; }
 }
-.nx-title:has(.nx-over.with-side) .tt3-menu { visibility: hidden; }
+

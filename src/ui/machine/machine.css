@@ -56,14 +56,10 @@
 .ct-scr.ct-deck { background: #1a1e14 !important; }
 .ct-scr.ct-deck::before { background: repeating-linear-gradient(90deg, rgba(255,255,220,.018) 0 1px, rgba(0,0,0,0) 1px 4px), radial-gradient(ellipse 110% 90% at 40% 20%, rgba(120,140,80,.12), rgba(0,0,0,.35)) !important; animation: none !important; }
 .ct-scr.ct-deck::after { background: linear-gradient(180deg, rgba(0,0,0,.4), rgba(0,0,0,0) 14px), linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,0) 12px) !important; animation: none !important; }
-.ct-scr.ct-deck :is(.t-seg-l, .t-slider-l, .t-toggle-l) { color: #e8c440; text-shadow: 1px 1px 0 #0a0b06; }
-.ct-scr.ct-deck .t-toggle-l small { color: rgba(232,220,170,.6); }
-.ct-scr.ct-deck .t-slider-v { color: #96ffb0; text-shadow: 0 0 4px rgba(80,255,120,.35); }
-.ct-scr .t-slider-l.mx { display: flex; align-items: center; gap: .55em; }
-.ct-scr .t-slider-l.mx .mxn-cv { width: 36px; height: 36px; margin: -4px 0; }
+
 .ct-scr .t-sw.mx i { display: none; }
 .ct-scr .t-sw.mx .mxt-cv { width: 42px; height: 56px; margin: -8px 0; }
-.ct-scr .t-toggle:has(.t-sw.mx) { min-height: 44px; }
+
 .ct-scr .t-seg.mx { gap: 6px 8px; }
 .ct-scr .t-seg.mx .t-seg-b { min-height: 30px; padding: 4px 14px 6px; color: #f2d65a; text-decoration: none; text-shadow: 1px 1px 0 #14160c; transform: translate(var(--mx-dx, 0), var(--mx-dy, 0)); }
 .ct-scr .t-seg.mx .t-seg-b > .mxk-cv { transform: translate(calc(-1 * var(--mx-dx, 0px)), calc(-1 * var(--mx-dy, 0px))); }
@@ -90,41 +86,17 @@
 .mxk:disabled > .mxi-cv, .mxk.dim > .mxi-cv { filter: grayscale(.7) brightness(.6); }
 
 /* ---- the title's console (src/ui/menus/title.ts): the menu words become keys on an enamel housing */
-.tt3-menu.ft-menu.mx { gap: 6px; }
-html .ft-menu.mx .ft-item { border: 0 !important; border-image: none !important; padding: 0 44px 0 calc(var(--mx-cx, 8px) + 10px) !important; margin: 0; color: #f2d65a; justify-content: flex-start; box-sizing: border-box; }
-html .ft-menu.mx .ft-item { transition: transform 0.22s cubic-bezier(.2,.9,.3,1.15), opacity 0.4s ease; padding-right: 58px !important; }
+
 /* a hot key leans out of the console a touch (the cap's own sink is drawn in its canvas) */
-html .ft-menu.mx .ft-item:is(:hover, :focus, :focus-visible, :active, .px-down) { transform: translateX(6px); filter: none; }
-.ft-menu.mx .ft-item > .mxi-cv { right: 8px; }
+
 /* the console arrives as one piece: the housing, its keys and its little things fade in together, no pop */
-.tt3-menu.ft-menu.mx { opacity: 0; transition: opacity 0.5s ease 0.08s; }
-.tt3-menu.ft-menu.mx.in { opacity: 1; }
-.reduce-flash .tt3-menu.ft-menu.mx { transition: none; }
+
 /* the prologue's cassette on the hood */
-.tt-pro { position: absolute; z-index: 4; padding: 0; margin: 0; border: 0; background: none; cursor: var(--cur-hand, pointer); outline: none; width: 36px; height: 36px; -webkit-tap-highlight-color: transparent; }
-.tt-pro > .mxi-cv { position: absolute; left: 0; top: 0; image-rendering: pixelated; transition: transform 0.16s cubic-bezier(.2,.9,.3,1.3), filter 0.16s; }
-.tt-pro:is(:hover, :focus-visible) > .mxi-cv { transform: translateY(-2px); filter: brightness(1.15); }
-.tt-pro:active > .mxi-cv { transform: translateY(2px); filter: brightness(0.9); }
-.ft-menu.mx .ft-item .ft-ptr { display: none !important; }
-.ft-menu.mx .ft-item .ft-lab { transform: translate(var(--mx-dx, 0), var(--mx-dy, 0)); white-space: nowrap; animation: none !important;
-  text-shadow: 1px 1px 0 #16180e, -1px 0 0 #16180e, 0 -1px 0 #16180e, 1px 0 0 #16180e, 0 1px 0 #16180e, 0 2px 0 #16180e; }
-.ft-menu.mx .ft-item.ink-d { color: #1a160a; }
-.ft-menu.mx .ft-item.ink-d .ft-lab { text-shadow: 0 1px 0 rgba(255,236,160,.45); }
-.ft-menu.mx .ft-item.mx-hot:not(.ink-d) { color: #fff2a8; }
-html .ft-menu.mx .ft-lg .ft-lab { font-size: 32px; }
-html .ft-menu.mx :is(.ft-md, .ft-sm) .ft-lab { font-size: 24px; color: inherit; }
-.ft-menu.mx > .tt4-gear { margin-top: 8px; }
+
 .ipnl .ip-key.mxk.has-i { padding-right: 32px; }
-@media (max-aspect-ratio: 1/1.05) {
-  /* portrait: the console stands centred at the bottom instead of spanning the screen */
-  /* (no transform here: it would capture the settings gear's fixed position) */
-  .tt3-menu.ft-menu.mx { left: 0; right: 0; width: fit-content; margin: 0 auto; transform: none; align-items: stretch; bottom: calc(10vh + 30px); }
-  .tt3-menu.ft-menu.mx > .tt3-cap { top: -126px !important; transform: none; }
-  .ft-menu.mx .ft-item { width: 236px !important; }
-}
+
 .pb.pb-mx.has-i { padding-right: 28px !important; }
 .pb.pb-mx.has-i > .mxi-cv { right: 7px; }
-html .ft-menu.mx.in .ft-item { transition-delay: 0s; }
 
 /* ---- round 22: no boxed keys. A skinned key floats free: its words are floating Alagard with a stepped extrusion,
    it lifts and glows when hot, dips when pressed, keeps a warm glow when latched (kit.ts mxSkinKey / mxButton) */

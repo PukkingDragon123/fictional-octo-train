@@ -11,7 +11,6 @@
 .fr-film { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: overlay; opacity: .055; pointer-events: none; }
 .fr::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 75% at 55% 50%, transparent 55%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, rgba(0, 0, 0, .42), transparent 46%); }
 
-
 /* ---- the grain */
 .fr-film { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: overlay; opacity: .05; pointer-events: none; }
 
@@ -23,7 +22,7 @@
 
 /* ---- round 29: the title while the menu is up: the reel shows through (src/game/opening/reel.ts); the rooms, their
    words and the old console stand down */
-.nx-title.mr .tt3-menu, .nx-title.mr .tt3-cap { display: none !important; }
+
 .nx-title.mr.reel { background: transparent !important; }
 .nx-title.mr.reel :is(.mr-stage, .mr-subj, .mr-hud, .mr-hotcap, .mr-feeds, .crt-fx, .nx-over:not(.on)) { visibility: hidden !important; }
 .nx-title.mr:not(.reel) .fr { display: none; }

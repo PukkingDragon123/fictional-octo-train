@@ -54,77 +54,47 @@
 }
 
 /* ---- the incident report on the tube */
-.dz-case { position: absolute; z-index: 5; color: #8dff7a; font-size: 16px; line-height: 18px; pointer-events: none; opacity: 0;
-  --pg: #04180a; text-shadow: 1px 0 0 var(--pg), -1px 0 0 var(--pg), 0 1px 0 var(--pg), 0 -1px 0 var(--pg), 1px 1px 0 var(--pg), -1px 1px 0 var(--pg), 1px -1px 0 var(--pg), -1px -1px 0 var(--pg); }
-.dz-case.on { opacity: 1; animation: dz-tube-on 0.32s steps(6) 1; }
+
 @keyframes dz-tube-on { 0% { transform: scaleY(0.02); filter: brightness(3); } 60% { transform: scaleY(1.03); } 100% { transform: none; filter: none; } }
-.dz-case::after { content: ''; position: absolute; inset: -4px; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(0, 6, 3, 0.22) 0 1px, transparent 1px 2px); }
+
 .dz-in { transform-origin: 0 0; display: flex; flex-direction: column; justify-content: space-between; }
-.dz-h { display: flex; justify-content: space-between; gap: 16px; opacity: 0.7; white-space: nowrap; }
-.dz-sub { white-space: nowrap; overflow: hidden; }
-.dz-sub b { font-weight: 400; color: #d8ffd2; }
-.dz-cause { color: #d8ffd2; }
-.dz-cause span { color: #8dff7a; opacity: 0.75; margin-right: 8px; }
-.dz-rows { display: flex; flex-direction: column; gap: 2px; }
-.dz-row { display: grid; grid-template-columns: 1fr auto 3em; gap: 12px; visibility: hidden; }
-.dz-row.on { visibility: visible; }
-.dz-l b { font-weight: 400; }
-.dz-l .sh { display: none; }
-.narrow .dz-l .lg { display: none; }
-.narrow .dz-l .sh { display: inline; }
-.dz-v { text-align: right; color: #d8ffd2; white-space: nowrap; }
-.dz-p { text-align: right; color: #ffd27a; visibility: hidden; }
-.dz-row.paid .dz-p { visibility: visible; }
-.dz-spec { color: #d8ffd2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dz-spec span { color: #ffd27a; margin-right: 4px; }
-.dz-tot { display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px; border-top: 2px dashed rgba(141, 255, 122, 0.45); }
-.dz-big { font-size: 32px; line-height: 32px; color: #ffd27a; text-shadow: var(--text-ink-2); }
-.done .dz-big { animation: dz-pop 0.3s steps(3) 1; }
+
 @keyframes dz-pop { 0% { transform: scale(1.5); } 100% { transform: none; } }
-.dz-lab { text-align: right; opacity: 0.75; }
-.dz-lab b { font-weight: 400; color: #d8ffd2; }
-.short .dz-h { display: none; }
-.short .dz-rows { gap: 0; }
 
 /* ---- the keys: floating words under the set */
 .dz-keys { position: absolute; left: 0; right: 0; z-index: 7; display: flex; justify-content: center; align-items: flex-start; gap: 16px 64px; flex-wrap: wrap; padding: 0 16px; opacity: 0; transform: translateY(8px); transition: opacity 0.2s steps(3), transform 0.2s steps(3); }
 .dz-keys.on { opacity: 1; transform: none; }
 .dz-key { background: none; border: 0; padding: 8px 12px; min-height: 48px; min-width: 44px; cursor: pointer; color: #f3eedf; font-size: 32px; line-height: 32px; font-family: var(--font-new); text-align: left; outline: none; -webkit-tap-highlight-color: transparent; }
 .dz-key small { display: block; font-size: 16px; line-height: 18px; color: #b8b09a; margin-left: 24px; }
-.dz-arrow { display: inline-block; width: 24px; visibility: hidden; }
+
 .dz-key.sel { color: #ffd27a; }
-.dz-key.sel .dz-arrow { visibility: visible; }
+
 @media (max-width: 700px), (max-height: 480px) {
   .dz-key { font-size: 16px; line-height: 20px; }
   .dz-key small { margin-left: 16px; }
-  .dz-arrow { width: 16px; }
+  
   .dz-keys { gap: 8px 32px; }
 }
 @media (orientation: portrait) and (max-width: 700px) { .dz-keys { flex-direction: column; align-items: center; } }
 
 .dz-root.dz-out { transition: opacity 0.4s steps(5); opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .dz-case.on, .done .dz-big { animation: none; }
+  
   .dz-live .dz-flash { animation: none; }
 }
 /* the keys and the last word sit over the busy console: ink outline plus the free-text halo */
 .dz-root .dz-key { text-shadow: var(--text-ink-2), var(--text-halo); }
-.dz-root .dz-key small, .dz-vo .dz-txt, .dz-vo .dz-who { text-shadow: var(--text-ink), var(--text-halo); }
+.dz-root .dz-key small { text-shadow: var(--text-ink), var(--text-halo); }
 
 /* round 15b (UI kit): the report's keys are bakelite keycaps with a lamp, pressed in with a clunk */
 .dz-key { border: 6px solid transparent !important; border-image: var(--px-key) 5 fill / 6px !important; padding: 4px 16px 8px; font-size: 26px; line-height: 28px; }
 .dz-key.sel, .dz-key:hover, .dz-key:focus-visible { border-image-source: var(--px-key-hot) !important; }
 .dz-key:is(:active, .px-down) { border-image-source: var(--px-key-down) !important; transform: translateY(2px); }
 .dz-key small { margin-left: 0; }
-.dz-arrow { width: 10px; height: 10px; margin-right: 10px; vertical-align: 2px; visibility: visible; font-size: 0; background: #3a1c04; box-shadow: 0 0 0 1px #050404, 0 0 0 2px #566069; }
-.dz-key.sel .dz-arrow { background: #ffd06a; box-shadow: 0 0 0 1px #050404, 0 0 0 2px #8d98a1, 0 0 8px 2px rgba(255,190,80,.55); }
-@media (max-width: 700px), (max-height: 480px) { .dz-key { font-size: 16px; line-height: 20px; } .dz-arrow { width: 8px; height: 8px; } }
+
+@media (max-width: 700px), (max-height: 480px) { .dz-key { font-size: 16px; line-height: 20px; }  }
 
 /* round 15c: the incident report is an Institute document: a classification line and a stamp */
-.dz-case { position: absolute; }
-.dz-case.on::before { content: 'INCIDENT REPORT \00B7  CLASSIFIED'; position: absolute; left: 0; right: 0; top: -20px; font: 700 11px/1 'Courier Prime', monospace; letter-spacing: .2em; color: #ff8a70; opacity: .85; }
-.dz-case.on { background-image: repeating-linear-gradient(to bottom, rgba(0, 6, 3, 0.22) 0 1px, transparent 1px 2px); }
-.dz-case.on::after { content: none; }
 
 /* round 16 (src/ui/machine): the end keys are 3D push keys on an olive console */
 .dz-keys.mx { left: 50%; right: auto; transform: translateX(-50%); padding: 40px 22px 20px; gap: 12px 14px; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; }
@@ -135,7 +105,7 @@
 .dz-key.mxk.ink-d { color: #1a160a; text-shadow: 0 1px 0 rgba(255,236,160,.4); }
 .dz-key.mxk.ink-d small { color: #3a2e10; text-shadow: none; }
 .dz-key.mxk small { color: #c8d0a0; }
-.dz-key.mxk .dz-arrow { display: none; }
+
 .rs-root.mx .rs-key { border: 0; border-image: none; padding: 6px 16px 8px calc(var(--mx-cx, 8px) + 10px); min-height: 56px; color: #f2d65a; transform: translate(var(--mx-dx, 0), var(--mx-dy, 0)); }
 .rs-root.mx .rs-key > .mxk-cv { transform: translate(calc(-1 * var(--mx-dx, 0px)), calc(-1 * var(--mx-dy, 0px))); }
 .rs-root.mx .rs-key.ink-d { color: #1a160a; text-shadow: 0 1px 0 rgba(255,236,160,.4); }
@@ -143,6 +113,4 @@
 .rs-root.mx .rs-key .ar { display: none; }
 
 /* round 17: the Institute's bishop on the letterhead (src/ui/brand/logo.ts) */
-.dz-lh { display: inline-flex; align-items: center; gap: 8px; }
-.dz-logo { width: 32px; height: 32px; image-rendering: pixelated; flex: none; margin: -8px 0; }
-.rs-h .dz-logo { width: 24px; height: 24px; margin: -6px 0; }
+

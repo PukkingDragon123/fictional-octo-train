@@ -65,7 +65,6 @@
 }
 
 /* ---- hide the menu's own words while building */
-body.deco-build .nx-title .tt3-menu, body.deco-build .nx-title .tt3-cap, body.deco-build .nx-title .tt3-foot,
 body.deco-build .nx-title .mr-hud, body.deco-build .nx-title .mr-feeds, body.deco-build .nx-title .mr-hotcap,
 body.deco-build [data-deco-hide] { visibility: hidden !important; }
 
@@ -122,7 +121,7 @@ body.deco-build [data-deco-hide] { visibility: hidden !important; }
 @media (max-width: 560px) { .tour-loop { flex-wrap: wrap; justify-content: center; max-width: 340px; } .tour-arrow { display: none; } .tour-step b { font-size: 15px; } }
 /* while she shows the unit round, the rooms' own words, captions, feed keys and the title menu step out: only the brackets,
    her one line (in its own lane at the foot, on a dark band) and Skip stay */
-body.touring :is(.mr-hud, .mr-hotcap, .mr-feeds, .tt3-menu, .tt3-cap, .obj15, #wprompt, .gd-sub:not(.tour .gd-sub)) { visibility: hidden !important; }
+
 .tour .gd-sub { top: auto; bottom: 64px; }
 /* round 18: the corner keys as 3D models (./hubModels.ts): the object and its shadow only; it lifts and lights under
    the pointer, sinks when pressed; the name in small type below it */

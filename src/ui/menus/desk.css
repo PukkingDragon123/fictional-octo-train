@@ -104,18 +104,12 @@
 
 /* paper: the terminal widgets as a form */
 .dg-paper { background: var(--dg-paper); color: var(--dg-ink); padding: calc(var(--px) * 4) calc(var(--px) * 7) calc(var(--px) * 7); text-shadow: none; }
-.dg-paper .t-tabs { background: none; border-bottom: var(--px) solid var(--dg-ink); gap: calc(var(--px) * 2); }
-.dg-paper .t-tabs-ind { display: none; }
+
 .dg-paper .t-tab { color: var(--dg-ink-2); background: var(--dg-manila); border: var(--px) solid var(--dg-manila-2); border-bottom: 0; font-family: var(--font-stencil); font-size: var(--t-label); }
 .dg-paper .t-tab.on { color: var(--dg-ink); background: #fff8e0; transform: translateY(var(--px)); }
 .dg-paper .t-tab:hover, .dg-paper .t-tab:focus-visible { color: var(--dg-red); }
-.dg-paper .t-slider-l, .dg-paper .t-seg-l, .dg-paper .t-toggle-l, .dg-paper .t-lbl { color: var(--dg-ink); font-family: var(--font-readout); }
-.dg-paper .t-slider-v { color: var(--dg-blue); }
-.dg-paper .t-slider input::-webkit-slider-runnable-track { height: calc(var(--px) * 5); border: 0; border-image: none; background: repeating-linear-gradient(90deg, var(--dg-ink) 0 var(--px), transparent var(--px) calc(var(--px) * 6)) 0 100% / 100% calc(var(--px) * 3) no-repeat, linear-gradient(transparent calc(var(--px) * 2), var(--dg-ink) calc(var(--px) * 2) calc(var(--px) * 3), transparent calc(var(--px) * 3)); }
-.dg-paper .t-slider input::-moz-range-track { height: calc(var(--px) * 1); background: var(--dg-ink); border: 0; }
-.dg-paper .t-slider input::-webkit-slider-thumb { width: calc(var(--px) * 5); height: calc(var(--px) * 9); margin-top: calc(var(--px) * -4); background: var(--dg-red); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.dg-paper .t-slider input::-moz-range-thumb { width: calc(var(--px) * 5); height: calc(var(--px) * 9); background: var(--dg-red); }
-.dg-paper .t-slider input:focus-visible::-webkit-slider-thumb { background: var(--dg-blue); }
+.dg-paper .t-seg-l, .dg-paper .t-lbl { color: var(--dg-ink); font-family: var(--font-readout); }
+
 .dg-paper .t-seg { gap: calc(var(--px) * 2) calc(var(--px) * 5); }
 .dg-paper .t-seg-b { position: relative; border: 0; border-image: none; background: none; color: var(--dg-ink); padding-left: calc(var(--px) * 9); min-height: calc(var(--px) * 9); line-height: calc(var(--px) * 9); }
 .dg-paper .t-seg-b::before { content: ''; position: absolute; left: 0; top: calc(var(--px) * 1.5); width: calc(var(--px) * 6); height: calc(var(--px) * 6); border: var(--px) solid var(--dg-ink); background: rgba(255, 255, 255, 0.5); }
@@ -123,12 +117,10 @@
 .dg-paper .t-seg-b.on::after { content: '✗'; position: absolute; left: calc(var(--px) * -2); top: calc(var(--px) * -4); font-size: calc(var(--px) * 11); line-height: 1; color: var(--dg-red); transform: rotate(-8deg); }
 .dg-paper .t-seg-b:hover, .dg-paper .t-seg-b:focus-visible { text-decoration: underline; color: var(--dg-blue); }
 .dg-paper .t-seg-b:disabled { color: var(--dg-ink-2); opacity: 0.6; }
-.dg-paper .t-toggle { color: var(--dg-ink); }
-.dg-paper .t-toggle-l small { color: var(--dg-ink-2); }
+
 .dg-paper .t-sw i { display: none; }
 .dg-paper .t-sw b { width: auto; padding: 0 calc(var(--px) * 3); border: var(--px) solid var(--dg-ink); color: var(--dg-ink-2); font-family: var(--font-stencil); }
-.dg-paper .t-toggle.on .t-sw b { color: #fff; background: var(--dg-red); border-color: var(--dg-red); }
-.dg-paper .t-toggle:hover .t-toggle-l, .dg-paper .t-toggle:focus-visible .t-toggle-l { color: var(--dg-blue); }
+
 .dg-paper .t-note { color: var(--dg-ink-2); font-family: var(--font-readout); font-size: var(--t-label); line-height: calc(var(--px) * 10); }
 .dg-paper .t-opt-page { min-height: calc(var(--px) * 70); }
 .dg-paper code { background: rgba(0, 0, 0, 0.08); padding: 0 var(--px); }
@@ -267,25 +259,19 @@
 .hp-note { margin-top: calc(var(--px) * 4); font-family: var(--font-readout); font-size: var(--t-label); line-height: calc(var(--px) * 10); color: var(--dg-holo-dim); }
 
 /* the terminal widgets as light */
-.holo .t-tabs { background: none; border-bottom: var(--px) solid rgba(111, 242, 255, 0.45); }
-.holo .t-tabs-ind { display: none; }
+
 .holo .t-tab { color: var(--dg-holo-dim); font-family: var(--font-stencil); font-size: var(--t-label); }
 .holo .t-tab.on { color: #dffcff; box-shadow: inset 0 calc(var(--px) * -2) 0 var(--dg-holo); }
-.holo .t-slider-l, .holo .t-seg-l, .holo .t-toggle-l, .holo .t-lbl { color: var(--dg-holo); font-family: var(--font-readout); }
-.holo .t-slider-v { color: #dffcff; }
-.holo .t-slider input::-webkit-slider-runnable-track { border: var(--px) solid rgba(111, 242, 255, 0.6); border-image: none; height: calc(var(--px) * 5); background: linear-gradient(90deg, rgba(111, 242, 255, 0.8) 0 calc(var(--p) * 100%), rgba(111, 242, 255, 0.1) calc(var(--p) * 100%)); }
-.holo .t-slider input::-moz-range-track { border: var(--px) solid rgba(111, 242, 255, 0.6); height: calc(var(--px) * 5); background: rgba(111, 242, 255, 0.1); }
-.holo .t-slider input::-webkit-slider-thumb { background: #dffcff; width: calc(var(--px) * 3); height: calc(var(--px) * 11); margin-top: calc(var(--px) * -4); }
-.holo .t-slider input::-moz-range-thumb { background: #dffcff; width: calc(var(--px) * 3); height: calc(var(--px) * 11); }
+.holo .t-seg-l, .holo .t-lbl { color: var(--dg-holo); font-family: var(--font-readout); }
+
 .holo .t-seg-b { border: var(--px) solid rgba(111, 242, 255, 0.45); border-image: none; background: transparent; color: var(--dg-holo); padding: 0 calc(var(--px) * 4); line-height: calc(var(--px) * 9); min-height: calc(var(--px) * 11); }
 .holo .t-seg-b.on { background: rgba(111, 242, 255, 0.85); color: #04262c; text-shadow: none; }
 .holo .t-seg-b:hover, .holo .t-seg-b:focus-visible { border-color: #dffcff; color: #dffcff; }
 .holo .t-seg-b.on:hover, .holo .t-seg-b.on:focus-visible { color: #04262c; }
-.holo .t-toggle { color: var(--dg-holo); }
-.holo .t-toggle-l small { color: var(--dg-holo-dim); }
+
 .holo .t-sw i { display: none; }
 .holo .t-sw b { width: auto; padding: 0 calc(var(--px) * 3); border: var(--px) solid rgba(111, 242, 255, 0.45); color: var(--dg-holo-dim); }
-.holo .t-toggle.on .t-sw b { background: rgba(111, 242, 255, 0.85); color: #04262c; text-shadow: none; }
+
 .holo .t-note { color: var(--dg-holo-dim); }
 .holo .t-ctl { color: var(--dg-holo); }
 .holo .t-ctl kbd { background: rgba(111, 242, 255, 0.8); color: #04262c; box-shadow: none; }

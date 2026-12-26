@@ -42,11 +42,11 @@ export class Relief {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, seen = ex[i];
       if (seen && !this.done[i] && floor[i]) {
-        this.done[i] = 1; any = true; const X = x * T, Y = y * T, r = hash(x, y), a = (x + y) & 1; p.box(X, Y, T, T, a ? '#e0b64c' : '#d8ab40'); if (r > 0.6) p.box(X + 1 + r * 4, Y + 2 + hash(y, x) * 4, 2, 1, '#c89a34'); if (r < 0.18) p.box(X + 2 + r * 20, Y + 5, 1, 1, '#eccb70');
+        this.done[i] = 1; any = true; const X = x * T, Y = y * T, r = hash(x, y), a = (x + y) & 1; p.box(X, Y, T, T, a ? '#e6c678' : '#dcba68'); if (r > 0.6) p.box(X + 1 + r * 4, Y + 2 + hash(y, x) * 4, 2, 1, '#c8a45a'); if (r < 0.18) p.box(X + 2 + r * 20, Y + 5, 1, 1, '#eccb70');
         // the ink where the known floor ends
         for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H || !floor[ny * W + nx]) p.box(dx > 0 ? X + T - 1 : X, dy > 0 ? Y + T - 1 : Y, dx ? 1 : T, dy ? 1 : T, '#7a5a20'); }
-        if (wallN[i]) { p.box(X, Y, T, 3, '#a67c26'); p.box(X, Y + 3, T, 1, '#bf9334'); } if (wallW[i]) { p.box(X, Y, 3, T, '#a67c26'); p.box(X + 3, Y, 1, T, '#bf9334'); }
-        const s = solid[i]; if (s) { const hh = s === 1 ? 0.55 : 0.32, k = 0.62 + r * 0.2; p.box(X + 2, Y + 3, T - 2, T - 3, '#a67c26'); this.raise(x + 0.5, y + 0.5, k, k, hh, s === 1 ? 0xb98a4a : 0xd8b070, first ? t + Math.hypot(x - from.x, y - from.y) * 0.011 : t); }
+        if (wallN[i]) { p.box(X, Y, T, 3, '#97763a'); p.box(X, Y + 3, T, 1, '#b8944e'); } if (wallW[i]) { p.box(X, Y, 3, T, '#97763a'); p.box(X + 3, Y, 1, T, '#b8944e'); }
+        const s = solid[i]; if (s) { const hh = s === 1 ? 0.55 : 0.32, k = 0.62 + r * 0.2; p.box(X + 2, Y + 3, T - 2, T - 3, '#97763a'); this.raise(x + 0.5, y + 0.5, k, k, hh, s === 1 ? 0xb98a4a : 0xd8b070, first ? t + Math.hypot(x - from.x, y - from.y) * 0.011 : t); }
       }
       if (!(this.edge[i] & 1) && wallN[i] && (seen || (y > 0 && ex[i - W]))) { this.edge[i] |= 1; any = true; this.raise(x + 0.5, y, 1.12, 0.17, 1.0 + hash(x, y + 7) * 0.06, 0xffffff, first ? t + Math.hypot(x - from.x, y - from.y) * 0.011 : t); }
       if (!(this.edge[i] & 2) && wallW[i] && (seen || (x > 0 && ex[i - 1]))) { this.edge[i] |= 2; any = true; this.raise(x, y + 0.5, 0.17, 1.12, 1.0 + hash(x + 7, y) * 0.06, 0xf0e4c8, first ? t + Math.hypot(x - from.x, y - from.y) * 0.011 : t); }

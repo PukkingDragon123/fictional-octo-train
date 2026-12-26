@@ -1,5 +1,5 @@
-/* round 14: the floating world prompt (src/ui/worldPrompt.ts). Text only: Alagard in a dark
-   ink outline, no box, no rounded anything. Sizes stay on Alagard's 16 px grid so it is crisp. */
+/* the floating world prompt (src/ui/worldPrompt.ts): a key cap, a picture, raised type; no box. The build ghost
+   (src/build/ghostTag.ts) still sets plain Alagard here, on its 16 px grid. */
 #wprompt { position: fixed; inset: 0; z-index: 23; pointer-events: none; overflow: hidden; font-family: var(--font-new); }
 #wprompt .wp-tag {
   --o: #0b0a07;
@@ -10,7 +10,7 @@
   --ink2: 2px 0 0 var(--o), -2px 0 0 var(--o), 0 2px 0 var(--o), 0 -2px 0 var(--o), 2px 2px 0 var(--o), -2px 2px 0 var(--o), 2px -2px 0 var(--o), -2px -2px 0 var(--o), 0 4px 0 var(--o), 2px 4px 0 var(--o), -2px 4px 0 var(--o);
 }
 #wprompt .wp-tag.vis { opacity: 1; }
-#wprompt .wp-tag.dim.vis { opacity: .66; }
+#wprompt .wp-tag.dim.vis { opacity: .9; }
 #wprompt .wp-in { transform: translateY(5px); transition: transform .18s ease-out; }
 #wprompt .wp-tag.vis .wp-in { transform: none; }
 
@@ -19,18 +19,20 @@
 #wprompt .wp-n { color: #fff3cf; }
 #wprompt .wp-key { font-weight: normal; color: #ffd768; margin-right: 6px; }
 /* round 30: the thing's own icon after its key (no name): crisp pixels, the ink outline as a drop shadow */
+#wprompt .wp-in > .wp-head, #wprompt .wp-sub { position: relative; }
+#wprompt .wp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#wprompt canvas { display: block; flex: none; }
+#wprompt .kcap { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
 #wprompt .wp-pic { width: 32px; height: 32px; vertical-align: middle; image-rendering: pixelated; filter: drop-shadow(1px 0 0 #0b0a07) drop-shadow(-1px 0 0 #0b0a07) drop-shadow(0 1px 0 #0b0a07) drop-shadow(0 -1px 0 #0b0a07) drop-shadow(0 3px 2px rgba(0,0,0,.45)); }
-#wprompt .wp-head:has(.wp-pic) { display: inline-flex; align-items: center; }
+#wprompt .wp-head:has(canvas) { display: inline-flex; align-items: center; gap: 6px; }
 #wprompt .wp-head.no .wp-n, #wprompt .wp-head.no .wp-v { color: #a39b86; }
-#wprompt .wp-why { font-size: 16px; line-height: 18px; color: #e08a5a; text-shadow: var(--ink1); }
+#wprompt .wp-why { display: flex; justify-content: center; margin-top: 2px; font-size: 16px; line-height: 18px; color: #e08a5a; text-shadow: var(--ink1); }
 #wprompt .wp-subs { display: flex; justify-content: center; gap: 14px; margin-top: 4px; }
 #wprompt .wp-sub { font-size: 16px; line-height: 18px; letter-spacing: 1px; color: #d9cba2; text-shadow: var(--ink1); }
 #wprompt .wp-sub .wp-key { margin-right: 4px; color: #e8c25a; }
 #wprompt .wp-sub.no { color: #8d8676; }
-#wprompt .wp-sub:has(.wp-sic) { display: inline-flex; align-items: center; }
-#wprompt .wp-sic { width: 27px; height: 27px; image-rendering: pixelated; filter: drop-shadow(0 2px 1px rgba(0,0,0,.45)); }
-#wprompt .wp-sub.no .wp-sic { filter: grayscale(1) brightness(.6); }
-#wprompt .wp-tag.dim .wp-key { color: #cfb15a; }
+#wprompt .wp-sub:has(canvas) { display: inline-flex; align-items: center; gap: 3px; }
+#wprompt .wp-sub.no canvas, #wprompt .wp-head.no .wp-pic { filter: grayscale(1) brightness(.6); }
 
 /* the bright one: twice the size where the screen has room */
 #wprompt .wp-tag.prim .wp-head { color: #fff3cf; }

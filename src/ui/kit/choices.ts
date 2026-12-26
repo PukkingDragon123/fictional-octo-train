@@ -13,7 +13,7 @@ export interface ChoicesOpts { onBack?: () => void; row?: boolean; /** its size;
 interface Live { c: Choice; b: HTMLButtonElement; ic: SpinIcon; ty: FloatType; num: FloatType | null; x: Spring; up: Spring; at: number; hot: boolean }
 export class Choices {
   readonly el = document.createElement('nav'); private live: Live[] = []; private nav: FocusNav | null = null; private raf = 0; private last = 0; private t = 0; private dead = false;
-  constructor(items: Choice[], private o: ChoicesOpts = {}) { this.el.className = 'fch' + (o.row ? ' row' : ''); this.set(items, o.focus); }
+  constructor(items: Choice[], private o: ChoicesOpts = {}) { this.el.className = 'fch' + (o.row ? ' row' : '') + (o.icon === 0 ? ' words' : ''); this.set(items, o.focus); }
   /** put these up in place of what is there */
   set(items: Choice[], focus?: string) {
     this.nav?.destroy(); this.nav = null; for (const l of this.live) l.b.remove(); this.t = 0; const S = this.o.scale ?? 2, side = this.o.side ?? 'l';
@@ -27,7 +27,7 @@ export class Choices {
     });
     this.paint(); this.nav = new FocusNav(this.el, { onBack: () => this.o.onBack?.(), autofocus: (this.live.find((l) => l.c.id === focus) ?? this.live[0])?.b }); this.last = performance.now(); if (!this.raf) this.raf = requestAnimationFrame(this.tick);
   }
-  private tick = (now: number) => { if (this.dead) return; this.raf = requestAnimationFrame(this.tick); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt; for (const l of this.live) { if (this.t > l.at) l.x.step(dt); l.up.step(dt); } this.paint(); };
+  private tick = (now: number) => { if (this.dead) return; this.raf = requestAnimationFrame(this.tick); const dt = Math.min(0.2, (now - this.last) / 1000); this.last = now; this.t += dt; for (const l of this.live) { if (this.t > l.at) l.x.step(dt); l.up.step(dt); } this.paint(); };
   private paint() { const m = motion(), d = this.o.side === 'r' ? 1 : -1, row = this.o.row; for (const [i, l] of this.live.entries()) { const e = l.x.v, u = l.up.v, sway = Math.sin(this.t * 1.3 + i * 1.7) * 1.6 * m; l.b.style.opacity = String(Math.max(0, Math.min(1, 1.15 - e * 1.15))); l.b.style.transform = row ? `translate3d(0, ${(e * 40 * m - u * 7 + sway).toFixed(2)}px, 0) scale(${(1 + u * 0.05).toFixed(4)})` : `translate3d(${(e * 70 * d * m - u * 12 * d).toFixed(2)}px, ${sway.toFixed(2)}px, 0) scale(${(1 + u * 0.05).toFixed(4)})`; } }
   focus(id?: string) { (this.live.find((l) => l.c.id === id) ?? this.live[0])?.b.focus({ preventScroll: true }); }
   dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.nav?.destroy(); this.nav = null; this.el.remove(); }

@@ -1,38 +1,16 @@
 /* Floating menu words: the game's font (Alagard) with a hard ink outline, no plates, no boxes.
    Sizes sit on the face's 16px grid so the pixels stay crisp. */
-.tt3-menu.ft-menu { gap: 2px; left: max(4vw, 24px); }
-.ft-item {
-  position: relative; display: flex; align-items: center; gap: 10px;
-  background: none; border: 0; padding: 4px 6px 4px 0; margin: 0; cursor: pointer;
-  color: #e9e2cf; text-shadow: var(--text-ink-2); letter-spacing: 0.02em; line-height: 1;
-  opacity: 0; transform: translateX(-14px);
-  transition: color 0.12s steps(3), transform 0.18s cubic-bezier(.2,.9,.3,1.3), opacity 0.4s;
-  outline: none; -webkit-tap-highlight-color: transparent;
-}
-.ft-menu.in .ft-item { opacity: 1; transform: none; transition-delay: calc(var(--ft-i) * 90ms), calc(var(--ft-i) * 90ms), calc(var(--ft-i) * 90ms); }
-.ft-lg .ft-lab { font-size: 48px; }
-.ft-md .ft-lab { font-size: 32px; }
-.ft-sm .ft-lab { font-size: 32px; color: #c9c1ad; }
+
 /* the pointer: a small ink-outlined chevron that slides in */
 .ft-ptr { width: 0; height: 16px; overflow: hidden; transition: width 0.15s steps(4); }
 .ft-ptr::before { content: '>'; display: block; font-size: 32px; line-height: 16px; color: #f2c46a; text-shadow: var(--text-ink-2); }
-.ft-item:hover, .ft-item:focus-visible, .ft-item:focus { color: #fff4cf; transform: translateX(10px); }
-.ft-item:hover .ft-ptr, .ft-item:focus .ft-ptr { width: 22px; }
-.ft-item:hover .ft-lab, .ft-item:focus .ft-lab { animation: ft-flick 2.6s steps(1) infinite; }
-.ft-item:active { transform: translateX(12px) translateY(2px); color: #d9b878; transition-duration: 0.04s; }
+
 @keyframes ft-flick { 0%, 100% { opacity: 1; } 61% { opacity: 0.82; } 62% { opacity: 1; } 87% { opacity: 0.9; } 88% { opacity: 1; } }
 /* the gear for SETTINGS sits under the words */
-.tt3-menu.ft-menu > .tt4-gear { margin-top: 10px; }
+
 /* portrait: the words gather at the bottom, centred */
-@media (max-aspect-ratio: 1/1.05) {
-  .tt3-menu.ft-menu { left: 0; right: 0; top: auto; bottom: 12vh; transform: none; align-items: center; }
-  .ft-lg .ft-lab { font-size: 32px; }
-  .ft-md .ft-lab, .ft-sm .ft-lab { font-size: 32px; }
-  .ft-item { padding: 6px 10px; }
-  .tt3-menu.ft-menu > .tt3-cap { left: 0 !important; right: 0; text-align: center; }
-  .tt3-menu.ft-menu > .tt3-cap small { margin: 0 auto; }
-}
-@media (prefers-reduced-motion: reduce) { .ft-item, .ft-ptr { transition: none; } .ft-item:hover .ft-lab, .ft-item:focus .ft-lab { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .ft-ptr { transition: none; }  }
 
 /* ================================================================ the monitor room (title.ts, monitor/*, rooms/*)
    Floating words, ink outlines, no boxes: the HUD of a room view, the captions
@@ -47,9 +25,9 @@
 .mr-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 9; image-rendering: pixelated; pointer-events: none; display: none; }
 .mr-fx.on { display: block; }
 /* round 28: the menu only in the wing (the hub); the HUD everywhere (in the wing: the rooms' floating keys) */
-.nx-title.mr:not([data-view="wing"]) .tt3-menu, .nx-title.mr:not([data-view="wing"]) .tt3-foot, .nx-title.mr:not([data-view="wing"]) .tt3-cap { display: none; }
+
 .nx-title.mr:not([data-view="monitor"]) .nx-stage::after { opacity: 0; }
-.nx-title.mr.revealing .tt3-menu, .nx-title.mr.revealing .mr-hud { opacity: 0; pointer-events: none; transition: opacity .3s steps(4); }
+.nx-title.mr.revealing .mr-hud { opacity: 0; pointer-events: none; transition: opacity .3s steps(4); }
 /* the wing's keys float over their rooms (title.ts places them every frame); a new room's key drops in */
 .mr-wkeys { position: absolute; inset: 0; pointer-events: none; }
 .mr-wkeys > * { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
@@ -58,7 +36,7 @@
 /* a room of the Archive waits to be claimed: its key hops and warms */
 .mr-ik.calling { animation: mr-calling 1.6s steps(8) infinite; }
 @keyframes mr-calling { 0%, 60%, 100% { translate: 0 0; filter: none; } 72% { translate: 0 -9px; filter: brightness(1.35) drop-shadow(0 0 7px #ffc860); } 84% { translate: 0 0; } 92% { translate: 0 -3px; } }
-.nx-title.mr.diving .tt3-menu, .nx-title.mr.diving .tt3-foot, .nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
+.nx-title.mr.diving .mr-feeds, .nx-title.mr.diving .mr-hotcap { opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
 .nx-title.mr.lit .mr-hud, .nx-title.mr.lit .mr-feeds, .nx-title.mr.lit .mr-hotcap { display: none; }
 /* the tubes' DOM twins: invisible until focused, then four pixel corner ticks round the glass */
 .mr-feeds { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
