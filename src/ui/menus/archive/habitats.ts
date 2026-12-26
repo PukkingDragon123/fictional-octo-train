@@ -1,5 +1,7 @@
 // WHERE THE INHABITANTS LIVE (round 43): the levels themselves, built with the same tools as the building's own places
 // (./place.ts) and shot the same way: the inhabitant left of the middle, its world behind it, a way out on the right.
+import * as THREE from 'three';
+import { at } from './stuff';
 import { WALL, type Bands, type Ctx, type Place } from './place';
 import { PLACES } from './places';
 
@@ -54,7 +56,7 @@ export const HABITATS: Record<string, Place> = {
       // the water: a sheet that carries the light, its ripples thrown on the walls
       const wl = c.lamp({ at: [-2.4, 0.5, -3.4], color: 0x6af0e8, k: 3.4, r: 7, h: [2.6, 0, 0], tag: 'back' }), w2 = c.lamp({ at: [-3.4, 0.6, -7.4], color: 0x7af0e0, k: 3, r: 7, h: [2.6, 0, 0], tag: 'back' }); c.tick((_d, t) => { wl.k = 3.4 + 0.7 * Math.sin(t * 1.7) * Math.sin(t * 1.1); w2.k = 3 + 0.6 * Math.sin(t * 1.3 + 2); }); for (const z of [-3.6, -7.4, -11]) c.strip(-3, 3.6, z, 2.2, 2.6, 0xe8fff8, { tag: 'back', r: 5 }); for (let i = 0; i < 26; i++) { const x = c.r(-7.5, 1.2), z = c.r(-8, 1.9), g = c.part((q) => q.quad([-0.5, 0, 0.012], [0.5, 0, 0.012], [0.44, 0, -0.012], [-0.44, 0, -0.012], 'lamp', 0xb8fff4), [x, 0.03, z]), s = c.r(9); c.tick((_d, t) => { g.scale.x = 0.5 + 0.5 * Math.sin(t * 0.9 + s); g.position.x = x + Math.sin(t * 0.5 + s) * 0.14; }); }
       c.hall(B, 2.9, ['pool', 0x4aa8a8], ['pool', 0xb8dcd4], { rib: ['pool', 0xf0fff8], every: 3, ribW: 0.24 }); for (const z of [-3.6, -8.2, -12.8]) c.strip(2.7, 2.82, z, 1.5, 4.6, 0xd8fff4, { axis: 'z', tag: 'hall', r: 5 }); c.door(2.7, 'steeldoor', 0xc8e8e0, 0x8afff0);
-      for (const [x, z, k] of [[-1.5, -0.3, 2.8], [1.0, 0.6, 2.4], [-4.6, 0, 2.2]] as V3[]) c.strip(x, H - 0.08, z, 1.8, k, 0xf0fff8); for (const x of [-4.4, -4.0]) m.pipe([[x, 0, 1.7], [x, 1.3, 1.7], [x, 1.5, 1.5], [x, 1.3, 1.2], [x, -0.2, 1.1]], 0.03, 'metal', 0xf0f8f4, 8); for (const y of [0.3, 0.65, 1.0]) m.rod([-4.4, y, 1.7], [-4.0, y, 1.7], 0.025, 'metal', 0xf0f8f4, 6); c.k.glb('float_ring', [-3.2, 0.03, 1.0], 20, 1.2); m.box(-8.5, 7, 0, 0.3, 2.3, 3.4, 'pool', 0xb8e0d8);
+      for (const [x, z, k] of [[-1.5, -0.3, 2.8], [1.0, 0.6, 2.4], [-4.6, 0, 2.2]] as V3[]) c.strip(x, H - 0.08, z, 1.8, k, 0xf0fff8); for (const x of [-4.4, -4.0]) m.pipe([[x, 0, 1.7], [x, 1.3, 1.7], [x, 1.5, 1.5], [x, 1.3, 1.2], [x, -0.2, 1.1]], 0.03, 'metal', 0xf0f8f4, 8); for (const y of [0.3, 0.65, 1.0]) m.rod([-4.4, y, 1.7], [-4.0, y, 1.7], 0.025, 'metal', 0xf0f8f4, 6); c.k.part((b) => { for (let i = 0; i < 8; i++) b.add('paint', new THREE.TorusGeometry(0.34, 0.11, 8, 4, Math.PI / 4).toNonIndexed() as THREE.BufferGeometry, i % 2 ? 0xf4f0e4 : 0xe04a38, at(0, 0, 0, Math.PI / 2, 0, (i * Math.PI) / 4)); }, [-3.2, 0.12, 1.0]); m.box(-8.5, 7, 0, 0.3, 2.3, 3.4, 'pool', 0xb8e0d8);
     },
   },
   // the drains: black brick, slime, everything growing
