@@ -1,0 +1,2 @@
+// WHICH THING STANDS FOR WHAT AILS THE UNIT: one list, so the hatches on the organ machine and the wrist unit say the same.
+export const AIL: Record<string, string> = { hunger: 'food', thirst: 'water', fatigue: 'sleep', endurance: 'lungs', panic: 'heart', stress: 'gauge', unhappy: 'wilt', boredom: 'hourglass', pain: 'gash', bleeding: 'blood', injured: 'bandage', sick: 'pills', fever: 'thermo', cold: 'cold', hot: 'sun', wet: 'cloud', drunk: 'ale', lucidity: 'brain', corruption: 'crystal', heavy: 'weight', stuffed: 'pot', lonely: 'walkie', attack: 'siren' };

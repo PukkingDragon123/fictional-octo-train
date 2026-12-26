@@ -30,7 +30,7 @@ export class Figure {
   }
   private make(u: Unit): HumanRig {
     const who = JSON.stringify(u.app); if (this.rig && who !== this.who) { this.scene.remove(this.rig.root); this.rig.dispose(); this.rig = null; this.key = ''; }
-    if (!this.rig) { this.who = who; this.rig = new HumanRig(u.app, worldMaterial({ noVis: true, noFog: true, noGrid: true }), { secondary: true, hd: true }); this.scene.add(this.rig.root); }
+    if (!this.rig) { this.who = who; this.rig = new HumanRig(u.app, worldMaterial({ noVis: true, noFog: true, noGrid: true }), { secondary: true }); this.scene.add(this.rig.root); }
     const o = (u.rig as HumanRig).outfit as Outfit, k = JSON.stringify(o); if (k !== this.key) { this.key = k; this.rig.setOutfit(o); } return this.rig;
   }
   private pose(rig: HumanRig, u: Unit, dt: number) {
@@ -55,10 +55,10 @@ export class Figure {
     // what is hurt burns on the body, and the bar of light is somewhere on its way down
     const px = h / this.span, T = this.t, sore = this.sores.map((q) => { const at = this.spot.get(q.part); return at ? { x: at[0], y: at[1], r: px * (0.055 + 0.05 * q.k) * (q.hot ? 1.25 : 1), k: (q.hot ? 1.15 : 0.85) * (q.wet ? 0.8 + 0.2 * Math.sin(T * 7) : 0.9), c: q.bad ? [150, 235, 60] : q.wet ? [255, 40, 24] : [255, 120, 40] } : null; }).filter((q) => !!q), bar = ((T * 0.33) % 1.5) * h * 1.1 - 8;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const o = y * w + x, p = o * 4; if (!on[o]) { if ((x && on[o - 1]) || (x < w - 1 && on[o + 1]) || (y && on[o - w]) || (y < h - 1 && on[o + w])) { d[p] = 60; d[p + 1] = 150; d[p + 2] = 176; d[p + 3] = 150; } continue; }
+      const o = y * w + x, p = o * 4; if (!on[o]) { if ((x && on[o - 1]) || (x < w - 1 && on[o + 1]) || (y && on[o - w]) || (y < h - 1 && on[o + w])) { d[p] = 8; d[p + 1] = 10; d[p + 2] = 7; d[p + 3] = 255; } continue; }
       // a crisper picture: detail up against its neighbours, a few steps of tone
       const lf = x && on[o - 1] ? o - 1 : o, up = y && on[o - w] ? o - w : o, B = BAY[(y & 3) * 4 + (x & 3)], sc = Math.max(0, 1 - Math.abs(y - bar) / 2.2) * 0.75 + (y < bar ? Math.max(0, 1 - (bar - y) / 26) * 0.18 : 0); let f = 0, fc = sore[0]?.c; for (const q of sore) { const e = clamp(1.25 - Math.hypot(x - q.x, y - q.y) / q.r) * q.k; if (e > f) { f = e; fc = q.c; } } f = Math.floor(clamp(f) * 5 + 0.5 + B * 0.9) / 5 * 0.86;
-      for (let c = 0; c < 3; c++) { const v = L[o * 3 + c]; let s = v + (v - (L[lf * 3 + c] + L[up * 3 + c]) / 2) * 0.5; if (f > 0) { const lum = (L[o * 3] + L[o * 3 + 1] + L[o * 3 + 2]) / 3; s += (fc![c] * (0.55 + lum / 255 * 0.75) - s) * f; } s += (c ? 235 : 130) * sc; d[p + c] = Math.max(0, Math.min(255, Math.round((s + B * 9) / 9) * 9)); } d[p + 3] = 255;
+      for (let c = 0; c < 3; c++) { const v = L[o * 3 + c]; let s = v + (v - (L[lf * 3 + c] + L[up * 3 + c]) / 2) * 0.22; if (f > 0) { const lum = (L[o * 3] + L[o * 3 + 1] + L[o * 3 + 2]) / 3; s += (fc![c] * (0.55 + lum / 255 * 0.75) - s) * f; } s += (c === 1 ? 235 : 130) * sc; d[p + c] = Math.max(0, Math.min(255, Math.round((s + B * 6) / 12) * 12)); } d[p + 3] = 255;
     }
     this.c.putImageData(im, 0, 0); this.ready = true;
   }

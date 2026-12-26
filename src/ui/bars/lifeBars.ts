@@ -6,6 +6,7 @@
 // The full one is laid over the dry one up to each level. ONE PICTURE PIXEL IS A WHOLE NUMBER OF SCREEN PIXELS, always.
 import { iconCv, warmIcons } from '../kit/icons';
 import { inkText } from '../kit/px';
+import { AIL } from '../kit/ails';
 import './bars.css';
 
 type R4 = [number, number, number, number];
@@ -18,10 +19,8 @@ export interface BarsIn {
   pumping: boolean; pumpPos: number; pumpFlash: number; pumpGood: boolean; hover: BarPart | null;
 }
 export interface Ail { key: string; name: string; level: number; good: boolean; desc: string }
-/** what stands for what ails it (the watch's status page says the same) */
-const AIL: Record<string, string> = {
-  fatigue: 'bunk', panic: 'heart', attack: 'heart', stress: 'brain', unhappy: 'brain', lonely: 'brain', boredom: 'moon', pain: 'bolt', bleeding: 'blood', sick: 'pills', fever: 'fire', cold: 'cold', hot: 'fire', wet: 'drop', heavy: 'pack',
-};
+/** the bars and glasses tell these already */
+const TOLD = new Set(['hunger', 'thirst', 'endurance', 'injured', 'lucidity']);
 const TUBES: Tube[] = ['mind', 'hp', 'st', 'food', 'water'], NAME: Record<Tube, string> = { mind: 'MIND', hp: 'HEART', st: 'AIR', food: 'FOOD', water: 'H2O' };
 interface Level { v: number; ghost: number; hold: number }
 interface Hatch { a: Ail | null; next: Ail | null; open: number }
@@ -70,7 +69,7 @@ export class LifeBars {
 
   /** what ails it: the worst six, each keeping its hatch for as long as it lasts */
   setAils(list: Ail[]) {
-    const seen = new Set<string>(), a = list.filter((m) => !m.good && AIL[m.key] && !seen.has(AIL[m.key]) && seen.add(AIL[m.key])).sort((p, q) => q.level - p.level).slice(0, 6), left = new Map(a.map((m) => [m.key, m]));
+    const seen = new Set<string>(), a = list.filter((m) => !m.good && !TOLD.has(m.key) && AIL[m.key] && !seen.has(AIL[m.key]) && seen.add(AIL[m.key])).sort((p, q) => q.level - p.level).slice(0, 6), left = new Map(a.map((m) => [m.key, m]));
     for (const h of this.hatch) { const k = (h.next ?? h.a)?.key, m = k ? left.get(k) : undefined; if (m) { h.next = m; if (h.a?.key === m.key) h.a = m; left.delete(m.key); } else h.next = null; }
     for (const m of left.values()) { const h = this.hatch.find((q) => !q.next); if (h) h.next = m; }
   }
@@ -117,7 +116,7 @@ export class LifeBars {
     s.sock.forEach(([x, y, W, H], i) => {
       const q = this.hatch[i]; if (q.open <= 0) return; const n = Math.max(1, Math.round(q.open * H / 2)), y0 = y + Math.round(H / 2) - n; from(1, x, y0, W, n * 2); if (!q.a) return; g.save(); g.beginPath(); g.rect(x, y0, W, n * 2); g.clip();
       const L = q.a.level, col = L >= 4 ? '#d02a18' : L === 3 ? '#a83418' : L === 2 ? '#8a5a18' : '#4a5248', beat = L >= 3 ? 0.62 + 0.38 * Math.sin(this.t * (L >= 4 ? 10 : 5)) : 0.85; g.globalAlpha = beat * 0.55; g.fillStyle = col; g.fillRect(x, y, W, H); g.globalAlpha = beat * 0.5; g.fillRect(x + 2, y + 2, W - 4, H - 4); g.globalAlpha = 1;
-      const im = iconCv(AIL[q.a.key], 20); if (im) g.drawImage(im, Math.round(x + W / 2 - im.width / 2), Math.round(y + H / 2 - im.height / 2)); g.restore();
+      const im = iconCv(AIL[q.a.key], 16); if (im) g.drawImage(im, Math.round(x + W / 2 - im.width / 2), Math.round(y + H / 2 - im.height / 2)); g.restore();
     });
     if (I.hover === 'tray' || I.hover === 'pack') { const r = I.hover === 'pack' ? s.organ.pack : [s.sock[0][0] - 3, s.sock[0][1] - 3, s.sock[5][0] + s.sock[5][2] - s.sock[0][0] + 6, s.sock[0][3] + 6]; g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,224,160,.13)'; g.fillRect(r[0], r[1], r[2], r[3]); g.globalCompositeOperation = 'source-over'; }
   }

@@ -267,10 +267,10 @@ if (!buildOnly && part('contract')) {
     return { active, offers };
   });
   // round 45: the wrist terminal, the projector and the control cabinet
-  await step(page, 'watch: Tab raises it, 1 to 7 are its pages, the lamp key works, Tab puts it away', async () => {
+  await step(page, 'watch: Tab raises it, 1 to 5 are its programs, the lamp key works, Tab puts it away', async () => {
     const T = window.T, w = T.g.bandos, key = (code) => { for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true, cancelable: true })); }, seen = [];
     key('Tab'); await T.until(() => w.open && w.body && w.pages, 90000, 'the arm up');
-    for (let i = 7; i >= 1; i--) { key('Digit' + i); await T.until(() => w.at === i - 1, 20000, 'page ' + i); await T.sleep(250); seen.push(w.at); }
+    for (let i = 5; i >= 1; i--) { key('Digit' + i); await T.until(() => w.at === i - 1, 20000, 'page ' + i); await T.sleep(250); seen.push(w.at); }
     const light = () => JSON.stringify([T.g.suitLamp.on, T.p.flashlightOn, T.p.lightItem?.key ?? '']), was = light(); key('KeyF'); await T.sleep(400); const lamp = light() !== was; key('KeyF'); if (!lamp) throw new Error('the lamp key does nothing'); key('Tab'); await T.until(() => !w.open, 20000, 'the arm down');
     return { pages: seen.length, lamp };
   });

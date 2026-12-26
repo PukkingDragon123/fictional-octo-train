@@ -29,13 +29,13 @@ void main(){
   // bloom: the bright parts spill
   vec3 b = vec3(0.0); for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 o = vec2(cos(a), sin(a)); b += texture2D(tPage, cu + o * vec2(0.011, 0.015)).rgb + texture2D(tPage, cu + o * vec2(0.028, 0.038)).rgb * 0.6; } b /= 9.0;
   // more contrast than the page has: blacks stay black, what is drawn burns, and only that spills
-  float lm = max(col.r, max(col.g, col.b)); col *= mix(0.72, 1.18, smoothstep(0.02, 0.42, lm)); col += b * b * 0.5;
+  float lm = max(col.r, max(col.g, col.b)); col *= mix(1.16, 1.12, smoothstep(0.02, 0.42, lm)); col += b * b * 0.16;
   float ly = cu.y * uRes.y, fw = fwidth(ly); float scan = 1.0 - 0.13 * smoothstep(0.45, 1.0, abs(fract(ly) - 0.5) * 2.0) * smoothstep(0.75, 0.4, fw);
   col *= scan; col *= 0.96 + 0.04 * sin(uT * 60.0) * uFlick; col *= 1.0 + 0.10 * smoothstep(0.06, 0.0, abs(fract(cu.y * 0.8 - uT * 0.11) - 0.5) - 0.02);
   // phosphor base glow
-  vec3 ph = mix(vec3(0.34, 0.80, 0.95), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.0035 * (1.0 - r2 * 1.6);
+  vec3 ph = mix(vec3(0.42, 0.95, 0.50), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.0035 * (1.0 - r2 * 1.6);
   float g = h(floor(cu * uRes) + floor(uT * 30.0)); col = mix(col, ph * g * g * 0.9, clamp(uStatic * 0.75, 0.0, 0.9)); col += ph * (g - 0.5) * 0.006;
-  col *= 1.4 * inb * gate * uBright * (1.0 - r2 * 0.55) * mix(1.5, 1.0, op);
+  col *= 1.12 * inb * gate * uBright * (1.0 - r2 * 0.55) * mix(1.5, 1.0, op);
   col *= mix(0.25, 1.0, uWarm);
   // the glass in front: scratches, the crack (it splits the light), drops, the strip lights sliding over it
   vec4 gl = texture2D(tGlass, vUv); vec2 gv = c - vV.xy * 0.45;

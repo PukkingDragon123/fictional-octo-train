@@ -1,6 +1,5 @@
-// THE WRIST UNIT'S PAGES: their names and pictures, in the order of its keys (1 to 7).
-export type PageKey = 'status' | 'map' | 'tasks' | 'mail' | 'shop' | 'skills' | 'settings';
+// THE WRIST UNIT'S PROGRAMS: their names and pictures, in the order of its keys (1 to 5).
+export type PageKey = 'status' | 'map' | 'tasks' | 'mail' | 'settings';
 export const PAGES: { key: PageKey; name: string; icon: string }[] = [
-  { key: 'status', name: 'Status', icon: 'heart' }, { key: 'map', name: 'Map', icon: 'map' }, { key: 'tasks', name: 'Tasks', icon: 'clipboard' }, { key: 'mail', name: 'Messages', icon: 'letter' },
-  { key: 'shop', name: 'Shop', icon: 'coins' }, { key: 'skills', name: 'Skills', icon: 'lattice' }, { key: 'settings', name: 'Settings', icon: 'gear' },
+  { key: 'status', name: 'Status', icon: 'heart' }, { key: 'map', name: 'Map', icon: 'map' }, { key: 'tasks', name: 'Tasks', icon: 'clipboard' }, { key: 'mail', name: 'Mail', icon: 'letter' }, { key: 'settings', name: 'Settings', icon: 'gear' },
 ];

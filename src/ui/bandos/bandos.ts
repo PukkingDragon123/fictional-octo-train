@@ -1,10 +1,10 @@
 // THE WRIST UNIT (round 17; remade in round 44): Tab, or the phone's MENU key, and the unit raises its left forearm into
 // its own view with the MI-7 strapped on it, a Blender-made machine (./body3d.ts) with a colour tube behind scratched
-// glass (./tube.ts). The other hand really works it: it presses the page keys, turns the crown (the wheel), throws the
+// glass (./tube.ts) with an old office computer's desktop on it (./desk.ts). The other hand really works it: it presses the page keys, turns the crown (the wheel), throws the
 // lamp's rocker and the phosphor toggle, and taps the glass; a cold unit is knocked awake. The world never stops: the
 // screen lights the arm, the tube tears near whatever hunts, beads with wet and cracks with the unit; when something
 // starts hunting, the arm drops. Panicking (src/game/panic.ts) the hand fumbles and the tube will not wake.
-//   pages    ./pages/*: status, map, tasks, messages, shop, skills, settings (keys 1 to 7, the wheel, [ and ])
+//   pages    ./pages/*: status, map, tasks, messages, settings (keys 1 to 5, the wheel, [ and ])
 //   glass    ./glass.ts: whatever a page draws can be pressed, or walked with the arrows and Enter
 import * as THREE from 'three';
 import { G } from '../../game/G';
@@ -17,30 +17,29 @@ import { isLoading } from '../loading';
 import { warmIcons } from '../kit/icons';
 import { Spring, clamp, damp, motion, snd } from '../kit/feel';
 import { WatchBody, PW, PH, TILT, type Part } from './body3d';
-import { Glass, INK, type WatchHost, type WatchPage } from './glass';
+import { Glass, type WatchHost, type WatchPage } from './glass';
+import { Desk } from './desk';
+import { VIEW, phosphor } from './look';
+import { healthView } from '../body/health3d';
 import { PAGES, type PageKey } from './faces';
 import { appInstalled, hookAppInstalls } from './installed';
 import { hookMail, mailNew } from './mail';
-import { statusPage, clockText } from './pages/status';
-import { dollars } from '../../game/economy/money';
-import { researchPoints } from '../../game/research';
+import { statusPage } from './pages/status';
 import { mapPage } from './pages/map';
 import { tasksPage } from './pages/tasks';
 import { mailPage } from './pages/mail';
-import { shopPage } from './pages/shop';
-import { skillsPage } from './pages/skills';
 import { settingsPage } from './pages/settings';
 
 const store = { get(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 /** the case beside the unit's arm; how far down the eyes look; the lens */
 const SIZE = 1, PITCH = 0.42, FOV = 30;
 /** which install brings a page (src/ui/bandos/installed.ts) */
-const NEEDS: Partial<Record<PageKey, string>> = { status: 'status', map: 'map', mail: 'mail', shop: 'status', skills: 'codex' };
+const NEEDS: Partial<Record<PageKey, string>> = { status: 'status', map: 'map', mail: 'mail' };
 const has = (k: PageKey) => !NEEDS[k] || appInstalled(NEEDS[k]!);
 
 export class BandOS implements WatchHost {
   open = false; amber = store.get('band.phos') === 'amber'; bright = clamp(Number(store.get('band.lit') ?? 0.7) || 0.7);
-  private at = 0; private el = document.createElement('div'); private body: WatchBody | null = null; private g!: Glass; private pages!: Record<PageKey, WatchPage>;
+  private at = 0; private el = document.createElement('div'); private body: WatchBody | null = null; private g!: Glass; private desk!: Desk; private pages!: Record<PageKey, WatchPage>;
   private g3: THREE.Group | null = null; private armR!: Arm; private lights: THREE.Light[] = [];
   private up = new Spring(0, 130, 0.72); private fumble = -1; private wake = -1; private lastOff = -1e9; private hurtWas = 100; private surge = 0; private crack = 0;
   private raf = 0; private last = 0; private t = 0; private huntT = 0; private ptr = { x: -1, y: -1, down: false, sx: 0, sy: 0, part: null as Part, moved: false }; private wheelT = 0;
@@ -62,8 +61,10 @@ export class BandOS implements WatchHost {
   private make(): Promise<void> {
     return this.made ??= (async () => {
       await Promise.all([warmIcons(), document.fonts?.load?.('16px Alagard').catch(() => null)]);
-      const b = new WatchBody(PAGES.map((p) => p.icon)); await b.ready; b.root.scale.setScalar(SIZE); this.g = new Glass(b.page);
-      this.pages = { status: statusPage(), map: mapPage(() => { this.hide(true); (G as unknown as { surveyMap?: { toggle(on: boolean): void } }).surveyMap?.toggle(true); }), tasks: tasksPage(), mail: mailPage(), shop: shopPage(), skills: skillsPage(() => void this.tree()), settings: settingsPage(this, (p) => void this.bench(p)) };
+      const b = new WatchBody(PAGES.map((p) => p.icon)); await b.ready; b.root.scale.setScalar(SIZE); this.g = new Glass(b.page); phosphor(this.amber);
+      const map = () => { this.hide(true); (G as unknown as { surveyMap?: { toggle(on: boolean): void } }).surveyMap?.toggle(true); };
+      this.desk = new Desk(this.g, { go: (k) => this.go(k), close: () => this.hide(), big: map, pack: () => { this.hide(true); (G.hudBody as unknown as { openPack?(): void })?.openPack?.(); }, check: () => { this.hide(true); healthView().toggle(true); } });
+      this.pages = { status: statusPage(), map: mapPage(map), tasks: tasksPage(), mail: mailPage(), settings: settingsPage(this, (p) => void this.bench(p)) };
       const g = (this.g3 = fpGroup('watch')); g.add(b.root); this.armR = makeArm(1, 0.72); this.armR.want = 'point'; g.add(this.armR.root);
       const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); l.target.position.set(0, -0.15, -0.35); this.lights.push(l); g.add(l, l.target); return l; };
       g.add(new THREE.HemisphereLight(0xfff0dc, 0x4a4034, 1.7)); sun(0xffecd0, 2.6, -0.45, 0.7, 0.45); sun(0x9ab0d8, 0.8, 0.6, 0.1, 0.25); sun(0xb8d0ff, 1.8, 0.4, 0.4, -0.9);
@@ -101,14 +102,13 @@ export class BandOS implements WatchHost {
   }
   /** the crown: one click, one page */
   private turn(d: number) { let i = this.at; for (let n = 0; n < PAGES.length; n++) { i = (i + d + PAGES.length) % PAGES.length; if (has(PAGES[i].key)) break; } this.reach({ k: 'crown' }, 0.4, d); snd('notch'); this.go(PAGES[i].key, { from: 'crown' }); }
-  setAmber(on: boolean) { this.amber = on; store.set('band.phos', on ? 'amber' : 'green'); this.surge = 0.6; }
+  setAmber(on: boolean) { this.amber = on; phosphor(on); store.set('band.phos', on ? 'amber' : 'green'); this.surge = 0.6; }
   setBright(v: number) { this.bright = v; store.set('band.lit', String(v)); }
   /** older callers ask for an app by its name */
-  launch(k: string) { const m: Record<string, PageKey> = { codex: 'skills', term: 'status', scanner: 'status' }, to = (m[k] ?? k) as PageKey; if (this.open) this.go(to); else this.show(to); }
+  launch(k: string) { const m: Record<string, PageKey> = { codex: 'tasks', term: 'status', scanner: 'status', shop: 'tasks', skills: 'tasks' }, to = (m[k] ?? k) as PageKey; if (this.open) this.go(to); else this.show(to); }
   close() { this.hide(); }
   back() { this.hide(); }
   private lamp() { (G as unknown as { suitLamp?: { toggle(): void } }).suitLamp?.toggle(); snd('switch'); this.reach({ k: 'lamp' }); }
-  private async tree() { const { openArchive } = await import('../menus/archive'); openArchive({ readOnly: true }); }
   private async bench(p: 'settings' | 'controls') { this.hide(true); const { openBench } = await import('../menus/bench'); openBench(p); }
   private use(p: NonNullable<Part>) {
     if (p.k === 'key') this.go(PAGES[p.i].key); else if (p.k === 'crown') this.turn(1); else if (p.k === 'lamp') this.lamp();
@@ -132,7 +132,7 @@ export class BandOS implements WatchHost {
     if (!this.open) { if (e.code === 'Tab' && !e.repeat && !typing && !G.input?.textFocus && G.local && !g.ui?.modal && !g.build?.active && !document.querySelector('.ipnl, .kd-veil, .uiscene, .mx-over:not(.mx-embed)')) { eat(); this.show(); } return; }
     if (typing || document.querySelector('.kd-veil, .ipnl, .arc')) return; // something over the unit takes the keys
     if (e.code === 'Escape') { eat(); this.back(); return; } if (e.code === 'Tab') { eat(); if (!e.repeat) this.hide(); return; }
-    const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) { eat(); if (!e.repeat) this.go(PAGES[Number(m[1]) - 1].key); return; }
+    const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (m) { eat(); if (!e.repeat) this.go(PAGES[Number(m[1]) - 1].key); return; }
     if (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'KeyQ' || e.code === 'KeyE') { eat(); this.turn(e.code === 'BracketLeft' || e.code === 'KeyQ' ? -1 : 1); return; }
     if (e.code === 'KeyF' && !e.repeat) { eat(); this.lamp(); return; }
     if (this.page.key?.(e.code)) { eat(); return; }
@@ -162,15 +162,13 @@ export class BandOS implements WatchHost {
     R.rotation.set(TILT + b.sway(dt) + lo * 0.95 + my * 0.05 + Math.sin(t * 1.1) * 0.005 * sw, mx * 0.06 + Math.sin(t * 0.8) * 0.006 * sw + lo * 0.3, -0.004 + Math.sin(t * 0.7) * 0.006 * sw + lo * 0.42 * Math.min(1, m + 0.3)); R.quaternion.premultiply(cam.quaternion); R.visible = r > 0.02; R.updateMatrixWorld(true);
     this.arms(dt, d, r);
     // the page, then the case
-    const page = PAGES[this.at]; if (this.open && u.uOn.value > 0.05) { const g = this.g, full = this.page.full; g.begin(dt); g.ox = full ? 0 : (PW - 252) >> 1; g.oy = full ? 0 : 21; g.p.c.save(); g.p.c.translate(g.ox, g.oy); this.page.draw(g, dt); g.p.c.restore(); g.ox = g.oy = 0; this.bar(page.icon, page.name); b.tube.dirty(); } const wrong = clamp((body?.corruption ?? 0) / 130 + (100 - (body?.lucidity ?? 100)) / 260);
+    const page = PAGES[this.at]; if (this.open && u.uOn.value > 0.05) { const g = this.g; g.begin(dt); this.desk.back(this.at, this.page.note?.() ?? '', has); g.ox = VIEW.x; g.oy = VIEW.y; g.p.c.save(); g.p.c.translate(VIEW.x, VIEW.y); this.page.draw(g, this.desk, dt); g.p.c.restore(); g.ox = g.oy = 0; this.desk.front(dt, this.at); b.tube.dirty(); } const wrong = clamp((body?.corruption ?? 0) / 130 + (100 - (body?.lucidity ?? 100)) / 260);
     b.step(dt, { page: this.at, lamp: !!p.flashlightOn, msg: mailNew() && page.key !== 'mail', alarm: th, static_: clamp(this.surge * 0.75 + th * 0.34 * (Math.sin(t * 7) > 0.2 ? 1 : 0.25) + (Math.sin(t * 0.7) > 0.9 ? wrong : wrong * 0.25)), crack: this.crack, wet: clamp((body?.wetness ?? 0) / 90), amber: this.amber });
     // never lost in a dark room: the tube and the lamp are light enough to read by
     if (r > 0.1) { G.pr.overlayLight = Math.max(G.pr.overlayLight, 1); G.pr.overlayTrue = clamp(r * 1.4); }
     // and the room gets a little of the tube
-    const lit = (u.uOn.value as number) * (u.uWarm.value as number) * r * (0.5 + this.bright * 0.5) * (1 - this.surge * 0.4); if (lit > 0.05) G.pointLight?.(p.x + Math.cos(p.facing) * 0.55, (p.y ?? 0) + 1.25, p.z + Math.sin(p.facing) * 0.55, this.amber ? 0xffb050 : 0xbfe4f0, lit * 0.42, 3.2);
+    const lit = (u.uOn.value as number) * (u.uWarm.value as number) * r * (0.5 + this.bright * 0.5) * (1 - this.surge * 0.4); if (lit > 0.05) G.pointLight?.(p.x + Math.cos(p.facing) * 0.55, (p.y ?? 0) + 1.25, p.z + Math.sin(p.facing) * 0.55, this.amber ? 0xffb050 : 0xc4ecc0, lit * 0.42, 3.2);
   };
-  /** along the top of the glass: the page, the hour */
-  private bar(icon: string, name: string) { const p = this.g.p; p.box(0, 0, PW, 17, INK.deep); p.box(0, 17, PW, 1, INK.line); this.g.ico(icon, 13, 9, 20); p.text(name, 26, -1, INK.text, { shade: INK.shade }); p.text(clockText().time, PW - 6, -1, INK.mid, { align: 'r', shade: INK.shade }); this.g.ico('coin', 176, 9, 20); p.text(dollars().toLocaleString('en-GB'), 188, -1, INK.gold, { shade: INK.shade }); this.g.ico('flask', 238, 9, 20); p.text(String(researchPoints()), 250, -1, INK.text, { shade: INK.shade }); }
   /** the forearm under the case, and the hand that works it */
   private arms(dt: number, d: number, r: number) {
     const b = this.body!, W = this.armR, h = this.hand;

@@ -10,7 +10,7 @@ from lit import relit
 from lkey import key
 import blkit as _bk
 reset(12); studio(int(os.environ.get('SPP', 10))); K = KIT
-W, H = 186, 142; SX, SY, SW, SH = 0, 15, 138, 83; KY = -53.5; KX = [-77 + i * 20 for i in range(7)]; LX = 77; WX, WY = 83.5, 15
+W, H = 186, 142; SX, SY, SW, SH = 0, 15, 138, 83; KY = -53.5; KX = [-73 + i * 28 for i in range(5)]; LX = 77; WX, WY = 83.5, 15
 FACE = K('enamel', 'face', base=0x6f7779, chips=0.35, wear=0.8, wear_w=1.0, pebble=0.16, streak=0.2, mottle=0.07, stain=0.08, scratch=0.5); BODY = K('gun', 'body', wear=0.8, mottle=0.08); BLK = pm('blk', 0x17171a, rough=0.6, grime=0.0, mottle=0.1); RED = pm('redp', 0xb03022, rough=0.6, grime=0.0, mottle=0.1)
 case = []
 def P(*o):
@@ -28,7 +28,7 @@ for sx in (-1, 1):
 # the keys' tray
 P(num(slab('t0', chamfer(148, 25, 3, -17, KY), -8, -6.2, K.void))); P(num(slab('t1', chamfer(25, 25, 3, LX, KY), -8, -6.2, K.void)))
 P(frame(149, 26, 4.5, 2.0, -17, KY, -2, 1.6, K.gun, 0.8)); P(frame(26, 26, 4.5, 2.0, LX, KY, -2, 1.6, K.gun, 0.8))
-for i in range(6): P(num(slab('tb', rect(1.4, 23, KX[i] + 10, KY), -7, -1.2, K.gun, 0.3)))
+for i in range(4): P(num(slab('tb', rect(1.4, 23, KX[i] + 14, KY), -7, -1.2, K.gun, 0.3)))
 # rubber over the corners, held by a brass screw each
 for sx in (-1, 1):
     for sy in (-1, 1):
