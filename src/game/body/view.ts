@@ -194,7 +194,7 @@ class BodyView {
     const n = this.nosing;
     if (!n) return;
     const { c } = n, aware = c.awareness.get(this.p.id) ?? 0;
-    if (c.dead || c.hp < n.hp || aware >= 0.95 || this.t > n.until || n.b.taken || c.zoneKey !== this.p.zoneKey) { this.nosing = null; return; }
+    if (c.dead || c.hp < n.hp || aware >= 0.95 || this.t > n.until || n.b.taken || c.zoneKey !== this.p.zoneKey) { this.nosing = null; if (!c.dead && c.state === 'eat') c.setState('wander'); return; }
     c.x += (n.x + Math.sin(this.t * 0.9) * 0.07 - c.x) * Math.min(1, dt * 8); c.z += (n.z - c.z) * Math.min(1, dt * 8);
     c.facing = n.f + Math.sin(this.t * 2.3) * 0.16; c.speed = 0; c.state = 'eat';
   }
