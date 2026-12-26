@@ -44,32 +44,32 @@ function fill(pc: PixelCanvas, ramp: number[], seed: number, amp = 0.3, cells = 
 }
 addTextureModule(() => {
   const A = atlas();
-  // glazed celadon wall tiles: a cushion highlight on each tile, grey grout, a chip or a hairline crack now and then
+  // glazed white wall tiles: a cushion highlight on each tile, grey grout, a chip or a hairline crack now and then
   A.add('hv_tile', 32, 32, (pc, rng) => {
-    const R = makeRamp(0xb8d4bc, 6, { spread: 0.22 });
+    const R = makeRamp(0xd6d9d6, 6, { spread: 0.18 });
     for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {
       const x0 = tx * 8, y0 = ty * 8, tone = (ph(tx, ty, 41) - 0.5) * 0.12;
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
         const edge = x === 0 || y === 0;
-        if (edge) { pc.set(x0 + x, y0 + y, (x + y) % 3 ? 0x7e8a80 : 0x6e786e); continue; }
+        if (edge) { pc.set(x0 + x, y0 + y, (x + y) % 3 ? 0x8c9092 : 0x7a7f82); continue; }
         let v = 0.55 + tone + (y === 1 || x === 1 ? 0.25 : 0) - (y === 7 || x === 7 ? 0.2 : 0) + (ph(x0 + x, y0 + y, 43) - 0.5) * 0.12;
         v = Math.max(0, Math.min(1, v));
         const f = v * 5; let i = Math.floor(f); if (f - i > bayer(x, y)) i++;
         pc.set(x0 + x, y0 + y, R[Math.min(5, i)]);
       }
-      if (ph(tx, ty, 47) < 0.12) { pc.set(x0 + 6, y0 + 2, 0xeaf6ec); pc.set(x0 + 5, y0 + 2, 0xeaf6ec); }
+      if (ph(tx, ty, 47) < 0.12) { pc.set(x0 + 6, y0 + 2, 0xf8faf8); pc.set(x0 + 5, y0 + 2, 0xf8faf8); }
     }
-    for (let i = 0; i < 3; i++) { const x = rng.int(1, 30), y = rng.int(1, 30); pc.set(x, y, 0x8a9a8c); pc.set(x + 1, y, 0x6a7a6c); }
+    for (let i = 0; i < 3; i++) { const x = rng.int(1, 30), y = rng.int(1, 30); pc.set(x, y, 0xa09c94); pc.set(x + 1, y, 0x827c74); }
     // a hairline crack across two tiles
     let cx = rng.int(4, 26), cy = rng.int(4, 26);
     for (let i = 0; i < 9; i++) { pc.blend(cx, cy, 0x4a544a, 0.6); cx += rng.int(0, 1); cy += 1; }
   });
-  // olive enamel on steel (the body console's own): chipped to dark metal, rubbed bright on the edges
+  // grey enamel on steel: a smooth coat, chipped to dark metal here and there, rubbed bright on the edges
   A.add('hv_olive', 32, 32, (pc, rng) => {
-    fill(pc, makeRamp(0x5c6440, 6, { spread: 0.3 }), 8811, 0.24);
-    for (let i = 0; i < 9; i++) { const x = rng.int(0, 30), y = rng.int(0, 30); pc.set(x, y, 0x2c2e24); if (rng.next() < 0.6) pc.set(x + 1, y, 0x3a3c2e); }
-    for (let i = 0; i < 6; i++) { const x = rng.int(0, 31), y = rng.int(0, 31); pc.blend(x, y, 0x9aa47a, 0.5); }
-    pc.grime(0x2a2c1e, 0.7, 3, 8812, 0.6);
+    fill(pc, makeRamp(0x808a90, 6, { spread: 0.2 }), 8811, 0.1);
+    for (let i = 0; i < 3; i++) { const x = rng.int(0, 30), y = rng.int(0, 30); pc.set(x, y, 0x3a3e42); if (rng.next() < 0.6) pc.set(x + 1, y, 0x4e5458); }
+    for (let i = 0; i < 6; i++) { const x = rng.int(0, 31), y = rng.int(0, 31); pc.blend(x, y, 0xb4bcc0, 0.4); }
+    pc.grime(0x4a5054, 0.35, 3, 8812, 0.5);
   });
   // brass: warm, streaked, dark in the creases
   A.add('hv_brass', 16, 16, (pc) => {
@@ -86,11 +86,11 @@ addTextureModule(() => {
     fill(pc, makeRamp(0x2a2a28, 5, { spread: 0.3 }), 8814, 0.25);
     for (let y = 0; y < 32; y += 4) for (let x = 0; x < 32; x++) { pc.set(x, y, 0x4a4a46); pc.set(x, y + 1, 0x3a3a36); pc.set(x, y + 3, 0x141412); }
   });
-  // hazard band
+  // the bumper strip along the wall and round the turntable: black rubber in a steel channel
   A.add('hv_haz', 32, 8, (pc) => {
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 32; x++) pc.set(x, y, (x + y) % 8 < 4 ? (ph(x, y, 8815) < 0.15 ? 0xa8801a : 0xe0b42a) : 0x181610);
-    for (let x = 0; x < 32; x++) { pc.set(x, 0, 0x0c0b09); pc.set(x, 7, 0x0c0b09); }
-    pc.grime(0x2a2418, 0.6, 3, 8816, 0.6);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 32; x++) pc.set(x, y, y < 2 || y > 5 ? (ph(x >> 2, y, 8815) < 0.3 ? 0x969ca0 : 0xaab0b4) : y === 2 ? 0x46484a : ph(x, y, 8815) < 0.12 ? 0x36383a : 0x26282a);
+    for (let x = 0; x < 32; x++) { pc.set(x, 0, 0xd2d6d8); pc.set(x, 7, 0x5c6266); }
+    pc.grime(0x4a4640, 0.3, 3, 8816, 0.5);
   });
   // brushed stainless (the trolley)
   A.add('hv_steel', 32, 32, (pc) => {
@@ -105,11 +105,11 @@ addTextureModule(() => {
     }
     pc.stain(22, 20, 3, 0x9a9c98, 0x7a7c78, 4);
   });
-  // worn lino: green and cream squares, scuffed paths
+  // worn lino: pale and slate squares, scuffed paths
   A.add('hv_lino', 32, 32, (pc) => {
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
       const sq = ((x >> 4) + (y >> 4)) % 2 === 0;
-      const base = sq ? 0xd8d0b0 : 0x6a8a6a;
+      const base = sq ? 0xcfcdc4 : 0x727c84;
       const v = (tileFbm(x, y, 32, 32, 4, 3, 8819) - 0.5) * 0.18;
       pc.set(x, y, mixHex(base, v > 0 ? 0xffffff : 0x000000, Math.abs(v)));
     }
@@ -177,7 +177,7 @@ interface Drop { p: THREE.Vector3; v: THREE.Vector3; t: number }
 const D = 2.4;
 const BAY_Z = -1.3;
 const TRAY_Y = 0.86;
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 /** the exam stance: arms a little out from the sides so the hands and the flanks show */
 const EXAM: Pose = { uarmL: [0.05, 0, 0.26], uarmR: [0.05, 0, -0.26], farmL: [-0.12, 0, 0.05], farmR: [-0.12, 0, -0.05] };
 /** a hand picked: the unit holds the fist up in front of its chest, knuckles to the eye */
@@ -198,6 +198,8 @@ export class HealthView {
   private dials: Dial[] = [];
   private lamp!: THREE.Mesh;
   private lampLight!: THREE.PointLight;
+  /** the exam light, swung round onto the wound that is being looked at */
+  private woundLight!: THREE.PointLight;
   private marks: Mark[] = [];
   private markGeo!: { bead: THREE.BufferGeometry; ring: THREE.BufferGeometry };
   private tools: Tool[] = [];
@@ -294,6 +296,7 @@ export class HealthView {
     const fill = new THREE.DirectionalLight(0xe4f0ff, 0.85); fill.position.set(2.2, 0.6, 1.6); g.add(fill);
     const rim = new THREE.DirectionalLight(0xc8f0d8, 1.1); rim.position.set(1.4, 1.8, -2.4); g.add(rim);
     this.lampLight = new THREE.PointLight(0xfff2d0, 0, 4, 1.5); g.add(this.lampLight);
+    this.woundLight = new THREE.PointLight(0xfff6e6, 0, 3, 1.2); g.add(this.woundLight);
     g.add(this.set);
     this.set.add(this.buildBay(), this.pivot, this.trolley);
     this.pivot.add(this.turn);
@@ -312,7 +315,7 @@ export class HealthView {
     for (let i = 0; i < 28; i++) { const s = new THREE.Mesh(sg, sm); s.visible = false; this.turn.add(s); this.splats.push(s); }
   }
 
-  /** the tiled bay: lino floor, celadon tiles over an olive wainscot with a hazard band and a brass rail, the rule, the dials, the lamp */
+  /** the tiled bay: lino floor, white tiles over a grey enamel wainscot with a rubber bumper and a brass rail, the rule, the dials, the lamp */
   private buildBay(): THREE.Object3D {
     const mb = new ModelBuilder(), glow = new ModelBuilder();
     // floor and walls
@@ -329,7 +332,7 @@ export class HealthView {
     // the height rule behind the unit, brass on two brackets
     mb.box(-0.6, 0.05, BAY_Z + 0.04, 0.05, 2.0, 0.012, 'hv_rule', { fit: { south: true } as any, ao: false, bevel: false });
     for (const y of [0.3, 1.8]) mb.box(-0.6, y, BAY_Z + 0.02, 0.07, 0.03, 0.04, 'hv_brass', { ao: false });
-    // the wall box the dials sit in: olive enamel, rivets
+    // the wall box the dials sit in: grey enamel, rivets
     mb.box(-1.55, 1.25, BAY_Z + 0.06, 0.62, 0.36, 0.1, 'hv_olive', {});
     for (const [x, y] of [[-1.82, 1.29], [-1.28, 1.29], [-1.82, 1.57], [-1.28, 1.57]]) mb.cylinderZ(x, y, BAY_Z + 0.115, 0.009, 0.01, 6, 'hv_brass', {});
     // the conduit up to it and a junction box
@@ -337,7 +340,7 @@ export class HealthView {
     // the treatment lamp's caged housing on the wall
     mb.box(-1.55, 1.68, BAY_Z + 0.08, 0.12, 0.12, 0.08, 'hv_olive', {});
     glow.box(-1.55, 1.7, BAY_Z + 0.125, 0.07, 0.08, 0.01, 'hv_glass', { emissive: 1, ao: false, bevel: false });
-    // the exam lamp: an arm off the wall, a green enamel dome, warm glass under it
+    // the exam lamp: an arm off the wall, a grey enamel dome, warm glass under it
     mb.box(1.6, 2.1, BAY_Z + 0.2, 0.05, 0.05, 0.4, 'hv_steel', {});
     mb.box(1.6, 2.1, BAY_Z + 0.4, 0.05, 0.05, 1.0, 'hv_steel', { color: 0xb0b4b0 });
     mb.cylinder(1.6, 1.98, BAY_Z + 1.25, 0.26, 0.16, 12, 'hv_olive', { rTop: 0.12 });
@@ -373,7 +376,7 @@ export class HealthView {
     return bay;
   }
 
-  /** the turntable: an olive drum on a hazard skirt, a brass band, the ribbed rubber top */
+  /** the turntable: a grey enamel drum on a rubber skirt, a brass band, the ribbed rubber top */
   private buildTurntable(): THREE.Object3D {
     const mb = new ModelBuilder();
     mb.cylinder(0, 0, 0, 0.5, 0.035, 18, 'hv_haz', { ao: false });
@@ -439,7 +442,7 @@ export class HealthView {
     const cond: RigCondition = { ...(o.cond || {}) };
     return {
       torso: fem ? { tex: 'c_bandeau', color: 0xd8d4c8, sleeve: 'none' } : { tex: 'c_bare', color: p.app?.skin ?? 0xe8b98f, sleeve: 'none' },
-      legs: { tex: 'c_underwear', color: 0xd8d4c8 }, legsKind: 'shorts',
+      legs: { tex: 'c_underwear', color: 0xd8d4c8 },   // (briefs: a thigh is as often hurt as anything)
       wrist: o.wrist,
       cond,
     };
@@ -449,7 +452,7 @@ export class HealthView {
     const sig = JSON.stringify(out);
     if (!this.rig) {
       try {
-        this.rig = createPreviewRig(p.app, out, { outline: false });
+        this.rig = createPreviewRig(p.app, out, { outline: false, paint: 4 });
         this.rig.root.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
         this.rig.root.position.y = 0.083;
         this.turn.add(this.rig.root);
@@ -612,8 +615,10 @@ export class HealthView {
       const loc = this.turn.worldToLocal(P.clone());
       // (a hand or a forearm three-quarters on, so the back of it and the knuckles face the eye)
       const limb = /^(farm|uarm)/.test(m.part);
+      // (the wound itself knows which way it looks)
+      const inj = m.inj, N = inj.at && inj.type !== 'amputation' && !m.part.startsWith('hand') && this.rig?.spotPoint(m.part, inj.at[0], inj.at[1], new THREE.Vector3(), _n) ? _n.transformDirection(this.turn.matrixWorld.clone().invert()) : null;
       // (a hand is held up to the eye: face the eye, turned a little toward that side)
-      const want = m.part.startsWith('hand') ? (m.part.endsWith('_r') ? 0.3 : -0.3) : -Math.atan2(loc.x, loc.z) * (limb ? 0.55 : 1) + (m.part.endsWith('_l') ? -0.2 : m.part.endsWith('_r') ? 0.2 : 0);
+      const want = m.part.startsWith('hand') ? (m.part.endsWith('_r') ? 0.3 : -0.3) : N ? -Math.atan2(N.x, N.z) + (N.x > 0 ? 0.14 : -0.14) : -Math.atan2(loc.x, loc.z) * (limb ? 0.55 : 1) + (m.part.endsWith('_l') ? -0.2 : m.part.endsWith('_r') ? 0.2 : 0);
       let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yawGoal = this.yaw + d; this.yawV = 0;
     }
@@ -728,7 +733,7 @@ export class HealthView {
       // as close as keeps the wound and the trolley's top both in frame (up and down, and across to the tools)
       const across = Math.max(0.3, this.cartX + 0.34 - this.focus.x);
       const tx0 = wide ? -0.3 * hw : -0.12 * hw;
-      const want = THREE.MathUtils.clamp(Math.min((0.95 * hh) / Math.max(0.12, dy * s), (0.94 * hw - tx0) / (across * s)), 1, wide ? 3.0 : 2.4);
+      const want = THREE.MathUtils.clamp(Math.min((0.95 * hh) / Math.max(0.12, dy * s), (0.94 * hw - tx0) / (across * s)), 1, wide ? 3.7 : 2.4);
       this.zoom += (want - this.zoom) * Math.min(1, dt * 4);
       const Z = s * this.zoom, fyl = THREE.MathUtils.lerp(this.focus.y, TRAY_Y + 0.08, this.present > 0.5 ? 0.25 : 0.5);
       const tx = wide ? -0.3 * hw : -0.12 * hw, ty = -0.04 * hh;
@@ -741,7 +746,7 @@ export class HealthView {
     } else this.set.position.set(px, py, -D);
     this.set.scale.set(sc * (0.7 + 0.3 * e), sc * Math.max(0.02, e), sc);
     // the trolley: rolls in beside the unit when a wound is picked (castors, a lurch when it stops), back out after
-    const cartGoal = (wide ? 1.0 : 0.62) - (this.sel ? (wide ? 0.24 : 0.12) : 0);
+    const cartGoal = (wide ? 1.0 : 0.62) - (this.sel ? (wide ? 0.36 : 0.12) : 0);
     const cartA = (cartGoal - this.cartX) * 26 - this.cartV * 8.5;
     this.cartV += cartA * dt; this.cartX += this.cartV * dt;
     this.cartTiltV += (-cartA * 0.012 - this.cartTilt * 90 - this.cartTiltV * 7) * dt; this.cartTilt += this.cartTiltV * dt;
@@ -777,6 +782,8 @@ export class HealthView {
     (this.lamp.material as THREE.MeshBasicMaterial).color.setHex(busy ? (Math.sin(this.t * 9) > 0 ? 0xffd060 : 0xb88a20) : b.bleedRate() > 0.05 ? 0xc02818 : 0x3a6a2a);
     this.set.updateMatrixWorld(true);
     _v.set(1.6, 1.85, BAY_Z + 1.25); this.set.localToWorld(_v); this.lampLight.position.copy(_v); this.lampLight.intensity = 2.2 * e;
+    _v.copy(this.focus); this.set.localToWorld(_v); _v.y += 0.28 * sc; _v.x -= 0.22 * sc; _v.z += 0.62 * sc;
+    this.woundLight.position.copy(_v); this.woundLight.intensity = 2.6 * this.zk * e * sc;
     this.placeMarks(e);
     this.placeTools(dt, e);
     this.bleed(dt, p, this.set.scale.z);
@@ -935,8 +942,9 @@ export class HealthView {
       this.pivot.getWorldPosition(_v); _v.y = m.root.position.y; _v.project(fpCamera());
       const mid = (_v.x + 1) / 2 * window.innerWidth;
       const right = Math.abs(m.scr.x - mid) < 12 ? m.scr.x < window.innerWidth * 0.62 : m.scr.x > mid;
+      const cam = fpCamera(), pad = this.zk * (/^(torso|groin)/.test(m.part) ? 0.13 : 0.075) * this.set.scale.z * window.innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * D);
       const sub = [PART_NAMES[inj.part], ...[...new Set(others)].slice(0, 2), state].filter(Boolean).join(' · ');
-      this.setTag(`<b>${esc(woundName(inj))}</b><i class="${r > 0.15 ? 'bad' : ''}">${esc(sub)}</i>`, m.scr.x, m.scr.y, right);
+      this.setTag(`<b>${esc(woundName(inj))}</b><i class="${r > 0.15 ? 'bad' : ''}">${esc(sub)}</i>`, m.scr.x + (right ? pad : -pad), m.scr.y, right);
       return;
     }
     this.setTag('', 0, 0);
@@ -952,7 +960,7 @@ function grip(rig: HumanRig, side: 'L' | 'R', g: number) {
 }
 /** a wound's name as the unit would say it */
 function woundName(inj: Injury): string {
-  if ((inj as Injury & { cause?: string }).cause === 'knuckles') return 'Split Knuckles';
+  if (inj.knuckles) return 'Split Knuckles';
   if (inj.type === 'fracture') return inj.part.startsWith('hand') ? 'Broken Hand' : inj.part.startsWith('farm') ? 'Broken Wrist' : inj.part.startsWith('foot') ? 'Broken Foot' : 'Fracture';
   if (inj.type === 'bruise' && inj.part.startsWith('hand')) return 'Bruised Knuckles';
   return INJURY_INFO[inj.type].name;

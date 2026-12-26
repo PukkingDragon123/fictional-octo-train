@@ -8,6 +8,7 @@ import { createItem } from '../items/factory';
 import { isLimbPart, chainOf } from '../survival/limbs';
 import { talentMul } from '../survival/talents';
 import { SkillCheck, tremorOf } from './skillCheck';
+import { washWound, disinfectWound, closeWound } from '../survival/wounds';
 
 /** Medical treatment on yourself or a teammate (target may be another player). */
 abstract class MedAction extends TimedAction {
@@ -21,7 +22,13 @@ abstract class MedAction extends TimedAction {
     return this.target === this.p || Math.hypot(this.target.x - this.p.x, this.target.z - this.p.z) < 1.8;
   }
   /** injury fields this treatment changes (sent to a teammate's machine, which owns their body) */
-  fields: (keyof Injury)[] = ['bandage', 'disinfected', 'infection', 'stitched', 'splinted', 'foreign', 'sev', 'bleed'];
+  fields: (keyof Injury)[] = ['bandage', 'disinfected', 'infection', 'stitched', 'splinted', 'foreign', 'sev', 'bleed', 'dirt', 'clot', 'mess', 'bad'];
+  /** nobody cleans or sews through a dressing: it comes off first (and goes back in the bag, clean or fouled) */
+  protected uncover() {
+    const b = this.inj.bandage; if (!b) return;
+    this.p.inv.add(createItem(!b.clean || b.soak > 0.3 ? 'bandage_dirty' : b.key ?? (b.sterile ? 'bandage' : 'rag'), undefined, { pristine: true }));
+    this.inj.bandage = null;
+  }
   sync() {
     if (this.target === this.p) return;
     const patch: any = { id: this.inj.id };
@@ -57,8 +64,9 @@ export class BandageAction extends MedAction {
     const sterile = this.item.key === 'bandage' && !(this.item.data?.dirty);
     const clean = d.key !== 'rag_dirty' && d.key !== 'bandage_dirty';
     if (this.inj.bandage && !this.inj.bandage.clean) this.p.inv.add(createItem('bandage_dirty', undefined, { pristine: true }));
-    this.inj.bandage = { clean, soak: 0, sterile };
-    if (!clean) this.inj.infection = Math.max(this.inj.infection, 0.04);
+    this.inj.bandage = { clean, soak: 0, sterile, key: this.item.key };
+    // a filthy rag stops the blood and leaves its dirt behind
+    if (!clean) this.inj.dirt = Math.min(1, (this.inj.dirt ?? 0) + 0.3);
     this.p.removeItem(this.item);
     this.p.body.addXp('firstaid', 5);
     this.sync();
@@ -71,9 +79,7 @@ export class RemoveBandageAction extends MedAction {
   constructor(p: Player, target: Player, inj: Injury) { super(p, target, inj); this.name = 'Remove bandage'; this.duration = 2; this.fields = ['bandage']; }
   perform() {
     if (!this.inj.bandage) return;
-    if (!this.inj.bandage.clean || this.inj.bandage.soak > 0.3) this.p.inv.add(createItem('bandage_dirty', undefined, { pristine: true }));
-    else this.p.inv.add(createItem('bandage', undefined, { pristine: true }));
-    this.inj.bandage = null;
+    this.uncover();
     this.sync();
     bus.emit('inventoryChanged', this.p);
   }
@@ -81,14 +87,26 @@ export class RemoveBandageAction extends MedAction {
 
 export class DisinfectAction extends MedAction {
   constructor(p: Player, target: Player, inj: Injury, public item: Item) {
-    super(p, target, inj); this.name = 'Disinfect wound'; this.duration = this.scale(3);
-    this.fields = ['disinfected', 'infection'];
+    super(p, target, inj); this.wash = itemDef(item.key).medical?.type !== 'disinfect'; this.name = this.wash ? 'Wash wound' : 'Disinfect wound'; this.duration = this.scale((this.wash ? 5 : 3) + (inj.bandage ? 1.5 : 0));
+    this.fields = ['bandage', 'disinfected', 'infection', 'dirt', 'clot', 'mess'];
   }
+  /** plain clean water: most of the dirt out of it, none of what already grows in it */
+  wash: boolean;
   isValid() { return super.isValid() && !!this.p.containerOf(this.item); }
   perform() {
-    this.inj.disinfected = 24;
-    this.inj.infection = Math.max(0, this.inj.infection - 0.4);
     const d = itemDef(this.item.key);
+    this.uncover();
+    if (this.wash) {
+      washWound(this.inj);
+      if (this.item.fluid) { this.item.fluid.amount -= 0.1; if (this.item.fluid.amount <= 0.01) this.item.fluid = null; }
+      this.target.body.panic = Math.min(100, this.target.body.panic + 2);
+      this.p.body.addXp('firstaid', 3);
+      G.audio?.at?.('pour', this.target.x, this.target.z, 0.5);
+      this.sync();
+      bus.emit('inventoryChanged', this.p);
+      return;
+    }
+    disinfectWound(this.inj);
     if (d.fluidCap && this.item.fluid) { this.item.fluid.amount -= 0.05; if (this.item.fluid.amount <= 0.01) this.item.fluid = null; }
     else { this.item.uses = (this.item.uses ?? 1) - 0.12; if (this.item.uses <= 0.01) this.p.removeItem(this.item); }
     this.target.body.panic = Math.min(100, this.target.body.panic + 6);
@@ -113,15 +131,16 @@ export class StitchAction extends MedAction {
   perform() {
     const ck = this.check;
     const slips = ck?.misses ?? 0, clean = !ck || ck.clean;
-    this.inj.stitched = true;
-    // a clean suture closes tighter; every slip leaves it looser and dirtier
+    this.uncover();
+    closeWound(this.inj);
+    // a clean suture closes tighter; every slip leaves it looser, dirtier and with a worse scar
     this.inj.bleed *= clean ? 0.08 : 0.15 + slips * 0.1;
+    if (slips) { this.inj.bad = Math.min(1, (this.inj.bad ?? 0) + slips * 0.12); this.inj.dirt = Math.min(1, (this.inj.dirt ?? 0) + slips * 0.08); }
     const pain = 22 - this.skill * 2 + slips * 4 - (clean ? 6 : 0);
     this.target.body.panic = Math.min(100, this.target.body.panic + pain);
     bus.emit('stitched', { by: this.p.id, clean, slips });
     if (this.thread) { this.thread.uses = (this.thread.uses ?? 1) - 0.1; if (this.thread.uses <= 0.01) this.p.removeItem(this.thread); }
     else { this.needle.uses = (this.needle.uses ?? 1) - 0.25; if ((this.needle.uses ?? 0) <= 0.01) this.p.removeItem(this.needle); }
-    if (Math.random() < (clean ? 0.05 : 0.25 + slips * 0.1) - this.skill * 0.03) this.inj.infection = Math.max(this.inj.infection, 0.05);
     this.p.body.addXp('firstaid', 12 + (ck?.perfects ?? 0) * 3);
     this.sync();
     bus.emit('inventoryChanged', this.p);

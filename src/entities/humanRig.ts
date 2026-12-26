@@ -11,6 +11,7 @@ import { cyberPieces } from './cyberGear';
 import { coveredParts } from '../survival/cyberParts';
 import { makePageTexture, EYE_COLORS } from './humanPaint';
 import { GGSkin } from './gg/skin';
+import type { WoundMark } from '../survival/wounds';
 import { specOf, type SpecOverrides } from './gg/spec';
 import { SEC_BONES, SEC_PARENT, type SecBone, type BoneKey } from './gg/types';
 import { EXPRESSIONS } from './gg/face';
@@ -90,6 +91,8 @@ export interface RigCondition {
   splint?: string[];
   /** bruised parts (skin only): 1 a mark, 2 swollen purple, 3 black and blue */
   bruise?: Record<string, number>;
+  /** every wound and scar at the spot it landed (src/survival/wounds.ts woundMarks; painted by gg/wounds.ts) */
+  wounds?: WoundMark[];
   /** open cuts on the skin (lacerations, split knuckles, bites): 1 a scratch, 2 a cut, 3 a deep gash */
   cut?: Record<string, number>;
   /** actively bleeding parts -> bleed level 1..3 (drives woundPoints, never repaints) */
@@ -559,11 +562,11 @@ export class HumanRig {
   /** level of detail of the body mesh (0 sculpted, 1 coarse: crowds, far NPCs); see setLod() */
   lod = 0;
 
-  constructor(app: Appearance, material?: THREE.Material, opts: { secondary?: boolean; lod?: number; hd?: boolean; /** paint resolution multiple (1 the world, 2 hd; close-ups up to 4) */ paint?: number } = {}) {
+  constructor(app: Appearance, material?: THREE.Material, opts: { secondary?: boolean; lod?: number; hd?: boolean; /** paint resolution multiple (1 the world, 2 hd; close-ups up to 4) */ paint?: number; /** the first person's fine sleeves (default: at 4) */ fine?: boolean } = {}) {
     this.lod = opts.lod ?? 0;
     const pk = opts.paint ?? (opts.hd ? 2 : 1);
     this.page = makePageTexture(PAGE * pk);
-    this.gg = new GGSkin(pk, this.page);
+    this.gg = new GGSkin(pk, this.page, opts.fine ?? pk >= 4);
     this.app = normalizeAppearance(app);
     this.s = this.app.height;
     this.seed = hashApp(this.app);
@@ -778,7 +781,9 @@ export class HumanRig {
     const appKey = JSON.stringify(this.app);
     const shapeKey = JSON.stringify([D.top?.kind, D.top?.sleeve, D.outer?.kind, D.outer?.sleeve, D.bottom?.kind, D.legsKind, D.feet?.kind, D.hands?.kind, D.hat?.kind, D.mask?.kind, D.back?.kind, D.back?.size, !!D.wrist, D.suit, D.hatFlat, D.badge ? 1 : 0, this.ggOverrides.bust, this.ggOverrides.hairStyle, this.ggOverrides.hairVolume, this.ggOverrides.inflate]);
     const severed = new Set([...(cond.sev || []), ...coveredParts(cond.cyber)]);
-    const gk = this.lod + appKey + shapeKey + [...severed].sort().join(',');
+    // (a bandage is wound round the limb in the mesh too)
+    const wraps = (cond.wounds || []).filter((w) => w.t).map((w) => [w.p, w.h, w.z, w.r].join()).join(';');
+    const gk = this.lod + appKey + shapeKey + [...severed].sort().join(',') + wraps;
     const { cond: _c, ...looks } = full;
     void _c;
     const condKey = JSON.stringify({ ...cond, bleeding: undefined, stump: undefined, prost: undefined, sev: undefined, cyber: undefined });
@@ -786,7 +791,7 @@ export class HumanRig {
     if (gk !== this.geoKey) {
       this.geoKey = gk;
       this.texKey = '';
-      const geo = this.gg.build(spec, this.dims, severed, this.lod, this.boneIndex);
+      const geo = this.gg.build(spec, this.dims, severed, this.lod, this.boneIndex, cond.wounds);
       if (this.ggOverrides.inflate) { const hb = new Set([this.boneIndex('head'), this.boneIndex('hair' as BoneKey)]); subdivideHead(geo, hb, 2); inflateHead(geo, this.dims, this.ggOverrides.inflate, hb); }
       const old = this.mesh.geometry;
       this.mesh.geometry = geo;
@@ -1119,7 +1124,7 @@ export class HumanRig {
       // a stump bleeds from the cut, not from where the missing part used to hang
       const cs = sev?.includes(part) ? cutSpec(part, this.dims) : null;
       const pos = cs ? new THREE.Vector3(cs.pos[0], cs.pos[1], cs.pos[2]).applyMatrix4(this.bones[cs.bone].matrixWorld)
-        : new THREE.Vector3(at[1] * s, at[2] * s, at[3] * s).applyMatrix4(this.bones[at[0]].matrixWorld);
+        : this.markPoint(part, new THREE.Vector3()) ?? new THREE.Vector3(at[1] * s, at[2] * s, at[3] * s).applyMatrix4(this.bones[at[0]].matrixWorld);
       out.push({ part, pos, rate });
     }
     return out;
@@ -1129,8 +1134,23 @@ export class HumanRig {
   partPoint(part: string, out = new THREE.Vector3()): THREE.Vector3 | null {
     const at = WOUND_AT[part]; if (!at) return null;
     this.root.updateMatrixWorld(true);
+    if (this.markPoint(part, out)) return out;
     const s = this.s;
     return out.set(at[1] * s, at[2] * s, at[3] * s).applyMatrix4(this.bones[at[0]].matrixWorld);
+  }
+
+  /** the worst mark on a part (where it bleeds from, what a treatment goes to) */
+  private markPoint(part: string, out: THREE.Vector3): THREE.Vector3 | null {
+    let best: WoundMark | null = null, bs = -1;
+    for (const w of this.outfit.cond?.wounds ?? []) if (w.p === part) { const k = w.o ? 0 : 1 + (w.w ?? 0) * 20 + (w.g || 0) * 4 + w.d * 2 + (w.k ? 1 : 0); if (k > bs) { bs = k; best = w; } }
+    return best ? this.spotPoint(part, best.a, best.h, out) : null;
+  }
+  /** World position of a place on the skin: a wound's part and place (Injury.part, Injury.at). Matrices must be up to date. */
+  spotPoint(part: string, deg: number, h: number, out = new THREE.Vector3(), normal?: THREE.Vector3): THREE.Vector3 | null {
+    const q = this.gg.spot(part, deg, h); if (!q) return null;
+    const i = this.boneIndex(q.bone as BoneKey), bone = this.skeleton.bones[i];
+    if (normal) normal.set(q.N[0], q.N[1], q.N[2]).transformDirection(bone.matrixWorld);
+    return out.set(q.C[0], q.C[1], q.C[2]).applyMatrix4(this.skeleton.boneInverses[i]).applyMatrix4(bone.matrixWorld);
   }
 
   /** world position of a joint */
@@ -1198,8 +1218,8 @@ export function randomAppearance(rnd: () => number): Appearance {
  * frame (idle breathing, fidgets, blinking, emotes via `rig.playEmote(name)`),
  * and `rig.dispose()` when done.
  */
-export function createPreviewRig(app: Appearance, outfit: Outfit = {}, opts: { outline?: number | false } = {}): HumanRig {
-  const rig = new HumanRig(app, worldMaterial({ noVis: true, noFog: true, noGrid: true }), { secondary: true, hd: true });
+export function createPreviewRig(app: Appearance, outfit: Outfit = {}, opts: { outline?: number | false; /** 4: a body looked at from close by (its wounds) */ paint?: number } = {}): HumanRig {
+  const rig = new HumanRig(app, worldMaterial({ noVis: true, noFog: true, noGrid: true }), { secondary: true, hd: true, paint: opts.paint, fine: false });
   rig.setOutfit(outfit);
   // standalone scenes have no edge pass of their own: the rig brings its black outline
   rig.setOutline(opts.outline ?? 1);

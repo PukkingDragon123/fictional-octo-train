@@ -28,6 +28,7 @@ import { UseObjectAction } from '../actions/world';
 import { itemDef } from '../items/item';
 import { tearDef, creatureLimbFx, CreatureLimbFx } from '../gore/tearing';
 import { redirectPart, isLimbPart } from '../survival/limbs';
+import { hitAngle } from '../survival/wounds';
 import { cuesFrame } from './cues';
 import { dreadBefore, dreadPlace, dreadAfter, dreadHost, dreadFrame, dreadFlickPoll, dreadFlickStep, lightOut } from './dread';
 import './spawnTables';
@@ -976,7 +977,8 @@ export function applyHitToPlayer(p: Player, h: HitInfo) {
     bus.emit('think', p, 'My clothes took the hit.');
   }
   const sev = clamp(h.dmg / 30, 0.15, 1);
-  p.body.addInjury(part, kind, sev, { corruptChance: kind === 'bruise' ? 0 : h.corrupt, dirty: true });
+  // where it lands is the side it came from; a creature's open cut is a claw's unless it bit
+  p.body.addInjury(part, kind, sev, { corruptChance: kind === 'bruise' ? 0 : h.corrupt, dirty: true, from: hitAngle(p.facing, p.x, p.z, h.from[0], h.from[1]), cause: kind === 'scratch' || kind === 'laceration' ? 'claw' : undefined });
   p.body.health = Math.max(0, p.body.health - h.dmg * 0.35);
   p.body.panic = Math.min(100, p.body.panic + 18);
   // knockback

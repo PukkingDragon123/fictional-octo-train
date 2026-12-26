@@ -765,17 +765,28 @@ export class HumanAnimator {
       if (r > 0.3) { p.gripL = 0.85; p.gripR = 0.85; }
       if (sn > 0.3) { add(p, 'uarmL', 0, 0, 0.12 * sn); add(p, 'uarmR', 0, 0, -0.12 * sn); }
       // body height (running: it sinks into each stance and floats between them); braking sits down into the hips
-      let ry = bob - sn * 0.24 - limp * Math.max(0, injL ? -sL : sL) * 0.05 * w - 0.015 * w - hv * 0.03 * w;
+      let ry = bob * (1 - limp) - sn * 0.24 - 0.015 * w - hv * 0.03 * w;
       ry += (-B.sink * G.compress + B.flight * G.flight - 0.012) * r * w;
       ry -= B.brakeSit * brk;
       p.rootZ = (p.rootZ ?? 0) - 0.05 * brk;
       add(p, 'spine', 0.14 * brk, 0, 0); add(p, 'head', -0.08 * brk, 0, 0);
       if (inp.drunk) ry -= 0.02 * inp.drunk;
       p.rootY = (p.rootY ?? 0) * (1 - w) + ry;
-      // limp: torso leans over the injured leg during its stance, the hip hikes on the other
+      // limp: the body drops and folds onto the bad leg as it lands and is thrown off it again; then it stands tall on the
+      // good one, that hip hitched up to bring the bad leg through, nearly straight. The far arm goes out for balance
       if (limp > 0.05) {
-        add(p, 'spine', 0.05 * limp * w, 0, (injL ? 1 : -1) * Math.max(0, injL ? -sL : sL) * 0.14 * limp * w);
-        add(p, 'hips', 0, 0, (injL ? -1 : 1) * Math.max(0, injL ? -sL : sL) * 0.06 * limp * w);
+        const k = injL ? 1 : -1, q = ph + (injL ? 0 : Math.PI), L = limp * w;
+        const on = Math.pow(Math.max(0, -Math.cos(q + 0.42)), 1.25), off = Math.max(0, Math.cos(q + 0.1));
+        p.rootY += (-0.088 * on + 0.012 * off) * L;
+        p.rootZ = (p.rootZ ?? 0) + (0.04 * on - 0.032 * off) * L;
+        p.rootX = (p.rootX ?? 0) + k * (0.03 * on - 0.04 * off) * L;
+        add(p, 'hips', 0.04 * on * L, 0, k * (0.18 * off - 0.06 * on) * L);
+        add(p, 'spine', (0.03 + 0.24 * on) * L, k * -0.06 * on * L, k * (-0.25 * on - 0.02 * off) * L);
+        add(p, 'chest', 0.05 * on * L, 0, k * -0.1 * on * L);
+        add(p, 'neck', 0.04 * on * L, 0, 0); add(p, 'head', 0.1 * on * L, 0, k * (0.17 * on + 0.03 * off) * L);
+        const far = injL ? 'R' : 'L';
+        add(p, ('uarm' + far) as JointName, 0, 0, -k * (0.12 + 0.34 * on) * L); add(p, ('farm' + far) as JointName, -0.22 * on * L, 0, 0);
+        add(p, ('uarm' + (injL ? 'L' : 'R')) as JointName, 0, 0, k * 0.05 * L);
       }
     }
 
@@ -1095,7 +1106,9 @@ export class HumanAnimator {
       if ((S === 'R' && busyR) || (S === 'L' && busyL)) return;
       const r = S === 'L' ? this.reachL : this.reachR;
       r.to(w * 0.85, k * 0.1, m[1] === 'thigh' ? -0.22 : -0.33, 0.09, 2).pole(k * 0.7, 0.1, -0.4);
-      add(p, 'spine', 0.22, 0, k * 0.08); add(p, 'chest', 0.08, 0, 0); add(p, 'head', 0.2, 0, 0);
+      // (walking on it, the limp does the bending)
+      const b = moving && inp.limp > 0.3 ? 0.25 : 1;
+      add(p, 'spine', 0.22 * b, 0, k * 0.08 * b); add(p, 'chest', 0.08 * b, 0, 0); add(p, 'head', 0.2 * b, 0, 0);
       return;
     }
     const side = busyL && !busyR ? 'R' : busyR && !busyL ? 'L' : 'L';

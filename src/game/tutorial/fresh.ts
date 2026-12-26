@@ -7,8 +7,9 @@ import type { Player } from '../../entities/player';
 
 export function freshStart(p: Player | null | undefined) {
   if (!p) return;
-  const b = p.body as unknown as { parts: Record<string, { injuries: unknown[] }>; blood: number; health: number; panic: number; stress: number; maxHealth?: () => number };
+  const b = p.body as unknown as { parts: Record<string, { injuries: unknown[] }>; scars: unknown[]; blood: number; health: number; panic: number; stress: number; maxHealth?: () => number };
   for (const k of Object.keys(b.parts)) b.parts[k].injuries = [];
+  b.scars = [];
   b.blood = 100;
   b.health = b.maxHealth ? b.maxHealth() : 100;
   b.panic = 0;

@@ -7,6 +7,7 @@
 import { clamp01, sstep, mixc, G, h2, vnoise, vnoise3, shadeInto, over, hairPx, scaleO, glyphAt, lum3, type O4, type C3 } from './lib';
 import type { GGSpec, Props, Garm } from './types';
 import type { Face } from './mesh';
+import { woundPainter } from './wounds';
 import type { Appearance, RigCondition } from '../humanRig';
 import { TATTOOS, TATTOO_SPOTS, TEXT_TATTOOS, SCAR_SPOTS, KNUCKLES, NAILS } from '../humanLooks';
 
@@ -39,7 +40,7 @@ export function partOf(c: Ctx, P: Props): string {
  * Build the per-material painters for a spec. Returns { mat: painter } (body, skin, hand, shoe, head, ear,
  * nose, hair, hat, hat2, acc) plus `overlay(c, o)`, the condition / body-mark pass.
  */
-export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCondition, /** a close-up's arms: the glove ends at the wrist, taped to the sleeve */ close = false) {
+export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCondition, /** a close-up's arms: the glove ends at the wrist, taped to the sleeve */ close = false, faces: Face[] = []) {
   const H = P.H, hu = P.hu, D = sp.dress, skin = sp.skin, hair = sp.hair;
   const top = D.top, outer = D.outer, bot = D.bottom;
   const hz = D.suit === 'hazmat';
@@ -998,6 +999,8 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
     if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2;
     return [da * r, c.y - sp.y];
   }
+  // each wound and scar at the spot it landed (./wounds.ts)
+  const marks = cond.wounds?.length ? woundPainter(P, faces, cond.wounds, skinC) : null;
   const wet = cond.wet ?? 0, dirt = cond.dirt ?? 0, corrupt = cond.corrupt ?? 0;
   /** angle round the torso / a limb (deg, 0 = front, +90 = left / outer) and the local radius */
   function spotAngle(c: Ctx, limb: boolean): [number, number] {
@@ -1053,6 +1056,7 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
     }
     if (dirt) { const n = vnoise3(c.x * 20, c.y * 20, c.z * 20, 71); const low = 1 - clamp01(c.y / (H * 0.6)); if (n < 0.25 + dirt * 0.1 + low * 0.2) over(o, [76, 62, 44], 0.12 * dirt + low * 0.1); }
     if (wet) { scaleO(o, 1 - wet * 0.07); if (h2(c.i, c.j >> 2, 81) > 0.97 - wet * 0.01) over(o, [255, 255, 255], 0.2); }
+    if (marks) marks.paint(c, o, !hz && (c.mat === 'hand' ? !D.hands : c.mat === 'shoe' ? !D.feet : skinNow || c.mat === 'head' || c.mat === 'ear'));
     const part = partOf(c, P);
     // bandages: gauze wraps round the middle of the part
     const bd = band[part];

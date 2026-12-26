@@ -85,6 +85,8 @@ class Foot {
   fx = 0; fz = 0; fy = 0; fyaw = 0; froll = 0;
   tx = 0; tz = 0; ty = 0; tyaw = 0;
   roll = 0; landRoll = -0.2;
+  /** metres the swing goes out round (a stiff, sore leg) */
+  swing = 0;
   /** output: ankle (root space), yaw (root space), pitch (toe down +) */
   ax = 0; ay = 0; az = 0; yawR = 0; pitch = 0;
   constructor(public k: 1 | -1) {}
@@ -128,6 +130,8 @@ export class Gait {
   /** which foot swings first when it next sets off (a leap came down on the other), -1 for whichever trails */
   prefer = -1;
   private stepCool = 0;
+  /** how fast the clock runs in this part of a limp (1 even) */
+  private pace = 1;
   private lastV = 0;
   private restT = 0;
 
@@ -183,7 +187,7 @@ export class Gait {
     // out of the blocks: while it is still gathering speed the steps are short, quick and stay on the floor
     const bu = f.run * Math.min(1, Math.max(0, (this.acc - 3) / 6)) * Math.min(1, Math.max(0, (F.burstV - v) / (F.burstV * 0.5)));
     this.burst += (bu - this.burst) * (1 - Math.exp(-(bu > this.burst ? 24 : 7) * dt));
-    this.S = Math.max(0.35, (1 - F.burstS * this.burst) * (Sw + (Sr - Sw) * run) * (1 - 0.14 * sn) * (1 - 0.28 * f.limp) * side * (1 - f.tired * 0.14) * (1 - f.heavy * 0.16) * (1 - f.stiff * 0.2));
+    this.S = Math.max(0.35, (1 - F.burstS * this.burst) * (Sw + (Sr - Sw) * run) * (1 - 0.14 * sn) * (1 - 0.2 * f.limp) * side * (1 - f.tired * 0.14) * (1 - f.heavy * 0.16) * (1 - f.stiff * 0.2));
     this.beta = (F.walkBeta + (F.sneakBeta - F.walkBeta) * sn) * (1 - run) + F.runBeta * run + f.heavy * 0.05 * (1 - run) + F.burstBeta * this.burst * run;
     const beta = this.beta;
     if (!this.init) this.plantAll(f, D);
@@ -198,10 +202,11 @@ export class Gait {
     let dcyc = 0;
     if (this.moving) {
       dcyc = (v / this.S) * dt;
-      if (f.limp > 0.05) {
-        const inj = this.feet[f.limpR ? 1 : 0];
-        dcyc *= !inj.sw ? 1 + f.limp * 0.55 : 1 - f.limp * 0.3;
-      }
+      // a bad leg: hurried off it (its stance is short and the good foot comes down quickly, close by), then a long wait
+      // on the good one while it is brought through
+      this.pace = 1;
+      if (f.limp > 0.05) this.pace = !this.feet[f.limpR ? 1 : 0].sw ? 1 + f.limp * 0.75 : 1 - f.limp * 0.34;
+      dcyc *= this.pace;
       // the planted foot keeps the clock honest: while one foot carries the body, the cycle is where that foot is under it
       // (speed changes, first steps, braking and sharp turns stay in step with the ground, no stretched trailing leg)
       const A0 = this.feet[0], B0 = this.feet[1];
@@ -264,7 +269,8 @@ export class Gait {
         let r: number;
         if (run > 0.5) r = st < 0.2 ? ft.landRoll * (1 - smooth(st / 0.2)) : st > 0.4 ? 0.75 * Math.pow((st - 0.4) / 0.6, 1.6) : 0;
         else r = st < 0.16 ? ft.landRoll * (1 - smooth(st / 0.16)) : st > 0.55 ? 0.6 * Math.pow((st - 0.55) / 0.45, 1.8) : 0;
-        ft.roll = r;
+        // no push off the toes of a bad leg: it is only stood on
+        ft.roll = r > 0 && f.limp > 0.05 && (i === 1) === f.limpR ? r * (1 - 0.75 * f.limp) : r;
       } else ft.roll *= Math.exp(-12 * dt);
     }
     // time-warped phase for the arms and pelvis: stance spans half the cycle. Followed, never set: it cannot jump
@@ -320,13 +326,15 @@ export class Gait {
   }
 
   private walkTarget(ft: Foot, f: GaitFrame, i: number, D: LegDims) {
-    const tRem = Math.max(0, 1 - ft.tau) * (1 - ft.u0) * this.S / Math.max(0.3, this.v);
+    const bad = f.limp > 0.05 ? ((i === 1) === f.limpR ? 1 : -1) : 0;
+    const tRem = Math.max(0, 1 - ft.tau) * (1 - ft.u0) * this.S / Math.max(0.3, this.v) / (bad ? this.pace : 1);
     // where the body will be when it lands, speeding up or slowing down included (it never predicts running backwards)
     const a = Math.max(-12, Math.min(12, this.acc)), tb = a < -0.5 ? Math.min(tRem, this.v / -a) : tRem;
     const go = Math.max(0, this.v * tb + 0.5 * a * tb * tb);
     const px = this.trkX + this.dirX * go, pz = this.trkZ + this.dirZ * go;
     const pyaw = this.yaw + this.turn * tRem * 0.8;
-    const lead = this.leadOf(f.run);
+    // limping, the good foot is put down beside the bad one rather than past it
+    const lead = this.leadOf(f.run) * (bad < 0 ? 1 - 0.6 * f.limp : 1);
     const s = D.s;
     // feet land close to the midline at speed, wider when sneaking or loaded; a drunk weaves; in a turn they land
     // outside the body, which leans in over them
@@ -335,7 +343,7 @@ export class Gait {
     const c = Math.cos(pyaw), sn = Math.sin(pyaw);
     ft.tx = px + c * w + this.dirX * lead;
     ft.tz = pz - sn * w + this.dirZ * lead;
-    ft.tyaw = pyaw + ft.k * 0.07;
+    ft.tyaw = pyaw + ft.k * (0.07 + (bad > 0 ? 0.26 * f.limp : 0));
   }
 
   /** how far (beyond comfortable reach) a planted foot trails the hip */
@@ -354,6 +362,9 @@ export class Gait {
       ft.dur = (1 - this.beta) * this.S / Math.max(0.3, this.v);
       ft.lift = (F.lift + (F.liftSneak - F.lift) * f.sneak + F.liftRun * f.run) * (1 - 0.5 * f.tired) * (1 - 0.3 * f.heavy) * (1 - 0.35 * f.stiff) * D.s;
       ft.landRoll = f.run > 0.5 ? 0.05 : (-0.26 + 0.28 * f.run) * (1 - 0.6 * f.sneak) * (1 - 0.7 * Math.max(f.tired, f.stiff));
+      ft.swing = 0;
+      // the bad one is swung round from the hip, its sole just clearing the floor, and set down flat
+      if (f.limp > 0.05 && (ft.k < 0) === f.limpR) { ft.lift *= 1 - 0.6 * f.limp; ft.landRoll *= 1 - 0.9 * Math.min(1, f.limp * 1.4); ft.swing = 0.11 * f.limp * D.s; }
     }
     this.stepCool = 0.06;
   }
@@ -402,6 +413,7 @@ export class Gait {
         const arc = Math.sin(Math.PI * Math.pow(t, ft.idle ? 0.9 : 0.74 - 0.12 * f.run));
         y = ft.fy + (ft.ty - ft.fy) * smooth(t * 1.15) + (ft.lift + climb * 0.8) * arc;
         yaw = lerpA(ft.fyaw, ft.tyaw, hz);
+        if (ft.swing && !ft.idle) { const o = ft.swing * Math.sin(Math.PI * t) * ft.k; x += c * o; z -= sn * o; }
         // walking, the toes come up as soon as they are clear; running, the foot trails behind the shin and then flicks level
         roll = ft.froll + (ft.landRoll - ft.froll) * smooth(t * (1.5 - 0.35 * f.run));
         if (!ft.idle) { const e = Math.min(1, t / 0.62); roll += 0.62 * f.run * Math.sin(Math.PI * e) * (1 - f.sneak) - 0.1 * (1 - f.run) * arc; }

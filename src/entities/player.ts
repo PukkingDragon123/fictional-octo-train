@@ -15,6 +15,7 @@ import { uid } from '../core/rng';
 import { bus } from '../core/events';
 import { clamp, dampAngle, wrapAngle } from '../core/math';
 import { occupationByKey } from '../survival/traits';
+import { woundMarks } from '../survival/wounds';
 import { cutParts, PROSTHETICS, prostFits, lossLevel, chainOf, Side, StumpCond, StumpLook } from '../survival/limbs';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
@@ -420,20 +421,11 @@ export class Player {
   computeCondition(): RigCondition {
     const b = this.body;
     const c: RigCondition = {};
-    const blood: Record<string, number> = {}, bandage: Record<string, number> = {}, bleeding: Record<string, number> = {};
+    const blood: Record<string, number> = {}, bleeding: Record<string, number> = {};
     const splint: string[] = [];
-    const bruise: Record<string, number> = {}, cut: Record<string, number> = {};
     for (const part of BODY_PARTS) {
       for (const inj of b.parts[part].injuries) {
-        if (inj.heal > 0.85) continue;
-        // bruises (a fracture swells and bruises too) and open cuts show on the skin (src/survival/impacts.ts)
-        const fresh = inj.sev * (1 - inj.heal * 0.7);
-        if (inj.type === 'bruise' || inj.type === 'fracture') bruise[part] = Math.max(bruise[part] ?? 0, inj.type === 'fracture' ? 3 : fresh > 0.45 ? 3 : fresh > 0.22 ? 2 : 1);
-        else if (!inj.bandage && (inj.type === 'scratch' || inj.type === 'laceration' || inj.type === 'deep' || inj.type === 'bite' || inj.type === 'glass' || inj.type === 'bullet')) cut[part] = Math.max(cut[part] ?? 0, inj.type === 'scratch' ? 1 : inj.type === 'deep' || inj.type === 'bite' || inj.type === 'bullet' ? 3 : 2);
         const bl = b.injuryBleed(inj);
-        const info = INJURY_INFO[inj.type];
-        if (info.bleed > 0 && !inj.bandage) blood[part] = Math.max(blood[part] ?? 0, Math.min(3, Math.max(1, Math.round((inj.sev * 2.2 + (bl > 0.3 ? 1 : 0)) * (1 - inj.heal * 0.8)))));
-        if (inj.bandage) bandage[part] = Math.max(bandage[part] ?? 0, inj.bandage.soak > 0.7 ? 2 : inj.bandage.soak > 0.3 ? 1.5 : 1);
         if (inj.splinted && !splint.includes(part)) splint.push(part);
         if (bl > 0.02) bleeding[part] = Math.max(bleeding[part] ?? 0, bl > 0.5 ? 3 : bl > 0.2 ? 2 : 1);
       }
@@ -441,11 +433,11 @@ export class Player {
     // fresh splashes (gore 'bloodied' events) on top of the wounds' own stains
     for (const [part, v] of Object.entries(this.splash)) if (v > 0.05) blood[part] = Math.max(blood[part] ?? 0, Math.min(3, Math.ceil(v * 3)));
     if (Object.keys(blood).length) c.blood = blood;
-    if (Object.keys(bandage).length) c.bandage = bandage;
     if (Object.keys(bleeding).length) c.bleeding = bleeding;
     if (splint.length) c.splint = splint.sort();
-    if (Object.keys(bruise).length) c.bruise = bruise;
-    if (Object.keys(cut).length) c.cut = cut;
+    // every wound and scar at the spot it landed (src/survival/wounds.ts)
+    const marks = woundMarks(b);
+    if (marks.length) c.wounds = marks;
     const lv = (v: number, a: number, b2: number, c3: number) => (v >= c3 ? 3 : v >= b2 ? 2 : v >= a ? 1 : 0);
     const wet = lv(b.wetness, 15, 40, 70); if (wet) c.wet = wet;
     const pale = lv(100 - b.blood, 25, 45, 65); if (pale) c.pale = pale;
@@ -575,9 +567,11 @@ export class Player {
       if (LS.gait === 'peg') { limp = Math.max(limp, 0.42); limpSide = LS.legProst.l === 'peg' ? 'L' : 'R'; }
       else if (LS.gait === 'prosthetic') { limp = Math.max(limp, 0.14); limpSide = LS.legProst.l ? 'L' : 'R'; }
     }
+    // what shows of a bad leg runs ahead of what it costs: a small hurt is favoured long before it slows anybody down
+    if (!LS) limp = Math.min(1, limp * 1.7);
     if (local && !LS && (m.limp > 0.05 || this.body.armPenalty() > 0.1)) {
       const dmg = (ps: string[]) => ps.reduce((s, p) => s + this.body.partDamage(p as any), 0);
-      limpSide = dmg(['thigh_l', 'shin_l', 'foot_l']) >= dmg(['thigh_r', 'shin_r', 'foot_r']) ? 'L' : 'R';
+      limpSide = this.body.limpSide();
       const frac = (p: string[]) => Math.min(1, p.reduce((s, q) => s + this.body.parts[q as 'farm_l'].injuries.filter((i) => i.type === 'fracture' && i.heal < 0.8).length, 0) * 0.8 + dmg(p) / 120);
       armL = frac(['uarm_l', 'farm_l']); armR = frac(['uarm_r', 'farm_r']);
     }
@@ -609,6 +603,10 @@ export class Player {
       // a trickle on a limb is left alone; the trunk, the head or a real bleed gets a hand on it
       if (clutch && best < 2 && !/^(torso|groin|head|neck)/.test(clutch)) clutch = undefined;
     }
+    // (a peer's body is not here: the leg it favours is the one that shows a wound)
+    if (!local && !limpSide && limp > 0.05) for (const w of this.rig.outfit.cond?.wounds ?? []) if (!w.o && /^(thigh|shin|foot)/.test(w.p)) limpSide = w.p.endsWith('_r') ? 'R' : 'L';
+    // a bad thigh is held as it is walked on
+    if (!clutch && limp > 0.4 && limpSide && this.speed > 0.2) clutch = (limpSide === 'R' ? 'thigh_r' : 'thigh_l');
     const I = this.animIn;
     I.speed = this.speed; I.stance = this.stance; I.under = this.under; I.diveDir = this.diveDir; I.full = full; I.action = action; I.actionT = this.visT; I.actionDur = this.actionDur;
     I.twoHanded = !!(this.handR && this.handR === this.handL); I.limp = limp; I.tired = m.tired; I.panic = m.panic;

@@ -60,7 +60,7 @@ export const isReviving = () => reviving;
 function freshBody(p: Player) {
   const b = p.body as unknown as Record<string, any>;
   for (const k of Object.keys(b.parts)) b.parts[k].injuries = [];
-  b.severed = []; b.phantom = 0;
+  b.severed = []; b.scars = []; b.phantom = 0;
   Object.assign(b, {
     hunger: 22, thirst: 26, fatigue: 30, endurance: 0.8, boredom: 10, unhappy: 20, stress: 35, panic: 12,
     corruption: 0, corruptInfected: false, sickness: 0, temp: 36.6, wetness: 0.6, drunk: 0, stuffed: 0,
