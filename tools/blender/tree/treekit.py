@@ -1,8 +1,7 @@
 """
-Limbo Phobia: the objects that hang on the skill tree's web (round 43). Small things about one unit high, seen at about a
-hundred pixels, so they are built from few strong shapes and baked at about a texel a pixel in blkit's pixel look.
-Each model is a function in objs_*.py that lays parts into a Part list; build(name, fn, out) bakes and writes one GLB of
-one mesh and one picture (src/ui/menus/archive/objs.ts loads it). scripts/treeModels.mjs runs them all.
+Limbo Phobia: a small kit for the one thing on the skill tree's screen that is modelled by hand, the way out
+(exitdoor.py); the nodes come from finished models (node.py). A function lays parts into a Part list; build(name, fn, out)
+bakes and writes one GLB of one mesh and one picture.
 Frame: x right, y up, z to the viewer.
 """
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))

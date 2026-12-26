@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { creatureFile, type CreatureCell } from '../../../game/archive';
 import type { Board, Piece } from './board';
+import { portrait } from './nodes';
 import { CLOCK, POINTER, RAMP, Type } from './type';
 
 const lines = (c: CanvasRenderingContext2D, s: string, w: number) => { const out: string[] = []; let l = ''; for (const q of s.split(/\s+/)) { if (l && c.measureText(l + ' ' + q).width > w) { out.push(l); l = q; } else l = l ? l + ' ' + q : q; } if (l) out.push(l); return out; };
@@ -16,11 +17,11 @@ function paper(c: CanvasRenderingContext2D, W: number, H: number, seed: number, 
 }
 function page(W: number, H: number, head: string, body: string[], seed: number): HTMLCanvasElement {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!; paper(c, W, H, seed, [[238, 226, 192], [232, 220, 184], [242, 231, 202]][seed % 3] as [number, number, number]); c.textBaseline = 'alphabetic'; c.fillStyle = '#2a1c12'; c.font = '32px Alagard'; if (c.measureText(head).width > W - 26) c.font = '16px Alagard'; c.fillText(head, 14, 31);
-  c.font = '16px Alagard'; let y = 58; for (const [i, b] of body.entries()) { c.fillStyle = i ? '#6e4a28' : '#2e2118'; for (const l of lines(c, b, W - 26)) { if (y > H - 12) return cv; c.fillText(l, 14, y); y += 18; } y += 3; } return cv;
+  c.font = '16px Alagard'; const all = body.flatMap((b, i) => lines(c, b, W - 26).map((l) => [l, i] as const)), fit = all.length > 4 ? 5 : 4, lh = fit > 4 ? 16 : 18; let y = fit > 4 ? 53 : 57; all.slice(0, fit).forEach(([l, i], n) => { c.fillStyle = i ? '#6e4a28' : '#2e2118'; c.fillText(n === fit - 1 && all.length > fit ? l.replace(/[ .,;:]*$/, '...') : l, 14, y); y += lh; }); return cv;
 }
-function photo(url: string, W: number, H: number, seed: number, done: () => void): HTMLCanvasElement {
+function photo(url: string, W: number, H: number, seed: number, done: () => void, kind = ''): HTMLCanvasElement {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d')!, r = rnd(seed + 3); for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const e = Math.min(x, y, W - 2 - x, H - 2 - y), k = (e < 2 ? 0.82 : 1) * (0.97 + r() * 0.04); c.fillStyle = `rgb(${(248 * k) | 0},${(243 * k) | 0},${(228 * k) | 0})`; c.fillRect(x, y, 2, 2); } c.fillStyle = '#100f0c'; c.fillRect(8, 8, W - 16, H - 32);
-  const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = false; const pw = W - 16, ph = H - 32, k = Math.max(pw / im.width, ph / im.height), sw = pw / k, sh = ph / k; c.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 8, 8, pw, ph); c.fillStyle = 'rgba(255,240,200,.08)'; c.fillRect(8, 8, pw, ph / 3); for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(255,250,230,.35)'; c.fillRect(8 + r() * pw, 8 + r() * ph, 1 + r() * 9, 1); } done(); }; if (url) im.src = url; return cv;
+  const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = false; const pw = W - 16, ph = H - 32, k = Math.max(pw / im.width, ph / im.height), sw = pw / k, sh = ph / k; c.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 8, 8, pw, ph); c.fillStyle = 'rgba(255,240,200,.08)'; c.fillRect(8, 8, pw, ph / 3); for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(255,250,230,.35)'; c.fillRect(8 + r() * pw, 8 + r() * ph, 1 + r() * 9, 1); } done(); }; if (url) im.src = url; else if (kind) void portrait(kind).then((q) => { if (!q) return; const g = c.createRadialGradient(W / 2, H / 2, 8, W / 2, H / 2, W * 0.6); g.addColorStop(0, '#93a69c'); g.addColorStop(1, '#232b2a'); c.fillStyle = g; c.fillRect(8, 8, W - 16, H - 32); const z = (H - 34) * (0.96 + (seed % 5) * 0.08); c.imageSmoothingEnabled = false; c.save(); c.beginPath(); c.rect(8, 8, W - 16, H - 32); c.clip(); c.drawImage(q, W / 2 - z / 2 + ((seed % 7) - 3) * 3, 8 + (H - 32) / 2 - z / 2, z, z); c.restore(); done(); }); return cv;
 }
 const V = /* glsl */`
 uniform vec4 uRoll; uniform vec2 uSize; varying vec2 vU; varying vec3 vN, vW;
@@ -60,7 +61,7 @@ export class Files {
     const P: [string, string[]][] = [[f.cls ?? '', [f.what ?? '', ...f.notes.slice(0, 1)]], [f.rule?.name ?? 'Habits', [f.rule?.text ?? f.notes.join(' '), ...(f.rule ? f.notes : [])]], ['Weakness', [f.weak ?? '', f.perk ? `+${Math.round(f.perk.dmg * 100)}% harm to it. It notices you ${Math.round(f.perk.notice * 100)}% later.` : '']]];
     for (let i = 0; i < 3; i++) {
       const g = new THREE.Group(), [x, y] = NAIL(i); g.position.set(x, -y, 0); this.g.add(g); const nail = this.bd.piece('nail', 17); nail.g.position.set(0, 0, 20); g.add(nail.g); const r: Row = { g, ph: null, pg: null, nail, pay: null, scrap: null, a: 0, v: 2.4 + i * 0.5, big: [0, 0], seed: s + i * 7 }; this.has.push(i < f.shots ? 'print' : 'nail');
-      if (i < f.shots) { r.pg = new Sheet(page(246, 134, P[i][0], P[i][1].filter(Boolean), (s + i) % 97), 246, 134); g.add(r.pg.g); const ph: Sheet = (r.ph = new Sheet(photo(f.prints[i]?.url ?? '', 142, 126, s + i, () => ph.fresh()), 142, 126)); g.add(r.ph.g); }
+      if (i < f.shots) { r.pg = new Sheet(page(246, 134, P[i][0], P[i][1].filter(Boolean), (s + i) % 97), 246, 134); g.add(r.pg.g); const ph: Sheet = (r.ph = new Sheet(photo(f.prints[i]?.url ?? '', 142, 126, s + i, () => ph.fresh(), c.species), 142, 126)); g.add(r.ph.g); }
       else { const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; const q = cv.getContext('2d')!; paper(q, 30, 40, s + i, [232, 220, 184]); q.globalCompositeOperation = 'destination-in'; q.beginPath(); [[2, 0], [28, 0], [30, 10], [22, 13], [18, 21], [12, 12], [5, 17], [0, 8]].forEach(([a, b]) => q.lineTo(a, b)); q.fill(); r.scrap = new Sheet(cv, 30, 22); g.add(r.scrap.g); const p = this.bd.piece('flask', 34), t = new Type({ px: 2.2, ramp: RAMP.green }).say('+' + c.photoRp[i]); p.g.position.set(48, -2, 12); t.position.set(70, 18, 8); g.add(p.g, t); r.pay = { p, t }; }
       this.rows.push(r);
     } return true;

@@ -17,12 +17,14 @@ export const liveKey = (c: CreatureCell) => (c.species === 'wild' ? Object.keys(
 const SINK: Record<string, number> = { ht_manager: -1.25 };
 /** what keeps off the ground, and how high */
 const AIR: Record<string, number> = { lumenmoth: 1.1, bumble_bee: 1.0, queen_bee: 0.8, moon_wisp: 1.1, land_jelly: 0.7, balloon_puffer: 0.9, dp_fish_school: 0.9, dp_dolphin: 0.7, dp_angler: 0.8, tallow_pigeon: 0, yk_chochin: 0.9, yk_momen: 1.0, yk_tsurube: 1.0, bubble_mite: 0.6 };
+/** what lies along the air is tipped up to be seen */
+const TIP: Record<string, number> = { yk_momen: 0.8 };
 /** what does not walk about: it turns, sways, reaches */
-const STILL = /^(seated|still_life|chess_clock|chess_case|bacteria_mass|fungus_mind|mold_sponge|ht_manager|yk_mokumoku|yk_tsurube|carpet_grub|token_whelk|hollow|paper_grazer|dp_fish_school)$/;
+const STILL = /^(seated|still_life|chess_clock|chess_case|bacteria_mass|fungus_mind|mold_sponge|ht_manager|yk_mokumoku|yk_tsurube|yk_momen|carpet_grub|token_whelk|hollow|paper_grazer|dp_fish_school)$/;
 
 function make(k: Kit, c: CreatureCell, sc: Scene) {
   const f = creatureFile(c.id)!, s = hash(c.id), key = liveKey(c), lift = AIR[c.species] ?? 0, R = (a: number, b: number) => a + (b - a) * Math.random();
-  k.prac(-1.5, 2.3, 1.1, 0xffe6c4, f.met ? 1.5 : 0.02, 4.5);
+  k.prac(-1.5, 2.3, 1.1, 0xffe6c4, f.met ? (c.species in TIP ? 0.4 : 1.5) : 0.02, 4.5);
   k.beast(key, { at: [0, -0.3], y: (SINK[c.species] ?? 0) + lift, hmax: c.threat >= 5 ? 3.3 : 2.5, wmax: 3.3 }, (b: Beast) => {
     // how near it is shot: a small thing from the floor, a great one from below, so that everything looms
     const h = Math.max(0.12, b.size.y), long = Math.max(b.size.x, b.size.z), m = Math.max(h, long * 0.8), sh = sc.shot!; const d = Math.max(1.5, Math.min(5.0, 0.9 + m * 1.95)); sh.d = d; sh.near = 1; sh.fov = 40; sh.y = lift + h * 0.55; sh.h = Math.max(0.22, lift + h * (h > 1.6 ? 0.3 : 0.62)); sh.z = -0.2; sh.yaw = 13; sh.side = -0.2; sh.up = 0.12; const y0 = b.g.position.y;
@@ -39,7 +41,7 @@ function make(k: Kit, c: CreatureCell, sc: Scene) {
       else { b.gait(false); want = cam(); if (cry && left < 2.4) { cry = 0; k.snd('mn_creak', 0.12, 0.6 + s * 0.5); } if (left < 0) next(); }
       const dy = ((want - yaw + P * 3) % (P * 2)) - P; yaw += Math.sign(dy) * Math.min(Math.abs(dy), dt * (mode === 'look' ? 2.4 : 3.2)); b.g.rotation.y = yaw; lean += ((mode === 'look' ? 1 : 0) - lean) * (1 - Math.exp(-2.2 * dt));
       // it leans in; what flies bobs, what stands breathes
-      b.g.rotation.x = lean * 0.09; b.g.scale.setScalar(1 + lean * 0.05); p.y = y0 + (lift ? Math.sin(t * 1.6 + s * 9) * 0.07 : 0); if (still && !lift) b.g.scale.y *= 1 + 0.015 * Math.sin(t * 1.4);
+      b.g.rotation.x = (TIP[c.species] ?? 0) * (1 + 0.12 * Math.sin(t * 0.6)) + lean * 0.09; b.g.scale.setScalar(1 + lean * 0.05); p.y = y0 + (lift ? Math.sin(t * 1.6 + s * 9) * 0.07 : 0); if (still && !lift) b.g.scale.y *= 1 + 0.015 * Math.sin(t * 1.4);
     });
   });
 }

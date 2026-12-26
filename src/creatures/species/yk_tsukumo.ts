@@ -1117,6 +1117,7 @@ const defs = [
     sounds: { idle: 'cloth', alert: 'carpet_rustle' },
     scan: { cls: 'Aerial / textile (Kisaragi)', notes: ['About ten metres of plain white cotton (tan), flying in a travelling wave.', 'Has wrapped a unit\'s head once; let go when the unit stopped struggling.'] },
     build: buildMomen, animate: animateMomen, think: thinkMomen,
+    animateGallery: (rig: Rig, t: number) => { const R = rig as TRig; R.m ??= {}; R.m.h = 0; animateMomen(rig, { mem: { net: { h: 0 } } } as unknown as Creature, t, 0); },
   }),
   def({
     ...COMMON, key: 'yk_mokumoku', name: 'Mokumokuren', code: 'KS-11 // EYES IN THE SHŌJI', temperament: 'neutral', threat: 0, walk: 0, run: 0, turn: 0, radius: 0.2, height: 1.8, weight: 0, maxPerZone: 2, flags: { immortal: true, noCorpse: true },
