@@ -160,21 +160,8 @@
 }
 @media (max-height: 519px) { .ct-scr { font-size: var(--t-m); } .ct-head small { display: none; } }
 
-/* ---------------------------------------------------------------- hanging signs (signs.ts) */
-.hs { position: relative; display: block; flex: none; margin: 0; padding: 0; border: 0; background: none; outline: none; cursor: var(--cur-hand, pointer);
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-family: var(--font-new); color: transparent; }
-
-.hs:disabled { cursor: default; opacity: 0.45; }
-
-/* ---------------------------------------------------------------- 3D gears (gears3d.ts) */
-
-.gb { position: relative; display: inline-flex; align-items: center; gap: calc(var(--ks) * 2); margin: 0; padding: 0; border: 0; background: none; outline: none; cursor: var(--cur-hand, pointer);
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-family: var(--font-new); }
-
-.gc { position: relative; flex: none; }
-
 /* Alagard is a smooth grotesque: the menus render it antialiased (the global style sets no smoothing for the old pixel face) */
-.nx, .ps, .bt3, .kd-veil, .ct, .hs, .gb, .gc { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-kerning: normal; }
+.nx, .ps, .bt3, .kd-veil, .ct { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-kerning: normal; }
 /* round 21: the page's model beside its gear; the word only while hot */
 
 /* round 21: a terminal action as a little model in phosphor (crtAct icon); its word only while hot */

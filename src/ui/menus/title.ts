@@ -6,16 +6,10 @@
 // fridge, the benches and their first-person mini-games, the requisition) and
 // UNIT ROOM 4 (the SubjectRoom of room3d.ts, rooms/subject.ts: the unit in the
 // chair; tap a part of the unit and the lights come on for the creator).
-// The menu is plain floating words in the game's font (Alagard, ink outline)
-// over the dark side of the booth; the feed tubes are hot, and so are the
-// switches, the microphone, the mug, the lamp, the phone, the chair and the window.
-// Click a feed (or its DOM twin, or press 1-3) and the camera dives into the
-// tube; a CRT cut drops you into that room, where you can look around and
-// poke things; Q / E (or the arrows in the HUD) change channel, Esc goes back
-// to the monitors. NEW UNIT goes to the unit room and the lights come on
-// for the creator (intake.ts). SETTINGS sits beside a real 3D steel gear
-// (gears3d.ts); CONTROLS, ABOUT, CO-OP and the CASE FILES open on a green
-// phosphor terminal (terminal.ts).
+// The main menu is floating type over the reel (front/front.ts); its saves are tapes on a shelf (saves/), its settings and
+// controls one bench machine (bench/). In the hub the feed tubes and the props are hot: click a feed (or its twin, or press
+// 1-3) and the camera dives into the tube; Q / E change channel, Esc goes back. NEW UNIT goes to the unit room and the
+// lights come on for the creator (intake.ts). Co-op and the credits open on a green phosphor terminal (terminal.ts).
 import { bus } from '../../core/events';
 import { Game } from '../../game/game';
 import { randomAppearance } from '../../entities/humanRig';
