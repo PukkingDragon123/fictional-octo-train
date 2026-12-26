@@ -14,7 +14,6 @@ import { worldMaterial } from '../../gfx/materials';
 import { defDread } from '../dread';
 import { TEARS } from '../../gore/tearing';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE STRIDER — Level 0's tall walker. It was a person once: the Institute has

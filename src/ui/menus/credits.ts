@@ -23,7 +23,7 @@ export function creditLines(): Print[] {
   const authors = [...new Set(AUDIO_CREDITS.map((a) => a.author.replace(/@.*/, '')))].sort((a, b) => a.localeCompare(b));
   return [
     { say: 'All names, places, inhabitants and story are original. Inspired by systemic survival games, the 2019 "noclip" creepypasta, liminal-space photography and VHS-era found footage.' },
-    { head: 'Sound', icon: 'speaker' }, { say: 'Every sound effect, ambience and music track is a recording from OpenGameArt.org, dedicated to the public domain (CC0 1.0). With thanks to' }, ...authors.map((a) => ({ name: a, of: '' })),
+    { head: 'Sound', icon: 'speaker' }, { say: 'Every sound effect, ambience and music track is a recording from OpenGameArt.org or the Internet Archive, dedicated to the public domain (CC0 1.0). With thanks to' }, ...authors.map((a) => ({ name: a, of: '' })),
     { head: 'Voice', icon: 'phone' }, { name: 'Dr. Iris Calder', of: 'Synthesised speech, Kokoro-82M, Apache 2.0' },
     { head: 'Props', icon: 'crate' }, { say: `Lab props from Poly Haven (polyhaven.com), CC0 1.0: ${PROP_CREDITS.join(', ')}. Every other model, texture and inhabitant is made for the game.` },
     { head: 'Type', icon: 'letter' }, ...FONT_CREDITS.map(([n, by, lic]) => ({ name: n, of: `${by}, ${lic}` })),

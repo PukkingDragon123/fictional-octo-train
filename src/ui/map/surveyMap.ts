@@ -70,7 +70,7 @@ export class SurveyMap {
       this.open = true; if (G.input) G.input.pointerOverUI = true; G.hudBody?.setHidden?.('map', true); fpClaim('map', 1.3, { cinematic: 'full', eyePitch: 34 }); document.body.append(this.el); void this.el.offsetWidth; this.el.classList.add('on'); this.el.style.opacity = '1'; this.el.style.pointerEvents = '';
       this.up.set(0); this.up.to = 1; this.c.follow = true; this.c.vx = this.c.vy = this.c.yv = this.c.tv = 0; this.yaw.set(eyeYaw()); this.yaw.to = eyeYaw(); this.tilt.set(0.9); this.tilt.to = LEAN; this.wake = 0; this.show(zoneNow()); this.makeLevels(); snd('raise'); setTimeout(() => { if (this.open) snd('wake'); }, 170); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.frame);
     } else {
-      this.open = false; this.up.to = 0; snd('back'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
+      this.open = false; this.up.to = 0; snd('switch', 0.8); snd('back'); if (G.input) G.input.pointerOverUI = false; this.el.style.opacity = '0'; this.el.style.pointerEvents = 'none'; this.ptr.down = 0; this.touch.clear();
       setTimeout(() => { if (this.open) return; fpRelease('map'); G.pr.overlayTrue = 0; G.hudBody?.setHidden?.('map', false); this.el.classList.remove('on'); this.el.remove(); cancelAnimationFrame(this.raf); }, motion() > 0.2 ? 230 : 60);
     }
   }

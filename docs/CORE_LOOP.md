@@ -42,6 +42,20 @@ show you doing or 3d hologram instead".
 - A node opens when ANY linked neighbour is open. Upgrades cost RP; quests are deeds, claimed here for money, RP and
   what lies behind; creature files take three photographs (what it is; its rule; its weakness, a perk and RP).
 
+## Progression
+The user, 2026-12-26: "make progression feel more fair and exciting, unlock new functions, crafting recipes, very cool
+progression, unlock new things, cool stuff".
+- **Every node hands over something new to do**: a tool, a move, a recipe, a piece, a table, a room, a way to a new place. A bare
+  percentage is never a node; where a number belongs, it comes along with the thing.
+- **Each row climbs to a prize** worth walking towards, visible from the first day behind its chain: a function that changes how
+  the game is played.
+- **Fair**: every run moves you on. What you learned (photographs, scans, deeds, finds taken apart) is paid even when you die;
+  only what you carried is lost. The first run buys a node, a usual run after it about one more, a prize about three runs.
+  No wall of luck: what a node or recipe needs can be found at the depth you can already reach, and a run of bad luck ends.
+- **Three ways to a recipe**: a node, a find taken apart at the research table, a sheet found in the world. The book shows the
+  shape of what is missing and which of the three will give it.
+- **An unlock is an event**: the thing itself comes out in front of you, it can be tried soon, and the next goal is set.
+
 ## Building
 - **The blueprint** (B): the world turns to drafting paper; pieces float as 3D models by category. The chosen piece shows
   a detailed drawing of itself, what it does, and what it needs.

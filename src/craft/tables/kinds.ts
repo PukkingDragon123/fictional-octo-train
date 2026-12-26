@@ -51,6 +51,8 @@ export function movesOf(r: Recipe): Move[] {
 }
 
 export interface Entry { r: Recipe; chk: CraftCheck; ok: boolean }
+/** the thing a recipe works on and gives back better (a coat patched, water made clean, a cell charged) */
+export const mended = (r: Recipe) => r.inputs.find((i) => i.keep && r.outputs.some((o) => o.item === i.item));
 /** does this recipe want a tool in the hand (kept, not used up)? */
 const wantsTool = (r: Recipe) => r.inputs.some((i) => i.keep && !i.fluid && !r.outputs.some((o) => o.item === i.item));
 /** is there no table of this kind on the floor? (then the old bench does its work) */
@@ -69,7 +71,7 @@ export function listFor(kind: Kind, p: Player): Entry[] {
       if (kind === 'mat') { if (r.needs?.length || wantsTool(r)) continue; }
       else if (kind === 'wood' && h !== 'mat') { if (!lack.has(h)) lack.set(h, lacks(p, h)); if (!lack.get(h)) continue; } else continue;
     }
-    const chk = checkRecipe(p, r), e = { r, chk, ok: chk.ok };
+    const chk = checkRecipe(p, r), e = { r, chk, ok: chk.ok }, m = mended(r); if (m && !chk.picks.some((k) => k.inp === m)) continue; // (nothing here needs it)
     if (chk.ok) ok.push(e);
     else if (mine) (r.inputs.some((i) => !i.keep && pool.some((it) => matches(it, i.item))) ? poor : rest).push(e);
   }

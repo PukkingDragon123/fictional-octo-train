@@ -23,7 +23,7 @@ def leather_strips():
     done('leather_strips', 0.21)
 def cloth():
     go()                                                            # a folded length with its corner thrown over
-    pl = lambda g, a, b: mixc(mixc(tint(0xe8dcc0, g, 16, 0.12, 2), 0xb83a2c, ((np.abs((a * 5) % 1 - 0.5) < 0.12) | (np.abs((b * 5) % 1 - 0.5) < 0.12)) * 0.75), 0x2f5a8a, ((np.abs((a * 5) % 1 - 0.1) < 0.035) | (np.abs((b * 5) % 1 - 0.1) < 0.035)) * 0.7)
+    pl = lambda g, a, b: mixc(mixc(tint(0xc8bb9c, g, 16, 0.12, 2), 0xb83a2c, ((np.abs((a * 5) % 1 - 0.5) < 0.12) | (np.abs((b * 5) % 1 - 0.5) < 0.12)) * 0.75), 0x2f5a8a, ((np.abs((a * 5) % 1 - 0.1) < 0.035) | (np.abs((b * 5) % 1 - 0.1) < 0.035)) * 0.7)
     for i in range(4):
         o = slab('f', 0.44 - 0.008 * (i % 2), 0.34 + 0.006 * (i % 2), 0.075, r=0.034, sq=9, y0=i * 0.07, step=0.02); displace(o, lambda g, n: 0.008 * nz(g, 6, i)); dense(o, 0.03); put(o, MC, lambda g, n: pl(g, g[:, 0] + 0.5, g[:, 2] + 0.5), edge=0xfff4dc, lo=0.88, hi=0.18)
     sheet(lambda u, v: (-0.1 + (u - 0.5) * 0.62 + 0.16 * v * v, 0.315 + 0.02 * math.sin(u * 7 + v * 4) - 0.32 * smooth(0.62, 1.0, v) - 0.02 * v, -0.12 + v * 0.52 + 0.03 * math.sin(u * 9) * v), 28, 26, lambda g, n, u, v: pl(g, u * 0.7, v * 0.75 + 0.3), 0.022, edge=0xfff4dc)

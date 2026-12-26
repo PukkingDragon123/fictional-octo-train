@@ -10,7 +10,6 @@ import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } 
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash, clamp01 } from '../kit/humanoids';
 import { chain, sac, paintSkin, paintCap, paintEye } from '../kit/organic';
 import { tgOf, isCalm, provoked, type Disposition } from '../temper';
-import '../../audio/sounds_creatures_d';
 
 // =====================================================================================
 // THE HUM POSSUM — the commonest animal in the backrooms, and the gentlest. A

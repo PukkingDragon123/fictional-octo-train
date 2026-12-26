@@ -17,7 +17,6 @@ import { floatText } from './floatText';
 import { EmoteWheel, type WheelHit as DialHit } from './emotes/wheel';
 import { emoteInfo, wheelSlots } from './emotes/catalog';
 import { openEmoteShop, emoteShopOpen } from './emotes/shop';
-import './sounds';
 import './social.css';
 
 interface Slot { key: string; emote: string; label: string; bark: string[] }

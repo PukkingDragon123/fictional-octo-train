@@ -7,7 +7,6 @@ import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } 
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash } from '../kit/humanoids';
 import { sac, paintSkin, paintEye, paintCap } from '../kit/organic';
 import { addInhabitant } from '../lore';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // PALLID HEN — a hen with no feathers, the colour and sheen of candle wax, every

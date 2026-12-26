@@ -1,0 +1,418 @@
+# Which recordings each sound key plays (only the keys re-cut from sources.txt; build.py keeps the rest of the manifest).
+#   key  family[/take][,family...]  [db=loudness | =other key's loudness]  [rate=]  [pv=pitch jitter]
+# Without db= a key keeps the loudness it had, so the mix the game was tuned for stays.
+# --- switches and small controls
+click btn
+scanClick dsbtn
+menu calc
+tab togsw
+dial dialr
+switch wallsw
+bagOpen zipj,belt_1
+scannerUp lens
+scannerDown lenso
+scanDone bpl
+radarPing tri
+terminal keyb,keye
+watchUp lenso,latch/1
+watchDown lid
+watchTick notch
+watchDeny buzzh
+questChime bell
+questDone bell2
+nodeUnlock autolk
+laserZap teslb
+laserHum ballz
+crtOn ballz
+crtOff tesst
+cb_tick calc
+cb_good ping
+cb_miss bellm
+cb_ready latch
+cb_perfect bell
+band_boot motor
+band_open latchb
+band_close lid
+band_ping glassd
+band_tick notch
+band_warn buzza,alarmc
+band_shock teslb
+band_glitch rbuzz
+band_beep bpa
+band_chirp scanb =band_beep
+band_arm_tone bplow
+band_boom fwork
+band_tinnitus feeds
+hud_moodle phoner
+hud_worse bellm
+hud_better ding
+hud_moodle_out lid
+scan_start motor
+scan_tick notch
+scan_new ding
+phone_ring phonee,phoneb
+school_bell belll
+car_alarm_far horn
+pa_chime paging
+fridge_open fridged
+drawer_wood drawer,drawera
+drawer_metal filecab
+drawer filecab =drawer_metal
+cabinet cabin,drawerk
+chair_squeak chairscr
+can_open canop
+pills pillb
+bandage swc,taper
+rip prip rate=.78 pv=.09
+saw handsaw
+coins coin,coinp db=-17
+fluoro_tick tesst
+beep bpa
+deja cymr,plwarb
+static_burst tune
+sting_low pglis rate=.62
+death_tone gongm rate=.6
+leviathan_rumble thundr rate=.8
+breath pantm
+stomach stom
+teeth teethw
+wake_gasp gasp
+whisper whisp
+cough cough_1,cough_2,cough_3,coughm
+bh_crack bones
+bh_gulp gulp,drinkk_1,drinkk_2
+bh_good ding
+bh_perfect bell
+bh_tape velc,taper
+# --- the inhabitants
+hound_snarl snarl,growl_1,growl_3
+hound_yelp howlp rate=1.25
+hound_death howlp rate=.8
+dog_whine howlp
+dog_bark barkl,bark_1,bark_2
+dog_growl snarl
+doe_click mclk
+doe_shriek donkey rate=1.25
+doe_death donkey rate=.75
+bird_wrong crow rate=.75
+bird_flap wingp
+wrongbird_caw crow,crowf rate=.6
+custodian_tone ballz rate=.8
+custodian_alarm scanb
+custodian_glitch rbuzz
+lifeguard_whistle pea
+lamp_chirp mock rate=1.2
+lamp_whimper mouse rate=.55
+swivel_skitter snail
+ventling_chitter cricks rate=1.2
+ventling_squeal mouse rate=1.2
+ventling_die mouse rate=.7
+hollow_shriek aztec rate=.8
+echo_click mclk rate=.8
+echo_shriek aztec rate=1.1
+echo_death aztec rate=.62
+sentinel_vanish cymr rate=1.3
+still_neck neck,bones
+still_crack bones
+still_moved woodwarp rate=.8
+dread_hit bassd
+dread_swell gongr
+dread_chase ttube rate=1.1
+tape_stop vstop
+flicker_buzz ballz,tesst
+stammer_click frogw rate=.8
+stammer_unfold rattle
+stammer_shriek catscr rate=.7
+stammer_die rattle rate=.8
+surveyor_radio tune
+surveyor_scream scream
+surveyor_die coughm rate=.75
+plenum_skitter shell
+plenum_shriek catscr rate=.85
+plenum_die catscr rate=.55
+gloam_click frogw rate=1.2
+gloam_hiss hissv rate=.8
+gloam_bite strike,hissv/3
+gloam_die hissv rate=.6
+underlay_hiss hissv rate=.7
+tim_coo doll
+tim_squeak toysr
+tim_stretch ballst
+tim_pop pop
+tim_deflate ballf
+tim_lick sip,berry/1
+bx_balls pbonk,pong
+bx_boing sboing,gboing
+chess_tick chessp
+chess_land chessf,boardh/2,boardh/3
+chess_take chessf,gavel
+chess_grind boardscr
+wisp_chime chimes rate=1.2
+strider_charge swb rate=.7
+strider_call didge
+strider_die trump rate=.6
+tally_click pen
+hush_shh shh
+hush_shriek scream rate=1.1
+cower_squeak mouse
+cower_die mouse rate=.75
+tithe_jingle coin
+tithe_print receipt
+# --- press, arrival, band, press room
+press_klaxon sirenm rate=.8
+press_seam straw rate=.55
+seam_ripple plwarb
+seam_reject buzza,tubhit rate=.8
+seam_seal cymr rate=.7
+seam_through gust
+ix_ring feeds
+ix_boot trailer
+intro_noclip straw rate=.75
+intro_sting cymr rate=.6
+taser teslb
+buzzer buzzh
+cuff_click comb,latch
+remit_chirp scanb
+holo_on flashw
+holo_off spindn
+radio_on radn
+radio_off radn/2,radn/3
+holo_glitch rbuzz,tune
+bag_zip zipj
+bag_bad bellm
+arv_upload scanb
+arv_inside gurg =arv_squelch
+# --- machines and tools
+cy_squeal squeal
+cy_servo servo,servob
+cy_saw hackz
+cy_spark teslb,tesla
+cy_beep bpa
+cy_rip crip,velc
+cy_powerdown spindn
+cy_powerup spinup
+tc_ratchet wrench
+tc_clack btn
+tc_clack_up rock
+tc_toggle togsw
+tc_cover lid
+tc_cap pitem
+tc_shutter camclick
+tc_ign comb,latch/1
+tc_key latch/1,latch/4
+tc_pea pillb rate=1.4
+tc_paper page
+tc_zip zipj
+tc_knob dialw
+tc_zap teslb
+tc_tick notch
+sg_strap velc,belt_1
+sg_lamp lampsw
+sg_rocker rock
+sg_lever slotl
+sg_bone bones
+sg_buzzer buzza
+vx_tick calc
+vx_tock calc rate=.8
+vx_lift swc
+vx_fall_wind gust
+limb_rip crip,wetbreak_1,wetbreak_2
+limb_crush flesh
+limb_scream scream
+limb_sizzle douse
+gore_tear crip,flesh rate=.85
+gore_static rbuzz
+gore_squelch squishy,tomato
+cube_beep bpa
+cube_ok bpl
+cube_relay rock
+cube_deny buzzh
+craft_saw handsaw
+craft_tear prip rate=.85
+craft_done ding,bell
+dmg_break_fabric prip rate=.7
+dmg_tv_implode glassbreak_3,bang
+dmg_spark teslb,tesla
+dmg_ricochet ping rate=1.2
+hopper_scan motor
+hopper_reject buzza
+hopper_tally coinp
+kiosk_print receipt
+kiosk_accept till
+coach_horn horn rate=.72
+coach_doors steam_1,trailer
+lift_rise servob rate=.7
+tribe_trade coin
+weld_crackle tesla,teslb
+nail_shot nailg
+dom_saw hackz
+dom_crack bones
+dom_rip crip rate=.85
+dom_boot spinup
+horn horn
+tire_screech screecht
+car_door cardr
+car_lock autolk
+piano pnoter,pnote db=-20 pv=0
+vx_whistle_0 hum1 db=-20
+vx_whistle_1 hum2 db=-20
+vx_whistle_2 hum3 db=-20
+vx_whistle_3 hum4 db=-20
+# --- loops
+tunnel_air ventw
+crt ballh
+static tunel
+sentinel_hum fan
+wisp_hum ballast
+mirror_hum ballast rate=.75
+custodian_hum pump
+beep_loop alarml
+beacon chimel
+drone_bed attic
+seam_drone fan rate=.6
+moth_flutter wingb
+drag_scrape boardscr
+surveyor_breath respir
+gloam_breath pants rate=.6
+engine_loop engine
+coach_idle garbage
+tinnitus feedb db=-22
+sg_loop_whine fine
+sg_loop_drill drillr
+sg_loop_saw circ
+sg_loop_weld sparkl
+tc_squeak squeal
+plush_rip crip
+sg_key keyb
+sofa_groan sofas
+# --- the menus
+st_boot spinup
+st_alarm sirenm
+crt_cut tune
+mn_saw handsaw
+mn_zap teslb
+mn_clip snip
+mn_weld teslb,tesla
+mn_scan motor
+mn_ding bell
+mn_perfect bell2
+mn_flub buzzh rate=.75
+mn_boing sboing,gboing
+mn_crack bones
+mn_gasp gasp
+mn_scream scream
+mn_beat wblock
+mn_hit cymf
+mn_miss bellm
+mn_hover calc
+mn_tick notch
+mn_tab togsw
+mn_click btn
+mn_toggle togsw
+mn_confirm latch
+mn_back lampsw
+mn_open latchb
+mn_error buzzh
+error buzzh =mn_error
+hover calc =mn_hover
+tick notch =mn_tick
+pickup swc,glove =grab
+mclick camclick =tc_shutter
+mn_type keyb
+mn_stamp inkst
+mn_boot spinup
+mn_shutter camclick
+mn_hum ballz
+mn_freeze cymr,rbuzz
+mn_servo servo,servob
+mn_spark teslb,tesla
+mn_klaxon sirenm
+mn_buzz buzza
+mn_rocker rock
+mn_key keyb,keye
+mn_relay lampsw
+mn_lever slotl
+mn_cable ping
+mn_ratchet wrench
+mn_unlock autolk
+mn_cloth swc db=-24
+mn_loop_saw circ
+mn_loop_clipper clipper
+mn_loop_laser teslal
+mn_loop_weld sparkl
+mn_loop_scan scanrun
+mn_loop_motor drillr rate=.6
+# --- the camera and its prints
+cam_up lens db=-22
+cam_down lenso,camcase db=-24
+cam_zoom camlens db=-26
+cam_snap polsnap db=-13
+cam_eject polej db=-18
+cam_print photo,sheet/2 db=-20
+cam_pocket sleeve,swc/1 db=-22
+# --- the drafting sheet and the joints
+bp_open news,sheet/1 db=-19
+bp_shut page/2,page/5,sheet/3 db=-21
+bp_pencil pencils db=-24
+bp_draw pencil,quill db=-19
+bp_pick pend,pen db=-20
+bp_page page db=-20
+bp_turn photo,page/4 db=-21
+bp_rub eraser,file db=-20
+bp_no wblock rate=.6 db=-18
+bp_new inkst db=-15
+bp_wood boardh,woodhit_1,woodhit_2 db=-15
+bp_metal bolt,thin,pail/1 db=-17
+jn_nail nail db=-11
+jn_bent ping,wrenchd/1 db=-14
+jn_bolt carjack,comb db=-14
+jn_slip wrenchd,piped/1 db=-14
+jn_wire latch,comb db=-15
+jn_tool toolbox,lunch db=-18
+jn_light lighter db=-15
+# --- the crafting tables
+ct_open toolbox,tinbox db=-17
+ct_pick pitem,plate/1 db=-24
+ct_lay pitem,boardh/1,keysd/1,tinlid/1 db=-20
+ct_swing swst db=-24
+ct_offcut boardh/2,boardh/3,stake db=-17
+ct_file file,sandw db=-18
+ct_hone shing/3,swordh db=-20
+ct_carve breads rate=1.25 db=-20
+ct_grind grindh db=-19
+ct_stir stirb db=-19
+ct_pour glug db=-18
+ct_tape taper,tapem db=-20
+ct_wind ropes,swl db=-20
+ct_knot ropes,clim/2 db=-17
+ct_snip snipc,snip db=-21
+ct_snipe snipp db=-18
+ct_sew staple db=-23
+ct_rip crip,prip/2 rate=.9 db=-16
+ct_pry tinlid,crackle db=-17
+ct_solder fryt db=-24
+ct_bead dripp db=-20
+ct_seam latchb db=-16
+# --- the watch and the map
+wt_key dsbtn db=-21
+wt_click stopwc db=-20
+wt_notch notch db=-22
+wt_raise swc,swst db=-20
+wt_back latchb db=-22
+wt_pin pinin db=-17
+map_open news,sheet/2 db=-18
+map_shut crumple/1,page/3 db=-20
+# --- shots, and old cuts that came in late or did not fit
+gun_pistol gunp db=-10 pv=.03
+gun_nail nailg db=-11
+gun_flare flareg db=-10.5
+gun_sling slings db=-17
+reload guncock
+lock dlock,lockk_3
+paper page/1,page/4,book_2,book_3,book_4,paper_1,paper_2,paper_3,paper_4
+craft tools_1,tools_3,tools_4
+craft_grind file,grindh/1
+mn_grind grindh
+bh_in binh,breath_1
+bh_out bexh,breath_2
+bag_place leather_1,leather_2,leather_3,glove

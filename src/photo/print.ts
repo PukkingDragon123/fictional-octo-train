@@ -91,7 +91,7 @@ export class PrintDrop {
     const m = new THREE.Mesh(this.geo, [edge, edge, edge, edge, front, back]); m.frustumCulled = false;
     this.card.add(m); this.card.scale.setScalar(0.62);
     parent.add(this.card);
-    this.place(0);
+    this.place(0); G.audio?.ui?.('cam_eject', 0.9);
   }
   /** the camera is going down: no more looking at it, into the pocket */
   rush() { if (this.phase !== 'pocket' && this.phase !== 'done') { this.phase = 'pocket'; this.t = 0; this.vel.set(0, 0.25, 0); } }
@@ -104,7 +104,7 @@ export class PrintDrop {
       // the rollers push it out in little steps
       const k = Math.min(1, this.t / 0.42);
       this.place(Math.floor(k * 9) / 9);
-      if (k >= 1) { this.phase = 'fly'; this.t = 0; this.vel.set(0.12, 0.95, 0.28); this.spin.set(-7.5, 0.8, 1.6); G.audio?.ui?.('paper', 0.5); }
+      if (k >= 1) { this.phase = 'fly'; this.t = 0; this.vel.set(0.12, 0.95, 0.28); this.spin.set(-7.5, 0.8, 1.6); G.audio?.ui?.('cam_print', 0.8); }
     } else if (this.phase === 'fly') {
       this.vel.y -= 3.1 * dt;
       p.addScaledVector(this.vel, dt); r.x += this.spin.x * dt; r.y += this.spin.y * dt; r.z += this.spin.z * dt;
@@ -120,7 +120,7 @@ export class PrintDrop {
       c.scale.setScalar(Math.min(1, 0.62 + this.t * 2.2));
       const dv = Math.min(1, this.t / 0.95);
       if (dv !== this.dev) { this.dev = dv; this.draw(dv); this.tex.needsUpdate = true; }
-      if (this.t > HOLD) { this.phase = 'pocket'; this.t = 0; this.vel.set(-0.05, 0.42, 0.1); G.audio?.ui?.('paper', 0.6); }
+      if (this.t > HOLD) { this.phase = 'pocket'; this.t = 0; this.vel.set(-0.05, 0.42, 0.1); G.audio?.ui?.('cam_pocket', 0.9); }
     } else {
       this.vel.y -= 6.5 * dt; this.vel.x += 1.1 * dt;
       p.addScaledVector(this.vel, dt); r.x += dt * 1.4; r.z -= dt * 1.1;

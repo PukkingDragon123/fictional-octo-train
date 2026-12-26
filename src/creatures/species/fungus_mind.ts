@@ -17,7 +17,6 @@ import { uprightDead } from '../kit/gel';
 import { tube, type V3 as AV3 } from '../kit/anomalies';
 import { mkBones, skBlob, gyri, pin, paintMycelium, paintGills, paintCapTop, sporeCloud, addMount, setMount } from '../kit/fungal';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE FUNGUS MIND — a fungal brain the size of a small car, rooted in the floor
