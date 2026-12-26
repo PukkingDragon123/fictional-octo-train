@@ -11,6 +11,10 @@ export const AIL: Record<string, string> = { hunger: 'tin', thirst: 'bottle', fa
 interface Ail { key: string; name: string; level: number; good: boolean }
 export const vitals = () => { const b = G.local?.body as unknown as Record<string, number> | undefined, v = G.hudBody as unknown as { vit?: { sanityShown?: number } } | undefined; return b ? { heart: Math.max(0, b.health ?? 100), mind: Math.max(0, v?.vit?.sanityShown ?? b.lucidity ?? 100), food: 100 - (b.hunger ?? 0), water: 100 - (b.thirst ?? 0), rest: 100 - (b.fatigue ?? 0), panic: b.panic ?? 0 } : null; };
 export const clockText = () => { const h = G.clock?.hours ?? 0; return { day: Math.floor(h / 24) + 1, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}` }; };
+type Unit = NonNullable<typeof G.local>;
+const faceOf = (u: Unit): PortraitOpts => ({ app: u.app, outfit: (u as unknown as { outfit?: PortraitOpts['outfit'] }).outfit, key: 'me' + u.name, frame: 'bust', light: 'flash', bg: null, ink: true, yaw: 0.3, w: 78, h: 90 });
+/** have the unit's face ready before the watch is first looked at */
+export function warmFace() { const u = G.local; if (u && !portraitReady(faceOf(u))) portraitLater(faceOf(u), () => { /* kept for the page */ }); }
 export function statusPage(): WatchPage {
   let sil: HTMLCanvasElement | null = null, silT = 0; const trace = new Float32Array(244).fill(0); let head = 0, ph = 0;
   return {
@@ -18,7 +22,7 @@ export function statusPage(): WatchPage {
       const p = g.p, u = G.local, v = vitals(); if (!u || !v) return;
       // its face, lit by its own lamp
       p.box(4, 4, 78, 92, '#142a1c'); for (let y = 6; y < 96; y += 4) p.box(5, y, 76, 1, '#17321f');
-      const o: PortraitOpts = { app: u.app, outfit: (u as unknown as { outfit?: PortraitOpts['outfit'] }).outfit, key: 'me' + u.name, frame: 'bust', light: 'flash', bg: null, ink: true, yaw: 0.3, w: 78, h: 90 };
+      const o = faceOf(u);
       if (portraitReady(o)) p.c.drawImage(portraitCanvas(o), 4, 6); else portraitLater(o, () => { /* drawn next time */ });
       p.frame(3, 3, 80, 94, INK.line, 3); p.box(3, 96, 80, 1, INK.dim);
       p.text(u.name.split(' ')[0], 43, 98, INK.text, { align: 'c', max: 84, shade: INK.shade });

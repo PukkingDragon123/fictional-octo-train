@@ -79,7 +79,7 @@ export function installQuestTracker() {
       v = { title: cv.title, status: 'active', objectives: [{ text: `${Math.min(p.n, p.goal)}/${p.goal}`, done: false }] } as unknown as typeof v;
       cOk = p.done; cIcon = cOk ? 'coin' : deedIcon(cv.deed);
     }
-    const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title.paneled, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
+    const hub = !G?.local && (document.body.classList.contains('touring') || !!document.querySelector('.nx-title.lit, .nx-title.playing, .nx-title.revealing, .nx-title.benching, .nx-title:not([data-view="wing"]), .ptm, .ps2'));
     const busy = hub || document.body.classList.contains('noclip-cine') || !!document.querySelector('.wt.on, .svm.on, .uiscene, .fpk.on, .ptm, .tour')
       || document.documentElement.classList.contains('lp-busy') || !!G.local?.body?.dead;
     if (flash && now > flash.until) { flash = null; sig = ''; }

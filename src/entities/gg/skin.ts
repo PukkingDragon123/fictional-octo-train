@@ -9,6 +9,7 @@ import type { Appearance, RigCondition } from '../humanRig';
 import { ggProps, planBody, type BodyPlan } from './body';
 import { buildMesh, type Face, type Block } from './mesh';
 import { makePainters, type Ctx, type Painter } from './paint';
+import { fineArm } from './fine';
 import { FacePainter, exprParams, EXPRESSIONS, type Expr } from './face';
 
 const ALIAS: Record<string, string> = { wow: 'surprised', love: 'happy', annoyed: 'angry', mad: 'angry', joy: 'happy', shock: 'surprised', tired: 'sleepy', scared: 'fear', hurt: 'pain' };
@@ -79,11 +80,11 @@ export class GGSkin {
     if (!this.P || !this.block) return;
     const P = this.P;
     this.spec = spec;
-    this.paint = makePainters(spec, P, app, cond);
+    this.paint = makePainters(spec, P, app, cond, this.k >= 4);
     if (baseKey !== this.baseKey) {
       this.baseKey = baseKey;
       this.base.fill(0);
-      yield* this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); }, false);
+      yield* this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); if (this.k >= 4 && (c.part === 'uarm' || c.part === 'farm' || c.part === 'cuff')) fineArm(c, o, P.wristY, P.elbowY); }, false);
     }
     this.data.set(this.base);
     // the overlay only visits the faces of parts that carry something (everything when wet / dirty / corrupted)

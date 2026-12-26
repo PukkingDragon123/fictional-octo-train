@@ -13,11 +13,13 @@
 // Grip poses come from wrapping the fingers round the shape they hold (a handle, a can, a ball), so the
 // fingers close on the thing instead of through it.
 import * as THREE from 'three';
+import { handPaint, handUv, type HandLook, type Zone } from './glovePaint';
+export type { HandLook } from './glovePaint';
 
 export type F3 = [number, number, number];
 export type HandPose =
   | 'relaxed' | 'open' | 'fist' | 'grip' | 'point' | 'pinch' | 'cup' | 'press' | 'claw' | 'flat'
-  | 'tongs' | 'ladle' | 'spoon' | 'plate' | 'bowl' | 'can' | 'bottle' | 'mug' | 'apple' | 'swab' | 'button' | 'pull' | 'card' | 'vial' | 'bag'
+  | 'tongs' | 'ladle' | 'spoon' | 'plate' | 'bowl' | 'can' | 'bottle' | 'mug' | 'apple' | 'swab' | 'button' | 'pull' | 'card' | 'board' | 'vial' | 'bag'
   // gestures and the hands' other work
   | 'thumbsup' | 'peace' | 'three' | 'four' | 'ok' | 'knock' | 'reach' | 'hook' | 'knob' | 'valve' | 'jar' | 'key' | 'flick'
   | 'scratch' | 'type' | 'brace' | 'torch' | 'torchClick' | 'lens' | 'beckon' | 'stop' | 'drum0' | 'drum1' | 'drum2' | 'drum3' | 'drum4' | 'tense';
@@ -190,6 +192,8 @@ export const HAND_POSES: Record<HandPose, PoseDef> = {
   button: P([0.06, 0.1, 0.06], [1.3, 1.62, 1.0], [1.42, 1.62, 1.0], [1.52, 1.56, 0.95], 0.06, [0.9, 0.42, 0.32], { at: 'tip', life: 0.2 }),
   pull: P([0.22, 1.42, 0.95], [0.25, 1.45, 0.95], [0.28, 1.45, 0.95], [0.3, 1.42, 0.92], 0.04, [0.55, 0.3, 0.25], { at: [0.004, 0.128, 0.022], life: 0.12 }),
   card: pinchPose([[0.2, 0.24, 0.12], [0.3, 0.3, 0.15], [0.42, 0.4, 0.2], [0.55, 0.5, 0.25]], 0.12, 0.004, [0.9, 0.1, 0.1]),
+  /** a board or a tray by its edge: the fingers flat behind it, the thumb over the rim */
+  board: pinchPose([[0.16, 0.2, 0.1], [0.18, 0.22, 0.1], [0.22, 0.24, 0.12], [0.28, 0.28, 0.14]], 0.16, 0.03, [0.9, 0.1, 0.1]),
   vial: W({ kind: 'cyl', r: 0.011 }, 0.04, [0.95, 0.35, 0.3], { at: cylAt(0.011), life: 0.12 }),
   bag: W({ kind: 'cyl', r: 0.006, dy: 0.01 }, 0.02, [1.0, 0.5, 0.45], { at: cylAt(0.006, 0.01), life: 0.12 }),
   // ---- gestures
@@ -239,76 +243,11 @@ export function gripFor(kind: 'cyl' | 'ball', r: number): PoseDef {
 }
 
 // ---------------------------------------------------------------- the look
-export interface HandLook { kind: 'hazmat' | 'rubber' | 'work' | 'leather' | 'bare'; color: number }
-const paintCache = new Map<string, THREE.CanvasTexture>();
-/** the glove (or skin) painted in pixels, Gacha Garage's way: a small hand-painted tile, sampled nearest so its texels
- *  read as paint on the flat faces. u runs round each segment (a quarter turn per side: thumb edge, palm, little-finger
- *  edge, back), v along it. Rubber: a dithered sheen, pale scuffs, the seams down both edges; work glove: a canvas
- *  weave, stitched seams, a darker grip patch on the palm; leather: cracked grain; skin: a soft mottle */
-function paint(kind: HandLook['kind']): THREE.CanvasTexture | null {
-  const hit = paintCache.get(kind); if (hit) return hit;
-  if (typeof document === 'undefined') return null;
-  const S = 32, cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const g = cv.getContext('2d')!, img = g.createImageData(S, S), d = img.data;
-  let seed = 4127 + kind.length * 31;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const dith = (x: number, y: number) => B4[(y & 3) * 4 + (x & 3)] / 16 - 0.47;
-  const v = new Float32Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const side = Math.floor(x / 8); // 0 thumb edge, 1 palm, 2 little-finger edge, 3 back
-    let k = 0.86;
-    if (kind === 'bare') {
-      k = 0.93 + 0.05 * Math.sin(x * 0.9 + y * 0.45) * Math.sin(y * 0.7) + dith(x, y) * 0.025;
-      if (side === 1) k += 0.02;
-    } else if (kind === 'work') {
-      k = 0.84 + ((x + y) & 1 ? 0.04 : -0.03) + ((y >> 1) & 1 ? 0.015 : 0) + dith(x, y) * 0.03;
-      if (side === 1 && y % 16 > 2 && y % 16 < 14) k -= 0.13 - ((x ^ y) & 1) * 0.03; // the leather grip patch
-      if (x % 16 === 0 || x % 16 === 15) k = y & 2 ? 1.0 : 0.66; // stitched seams down both edges
-    } else if (kind === 'leather') {
-      k = 0.86 + dith(x, y) * 0.05;
-    } else {
-      // rubber: a broad sheen band down the back and over the thumb edge, dithered off into the dark
-      const sh = Math.max(0, 1 - Math.abs(x - 26) / 4.5) * 0.12 + Math.max(0, 1 - Math.abs(x - 3) / 3) * 0.06;
-      k = 0.82 + sh + dith(x, y) * (0.04 + sh * 0.5);
-      if (x === 0 || x === 16) k = 0.7; // the dipped seam
-      if (side === 1 && (x + (y >> 1) * 3) % 4 === 0 && y % 3 === 0) k -= 0.07; // the grip's raised dots
-    }
-    v[y * S + x] = k;
-  }
-  // a few scuffs and (leather) creases
-  for (let n = 0; n < (kind === 'leather' ? 9 : 5); n++) {
-    let x = Math.floor(rnd() * S), y = Math.floor(rnd() * S);
-    const L = 2 + Math.floor(rnd() * (kind === 'leather' ? 7 : 3)), dk = kind === 'leather' ? -0.16 : kind === 'bare' ? -0.03 : 0.1;
-    for (let i = 0; i < L; i++) { v[(y & (S - 1)) * S + (x & (S - 1))] += dk; x += rnd() < 0.5 ? 1 : 0; y += 1; }
-  }
-  for (let i = 0; i < S * S; i++) { const c = clamp(v[i], 0, 1) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = c; d[i * 4 + 3] = 255; }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  paintCache.set(kind, t);
-  return t;
-}
-function material(look: HandLook): THREE.MeshPhysicalMaterial {
-  const c = new THREE.Color(look.color);
-  const map = paint(look.kind);
-  if (look.kind === 'bare') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, map, roughness: 0.66, sheen: 0.3, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd8c8), emissive: c.clone().multiplyScalar(0.07) });
-  if (look.kind === 'work') return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, map, roughness: 0.9, sheen: 0.5, sheenRoughness: 0.8, sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.4), emissive: c.clone().multiplyScalar(0.08) });
-  // rubber: a lifted near-black for the suit's gloves so they read under the lights, a clear sheen on top
-  // (the suit's gloves are charcoal butyl rubber: a neutral grey-black, lifted so the form reads under any light)
-  // (a cool lift, not the colour's own: warm room light on a near-black turns it to varnished wood, the rubber's
-  // cool grazing sheen and broad soft gloss keep it rubber)
-  if (look.kind === 'hazmat') c.setHex(0x353a42);
-  else if (look.kind === 'leather') c.multiplyScalar(1.55);
-  const lth = look.kind === 'leather';
-  return new THREE.MeshPhysicalMaterial({
-    color: c, vertexColors: true, map, roughness: lth ? 0.58 : 0.5, metalness: 0,
-    clearcoat: lth ? 0.2 : 0.45, clearcoatRoughness: 0.4, sheen: lth ? 0.4 : 0.8, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xa4b2c6),
-    specularIntensity: 0.85, specularColor: new THREE.Color(0xdde6f2),
-    emissive: lth ? c.clone().multiplyScalar(0.12) : new THREE.Color(0x10141b),
-  });
+/** the hand's material: its own painted atlas (./glovePaint.ts), lit plainly so the paint's few tones stay themselves; a
+ *  little of its own light, so a black glove never sinks into the dark */
+function material(look: HandLook): THREE.MeshStandardMaterial {
+  const map = handPaint(look, [...FING.map((f) => f.len as number[]), THUMB.len as number[]]), gum = look.kind === 'hazmat' || look.kind === 'rubber';
+  return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: gum ? 0.56 : look.kind === 'leather' ? 0.62 : look.kind === 'work' ? 0.95 : 0.74, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: gum ? 0.3 : 0.1 });
 }
 
 // ---------------------------------------------------------------- the mesh (Gacha Garage's low-poly hand)
@@ -333,7 +272,7 @@ class Blk {
   }
   /** a chamfered eight-sided prism through the rings, capped, flat shaded, rigid on `bone`; `at` is the bone's place
    *  in the bind pose, `warp` bends its corners (the palm's knuckle line) */
-  prism(bone: number, at: THREE.Vector3, rings: Ring[], tint: Tint, vOff = 0, warp?: (v: THREE.Vector3) => void) {
+  prism(zone: Zone, bone: number, at: THREE.Vector3, rings: Ring[], tint: Tint, along = 0, warp?: (v: THREE.Vector3) => void) {
     const pts = rings.map(([y, hx, hz, cx = 0, cz = 0]) => {
       const c = 0.38 * Math.min(hx, hz);
       // from the thumb edge (+x) round the palm (+z), the little-finger edge and the back
@@ -341,8 +280,7 @@ class Blk {
         .map(([x, z]) => { const p = new THREE.Vector3(cx + x, y, cz + z); warp?.(p); return p.add(at); });
     });
     const axis = rings.map(([y, , , cx = 0, cz = 0]) => new THREE.Vector3(cx, y, cz).add(at));
-    const n = pts.length, nb = n - 1, U = [0, 0.17, 0.25, 0.42, 0.5, 0.67, 0.75, 0.92, 1];
-    const uvOf = (k: number, y: number) => [U[k], (y + at.y) * 20 + vOff];
+    const n = pts.length, nb = n - 1, uvOf = (k: number, y: number) => handUv(zone, k, y + along);
     for (let i = 0; i < nb; i++) {
       const A = pts[i], Bp = pts[i + 1], mid = axis[i].clone().add(axis[i + 1]).multiplyScalar(0.5), ya = rings[i][0], yb = rings[i + 1][0];
       for (let k = 0; k < 8; k++) {
@@ -354,7 +292,7 @@ class Blk {
     }
     // the end caps
     for (let k = 0; k < 8; k++) {
-      const k1 = (k + 1) % 8, c0 = uvOf(0, rings[0][0]), c1 = uvOf(0, rings[nb][0]); c0[0] = c1[0] = 0.5;
+      const k1 = (k + 1) % 8, c0 = uvOf(0, rings[0][0]), c1 = uvOf(0, rings[nb][0]); 
       this.tri(axis[0], pts[0][k], pts[0][k1], c0, uvOf(k, rings[0][0]), uvOf(k + 1, rings[0][0]), axis[1], bone, tint, -1, nb);
       this.tri(axis[nb], pts[nb][k], pts[nb][k1], c1, uvOf(k, rings[nb][0]), uvOf(k + 1, rings[nb][0]), axis[nb - 1], bone, tint, nb, nb);
     }
@@ -391,7 +329,7 @@ export class HandRig {
   private fb: THREE.Bone[][] = [];
   private tb: THREE.Bone[] = [];
   private mesh: THREE.SkinnedMesh;
-  private mat: THREE.MeshPhysicalMaterial;
+  private mat: THREE.MeshStandardMaterial;
   private look: HandLook;
   private S = new Float32Array(NS);
   private from = new Float32Array(NS);
@@ -471,7 +409,7 @@ export class HandRig {
       if (j === 2) rings.push([L * 0.42, w * 0.95, t * 0.97, 0, t * 0.04]);
       rings.push([L, w * tp, t * tp, 0, j === 2 ? t * 0.08 : 0]);
       rings.push(j === 2 ? [L + w * 0.55, w * 0.58, t * 0.55, 0, t * 0.12] : [L + w * 0.45, w * 0.76, t * 0.78]);
-      G.prism(1 + fi * 3 + j, at.set(F.x, F.y + J, F.z), rings, fingTint(j), fi * 0.37 + j * 0.21);
+      G.prism(fi as Zone, 1 + fi * 3 + j, at.set(F.x, F.y + J, F.z), rings, fingTint(j), J);
     }));
     // the thumb: a fat first segment (the ball of the thumb) that sinks into the palm, then its two phalanges
     THUMB.len.forEach((L, j) => {
@@ -479,7 +417,7 @@ export class HandRig {
       const J = j === 0 ? 0 : j === 1 ? THUMB.len[0] : THUMB.len[0] + THUMB.len[1];
       const rings: Ring[] = j === 0 ? [[-0.012, w * 0.9, t * 0.9], [0, w * 1.2, t * 1.25], [L, w, t], [L + w * 0.4, w * 0.8, t * 0.8]]
         : [[-w * 0.5, w * 0.75, t * 0.75], [0, w, t], [L, w * 0.88, t * 0.88, 0, j === 2 ? t * 0.08 : 0], [L + w * (j === 2 ? 0.55 : 0.4), w * 0.62, t * 0.6, 0, j === 2 ? t * 0.12 : 0]];
-      G.prism(13 + j, at.set(THUMB.x, THUMB.y + J, THUMB.z), rings, fingTint(j), 2.1 + j * 0.23);
+      G.prism(4, 13 + j, at.set(THUMB.x, THUMB.y + J, THUMB.z), rings, fingTint(j), J);
     });
     // the palm: from inside the cuff to the knuckles, broadest across them, the palm side fuller than the back
     const PALM: [number, number, number, number][] = [
@@ -495,7 +433,7 @@ export class HandRig {
       if (n.z > 0.55) return [palmSide[0] * k, palmSide[1] * k, palmSide[2] * k];
       return [k, k, k];
     };
-    G.prism(0, at.set(0, 0, 0), prings, palmTint, 0, palmWarp);
+    G.prism(5, 0, at.set(0, 0, 0), prings, palmTint, 0, palmWarp);
     // a glove's gauntlet: flared off the wrist over the sleeve, ending in a rolled rim
     if (!bare) {
       const long = look.kind === 'hazmat' || look.kind === 'rubber', y1 = long ? -0.1 : -0.055;
@@ -503,13 +441,13 @@ export class HandRig {
       for (let i = 1; i <= 3; i++) { const k = i / 3, fl = Math.pow(k, 1.6), y = -0.03 + (y1 + 0.03) * k; CUFF.push([y, (0.027 + 0.0112 * fl) * sc + pad, (0.018 + 0.0102 * fl) * sc + pad]); }
       CUFF.push([y1 - 0.004, 0.0396 * sc + pad, 0.0296 * sc + pad], [y1 - 0.0075, 0.034 * sc, 0.024 * sc]);
       const cuffTint: Tint = (n, band, nb) => { const k = band >= nb - 1 ? 1.12 : band === 0 ? 0.82 : 0.96 + (band % 2) * 0.05; return [k, k, k]; };
-      G.prism(0, at.set(0, 0, 0), CUFF, cuffTint, 0.6);
+      G.prism(6, 0, at.set(0, 0, 0), CUFF, cuffTint);
     }
     return G.geometry();
   }
 
   setLook(look: HandLook) {
-    if (look.kind === this.look.kind && look.color === this.look.color) return;
+    if (look.kind === this.look.kind && look.color === this.look.color && look.suit === this.look.suit) return;
     this.look = look;
     const old = this.mesh.geometry;
     this.mesh.geometry = this.build(look);

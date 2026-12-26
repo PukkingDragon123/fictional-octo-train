@@ -10,13 +10,16 @@ if (!params.get('gallery') && !params.has('sandbox') && !params.has('achstudio')
 registerContent();
 // the converted item models (src/items/glbModels.ts) load while the rest boots; the game waits for them below
 void itemModelsLoading();
+// words are baked into canvases and textures once, so no screen is drawn before Alagard is in (a slow disk gives up at 6 s)
+const fontIn = Promise.race([document.fonts.load('16px Alagard'), new Promise((r) => setTimeout(r, 6000))]).catch(() => undefined);
+const assetsReady = () => Promise.all([itemModelsReady(), fontIn]);
 loaderStage(0.18, 'Filing the inhabitants');
 
 const gallery = params.get('gallery');
 if (import.meta.env.DEV && params.has('loader')) {
   // dev: the loading screen alone (src/ui/loading.ts; window.__loader.seek(t) for stills)
 } else if (gallery) {
-  import('./dev/gallery').then(async (m) => { await itemModelsReady(); m.runGallery(gallery, params); });
+  import('./dev/gallery').then(async (m) => { await assetsReady(); m.runGallery(gallery, params); });
 } else if (import.meta.env.DEV && params.has('surgery')) {
   // dev: straight onto the operating table
   Promise.all([import('./ui/surgery/surgery'), import('./entities/humanRig'), import('./entities/humanLooks')]).then(([S, R, L]) => {
@@ -25,7 +28,7 @@ if (import.meta.env.DEV && params.has('loader')) {
   });
 } else if (import.meta.env.DEV && params.has('archive')) {
   // dev: straight to the Archive's wall (window.__archive)
-  void itemModelsReady().then(() => import('./ui/menus/archive')).then((m) => m.devArchive());
+  void assetsReady().then(() => import('./ui/menus/archive')).then((m) => m.devArchive());
 } else if (params.has('achstudio')) {
   // round 34: the achievement icons' studio (scripts/steam-ach.mjs --icons renders the Steam PNGs through it)
   import('./content/achModels/studio').then((m) => m.runStudio());
@@ -34,11 +37,11 @@ if (import.meta.env.DEV && params.has('loader')) {
 } else if (params.has('quick')) {
   // dev: straight into a fresh world
   loaderStage(0.3, 'Loading the level');
-  import('./game/session').then(async (m) => { await itemModelsReady(); loaderStage(0.62, 'Building the backrooms'); setTimeout(() => m.startSolo({ name: 'Survivor', seed: Number(params.get('seed') || 1337) }), 30); });
+  import('./game/session').then(async (m) => { await assetsReady(); loaderStage(0.62, 'Building the backrooms'); setTimeout(() => m.startSolo({ name: 'Survivor', seed: Number(params.get('seed') || 1337) }), 30); });
 } else {
   loaderStage(0.3, 'Loading the institute');
   import('./game/launch').then(async (L) => {
-    await itemModelsReady();
+    await assetsReady();
     loaderStage(0.55, 'Opening the files');
     const cfg = L.takeLaunch();
     if (cfg) { L.launch(cfg); return; }

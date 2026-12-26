@@ -33,40 +33,12 @@
 .nx-title .nx-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.32) 30%, transparent 52%); transition: opacity 0.8s steps(8); }
 .nx-title.lit .nx-stage::after { opacity: 0; }
 
-@keyframes tt3-cap { from { opacity: 0; transform: translateX(calc(var(--ks) * -6)); } }
 
 @media (max-aspect-ratio: 20/21) {
   .nx-title::before, .nx-title::after { height: 0; }
   .nx-title .nx-stage::after { background: linear-gradient(0deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 40%, transparent 62%); }
 
 }
-
-/* ---------------------------------------------------------------- title panels: the terminal lowered out of the dark */
-.nx-over { position: absolute; inset: 0; z-index: 7; display: none; align-items: center; justify-content: flex-end; padding: 7vh max(4vw, 16px); background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 40%, rgba(0, 0, 0, 0.6)); }
-.nx-over.on { display: flex; }
-
-.nx-over.with-side { gap: calc(var(--t-m) * 8.5); }
-.tt3-term { width: min(calc(var(--ks) * 236), 62vw); height: min(calc(var(--ks) * 196), 86vh); animation: tt3-drop 0.42s steps(7) both; }
-@keyframes tt3-drop { 0% { transform: translateY(-70vh); } 70% { transform: translateY(calc(var(--ks) * 4)); } 100% { transform: none; } }
-@media (max-aspect-ratio: 20/21) {
-  .nx-over { justify-content: center; padding: 8px; background: rgba(0, 0, 0, 0.5); }
-  .nx-over.with-side { flex-direction: column; justify-content: flex-start; gap: calc(var(--ks) * 2); }
-  
-  .nx-over.with-side { gap: calc(var(--ks) * 2); }
-  .nx-over.with-side .tt3-term { height: min(calc(100vh - var(--ks) * 40), calc(var(--ks) * 230)); }
-  .tt3-term { width: calc(100vw - 16px); height: min(calc(100vh - 16px), calc(var(--ks) * 260)); }
-}
-@media (max-height: 519px) { .tt3-term { height: calc(100vh - 16px); } .nx-over { padding: 8px; } }
-.tt3-about p { margin: 0 0 0.8em; }
-
-.tt3-lbl { margin: 0.3em 0 0.1em; font-size: var(--t-s); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ct-dim); }
-.tt3-small { font-size: var(--t-s); font-style: normal; margin: 0.4em 0 0.8em; }
-.tt3-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; }
-.tt3-col { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1em; }
-.tt3-col h4 { margin: 0 0 0.3em; font-size: var(--t-s); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ct-hi); }
-.tt3-code { font-size: var(--t-l) !important; letter-spacing: 0.3em; text-transform: uppercase; }
-.tt3-rooms { display: flex; flex-direction: column; font-size: var(--t-s); color: rgba(var(--ct-rgb), 0.6); }
-@media (max-width: 640px) { .tt3-cols { grid-template-columns: 1fr; } }
 
 /* ---------------------------------------------------------------- the creator: one page */
 .ik3 { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: var(--font-new); font-size: calc(var(--ks) * 5.4); color: #efe6d2;

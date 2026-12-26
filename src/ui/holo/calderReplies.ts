@@ -32,7 +32,6 @@ const CSS = `
 .cr-opt.pick > span { background: #3d6a7c; }
 @keyframes cr-pick { 50% { transform: translateY(2px); } }
 .cr-ask.done .cr-opt:not(.pick) { opacity: 0; }
-body.cr-asking .ft-subs { bottom: calc(11vh + var(--cr-h, 56px) + 12px); }
 @media (max-width: 760px) { .cr-ask { flex-direction: column; align-items: stretch; width: min(92vw, 420px); } .cr-opt i { white-space: normal; } }
 `;
 
@@ -58,8 +57,7 @@ export function askCalder(opts: string[], o: { secs?: number } = {}): Promise<nu
       return b;
     });
     document.body.appendChild(el);
-    const fit = () => document.documentElement.style.setProperty('--cr-h', Math.round(el.getBoundingClientRect().height) + 'px');
-    requestAnimationFrame(() => { el.classList.add('on'); fit(); });
+    requestAnimationFrame(() => { el.classList.add('on'); });
     document.body.classList.add('cr-asking');
     G.audio?.ui?.('watchUp', 0.25);
     // the number keys answer her (and do not reach the hotbar)

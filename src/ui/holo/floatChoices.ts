@@ -1,4 +1,4 @@
-// Choices as floating type in front of the scene (the same letters as cineText.ts): each option hangs at its own
+// Choices as floating type in front of the scene (their letters drop in from the lens): each option hangs at its own
 // depth and slant and drifts; under the pointer it comes forward, brightens, and a thin thread of light runs from
 // it to the speaker; picked, the others dissolve and it flies to the speaker. Keys 1-9 pick, Esc cancels.
 // No panel, no boxes.
@@ -11,7 +11,6 @@
 //   });
 //   c.close();                      // dissolve them without a pick
 import { sfx } from '../menus/sfx';
-import './cineText.css';
 import './floatChoices.css';
 
 export interface FloatChoice { id: string; label: string; tone?: 'calder' | 'warm' }

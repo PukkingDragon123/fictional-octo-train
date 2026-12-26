@@ -1,7 +1,6 @@
-// The credits roll and the legal notes (the title's About, and CREDITS.md / docs/EULA.md / docs/PRIVACY.md
+// The credits and the legal notes: what the paper roll says (./roll, from the settings bench; and CREDITS.md / docs/EULA.md / docs/PRIVACY.md
 // in the repository). Everything third-party in the game is listed here with its licence.
 import { AUDIO_CREDITS } from '../../audio/credits';
-import { h, esc } from './common';
 
 export const PROP_CREDITS = ['Steel Frame Shelves 02', 'Chemistry Set', 'Vintage Microscope', 'Bunsen Burner', 'Metal Stools', 'Tool Cart', 'Industrial Storage Cart', 'Hand Truck',
   'Barrel 03', 'Small LPG Tank', 'and the rest of the lab props'];
@@ -18,26 +17,18 @@ export const LIB_CREDITS: [string, string][] = [
   ['Kokoro-82M (Dr. Calder\'s voice, "af_heart")', 'Apache 2.0'],
 ];
 
-/** the About page: what this is, who made what, the licences, and the short legal notes */
-export function creditsPanel(): HTMLElement {
-  const box = h('div', 'tt3-about cr');
-  box.append(h('p', '', 'A survival sandbox. You are an operator at the Meridian Institute of Liminality. In the chair beside the link rig sits a unit: a debtor whose body you take over, with a shock, and walk through a wall that turns to liquid, into rooms that never end. Dr. Iris Calder talks you through the job.'));
-  box.append(h('p', 'ct-dim', 'All names, places, inhabitants and story are original. Inspired by systemic survival games, the 2019 "noclip" creepypasta, liminal-space photography and VHS-era found footage.'));
-  const sec = (t: string) => box.append(h('div', 't-ctl-h', esc(t)));
-  sec('SOUND · CC0 1.0');
+/** a printed line: the head of a part (its icon and word), a name with what is said of it under it, or plain words */
+export type Print = { head: string; icon: string } | { name: string; of: string } | { say: string };
+export function creditLines(): Print[] {
   const authors = [...new Set(AUDIO_CREDITS.map((a) => a.author.replace(/@.*/, '')))].sort((a, b) => a.localeCompare(b));
-  box.append(h('p', '', `Every sound effect, ambience and music track is a recording from OpenGameArt.org, dedicated to the public domain (CC0). With thanks to ${authors.map(esc).join(', ')}.`));
-  sec('VOICE');
-  box.append(h('p', '', 'Dr. Iris Calder\'s lines are synthesised speech (Kokoro-82M text-to-speech, Apache 2.0).'));
-  sec('3D PROPS · CC0 1.0');
-  box.append(h('p', '', `Lab props from Poly Haven (polyhaven.com): ${PROP_CREDITS.map(esc).join(', ')}. Every other model, texture and inhabitant is built in code.`));
-  sec('TYPE');
-  for (const [n, by, lic] of FONT_CREDITS) box.append(h('div', 't-ctl', `<kbd>${esc(n)}</kbd><span>${esc(by)} · ${esc(lic)}</span>`));
-  sec('SOFTWARE');
-  for (const [n, lic] of LIB_CREDITS) box.append(h('div', 't-ctl', `<kbd>${esc(n)}</kbd><span>${esc(lic)}</span>`));
-  sec('PRIVACY');
-  box.append(h('p', '', 'Limbo Phobia collects no data. There are no accounts, analytics, ads or telemetry. Saves, settings and the error log stay on this computer (and in Steam Cloud, if you use it). Co-op connects only to a relay address you type in.'));
-  sec('LICENCE');
-  box.append(h('p', 'ct-dim', 'Licensed, not sold, for personal play. Do not resell or redistribute the game. Provided as is, without warranty. Full text: EULA.txt beside the game.'));
-  return box;
+  return [
+    { say: 'All names, places, inhabitants and story are original. Inspired by systemic survival games, the 2019 "noclip" creepypasta, liminal-space photography and VHS-era found footage.' },
+    { head: 'Sound', icon: 'speaker' }, { say: 'Every sound effect, ambience and music track is a recording from OpenGameArt.org, dedicated to the public domain (CC0 1.0). With thanks to' }, ...authors.map((a) => ({ name: a, of: '' })),
+    { head: 'Voice', icon: 'phone' }, { name: 'Dr. Iris Calder', of: 'Synthesised speech, Kokoro-82M, Apache 2.0' },
+    { head: 'Props', icon: 'crate' }, { say: `Lab props from Poly Haven (polyhaven.com), CC0 1.0: ${PROP_CREDITS.join(', ')}. Every other model, texture and inhabitant is made for the game.` },
+    { head: 'Type', icon: 'letter' }, ...FONT_CREDITS.map(([n, by, lic]) => ({ name: n, of: `${by}, ${lic}` })),
+    { head: 'Software', icon: 'gear' }, ...LIB_CREDITS.map(([n, lic]) => ({ name: n, of: lic })),
+    { head: 'Privacy', icon: 'key' }, { say: 'Limbo Phobia collects no data. There are no accounts, analytics, ads or telemetry. Saves, settings and the error log stay on this computer (and in Steam Cloud, if you use it). Co-op is the only part that uses the network: it connects to the relay address you type in, and nothing else.' },
+    { head: 'Licence', icon: 'ledger' }, { say: 'Licensed, not sold, for personal play. Do not resell or redistribute the game. Provided as is, without warranty. Full text: EULA.txt beside the game.' },
+  ];
 }

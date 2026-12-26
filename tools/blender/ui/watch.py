@@ -1,13 +1,13 @@
 """
 THE WRIST UNIT, MI-7 (src/ui/watch): an olive enamel field instrument strapped to the left forearm. Front view in mm,
 x right, y up, z to the eyes, the face plate at z = 0. The moving parts are their own meshes, each modelled round its
-own pivot at the origin: src/ui/watch/layout.ts says where they go.
+own pivot at the origin (src/ui/bandos/body3d.ts says where they go); its page keys stand on it loose (./knobs.py).
 """
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from uikit import *
 reset(12)
 
-OLIVE = mat('olive', 0x6d7a3e, 0xb9b28a, chips=0.55, chip_w=1.0, blotch=0.2, scratch=0.35, grime=0.6, ao=6, rust=0.22, streak=0.3, two=0x5c6a36)
+OLIVE = mat('olive', 0x6d7a3e, 0xb9b28a, chips=0.42, chip_w=1.0, blotch=0.2, scratch=0.25, grime=0.5, ao=6, rust=0.16, streak=0.3, two=0x5c6a36)
 OLIVE2 = mat('olive2', 0x545f30, 0xa9a27c, chips=0.6, chip_w=0.8, blotch=0.2, scratch=0.3, grime=0.6, ao=5, rust=0.25, streak=0.25)
 DARK = mat('dark', 0x2e3129, 0x8d9084, chips=0.55, chip_w=0.7, blotch=0.15, scratch=0.25, grime=0.5, ao=4)
 BLACK = mat('black', 0x1c1d1a, 0x5c5f58, chips=0.35, chip_w=0.6, blotch=0.1, scratch=0.12, grime=0.35, ao=4)
@@ -29,10 +29,7 @@ def P(ob): objs.append(ob); return ob
 # ------------------------------------------------------------------------------------------------ the case
 SW, SH, SY = 116, 84, 4          # the tube's window and its centre
 body = [slab('b0', chamfer(202, 130, 15), -30, -9, OLIVE2, 1.6)]
-KEYS = [(-79.5, 35.5 - i * 21) for i in range(4)] + [(79.5, 35.5 - i * 21) for i in range(3)]
-wells = [(chamfer(28, 18.5, 2.5, x, y), -7.5) for x, y in KEYS]
-wells += [(chamfer(26, 17, 2.5, 79.5, -27.5), -8)]                       # the lamp's rocker
-wells += [(rect(64, 13.5, 0, 56.2), None)]                                # the drum's slot
+wells = [(rect(64, 13.5, 0, 56.2), None)]                                # the drum's slot
 wells += [(circ(8.6, 28, x, -52.5), -6) for x in (-24, 0, 24)]            # the needles
 wells += [(circ(8.6, 28, 60.5, -52.5), -13)]                              # the gears' porthole
 top = slab('b1', chamfer(194, 122, 13), -10, 0, OLIVE, 1.0, holes=[(chamfer(SW, SH, 7, 0, SY), None)] + wells)
@@ -57,9 +54,6 @@ for sx in (-1, 1):
 # the visor over the drum
 body.append(slab('vf', chamfer(74, 20, 4, 0, 56.2), -2, 4.2, BRASS, 1.2, holes=[(rect(62, 11.6, 0, 56.2), None)], segs=3))
 for sx in (-1, 1): body.append(screw('vs', sx * 34, 56.2, 3.2, 2.0, STEEL, 0.9 * sx))
-# the keys' rims and the rocker's plate
-for x, y in KEYS: body.append(slab('kr', chamfer(29.5, 20, 3.2, x, y), -1.5, 1.8, DARK, 0.7, holes=[(chamfer(26, 16.5, 2.2, x, y), None)]))
-body.append(slab('rk', chamfer(29.5, 20, 3.2, 79.5, -27.5), -1.5, 2.0, BRASS, 0.7, holes=[(chamfer(24, 14.6, 2, 79.5, -27.5), None)]))
 # gauges and the porthole: turned brass rings, cream faces
 for x in (-24, 0, 24):
     body.append(turn('gr', [(8.0, -1.5), (11.0, -1.5), (11.0, 1.6), (9.8, 3.0), (8.4, 2.6), (8.0, 0.4), (8.0, -1.5)], BRASS, 36, T(x, -52.5, 0)))
@@ -145,11 +139,6 @@ def _kn(g):
 g = get_co(cr); k = _kn(g); g[:, 1] *= k; g[:, 2] *= k; set_co(cr, g); shade(cr, 0.4); give(cr, BRASS)
 band = lathe('crb', [(12.3, 5.6), (13.1, 5.8), (13.1, 7.8), (12.3, 8.0)], 36); xform(band, RZ(-math.pi / 2)); shade(band, 0.5); give(band, RED)
 P(weld([cr, band], 'crown'))
-# a page key: a chamfered cap, dished, with a dark well for its enamel picture
-P(slab('key', chamfer(25, 15.6, 2.4), -8, 4.2, BONE, 1.1, holes=[(chamfer(20.4, 11.4, 1.6), 3.4)], segs=3))
-# the lamp's rocker: a two-faced bar
-rk = extrude('rocker', [(-11, 5.0), (0, 2.6), (11, 5.0), (11, -4), (-11, -4)], 13.4); xform(rk, M(T(0, -6.7, 0), np.eye(4))); bevel_mod(rk, 0.8, 2, 0.4)
-g = get_co(rk); set_co(rk, g); shade(rk, 0.5); give(rk, RED); P(rk)
 # the toggle and its boot
 P(weld([turn('tb', [(0, 0), (3.0, 0), (2.6, 2.0), (1.7, 3.4), (1.7, 5), (0, 5)], RUBBER, 16), turn('ts', [(0, 3), (1.3, 3), (1.3, 11), (2.1, 12.5), (2.2, 14.4), (1.3, 15.8), (0, 16)], STEEL, 16)], 'toggle'))
 # the needles: a red leaf on a brass hub
@@ -175,4 +164,4 @@ aw = wire('aw', sp, 0.6, 6); shade(aw); give(aw, STEEL)
 rod = turn('ar', [(0, 0), (0.9, 0), (0.5, 46), (0, 46)], STEEL, 8, M(T(0, 10, 0), RX(-math.pi / 2))); tip = turn('at', [(0, 0), (1.7, 0.6), (1.9, 2.4), (1.2, 4), (0, 4.4)], RED, 14, M(T(0, 55, 0), RX(-math.pi / 2)))
 P(weld([aw, rod, tip], 'antenna'))
 
-finish_ui(objs, 'watch', 1024, fam=16, levels=7, density={'strap': 0.72, 'cables': 0.8, 'antenna': 0.8, 'crown': 1.1, 'key': 1.25, 'rocker': 1.2, 'needle': 1.3, 'gear_a': 1.2, 'gear_b': 1.2, 'gear_c': 1.2, 'toggle': 1.1, 'cage': 1.0})
+finish_ui(objs, 'watch', 1024, fam=16, levels=7, density={'strap': 0.72, 'cables': 0.8, 'antenna': 0.8, 'crown': 1.1, 'needle': 1.3, 'gear_a': 1.2, 'gear_b': 1.2, 'gear_c': 1.2, 'toggle': 1.1, 'cage': 1.0})

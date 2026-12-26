@@ -6,4 +6,4 @@ export const PAGES: { key: PageKey; name: string; icon: string }[] = [
   { key: 'status', name: 'Status', icon: 'heart' }, { key: 'map', name: 'Map', icon: 'map' }, { key: 'tasks', name: 'Tasks', icon: 'clipboard' }, { key: 'mail', name: 'Messages', icon: 'letter' },
   { key: 'shop', name: 'Shop', icon: 'coin' }, { key: 'skills', name: 'Skills', icon: 'lattice' }, { key: 'settings', name: 'Settings', icon: 'switches' },
 ];
-export const FACES: PageFace[] = PAGES.map((p) => ({ name: p.name, icon: (s) => iconCv(p.icon, s) }));
+export const FACES: PageFace[] = PAGES.map((p) => ({ name: p.name, model: p.icon, icon: (s) => iconCv(p.icon, s) }));

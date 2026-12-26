@@ -24,7 +24,7 @@
    words and the old console stand down */
 
 .nx-title.mr.reel { background: transparent !important; }
-.nx-title.mr.reel :is(.mr-stage, .mr-subj, .mr-hud, .mr-hotcap, .mr-feeds, .crt-fx, .nx-over:not(.on)) { visibility: hidden !important; }
+.nx-title.mr.reel :is(.mr-stage, .mr-subj, .mr-hud, .mr-hotcap, .mr-feeds, .crt-fx) { visibility: hidden !important; }
 .nx-title.mr:not(.reel) .fr { display: none; }
 /* the way between sections: a whip of the camera (the picture slides and smears) */
 .nx-title.mr .mr-stage, .nx-title.mr .mr-subj { transition: transform .32s cubic-bezier(.6, 0, .9, .4), filter .32s ease; }

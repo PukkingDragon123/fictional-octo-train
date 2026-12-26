@@ -20,14 +20,11 @@ import { setLaunch } from '../../game/launch';
 import { MENU_GOTO_KEY } from '../death/menuGoto';
 import { loadout as talentLoadout } from '../../game/talentFile';
 import { talentTraits } from '../../survival/talents';
-import { defaultServerUrl } from '../../net/net';
 import { intakeForm, unitOutfit } from './intake';
 import { h, esc, applyGfx, FocusNav, sfx } from './common';
 import { SubjectRoom } from './room3d';
 import { installRetroKit } from './retroKit';
 import { ambience } from './sfx';
-import { plateBtn } from './btnKit';
-import { terminal, crtAct } from './terminal';
 import './float.css';
 import '../../world/zones';
 import '../../game/worldOps';
@@ -52,12 +49,10 @@ import { currentGuide } from './guide/guide';
 import { flag } from './deco/store';
 import { isLoading } from '../loading';
 import { onLab } from './lab/stations';
-import { creditsPanel } from './credits';
 import { isDesktop, desktopQuit } from '../../platform/desktop';
 import { fundTag } from './lab/fund';
 import { openFridge, openReq, openFile, panelOpen, closePanel, type PanelHost } from './research/panel';
 import * as THREE from 'three';
-import { mxOk } from '../machine/core';
 import type { IconKind } from '../machine/decor';
 import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
@@ -149,7 +144,6 @@ class TitleRoom {
   // the Institute banner across the top of the booth (the UI kit, round 15c)
   // (round 27: no banner: no crest or wordmark on any menu screen)
   hud = h('div', 'mr-hud');
-  over = h('div', 'nx-over');
   room: SubjectRoom;
   stage: MenuStage;
   fx: CrtFx;
@@ -174,7 +168,6 @@ class TitleRoom {
   view: View = HOME;
   saves: SaveMeta[] = [];
   nav: FocusNav | null = null;
-  overNav: FocusNav | null = null;
   private btns = new Map<string, HTMLButtonElement>();
   private feedBtns = new Map<FeedKey, HTMLButtonElement>();
   private lastKey = 'new';
@@ -189,7 +182,7 @@ class TitleRoom {
   constructor(g: Game) {
     this.g = g;
     // (round 16: the title is only its menu: no key line or footer under it)
-    this.root.append(this.stageHost, this.subjHost, this.feedNav, this.hud, this.hotcap, this.over);
+    this.root.append(this.stageHost, this.subjHost, this.feedNav, this.hud, this.hotcap);
     document.body.append(this.root);
     // what the decorator hides while building / shopping
     for (const e of [this.feedNav, this.hud, this.hotcap]) e.setAttribute('data-deco-hide', '');
@@ -337,7 +330,7 @@ class TitleRoom {
     if (this.revealing || !d || !this.live || this.mode !== 'hub') return;
     const pend = pendingReveal();
     if (!pend.length) return;
-    if (isLoading() || this.moving || tourRunning() || panelOpen() || archiveOpen() || this.over.classList.contains('on') || ['lit', 'playing', 'benching', 'paneled'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
+    if (isLoading() || this.moving || tourRunning() || panelOpen() || archiveOpen() || ['lit', 'playing', 'benching'].some((c) => this.root.classList.contains(c)) || this.research?.bench || this.research?.talent.active || document.querySelector('.ptm, .ps2')) return;
     this.revealing = true;
     try {
       if (this.view !== HOME) await this.go(HOME);
@@ -520,7 +513,7 @@ class TitleRoom {
     onBuildMode((id) => { mon.setBuild(id === 'monitor'); lab.setBuild(id === 'research'); arc.setBuild(id === 'archive'); });
   }
   // ================================================================== the guided tour (guide/tour.ts)
-  private tourReady() { return !isLoading() && !this.moving && !this.root.classList.contains('lit') && !this.root.classList.contains('playing') && !this.over.classList.contains('on') && !panelOpen() && !archiveOpen() && !this.research?.bench && !this.research?.talent.active; }
+  private tourReady() { return !isLoading() && !this.moving && !this.root.classList.contains('lit') && !this.root.classList.contains('playing') && !panelOpen() && !archiveOpen() && !this.research?.bench && !this.research?.talent.active; }
   /** what the guided tour and the lab introduction drive: the rooms, the camera poses, the stations */
   private tourHost(): TourHost {
     const box = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3(), boxes = new Map<string, THREE.Box3>();
@@ -759,7 +752,6 @@ class TitleRoom {
     // round 34: the gate room is built the first time it is entered
     if (k === 'gate' && !this.gate) { this.moving = true; try { await this.buildGate(); } finally { this.moving = false; } if (!this.gate) { sfx('error', 0.4); return; } }
     if (k === 'apiary' && !this.apiary) { this.moving = true; try { await this.buildApiary(); } finally { this.moving = false; } if (!this.apiary) { sfx('error', 0.4); return; } }
-    if (this.over.classList.contains('on')) this.closeOver();
     this.moving = true;
     this.hotcap.classList.remove('on');
     const mon = this.monitor;
@@ -827,7 +819,6 @@ class TitleRoom {
   }
   private onBack() {
     if (this.mode !== 'hub') return;
-    if (this.over.classList.contains('on')) { this.closeOver(); return; }
     const fan = this.hud.querySelector('.mr-cams.on');
     if (fan) { fan.classList.remove('on'); this.hud.querySelector('.cams')?.classList.remove('on'); sfx('click', 0.5); return; }
     if (this.view === 'archive' && this.archive?.back()) return;
@@ -839,7 +830,7 @@ class TitleRoom {
     void this.back();
   }
   private onKey = (e: KeyboardEvent) => {
-    if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || this.over.classList.contains('on') || panelOpen() || archiveOpen() || this.research?.bench || this.research?.talent.active) return;
+    if (!this.live || this.mode !== 'hub' || tourRunning() || this.revealing || this.root.classList.contains('lit') || this.root.classList.contains('playing') || panelOpen() || archiveOpen() || this.research?.bench || this.research?.talent.active) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (this.view === 'archive' && this.archive && this.archive.state !== 'room') { if (this.archive.key(e)) { e.preventDefault(); e.stopPropagation(); } return; }
@@ -966,32 +957,7 @@ class TitleRoom {
     else if (!this.subject.face) this.room.pokeAt(e.clientX, e.clientY, true);
   }
 
-  // ================================================================== panels: the terminal
-  private openOver(el: HTMLElement, title: string, sub: string, onTab?: (d: -1 | 1) => void, side?: HTMLElement) {
-    this.overNav?.destroy();
-    this.over.innerHTML = '';
-    this.over.className = 'nx-over on' + (side ? ' with-side' : '');
-    const t = terminal({ title, sub, cls: 'tt3-term' });
-    t.body.append(el);
-    const back = mxOk() ? iconKey('door', 'Back', () => this.closeOver(), { w: 76, h: 56, tone: 'olive', lamp: 'amber', sound: 'back', hint: 'Esc', nameAt: 'left' }) : plateBtn('Back', () => this.closeOver(), { finish: 'cream', size: 'md', shape: 'arrowL', lamp: false, sound: 'back', aria: 'Back (Esc)' });
-    t.keys.append(back);
-    if (side) this.over.append(side);
-    this.over.append(t.el);
-    this.over.onpointerdown = (e) => { if (e.target === this.over) this.closeOver(); };
-    this.root.classList.add('paneled');
-    sfx('open', 0.7);
-    this.overNav = new FocusNav(this.over, { onBack: () => this.closeOver(), autofocus: true, onTab });
-  }
-  private closeOver() {
-    if (!this.over.classList.contains('on')) return;
-    this.overNav?.destroy(); this.overNav = null;
-    this.over.className = 'nx-over';
-    this.over.innerHTML = '';
-    this.root.classList.remove('paneled');
-    sfx('back');
-    this.focusKey(this.lastKey);
-  }
-
+  // ================================================================== the bench: settings, the exchange, the credits' roll
   /** the settings machine takes the screen (./bench): the lab holds its breath behind it */
   private bench(p: 'settings' | 'controls') {
     const keep = [this.stage.paused, this.room.paused]; void import('./bench').then(({ openBench }) => { this.stage.paused = true; this.room.paused = true; openBench(p, { onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus(p === 'settings' ? 'options' : p); } }); });
@@ -999,7 +965,7 @@ class TitleRoom {
   options() { this.bench('settings'); }
   controls() { this.bench('controls'); }
   /** who made what, from the settings bench */
-  private credits = () => { if (this.root.isConnected) this.openOver(creditsPanel(), 'Credits', ''); };
+  private credits = () => { if (!this.root.isConnected) return; const keep = [this.stage.paused, this.room.paused]; void import('./roll').then(({ openRoll }) => { this.stage.paused = true; this.room.paused = true; openRoll({ onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('options'); } }); }); };
 
   private play(s: SaveMeta) {
     sfx('confirm');
@@ -1144,65 +1110,20 @@ class TitleRoom {
   }
 
   /** the handset: host a room or dial into one */
+  /** co-op: the field exchange on the bench (./exchange), a code, a room and a relay's address on real parts */
   coop() {
-    const box = h('div', 'tt3-coop');
-    const field = (ph: string, aria: string) => { const i = h('input', 'tt3-field') as HTMLInputElement; i.placeholder = ph; i.spellcheck = false; i.setAttribute('aria-label', aria); return i; };
-    const srv = field('ws://host:8787', 'Relay server');
-    let saved = ''; try { saved = localStorage.getItem('noclip.server') || ''; } catch { /* storage blocked */ }
-    srv.value = saved || defaultServerUrl();
-    const remember = () => { try { localStorage.setItem('noclip.server', srv.value.trim()); } catch { /* ignore */ } };
-    const lbl = (t: string) => h('div', 'tt3-lbl', esc(t));
-    box.append(lbl('Exchange (relay server)'), srv);
-    if (!import.meta.env.VITE_DESKTOP) box.append(h('p', 'ct-dim tt3-small', 'Co-op runs through a relay (<code>npm start</code> in the project folder serves the game and the relay on port 8787). Everyone dials the same exchange. Up to 8 units.'));
-    if (import.meta.env.VITE_DESKTOP) box.append(h('p', 'ct-dim tt3-small', 'Co-op is the only part of the game that uses the network: it connects to the relay you type here and nothing else. Single player never goes online.'));
-    if (import.meta.env.VITE_SANDBOXED) box.append(h('p', 'ct-warn tt3-small', 'This copy runs in a sandboxed page that cannot open network connections, so co-op is unavailable here. Run the project with <code>npm start</code> to play together.'));
-    const cols = h('div', 'tt3-cols');
-    const hostBox = h('div', 'tt3-col', '<h4>Open a line · host</h4>');
-    const rn = field('room name (optional)', 'Room name');
-    const pw = field('password (optional)', 'Password');
-    hostBox.append(rn, pw);
-    hostBox.append(crtAct('Host a new world', async () => {
-      remember();
-      const server = srv.value.trim(), roomName = rn.value.trim(), pass = pw.value;
-      this.closeOver();
-      const r = await this.runIntake({ title: 'UNIT INTAKE · HOST' });
-      if (!r) return;
-      setLaunch({ mode: 'host', server, roomName: roomName || r.name, public: !pass, pass, ...r, traits: [...r.traits, ...talentTraits(talentLoadout())] });
-    }, { icon: 'radio' }));
-    if (this.saves.length) hostBox.append(crtAct('Host a saved world', () => {
-      remember();
-      const s = this.saves[0];
-      setLaunch({ mode: 'host', server: srv.value.trim(), roomName: rn.value.trim() || s.character, public: !pw.value, pass: pw.value, saveId: s.id, name: s.character, app: null as any, occupation: '', traits: [], sandbox: {}, seed: 0, directives: true });
-    }, { sub: this.saves[0].character, icon: 'tape' }));
-    const joinBox = h('div', 'tt3-col', '<h4>Dial in · join</h4>');
-    const code = field('CODE', 'Room code'); code.maxLength = 5; code.classList.add('tt3-code');
-    const jpw = field('password (if any)', 'Password');
-    joinBox.append(code, jpw);
-    const rooms = h('div', 'tt3-rooms');
-    joinBox.append(crtAct('Join', async () => {
-      if (code.value.trim().length < 4) { code.focus(); sfx('error'); return; }
-      remember();
-      const server = srv.value.trim(), room = code.value.trim(), pass = jpw.value;
-      this.closeOver();
-      const r = await this.runIntake({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' });
-      if (!r) return;
-      setLaunch({ mode: 'join', server, room, pass, name: r.name, app: r.app, occupation: r.occupation, traits: [...r.traits, ...talentTraits(talentLoadout())] });
-    }, { icon: 'walkie' }));
-    joinBox.append(crtAct('List open lines', async () => {
-      rooms.textContent = 'ringing…';
-      try {
-        const u = new URL(srv.value.trim().replace(/^ws/, 'http'));
-        u.pathname = '/rooms';
-        const list: any[] = await (await fetch(u.toString())).json();
-        rooms.innerHTML = list.length ? '' : 'No open lines.';
-        for (const r of list) rooms.append(crtAct(`${r.room} · ${r.name} · ${r.players}/${r.max}${r.locked ? ' · locked' : ''}`, () => { code.value = r.room; }));
-      } catch { rooms.textContent = 'Nobody picked up (could not reach the relay).'; }
-    }, { icon: 'phone' }));
-    joinBox.append(rooms);
-    cols.append(hostBox, joinBox);
-    box.append(cols);
-    for (const i of [srv, rn, pw, code, jpw]) { i.addEventListener('focus', () => { if (this.g.input) this.g.input.textFocus = true; }); i.addEventListener('blur', () => { if (this.g.input) this.g.input.textFocus = false; }); }
-    this.openOver(box, 'Co-op', '');
+    const keep = [this.stage.paused, this.room.paused], s = this.saves[0] ?? null, wake = () => { [this.stage.paused, this.room.paused] = keep; }, traits = (t: string[]) => [...t, ...talentTraits(talentLoadout())];
+    /** the unit is made in the lab: from the main menu, in through the airlock first */
+    const unit = async (o: Parameters<typeof intakeForm>[0]) => { wake(); if (this.mode === 'menu') await this.enterHub('new'); return this.runIntake(o); };
+    void import('./exchange').then(({ openExchange }) => {
+      this.stage.paused = true; this.room.paused = true;
+      openExchange({
+        save: s?.character ?? null, onFocus: (on) => { if (this.g.input) this.g.input.textFocus = on; }, onClose: () => { wake(); this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('coop'); },
+        onHost: async (c) => { const r = await unit({ title: 'UNIT INTAKE · HOST' }); if (r) setLaunch({ mode: 'host', server: c.server, roomName: c.room || r.name, public: !c.pass, pass: c.pass, ...r, traits: traits(r.traits) }); },
+        onHostSaved: (c) => { if (s) setLaunch({ mode: 'host', server: c.server, roomName: c.room || s.character, public: !c.pass, pass: c.pass, saveId: s.id, name: s.character, app: null as any, occupation: '', traits: [], sandbox: {}, seed: 0, directives: true }); },
+        onJoin: async (c) => { const r = await unit({ title: 'UNIT INTAKE · JOIN', sandbox: false, submit: 'JOIN TEAM' }); if (r) setLaunch({ mode: 'join', server: c.server, room: c.room, pass: c.pass, name: r.name, app: r.app, occupation: r.occupation, traits: traits(r.traits) }); },
+      });
+    });
   }
 }
 export type { RoomCam };

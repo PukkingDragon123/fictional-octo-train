@@ -190,7 +190,11 @@ export function loaderText(html: string) {
   let m = el.querySelector('.lp-note') as HTMLElement | null;
   if (!m) { m = document.createElement('div'); m.className = 'lp-note'; el.appendChild(m); }
   // the plain progress messages of a launch say nothing now; only real errors (with a way back) show
-  if (/<button/i.test(html) || !/boot-text/.test(html)) { m.innerHTML = html; m.classList.add('on'); }
+  if (/<button/i.test(html) || !/boot-text/.test(html)) {
+    m.innerHTML = html; m.classList.add('on'); m.querySelectorAll('br:has(+ button)').forEach((b) => b.remove());
+    // the way back is a floating choice like everywhere else
+    const btn = m.querySelector('button'), note = m; if (btn) void import('./kit/choices').then(({ Choices }) => { if (!btn.isConnected) return; const c = new Choices([{ id: 'back', name: 'Back', icon: 'back', run: () => btn.click(), sound: 'back' }], { scale: 2, icon: 48 }); btn.hidden = true; note.append(c.el); });
+  }
   return true;
 }
 

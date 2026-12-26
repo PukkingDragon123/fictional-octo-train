@@ -55,12 +55,9 @@
 .hm-opt.hm-esc .hm-k { color: #d9cba2; }
 .hm-opt.hm-esc .hm-t { color: #b9ad90; }
 
-/* the subtitle strip climbs above the replies while a conversation is open */
-body.hm-talking .ft-subs { bottom: calc(max(14px, 2.6vh) + 96px); }
 @media (max-width: 700px) {
   .hm-opt { flex-basis: calc(50% - 3px); }
   .hm-opt.hm-esc { flex-basis: 100%; }
-  body.hm-talking .ft-subs { bottom: calc(max(14px, 2.6vh) + 190px); }
 }
 @media (prefers-reduced-motion: reduce) { .hm-opt { transition: none; transform: none; } }
 
@@ -87,4 +84,3 @@ body.hm-talking .ft-subs { bottom: calc(max(14px, 2.6vh) + 96px); }
 .hm-opt.mxk.mx-hot .hm-t { color: #fff2a8; }
 .hm-opt.mxk.mx-hot .hm-k { color: #96ffb0; }
 .hm-opt.mxk.no .hm-t { color: #9a9a80; }
-body.hm-talking:has(.hm-talk.mx) .ft-subs { bottom: calc(max(14px, 2.6vh) + 124px); }
