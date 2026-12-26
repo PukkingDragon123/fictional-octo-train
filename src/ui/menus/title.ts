@@ -27,14 +27,13 @@ import { loadout as talentLoadout } from '../../game/talentFile';
 import { talentTraits } from '../../survival/talents';
 import { defaultServerUrl } from '../../net/net';
 import { intakeForm, unitOutfit } from './intake';
-import { h, esc, optionsPanel, controlsPanel, applyGfx, confirmDialog, FocusNav, sfx, type OptionsApi } from './common';
+import { h, esc, applyGfx, FocusNav, sfx } from './common';
 import { SubjectRoom } from './room3d';
 import { installRetroKit } from './retroKit';
 import { ambience } from './sfx';
 import { plateBtn } from './btnKit';
-import { terminal, crtAct, type Terminal } from './terminal';
+import { terminal, crtAct } from './terminal';
 import './float.css';
-import { gearButton, gearCluster, type GearButton, type GearCluster } from './gears3d';
 import '../../world/zones';
 import '../../game/worldOps';
 import './noir.css';
@@ -53,23 +52,20 @@ import { SubjectView } from './rooms/subject';
 import { registerMenuRoom, setActiveMenuRoom, type MenuRoomId } from './menuRooms';
 import { installLabProps } from './props/labProps';
 import { installDecoAndGuide, onBuildMode } from './deco';
-import { pixIconEl, type PixKind } from './deco/pixIcons';
 import { runTour, runLabIntro, labIntroWanted, tourSeen, tourRunning, type TourHost, type IntroHost } from './guide/tour';
 import { currentGuide } from './guide/guide';
 import { flag } from './deco/store';
 import { isLoading } from '../loading';
-import { built, onLab } from './lab/stations';
+import { onLab } from './lab/stations';
 import { creditsPanel } from './credits';
 import { isDesktop, desktopQuit } from '../../platform/desktop';
 import { fundTag } from './lab/fund';
 import { openFridge, openReq, openFile, panelOpen, closePanel, type PanelHost } from './research/panel';
 import * as THREE from 'three';
 import { mxOk } from '../machine/core';
-import { mxFrame, mxSkinKey, panelSpec, type MxFrame } from '../machine/kit';
-import { mxIconAnim, mxMount, type MxDecor, type IconKind } from '../machine/decor';
+import type { IconKind } from '../machine/decor';
 import { iconKey } from './iconKey';
 import { HubUpgrades } from './lab/upgrades';
-import { pixSprite } from '../floatIcon';
 import { LabDoors } from './lab/doors';
 import { FrontEnd } from './front/front';
 import type { Reel } from '../../game/opening/reel';
@@ -79,8 +75,6 @@ import { sellOldDock } from '../../game/economy/homecoming';
 import { tracked } from '../../game/archive';
 import { installQuestTracker, trackerTick } from '../questTracker';
 
-// round 18: the keys' icons are detailed 2D pixel art (deco/pixIcons.ts), bigger, the hot frame lit under the pointer
-const TITLE_ICON: Record<string, PixKind> = { continue: 'play', new: 'plug', free: 'reel', coop: 'radio', load: 'clipboard', controls: 'joystick', about: 'dossier' };
 // round 21: the rooms' keys
 const ACT_ICON: Record<string, IconKind> = {
   tree: 'lattice', contracts: 'compass', talent: 'scale', process: 'flask', req: 'ledger', press: 'credit', fab: 'spool', file: 'dossier',
@@ -134,7 +128,6 @@ const idleSlice = () => new Promise<void>((res) => {
   requestAnimationFrame(() => { if (ric) ric(() => res(), { timeout: 700 }); else setTimeout(res, 50); });
 });
 
-interface Item { key: string; label: string; sub: string; act: () => void; size?: 'lg' | 'md' | 'sm' }
 type View = 'monitor' | FeedKey | 'gate' | 'apiary';
 /** round 29: the hub's home: the control room (its sections: the room, the door wall) */
 const HOME: View = 'research';
@@ -146,7 +139,6 @@ type Acting = { actions: { key: string; label: string; run: () => void }[]; poin
 
 /** the room's camera hooks */
 type RoomCam = { shot?: (k: string, ms?: number) => void; setFraming?: (dx: number | null, dy?: number | null) => void };
-const ORDER: FeedKey[] = ['archive', 'research', 'subject'];
 /** the rooms Q / E run through, in the wing's order: only the open ones */
 /** round 30: the hub's unit room shot stops this far into the push (../deco/deliver.ts SUBJECT_CAM frames for it) */
 export const HUB_HOLD = 0.6;
@@ -157,14 +149,11 @@ class TitleRoom {
   root = h('div', 'nx nx-title mr');
   stageHost = h('div', 'nx-stage mr-stage');
   subjHost = h('div', 'nx-stage mr-subj feed');
-  menu = h('nav', 'tt3-menu');
-  cap = h('div', 'tt3-cap kf');
   hotcap = h('div', 'mr-hotcap');
   feedNav = h('div', 'mr-feeds');
   // the Institute banner across the top of the booth (the UI kit, round 15c)
   // (round 27: no banner: no crest or wordmark on any menu screen)
   hud = h('div', 'mr-hud');
-  foot = h('div', 'tt3-foot kf', '<span>arrows · enter · esc · 1 2 3 feeds</span><span>Observation · Meridian Institute of Liminality</span>');
   over = h('div', 'nx-over');
   room: SubjectRoom;
   stage: MenuStage;
@@ -178,7 +167,6 @@ class TitleRoom {
   mode: 'menu' | 'hub' = 'menu';
   private goal: 'continue' | 'new' = 'continue';
   private wkeys = h('div', 'mr-wkeys');
-  private wkeyMap = new Map<string, HTMLElement>();
   research: ResearchLab | null = null;
   archive: CodexArchive | null = null;
   /** round 34: the gate room (built the first time it is entered) */
@@ -192,16 +180,13 @@ class TitleRoom {
   saves: SaveMeta[] = [];
   nav: FocusNav | null = null;
   overNav: FocusNav | null = null;
-  private btns = new Map<string, HTMLButtonElement | GearButton>();
+  private btns = new Map<string, HTMLButtonElement>();
   private feedBtns = new Map<FeedKey, HTMLButtonElement>();
-  private gear: GearButton | null = null;
-  private cluster: GearCluster | null = null;
   private lastKey = 'new';
   private live = false;
   private moving = false;
   private app = { ...randomAppearance(Math.random), ...randomLooks(Math.random, Math.random() < 0.5) };
   private g: Game;
-  private term: Terminal | null = null;
   private hotT = 0;
   private hudCam: HTMLElement | null = null;
   private tcT = 0;
@@ -209,10 +194,10 @@ class TitleRoom {
   constructor(g: Game) {
     this.g = g;
     // (round 16: the title is only its menu: no key line or footer under it)
-    this.root.append(this.stageHost, this.subjHost, this.menu, this.feedNav, this.hud, this.hotcap, this.over);
+    this.root.append(this.stageHost, this.subjHost, this.feedNav, this.hud, this.hotcap, this.over);
     document.body.append(this.root);
     // what the decorator hides while building / shopping
-    for (const e of [this.menu, this.feedNav, this.hud, this.hotcap, this.foot]) e.setAttribute('data-deco-hide', '');
+    for (const e of [this.feedNav, this.hud, this.hotcap]) e.setAttribute('data-deco-hide', '');
     this.fx = new CrtFx(this.root);
     // the subject room first (its frame runs before the stage's each animation frame: the feed copy relies on it)
     this.room = new SubjectRoom(this.subjHost);
@@ -233,8 +218,7 @@ class TitleRoom {
     this.root.dataset.view = HOME;
     this.root.classList.add('reel');
     this.front = new FrontEnd(this.root);
-    listSaves().then((s) => { this.saves = s; this.build(); }).catch(() => this.build());
-    this.build();
+    listSaves().then((s) => { this.saves = s; if (this.mode === 'menu') this.menuItems(); }).catch(() => { /* none */ });
     window.addEventListener('keydown', this.onKey, true);
     bitReady().then(() => this.buildRooms()).catch(() => this.buildRooms());
     if (import.meta.env.DEV) (window as any).__title = this;
@@ -332,7 +316,7 @@ class TitleRoom {
   /** the airlock: the wheel turns, the door rises, and the run starts (the menu's choice: the last unit, or a new one) */
   private async goOut() {
     const d = this.doors;
-    if (!d || d.busy || this.moving || this.busy) return;
+    if (!d || d.busy || this.moving) return;
     if (this.view !== HOME) await this.go(HOME);
     this.section('door');
     sfx('confirm');
@@ -631,7 +615,6 @@ class TitleRoom {
       introduced: () => g?.introduced(),
     };
     this.root.classList.add('touring'); document.body.classList.add('touring');
-    this.menu.classList.remove('in');
     let lift: () => void = () => {};
     try { lift = await runLabIntro(host, { met }); } finally {
       this.root.classList.remove('touring'); document.body.classList.remove('touring');
@@ -667,137 +650,9 @@ class TitleRoom {
     this.nav = new FocusNav(this.root, this.navOpts());
     this.focusKey(this.lastKey);
     ambience('room');
-    this.menu.classList.add('in');
   }
 
-  // ================================================================== the menu words
-  private build() {
-    const last = this.saves[0];
-    const pt = this.portrait();
-    const items: Item[] = [];
-    if (last) items.push({ key: 'continue', label: 'Go out', sub: last.vacant ? `a new unit · day ${Math.floor(last.hours / 24) + 1}` : `back in as ${last.character} · day ${Math.floor(last.hours / 24) + 1}`, act: () => this.play(last), size: 'lg' });
-    items.push({ key: 'new', label: 'New unit', sub: 'to unit room 4 · the link rig', act: () => this.newGame(true), size: 'lg' });
-    items.push({ key: 'free', label: 'Release', sub: 'free survival · no contract · no band', act: () => this.newGame(false), size: pt ? 'md' : 'lg' });
-    items.push({ key: 'coop', label: 'Co-op', sub: 'call another cell · host or dial in', act: () => this.coop(), size: pt ? 'sm' : 'md' });
-    if (this.saves.length) items.push({ key: 'load', label: 'Case files', sub: `${this.saves.length} unit${this.saves.length === 1 ? '' : 's'} on file`, act: () => this.loads(), size: pt ? 'sm' : 'md' });
-    items.push({ key: 'controls', label: 'Controls', sub: 'keys · touch · gamepad', act: () => this.controls(), size: pt ? 'sm' : 'md' });
-    items.push({ key: 'about', label: 'About', sub: 'what this place is', act: () => this.about(), size: pt ? 'sm' : 'md' });
-    // the desktop build: a clean way back to the desktop (everything is already saved)
-    if (isDesktop()) items.push({ key: 'quit', label: 'Quit', sub: 'back to the desktop', act: () => desktopQuit(), size: pt ? 'sm' : 'md' });
-    // a rebuild (the saves came in) keeps the console's housing and its little things: only the keys are replaced
-    for (const c of [...this.menu.children]) if (!c.matches('.mxf-cv, .mxd, .tt-pro')) c.remove();
-    this.menu.classList.add('ft-menu');
-    if (!mxOk()) this.menu.append(this.cap);
-    this.btns.clear();
-    // round 21: the way in stays a worded key; the rest are square keys three to a row, each with its little
-    // model turning on the cap and its name floating beside it only while hot
-    let row: HTMLElement | null = null;
-    const TITLE_3D: Record<string, IconKind> = { free: 'reel', coop: 'walkie', load: 'clipboard', controls: 'joystick', about: 'dossier', quit: 'door' };
-    items.forEach((it, i) => {
-      if (mxOk() && TITLE_3D[it.key]) {
-        const k = iconKey(TITLE_3D[it.key], it.label, () => this.activate(it), { model: pt ? 40 : 46, sound: 'key', cls: 'ft-item tt-ik', aria: `${it.label} — ${it.sub}` });
-        k.dataset.k = it.key;
-        k.style.setProperty('--ft-i', String(i));
-        k.addEventListener('focus', () => { this.lastKey = it.key; this.beacon?.alert(false); });
-        if (!row || row.childElementCount >= 3) { row = h('div', 'tt-ikrow'); this.menu.append(row); }
-        row.append(k);
-        k.style.setProperty('--ik-push', (2 - (row.childElementCount - 1)) * ((pt ? 72 : 76) + 8) + 'px');
-        this.btns.set(it.key, k);
-        return;
-      }
-      const b = h('button', `ft-item ft-${it.size ?? 'md'}`, `<span class="ft-ptr" aria-hidden="true"></span><span class="ft-lab">${esc(it.label)}</span>`) as HTMLButtonElement;
-      b.type = 'button';
-      b.dataset.k = it.key;
-      b.style.setProperty('--ft-i', String(i));
-      b.setAttribute('aria-label', `${it.label} — ${it.sub}`);
-      b.addEventListener('focus', () => { this.lastKey = it.key; if (!mxOk()) this.caption(it, b); });
-      b.addEventListener('pointerenter', () => { if (document.activeElement !== b) { b.focus({ preventScroll: true }); sfx('tick', 0.4); } });
-      b.addEventListener('click', () => this.activate(it));
-      this.menu.append(b);
-      this.btns.set(it.key, b);
-      // round 16: the words are keys on the observation desk's console, each with its little model
-      if (mxOk()) {
-        // one size of key (the way in a little bigger), its own little 3D model that sways while the key is hot,
-        // the cap sinks with a clunk and the lamp lights (src/ui/machine/kit.ts mxSkinKey)
-        const go = it.key === 'new' || it.key === 'continue';
-        b.classList.toggle('ft-lg', go); b.classList.toggle('ft-md', !go); b.classList.remove('ft-sm');
-        b.style.width = (pt ? (go ? 244 : 228) : (go ? 276 : 248)) + 'px';
-        b.style.height = (pt ? (go ? 48 : 44) : (go ? 54 : 48)) + 'px';
-        const ic = pixIconEl(TITLE_ICON[it.key] ?? 'gear', pt ? 1.25 : 1.5, b);
-        ic.classList.add('ft-pxi', 'mxi-cv');
-        b.append(ic);
-        mxSkinKey(b, { tone: go ? 'yellow' : 'olive', lamp: go ? 'green' : 'amber', sound: 'key', seed: 40 + i });
-        if (go) b.classList.add('ink-d');
-        b.addEventListener('focus', () => this.beacon?.alert(go));
-      }
-    });
-    // round 22 (load time): a rebuild keeps the same gear (each new one is a WebGL context of its own: seconds on a slow GPU)
-    let gb = this.gear;
-    if (!gb) {
-      const gi: Item = { key: 'options', label: 'Settings', sub: 'sound · picture · interface', act: () => this.options() };
-      const g = gearButton('Settings', () => this.activate(gi), { aria: 'Settings — sound · picture · interface' });
-      g.dataset.k = 'options';
-      g.classList.add('tt4-gear');
-      g.addEventListener('focus', () => { this.lastKey = 'options'; if (!mxOk()) this.caption(gi, g); });
-      gb = g;
-    }
-    this.menu.append(gb);
-    this.btns.set('options', gb);
-    this.gear = gb;
-    if (mxOk()) this.machine(pt);
-    if (this.live) { this.menu.classList.add('in'); if (this.mode === 'menu') this.menuItems(); }
-  }
-  private beacon: MxDecor | null = null;
-  private mxf: MxFrame | null = null;
-  /** round 16: the menu as a console on the desk: an enamel housing, a beacon on its hood that turns while the
-   * way in is lit, a spanner on a peg and the specimen jar beside it, watching the pointer */
-  private machine(pt: boolean) {
-    this.menu.classList.add('mx');
-    if (this.mxf) return; // built once: a rebuild of the keys must not flash the housing
-    // no nameplate (the keys say enough): lamps, a vent, the hazard foot, glands and cables
-    this.mxf = mxFrame(this.menu, (w, hh) => panelSpec(w, hh, { seed: 71, lamps: ['green', 'amber', 'red'], glands: 2, hazard: true, top: 44, bot: 26, toggles: 2, knobs: 1 }), { pad: 16, grow: pt ? { l: 14, t: 48, r: 14, b: 28 } : { l: 20, t: 50, r: 22, b: 30 } });
-    this.beacon = mxMount(this.menu, 'beacon', { right: pt ? 18 : 30, top: pt ? -84 : -92, z: 3 }, { col: 'amber', s: 1.3, alert: this.lastKey === 'new' || this.lastKey === 'continue' });
-    // the prologue is the cassette on the console's hood: press it to play the first link again
-    const tape = pixSprite('tape', 30);
-    if (tape) {
-      const pb = h('button', 'tt-pro') as HTMLButtonElement;
-      pb.type = 'button';
-      pb.setAttribute('aria-label', 'Prologue — the first link, again');
-      pb.title = 'Prologue';
-      pb.append(tape.cv);
-      for (const ev of ['focus', 'pointerenter']) pb.addEventListener(ev, () => { tape.hot(true); if (ev === 'pointerenter') sfx('tick', 0.35); });
-      for (const ev of ['blur', 'pointerleave']) pb.addEventListener(ev, () => tape.hot(false));
-      pb.addEventListener('click', (e) => {
-        e.preventDefault(); e.stopPropagation();
-        if (this.busy || this.room.busy || this.moving) return;
-        sfx('key', 0.7);
-        import('../../game/prologue').then((m) => m.replayPrologue()).catch((err) => console.warn('prologue', err));
-      });
-      pb.style.left = (pt ? 4 : 2) + 'px'; pb.style.top = (pt ? -44 : -46) + 'px';
-      this.menu.append(pb);
-    }
-    if (!pt) {
-      // (Specimen 07 sits on the booth's desk now: monitor/eyeJar.ts)
-      mxMount(this.menu, 'gauge', { right: 10, bottom: 92, z: 3 }, { label: 'LINK' });
-    }
-  }
   private focusKey(k: string) { requestAnimationFrame(() => (this.btns.get(k) ?? this.feedBtns.get(k as FeedKey))?.focus({ preventScroll: true })); }
-  private caption(it: { sub: string }, b: HTMLElement) {
-    if (this.cap.parentElement !== this.menu) this.menu.append(this.cap);
-    this.cap.innerHTML = `<small>${esc(it.sub)}</small>`;
-    const cy = b.offsetHeight / 2;
-    this.cap.style.top = this.portrait() ? '' : Math.round(b.offsetTop + cy) + 'px';
-    this.cap.style.left = this.portrait() ? '' : Math.round(b.offsetLeft + b.offsetWidth + 34) + 'px';
-    this.cap.classList.remove('in'); void this.cap.offsetWidth; this.cap.classList.add('in');
-  }
-  private busy = false;
-  private activate(it: Item) {
-    if (this.busy || this.room.busy || this.moving) return;
-    this.busy = true;
-    // (the machine's keys already clunked on the press: only the way in confirms)
-    if (!mxOk() || it.key === 'new' || it.key === 'continue') sfx(it.key === 'new' || it.key === 'continue' ? 'confirm' : 'plate');
-    setTimeout(() => { this.busy = false; it.act(); }, 260);
-  }
 
   // ================================================================== the feeds' DOM twins
   private buildFeedButtons() {
@@ -1118,7 +973,6 @@ class TitleRoom {
   // ================================================================== panels: the terminal
   private openOver(el: HTMLElement, title: string, sub: string, onTab?: (d: -1 | 1) => void, side?: HTMLElement) {
     this.overNav?.destroy();
-    this.cluster?.dispose(); this.cluster = null;
     this.over.innerHTML = '';
     this.over.className = 'nx-over on' + (side ? ' with-side' : '');
     const t = terminal({ title, sub, cls: 'tt3-term' });
@@ -1127,7 +981,6 @@ class TitleRoom {
     t.keys.append(back);
     if (side) this.over.append(side);
     this.over.append(t.el);
-    this.term = t;
     this.over.onpointerdown = (e) => { if (e.target === this.over) this.closeOver(); };
     this.root.classList.add('paneled');
     sfx('open', 0.7);
@@ -1136,10 +989,8 @@ class TitleRoom {
   private closeOver() {
     if (!this.over.classList.contains('on')) return;
     this.overNav?.destroy(); this.overNav = null;
-    this.cluster?.dispose(); this.cluster = null;
     this.over.className = 'nx-over';
     this.over.innerHTML = '';
-    this.term = null;
     this.root.classList.remove('paneled');
     sfx('back');
     this.focusKey(this.lastKey);
@@ -1171,7 +1022,6 @@ class TitleRoom {
     const r = await intakeForm({ ...opts, room: this.room, app: this.app });
     this.root.classList.remove('lit');
     this.nav = new FocusNav(this.root, this.navOpts());
-    this.build();
     if (!r) { this.room.setFraming(0, this.portrait() ? 0.18 : 0.02); this.room.shot('title', 900); this.buildHud(); }
     return r;
   }
@@ -1221,7 +1071,6 @@ class TitleRoom {
       if (!P.prologueSeen()) { sfx('confirm'); P.replayPrologue(); return; }
     }
     lift?.();
-    this.menu.classList.add('in');
     const r = await this.runIntake({ directives, part: part as any });
     if (!r) return;
     // the talent bench in the control room weighs the unit before it is linked (null: backed out)
@@ -1238,7 +1087,7 @@ class TitleRoom {
 
   /** the saved runs: tapes on a shelf over the deck that plays them (./saves) */
   loads() {
-    const keep = [this.stage.paused, this.room.paused]; void import('./saves').then(({ openTapes }) => { this.stage.paused = true; this.room.paused = true; openTapes([...this.saves], { onPlay: (s) => setLaunch({ mode: 'load', id: s.id }), onErase: async (s) => { await deleteSave(s.id); this.saves = this.saves.filter((q) => q.id !== s.id); this.build(); }, onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('load'); } }); });
+    const keep = [this.stage.paused, this.room.paused]; void import('./saves').then(({ openTapes }) => { this.stage.paused = true; this.room.paused = true; openTapes([...this.saves], { onPlay: (s) => setLaunch({ mode: 'load', id: s.id }), onErase: async (s) => { await deleteSave(s.id); this.saves = this.saves.filter((q) => q.id !== s.id); if (this.mode === 'menu') this.menuItems(); }, onClose: () => { [this.stage.paused, this.room.paused] = keep; this.focusKey(this.lastKey); if (this.mode === 'menu') this.front.refocus('load'); } }); });
   }
 
   // ================================================================== round 34: the gate room

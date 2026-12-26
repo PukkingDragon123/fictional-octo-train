@@ -32,17 +32,17 @@ void main(){
   float ly = cu.y * uRes.y; float scan = 0.86 + 0.14 * smoothstep(0.0, 0.5, abs(fract(ly) - 0.5) * 2.0 < 0.72 ? 1.0 : 0.0);
   col *= scan; col *= 0.96 + 0.04 * sin(uT * 60.0) * uFlick; col *= 1.0 + 0.10 * smoothstep(0.06, 0.0, abs(fract(cu.y * 0.8 - uT * 0.11) - 0.5) - 0.02);
   // phosphor base glow
-  vec3 ph = mix(vec3(0.10, 0.95, 0.42), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.022 * (1.0 - r2);
+  vec3 ph = mix(vec3(0.10, 0.95, 0.42), vec3(1.0, 0.62, 0.14), uHue); col += ph * 0.006 * (1.0 - r2);
   float g = h(floor(cu * uRes) + floor(uT * 30.0)); col = mix(col, ph * g * g * 0.9, clamp(uStatic * 0.75, 0.0, 0.9)); col += ph * (g - 0.5) * 0.03;
-  col *= inb * gate * uBright * (1.0 - r2 * 0.9) * mix(1.5, 1.0, op);
+  col *= 1.4 * inb * gate * uBright * (1.0 - r2 * 0.9) * mix(1.5, 1.0, op);
   col *= mix(0.25, 1.0, uWarm);
   // the glass in front: scratches, the crack (it splits the light), drops, the strip lights sliding over it
   vec4 gl = texture2D(tGlass, vUv); vec2 gv = c - vV.xy * 0.45;
   float refl = smoothstep(0.05, 0.0, abs(gv.x * 0.8 + gv.y - 0.33) - 0.035) * 0.55 + smoothstep(0.02, 0.0, abs(gv.x * 0.8 + gv.y - 0.44) - 0.012) * 0.4;
-  float ed = smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y))); vec3 add = vec3(0.75, 0.82, 0.8) * (refl * 0.055 + gl.r * 0.10 + ed * 0.03) * uGlare;
+  float ed = smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y))); vec3 add = vec3(0.75, 0.82, 0.8) * (refl * 0.03 + gl.r * 0.06 + ed * 0.02) * uGlare;
   float ck = gl.g * step(1.0 - uCrack, gl.b + 0.02); col = mix(col, col * 0.25 + vec3(0.55, 0.62, 0.58) * 0.35, ck);
   if (uWet > 0.01) { vec2 dc = vUv * vec2(9.0, 7.0); vec2 id = floor(dc), f = fract(dc) - 0.5; float k = h(id); vec2 o = vec2(h(id + 3.0) - 0.5, h(id + 7.0) - 0.5) * 0.5; float run = fract(k + uT * 0.05 * k); f -= o; float d = length(f * vec2(1.0, 0.8)) - 0.16 * k; float on = step(1.0 - uWet * 0.7, h(id + 11.0)); float dr = smoothstep(0.03, 0.0, d) * on; col = mix(col, texture2D(tPage, clamp(cu - f * 0.10, 0.0, 1.0)).rgb * 0.9 + 0.03, dr * 0.8); add += dr * smoothstep(0.03, 0.0, length(f - vec2(-0.05, 0.06)) - 0.02) * 0.5; }
-  vec3 dk = vec3(0.012, 0.018, 0.013) + vec3(0.02, 0.026, 0.02) * (1.0 - r2 * 2.0);
+  vec3 dk = vec3(0.004, 0.007, 0.005) + vec3(0.006, 0.009, 0.007) * (1.0 - r2 * 2.0);
   gl_FragColor = vec4(dk + max(col, 0.0) + add, 1.0);
 }`;
 
