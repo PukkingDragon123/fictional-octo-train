@@ -8,7 +8,6 @@ import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } 
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash } from '../kit/humanoids';
 import { chain, sac, paintCap, paintEye } from '../kit/organic';
 import { attachFilm, filmPersonalize } from '../kit/gel';
-import '../../audio/sounds_creatures_d';
 
 // =====================================================================================
 // MOON CALF — the Moon's grazer, and the Strider's prey. A pale, soft-skinned

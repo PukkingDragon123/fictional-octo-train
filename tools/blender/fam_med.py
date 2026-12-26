@@ -37,10 +37,10 @@ def rag():
         q = 0.88 + 0.12 * f
         return (x * q + 0.05 * math.sin(z * 6) + 0.05 * math.exp(-(r / 0.1) ** 2), y, z * q)
     def col(g, n, u, v):
-        c = tint(0xe6dfca, g, 16, 0.14, 1)
+        c = tint(0xc4baa0, g, 16, 0.14, 1)
         for w, wd in ((0.12, 0.03), (0.2, 0.012), (0.88, 0.03), (0.8, 0.012)): c = mixc(c, 0xb03426, ((np.abs(u - w) < wd) | (np.abs(v - w) < wd)) * 0.8)
         return mixc(c, 0x5a4a30, smooth(0.12, 0.5, nz(g, 4, 6, 2)) * 0.6)
-    sheet(fn, 40, 36, col, 0.018, edge=0xf8f4e4)
+    sheet(fn, 40, 36, col, 0.018, edge=0xe4dcc4)
     done('rag', 0.17)
 
 def suture_needle():

@@ -18,8 +18,6 @@ import { serializeContainer, deserializeContainer, createItem } from '../items/f
 import { itemDef } from '../items/item';
 import { resolve } from '../world/collision';
 import { dropItem } from '../items/worldItems';
-import { defSound, defLoopSound, kit } from '../audio/sounds';
-import { Buf, noise, osc, lowpass, bandpass, decay, adsr, perc, rnd } from '../audio/synth';
 import { queueAt } from '../actions/basic';
 import { UseObjectAction } from '../actions/world';
 import type { GameSystem } from '../game/game';
@@ -61,25 +59,6 @@ addTextureModule(() => {
   });
   A.add('v_interior', 16, 16, (pc) => { const R = makeRamp(0x3a342c, 4); pc.fillRamp(R, (x, y) => 0.5 + (ph(x, y, 7) - 0.5) * 0.2, 0.5); });
 });
-
-// ---------------------------------------------------------------- sounds
-defLoopSound('engine_loop', () => {
-  const len = 2;
-  const b = new Buf(len);
-  const ph0 = osc(len, 'saw', 42); lowpass(ph0, 420);
-  b.mix(ph0, 0, 0.6);
-  const n = noise(len, 'brown'); lowpass(n, 300); b.mix(n, 0, 0.6);
-  for (let i = 0; i < b.n; i++) b.d[i] *= 0.65 + 0.35 * Math.sin(i / 44100 * Math.PI * 2 * 21);
-  return b.normalize(0.5);
-});
-defSound('engine_crank', () => { const b = new Buf(1.4); for (let i = 0; i < 9; i++) b.mix(kit.thump(0.12, 120, 50, 22), i * 0.12, 0.6 + i * 0.03); const e = osc(0.6, 'saw', (t) => 30 + t * 40); lowpass(e, 400); e.env(adsr(0.05, 0.1, 0.8, 0.2, 0.6)); b.mix(e, 0.9, 0.7); return b.normalize(0.6); });
-defSound('engine_fail', () => { const b = new Buf(1.3); for (let i = 0; i < 8; i++) b.mix(kit.thump(0.12, 110 - i * 4, 45, 22), i * 0.15, 0.6 - i * 0.05); return b.normalize(0.5); });
-defSound('horn', () => { const b = osc(0.8, 'square', 420); b.mix(osc(0.8, 'square', 505), 0, 0.8); lowpass(b, 1800); b.env(adsr(0.01, 0.05, 0.9, 0.08, 0.8)); return b.normalize(0.55); });
-defSound('crash', () => { const b = new Buf(1.2); b.mix(kit.thump(0.5, 160, 40, 6), 0, 1); b.mix(kit.burst(0.3, 'white', 7000, 400, 14), 0, 0.7); for (let i = 0; i < 12; i++) b.mix(kit.burst(0.05, 'white', 9000, 3000, 80), 0.05 + rnd() * 0.5, 0.3); return b.drive(2).normalize(0.8); });
-defSound('tire_screech', () => { const b = noise(0.9, 'white'); bandpass(b, (t) => 1800 + Math.sin(t * 40) * 300, 6); b.env(adsr(0.03, 0.1, 0.8, 0.3, 0.9)); return b.normalize(0.4); });
-defSound('car_door', () => { const b = kit.thump(0.25, 140, 60, 18); b.mix(kit.burst(0.06, 'pink', 3000, 300, 60), 0, 0.4); return b.normalize(0.5); });
-defSound('car_lock', () => { const b = osc(0.08, 'square', 1800).env(perc(0.002, 30)); b.mix(osc(0.08, 'square', 2400).env(perc(0.002, 30)), 0.12, 1); return b.normalize(0.35); });
-void decay;
 
 // ---------------------------------------------------------------- types
 interface VType {

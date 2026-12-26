@@ -25,7 +25,6 @@ import {
 import { REG, PAGE } from '../../entities/humanModel';
 import { KINDS } from '../../gore/kinds';
 import { REPLICA_KEYS } from '../../content/furniture/m_replicas';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // STILL LIFE — the place remembers people, and makes them again out of wax.

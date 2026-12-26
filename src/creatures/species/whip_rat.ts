@@ -18,7 +18,6 @@ import { applyHitToPlayer, type HitInfo } from '../manager';
 import { defDread } from '../dread';
 import { TEARS } from '../../gore/tearing';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE WHIP RAT — a brown rat the size of a big dog, gone wrong in two places.

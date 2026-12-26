@@ -12,7 +12,6 @@ import { net, netOf, playAt, hashId, rng, localIn, thinkOnce, dist, playersIn } 
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, flinchOf, hash } from '../kit/humanoids';
 import { chain, sac, paintCap, paintEye, paintFeathers } from '../kit/organic';
 import { kitBlSkin } from '../kit/blSkin';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // TALLOW PIGEON — a city pigeon that went over the Ledge and came back as a

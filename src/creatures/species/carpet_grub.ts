@@ -8,7 +8,6 @@ import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, k
 import { sac, paintSkin, paintChitin, paintCap } from '../kit/organic';
 import { kitBlSkin } from '../kit/blSkin';
 import { addInhabitant } from '../lore';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // CARPET GRUB — a fat larva as long as a forearm, segmented like a draught

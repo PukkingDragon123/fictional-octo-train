@@ -7,7 +7,6 @@ import { G } from '../../game/G';
 import type { Creature } from '../creature';
 import type { Player } from '../../entities/player';
 import { net, netOf, snd, playersIn, dist, hold, face, hashId, fakeCreature, rng, fx, fxPoll, playAt, live, fearOf, threatNear, localIn, thinkOnce, lineOfSightB } from '../behaviors_b';
-import '../../audio/sounds_creatures_b';
 import { SkinKit, KRig, tube, blob, lathe, damp, V3 } from '../kit/anomalies';
 import '../kit/anomalyTextures';
 import { blBuild, hasBlModel } from '../../items/glbModels';

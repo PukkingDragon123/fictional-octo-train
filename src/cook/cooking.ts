@@ -720,7 +720,7 @@ export class CookView {
     // feedback
     const good = label === 'PERFECT' || label === 'GOOD';
     this.showDish(out.key, label);
-    G.audio?.ui?.(good ? 'pan_toss' : 'dryfire', 0.6);
+    G.audio?.ui?.(good ? 'pan_toss' : 'metal_clank', 0.6);
     this.plateM.position.y = 0.08; this.plateM.scale.setScalar(1.3);
     this.spatter(PLATE.x, 0.05, PLATE.z, good ? 14 : 4, good ? [1, 0.85, 0.4] : [0.3, 0.3, 0.3]);
     p.body.addXp('cooking', good ? 10 : 4);

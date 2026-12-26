@@ -12,7 +12,6 @@ import { net, netOf, hashId, fakeCreature, rng, playersIn, dist, localIn, thinkO
 import { KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, hash, flinchOf } from '../kit/humanoids';
 import { chain, sac, paintSkin, paintCap } from '../kit/organic';
 import { kitBlSkin } from '../kit/blSkin';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // WALLPAPER GRAZER — a pale slug the length of a forearm, flat as a tongue,

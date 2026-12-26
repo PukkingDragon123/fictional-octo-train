@@ -41,7 +41,7 @@ export class Held {
     this.t += dt; if (this.key !== pc.key) { this.key = pc.key; const g = pieceGeo(pc); if (g) this.mesh.geometry = g; this.h = g?.boundingBox?.max.y ?? pc.h; this.sq.v += 5; }
     const up = 0.34 + Math.sin(this.t * 2.6) * 0.035; this.base = at.y;
     if (this.far) { this.far = false; this.x.x = at.x; this.z.x = at.z; this.y.x = at.y + 1.5; this.x.v = this.z.v = this.y.v = 0; this.turn = this.yaw.x = at.turn; this.lx = at.x; this.lz = at.z; }
-    if (at.x !== this.lx || at.z !== this.lz) { this.lx = at.x; this.lz = at.z; this.kick(0.8); G.audio?.ui?.('tc_tick', 0.12); }
+    if (at.x !== this.lx || at.z !== this.lz) { this.lx = at.x; this.lz = at.z; this.kick(0.8); G.audio?.ui?.('bp_pencil', 0.4); }
     // quarter turns the short way, with a spring that overshoots
     let d = at.turn - this.turn; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(d) > 0.01) { this.turn += d; this.sq.v += 2.5; }
     const vx = this.x.v, vz = this.z.v; this.x.to(at.x, dt); this.z.to(at.z, dt); this.y.to(at.y + up, dt); this.yaw.to(this.turn, dt);

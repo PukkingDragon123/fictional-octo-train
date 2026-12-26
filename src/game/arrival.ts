@@ -57,7 +57,6 @@ import { Chute } from './arrivalKit/chute';
 import { packWorldMesh, packOverlayGroup, disposeGroup, fpStrap } from './arrivalKit/packModel';
 import { takePack, givePack, ensurePack, absorbStray } from './arrivalKit/pack';
 import { freshStart } from './tutorial/fresh';
-import './arrivalKit/sounds';
 import './intro.css';
 
 export interface ArrivalOpts { from?: 'intro' | 'dev' }

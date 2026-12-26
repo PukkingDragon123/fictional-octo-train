@@ -782,12 +782,12 @@ export class Camp {
     if (!fromKey) return false;
     const to = upgradeOf(fromKey);
     if (!to) { bus.emit('think', p, 'That is as good as it gets.'); return false; }
-    if (!mats.unlocked(to)) { bus.emit('think', p, `I'd need the ${to.name} blueprint. The lab's research has it, between runs.`); G.audio?.ui?.('dryfire'); return false; }
+    if (!mats.unlocked(to)) { bus.emit('think', p, `I'd need the ${to.name} blueprint. The lab's research has it, between runs.`); G.audio?.ui?.('bp_no'); return false; }
     const cost = upgradeCost(to);
     const miss = mats.has(cost);
-    if (miss.length) { bus.emit('think', p, 'To upgrade it I need ' + miss.join(', ') + '.'); G.audio?.ui?.('dryfire'); return false; }
+    if (miss.length) { bus.emit('think', p, 'To upgrade it I need ' + miss.join(', ') + '.'); G.audio?.ui?.('bp_no'); return false; }
     const tool = welderFor(p, to);
-    if (!tool) { bus.emit('think', p, to.join === 'nail' ? 'I need a hammer for this.' : 'That upgrade wants a welding torch.'); G.audio?.ui?.('dryfire'); return false; }
+    if (!tool) { bus.emit('think', p, to.join === 'nail' ? 'I need a hammer for this.' : 'That upgrade wants a welding torch.'); G.audio?.ui?.('bp_no'); return false; }
     if (h.kind === 'piece' && h.o.inv?.items.length && !objDef(to.obj ?? '')?.container) { bus.emit('think', p, 'Empty it first.'); return false; }
     const zk = p.zoneKey;
     const at = h.kind === 'wall' ? { x: h.side === 0 ? h.x + 0.5 : h.x, z: h.side === 0 ? h.y : h.y + 0.5, h: 2.4 } : (() => { const c = centreOf(h.o); return { x: c.x, z: c.z, h: c.h }; })();

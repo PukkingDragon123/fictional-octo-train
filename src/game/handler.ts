@@ -44,7 +44,6 @@ import { ease } from './cutPose';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { rigNumber } from '../content/items/prisoner';
 import { ensurePack } from './arrivalKit/pack';
-import '../audio/sounds_remit';
 import { TUT } from './tutorial/state';
 import { startTutorial } from './tutorial/tutorial';
 import { installLoopTracker } from './loop/tracker';
