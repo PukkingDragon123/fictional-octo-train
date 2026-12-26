@@ -5,8 +5,7 @@ import * as THREE from 'three';
 import { creatureFile, type CreatureCell } from '../../../game/archive';
 import { file } from '../../../game/meridian';
 import { drawn, type Beast, type Kit } from './kit';
-import { hash, roomOf } from './plan';
-import { FRAME } from './wall';
+import { hash } from './live';
 import type { Scene } from './scenes';
 import { at, cbox, crate, gem, glow, lathe, prism, tube } from './stuff';
 
@@ -73,6 +72,5 @@ const liveKey = (c: CreatureCell) => (c.species === 'wild' ? Object.keys(file().
 const SINK: Record<string, number> = { ht_manager: -1.25 };
 const memo = new Map<string, Scene>();
 export function creatureScene(c: CreatureCell): Scene {
-  let s = memo.get(c.id); if (s) return s; const r = roomOf(c.id), w = r ? FRAME[r.i].w : 5, h = r ? r.y1 - r.y0 : 3;
-  const vh = Math.min(h + 0.05, 5.2); s = { view: { w: w > 7 ? Math.min(w, h * 1.75, 9) + 0.5 : Math.min(w, 5.2), x: 0, y: vh / 2 - 1.32, h: vh }, dim: 0.85, make: (k) => make(k, c) }; if (w > 7) s.view!.x = Math.max(0, w / 2 - s.view!.w! / 2 + 0.45); memo.set(c.id, s); return s;
+  let s = memo.get(c.id); if (s) return s; s = { dim: 0.85, make: (k) => make(k, c) }; memo.set(c.id, s); return s;
 }

@@ -8,11 +8,14 @@
 import * as THREE from 'three';
 import { extrude } from '../scene/facet';
 import type { Kit } from './kit';
+import type { Grade } from '../monitor/stage';
 import { drawn } from './kit';
 import { SETS } from './sets';
 import { at, bolt, boxes, bulb, C, cbox, cot, crate, gem, glow, lampStand, lathe, legs, monitorSet, pegs, prism, rug, shelfWall, sleeper, table, tube } from './stuff';
 
-export interface Scene { make(k: Kit): void; view?: { x?: number; y?: number; w?: number; h?: number }; /** how much of the room's own light is left on (1): a scene that lives by its lamp turns it down */ dim?: number; /** where its breaker post stands, metres right of the middle (2) */ post?: number }
+/** how a scene is shot: how far off, how high the eye, what it looks at (the subject's middle), the lens; `side` where the subject stands across the picture (-1..1), `roll` a tilt of the head */
+export interface Shot { d?: number; h?: number; x?: number; y?: number; z?: number; yaw?: number; fov?: number; side?: number; up?: number; roll?: number }
+export interface Scene { make(k: Kit): void; shot?: Shot; /** which variant of its branch's place it plays in; a place of its own */ variant?: number; place?: string; grade?: Grade; /** the old framing (metres off the middle, how wide) */ view?: { x?: number; y?: number; w?: number; h?: number }; dim?: number; post?: number }
 const P = Math.PI;
 /** the unit of a work set, at its spot */
 export function onSet(k: Kit, key: keyof typeof SETS) { const S = SETS[key]; k.set.key = key; S.make(k); const [x, y, z, col, i, r] = S.prac; k.prac(x, y, z, col, i * 0.8, r * 1.25, (t) => k.set.pracK(t, 1)); return k.set; }
@@ -132,6 +135,7 @@ export const SCENES: Record<string, Scene> = {
   // ---------------------------------------------------------------- the yard
   blunt: { make(k) { const s = onSet(k, 'combat'); const u = k.unit(['tshirt', 'jeans', 'boots_work', 'gloves_work'], { seed: 19, at: [s.at.x, s.at.z], yaw: s.yaw, hold: ['pipe'] }); const hit = (v: number) => () => { s.dummy!.w.kick(v); k.puff([-0.4, 1.3, 0.1], 0xe8d8a0, 0.8, 0.08); k.puff([-0.5, 1.2, 0.2], 0xe8d8a0, 0.9, 0.07); k.snd('hit_blunt', 0.35, 0.9 + Math.random() * 0.2); }; u.play([{ do: 'cb_club', dur: 0.5, hit: 0.5, weapon: 'blunt', on: hit(6) }, { wait: 0.35 }, { do: 'swing', dur: 0.55, hit: 0.5, weapon: 'blunt', on: hit(-6) }, { wait: 0.8 }, { do: 'cb_overhead', dur: 0.7, hit: 0.56, two: true, weapon: 'blunt', on: hit(11) }, { wait: 1.3 }]); } },
   blade: {
+    shot: { x: -0.35, d: 4.3 },
     view: { w: 6 },
     make(k) {
       // a rail of hanging sides; he goes down the row

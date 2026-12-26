@@ -4,7 +4,7 @@
 //   row: [set, outfit, acting, dress?, more?]    acting: 'saw:1.2:dmg_scrape_wood, wait:1, @1.2;0.4' (do:seconds:sound, @x;z)
 import * as THREE from 'three';
 import type { Cell } from '../../../game/archive';
-import { hash } from './plan';
+import { hash } from './live';
 import { drawn, type Actor, type Beat, type Kit } from './kit';
 import { onSet, type Scene } from './scenes';
 import type { SetKey } from './sets';
