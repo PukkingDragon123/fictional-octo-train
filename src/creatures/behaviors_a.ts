@@ -25,7 +25,6 @@ import { TimedAction } from '../actions/action';
 import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import type { Rig } from './species';
-import '../audio/sounds_creatures_a';
 
 // ---------------------------------------------------------------- basics
 export const CS = (): CreatureSystem => G.creatures as CreatureSystem;

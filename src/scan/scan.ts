@@ -31,7 +31,6 @@ import { addStat, stat, unlock, isUnlocked, unlockedIds } from '../game/profile'
 import { objDef } from '../world/objects';
 import { itemDef } from '../items/item';
 import { species as getSpecies } from '../creatures/registry';
-import { scanSounds } from './sounds';
 import { loreNotes } from './lorebook';
 import { ScanSweep } from './sweep';
 import { voss } from '../game/debt/voice';
@@ -97,7 +96,6 @@ export class ScanSystem implements GameSystem {
 
   constructor() {
     G.scan = this;
-    scanSounds();
     this.sweep = new ScanSweep();
     // anything else that scans a creature its own way (bus 'scanned'): count those too
     bus.on('scanned', (c: any) => { if (!this.emitting && c?.sp) this.complete(this.creatureTarget(c), true); });

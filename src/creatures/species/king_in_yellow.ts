@@ -14,7 +14,6 @@ import { createItem } from '../../items/factory';
 import { dropItem } from '../../items/worldItems';
 import { INHABITANTS } from '../lore';
 import { revealAll } from '../../scan/lorebook';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE KING IN YELLOW — a tall figure, the shape of a man and a head too tall,

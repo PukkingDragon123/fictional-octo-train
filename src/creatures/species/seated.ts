@@ -19,7 +19,6 @@ import { MEMORIES, ADULT_MEMORIES, replicaPose } from '../kit/replica';
 import { chain, sac, blade, plate, paintSkin, paintCap, paintCloth } from '../kit/organic';
 import { inhabitant } from '../lore';
 import { advanceLore, unknownInhabitants } from '../../scan/lorebook';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE SEATED — an armchair made of a person. The spine is the back, the chest

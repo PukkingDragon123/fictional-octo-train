@@ -16,7 +16,6 @@ import type { Creature } from '../creatures/creature';
 import { TornAction } from '../survival/limbSystem';
 import { shake, punch, hitstop, slowmo, kick } from '../gfx/juice';
 import '../combat/anims';
-import '../combat/sounds';
 import { wielded, MOVES, sizeClass, type MoveKind, type Wielded } from '../combat/moves';
 import { Marks } from '../combat/glyphs';
 import { Words } from '../combat/words';

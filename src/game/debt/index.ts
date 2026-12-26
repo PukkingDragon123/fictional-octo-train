@@ -33,7 +33,6 @@ import { stashKind, rollStash, isValuable, itemValue } from './values';
 import { installHopperPlacement } from './hopperPlace';
 import { voss, selfThought, pick } from './voice';
 import { ensurePack } from '../arrivalKit/pack';
-import './sounds';
 import { installEconomy } from '../economy';
 
 export { DebtSystem, BandSystem, HopperSystem, TransportSystem };

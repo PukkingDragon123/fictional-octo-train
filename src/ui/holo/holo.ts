@@ -14,7 +14,6 @@
 // opts?), toast() -> false (callers fall back to their own toast), expand() /
 // collapse() / toggle() / warm() are no-ops, visible / expanded are false,
 // lensPos(p, out).
-import './holoSounds';
 import * as THREE from 'three';
 import { G } from '../../game/G';
 import { bus } from '../../core/events';

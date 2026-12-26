@@ -161,7 +161,7 @@ export class Assembly extends TimedAction {
     return true;
   }
   private get ease() { const sk = this.p.body.skill(this.tool.kind === 'hammer' ? 'carpentry' : 'mechanics'); return (1 + Math.min(0.4, sk * 0.05)) * (qteAssist().slow ? 1.5 : 1); }
-  start() { this.next(); G.audio?.at?.(this.tool.kind === 'hammer' ? 'tc_clack' : 'whoosh', this.o.x + 0.5, this.o.y + 0.5, 0.6); }
+  start() { this.next(); G.audio?.at?.(this.tool.kind === 'torch' ? 'jn_light' : 'jn_tool', this.o.x + 0.5, this.o.y + 0.5, 0.7); }
   /** the next joint, on the face of the piece the camera sees */
   private next() {
     const z = G.getZone(this.zk), o = this.o, pc = this.pc, n = this.beats.length, k = (this.i + 0.5) / n, [w, d] = pc.kind === 'obj' ? foot(pc, (o.state.prot ?? 0) as number) : [1, 1], cam = G.pr.camera; cam.matrixWorld.extractBasis(_r, _u, _f);
@@ -195,7 +195,7 @@ export class Assembly extends TimedAction {
   private landed(c: Check, m: 0 | 1 | 2) {
     this.sum += m === 2 ? 1 : m === 1 ? 0.7 : 0; const { x, y, z } = c.g.position, A = G.audio, each = (this.pc.weld * talentMul(this.p.body, 'build')) / this.beats.length / buildSpeed(this.p);
     this.rest = THREE.MathUtils.clamp(each * (m === 2 ? 0.16 : m === 1 ? 0.34 : 0.85), m === 2 ? 0.3 : m === 1 ? 0.45 : 1.1, 3.2); this.pend = m === 2 ? 0.05 : m === 1 ? this.rest * 0.4 : this.rest * 0.75; this.snd = 0.5;
-    if (c.trade === 'nail') { A?.at?.('hammer', x, z, m ? 1 : 0.7); splinters(x, y, z, m ? 6 : 9); } else if (c.trade === 'bolt') A?.at?.(m ? 'metal_clank' : 'dmg_scrape_metal', x, z, 0.9); else if (c.trade === 'wire') A?.at?.(m ? 'tc_zap' : 'dmg_spark', x, z, 0.8); else A?.at?.(m ? 'sizzle' : 'dmg_spark', x, z, 0.8);
+    if (c.trade === 'nail') { A?.at?.(m ? 'jn_nail' : 'jn_bent', x, z, 1); splinters(x, y, z, m ? 6 : 9); } else if (c.trade === 'bolt') A?.at?.(m ? 'jn_bolt' : 'jn_slip', x, z, 1); else if (c.trade === 'wire') A?.at?.(m ? 'jn_wire' : 'dmg_spark', x, z, m ? 1 : 0.8); else A?.at?.(m ? 'sizzle' : 'dmg_spark', x, z, 0.8);
     if (m === 2) { sparks(x, y, z, 20, 4.2); A?.at?.('mn_ding', x, z, 0.8); punch(0.03, 0.18); shake(0.16); G.pointLight(this.at.x, this.at.y + 0.3, this.at.z, 0xffe0a0, 3, 5); this.burst(c); } else if (m === 1) { sparks(x, y, z, 7, 2.6); shake(0.08); } else shake(0.1);
     this.noise(c.trade === 'nail' ? (m ? 20 : 26) : c.trade === 'wire' ? 6 : c.trade === 'bolt' ? 10 : 14); bus.emit('buildHit', this.p, c.trade, m);
   }

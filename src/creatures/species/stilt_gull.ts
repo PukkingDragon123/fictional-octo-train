@@ -15,7 +15,6 @@ import {
   KitDef, KitRig, BoneSpec, SkinB, BuildCtx, Page, V3, Wt, buildKitRig, kitSync, kitPersonalize, attackCurve, flinchOf, hash, offset, lostParts, nearestSurvivor, lookAngles,
 } from '../kit/humanoids';
 import { chain, sac, blade, paintSkin, paintCap, paintEye, paintFeathers, paintCloth } from '../kit/organic';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // STILT GULL — a gull the size of a man on six jointed stilt legs, with two

@@ -52,14 +52,11 @@ import type { PickTarget } from './picking';
 import { bus } from '../core/events';
 import { U } from '../gfx/materials';
 import { opLog } from './ops';
+import { warmSamples } from '../audio/samples';
 import type { Zone, TileObject } from '../world/zone';
 import { createItem } from '../items/factory';
 import { hasItemDef, itemDef, type BodyPart, type Item } from '../items/item';
 import type { InjuryType } from '../survival/body';
-import { synth } from '../audio/sounds';
-import '../audio/sounds_intro';
-import '../audio/sounds_remit';
-import '../audio/sounds_press';
 import { INTRO_ZONE, type RealityLayout } from '../world/gen/z_reality';
 import { seamFaceOf } from '../world/gen/seam_kit';
 import { Guard } from './guards';
@@ -363,7 +360,7 @@ export class Intro implements GameSystem {
   private desat = 0;
   private skipping = -1; private skipHot = 0;
   private touch = false;
-  private warmQ = [...WARM];
+  private warmed = false;
   private num: string;
   private pack: Item | null = null;
   private heartT = 0;
@@ -1101,7 +1098,7 @@ export class Intro implements GameSystem {
     if (this.freeze > 0) { this.freeze -= dt0; dt = dt0 * 0.04; }
     this.t += dt; this.T += dt;
     if (this.phase === 'done') return;
-    if (this.warmQ.length && this.T > 0.2) synth(this.warmQ.shift()!);
+    if (!this.warmed && this.T > 0.2) { this.warmed = true; warmSamples(G.audio?.ctx, WARM); }
     // a gamepad can skip too
     const pad = pollPadSkip();
     if (pad === 'skip') this.skip(); else if (pad === 'wake') this.hotSkip();

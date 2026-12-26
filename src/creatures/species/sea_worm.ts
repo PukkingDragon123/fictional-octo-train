@@ -12,7 +12,6 @@ import { chain, sac, blade, paintCap } from '../kit/organic';
 import { mkBones, skBlob } from '../kit/fungal';
 import { larderNear, nibble } from '../../world/remains';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE SEA WORM — a bristle worm a metre long that runs. Twelve flat, ringed

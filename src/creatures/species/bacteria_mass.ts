@@ -16,7 +16,6 @@ import { attachFilm, filmPersonalize, uprightDead, films } from '../kit/gel';
 import { mkBones, skBlob, paintSlime } from '../kit/fungal';
 import { larderNear, type Larder } from '../../world/remains';
 import { ruleShown } from '../rules';
-import '../../audio/sounds_creatures_c';
 
 // =====================================================================================
 // THE BACTERIA MASS — a colony: a heap of glistening, yellow-grey slime the size

@@ -18,11 +18,9 @@ import { createItem } from '../items/factory';
 import { fpGroup, fpClaim, fpRelease, fpOwner, fpCamera } from '../fp/fp';
 import { eyeActive, eyeCamera, eyeEnter } from '../fp/eye';
 import { Tweens, easeOut, easeBack, easeInOut, makeArm, poseArm, type Arm, makeBackdrop, makeItemObj, fitItemObj, type ItemObj, pointerRay, damp } from '../craft/fpKit';
-import { registerCraftSounds } from '../craft/craftSounds';
 import { craftSystem } from '../craft/craft';
 import { debtorNo } from './holo/holo';
 import { kick } from '../gfx/juice';
-import { registerBagSounds } from './bag/bagSounds';
 import { contactShadow } from './pack/packView';
 import { containerShell, GroundTag, TagRow, Dust } from './pack/packScene';
 import { buildFieldPack, buildTray, Phys, makeBody, type FieldPack, type PhysBin, type Body } from './pack/physPack';
@@ -184,7 +182,6 @@ export class InventoryUI {
 
   constructor(ui: UI) {
     this.ui = ui;
-    registerCraftSounds(); registerBagSounds();
     const r = document.createElement('div');
     r.className = 'fpk';
     r.id = 'bag-root';

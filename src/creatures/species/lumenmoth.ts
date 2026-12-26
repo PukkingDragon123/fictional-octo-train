@@ -13,7 +13,6 @@ import {
   net, netOf, snd, live, playersIn, lightOn, beamOn, heldFlame, dist, hold, face, hashId, localIn, thinkOnce,
   matB, fakeCreature, rng, lineOfSightB, fxPoll, fx, playAt,
 } from '../behaviors_b';
-import '../../audio/sounds_creatures_b';
 
 // Lumenmoth: pale hand-sized moths shedding luminous scales. One creature is a
 // small swarm (5-8 moths orbiting a shared centre). Drawn to light: zone lamps,
