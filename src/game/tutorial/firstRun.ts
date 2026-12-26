@@ -402,9 +402,9 @@ export class FirstRun implements GameSystem {
       this.spot.off();
       const cloth = p().allItems().find((i) => i.key === 'cloth');
       if (cloth) bV()?.stage?.(cloth);
-      await this.say('I put your cloth on the boards. The sheets on the board behind show what it can become.');
-      await this.say('The one with the green lamp is ready. Click it, hold your hands on the work.');
-      await this.gate(() => carries('rag'), ['The sheet with the green lamp. Click it, then hold.', 'Click the ready sheet. Hold the work till it\'s done.'], 18);
+      await this.say('What you can make hangs at the back. The real ones you have the parts for. The drawings you don\'t, yet.');
+      await this.say('The rag. Take it down, and tear that cloth. Take hold and pull.');
+      await this.gate(() => carries('rag'), ['The rag, at the back. Click it, then take hold of the cloth and pull.', 'Cut along the chalk. Then pull it apart.'], 18);
       await this.say(pick(['Rags! Bandages, torches, filters. You\'ll want more than you think.', 'Look at you. Rags. That\'s how every empire starts.']));
       await this.say('Step back from the bench. Esc.');
       await this.gate(() => !bV()?.open, ['Esc steps you back from the bench.'], 10);
@@ -517,8 +517,8 @@ export class FirstRun implements GameSystem {
       await this.gate(() => this.seen.has('bench') || !!bV()?.open, ['The bench. E.'], 20);
       if (!bV()?.open) await this.gate(() => !!bV()?.open, ['Back up to the bench. E.'], 12);
       for (const k of ['field_radio_dead', 'transistor']) { const it = p().allItems().find((i) => i.key === k); if (it) bV()?.stage?.(it); }
-      await this.say('Radio and transistor on the boards. Green lamp, click, hold.');
-      await this.gate(() => carries('radio_portable'), ['The ready sheet. Click it and hold.'], 18);
+      await this.say('Radio and transistor. Take the working one down, turn the screws, touch the iron to the joints.');
+      await this.gate(() => carries('radio_portable'), ['The radio, at the back. Click it. Screws first, then solder.'], 18);
     }
     setFlag('fr:radio');
     setTrackerTimer(null);

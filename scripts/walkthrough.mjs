@@ -9,11 +9,13 @@
 // an inhabitant at the body, dying again, "To the lab" and out through the airlock into the same world;
 // then the hub, the Archive (flown, a room opened by holding, a quest claimed, an inhabitant's room) and the opening film.
 // Timed actions and the transport's timeline are fast-forwarded once started.
-//   node scripts/walkthrough.mjs [baseUrl] [--main-only]
+// round 43: building and crafting on a page of their own (scripts/walkBuild.mjs).
+//   node scripts/walkthrough.mjs [baseUrl] [--main-only | --build-only]
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
+import { BUILD_STEPS, buildSteps } from './walkBuild.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173';
-const mainOnly = process.argv.includes('--main-only');
+const mainOnly = process.argv.includes('--main-only'), buildOnly = process.argv.includes('--build-only');
 // (the browser build moves between containers: the old fixed path, else the stable /opt/pw-browsers/chromium link)
 const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f));
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -21,7 +23,7 @@ const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 let failed = 0, passed = 0;
 /** steps in a full run (main chain + side chain); update when a step is added */
-const EXPECT = 58;
+const EXPECT = 58 + BUILD_STEPS;
 
 async function session(q = '') {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
@@ -95,8 +97,8 @@ async function session(q = '') {
       /** a quest (or old directive) finished (the host evaluates twice a second of game time) */
       async done(key, ms = 120000) { await T.until(() => T.has('done:' + key), ms, 'done:' + key); },
     };
-    // fast-forward any timed action once it has started (walks and the seat aboard excluded)
-    setInterval(() => { const a = T.p.actions.current; if (a && a.started && !/Walk|Aboard/.test(a.constructor.name) && a.name !== 'Aboard') a.t = Math.max(a.t, a.effDuration); }, 100);
+    // fast-forward any timed action once it has started (walks, the seat aboard and a building site's joints excluded)
+    setInterval(() => { const a = T.p.actions.current; if (a && a.started && !/Walk|Aboard/.test(a.constructor.name) && a.name !== 'Aboard' && !a.beats) a.t = Math.max(a.t, a.effDuration); }, 100);
     // headless software GL runs a few frames a second: keep the slow game-time timers moving
     // (directive checks, the ledger's deadline check, the hopper's 1.5 s weighing)
     setInterval(() => {
@@ -116,7 +118,7 @@ const step = async (page, name, fn, arg) => {
 };
 
 // ================================================================ main chain: the contract
-{
+if (!buildOnly) {
   const page = await session();
   await step(page, 'intake: band fitted, contract running', async () => {
     const T = window.T;
@@ -363,7 +365,7 @@ const step = async (page, name, fn, arg) => {
 }
 
 // ================================================================ side chain: the way out they don't want you to find
-if (!mainOnly) {
+if (!mainOnly && !buildOnly) {
   const page = await session();
   await page.evaluate(() => { for (const k of ['screwdriver', 'fuse', 'fuse', 'fuse']) window.T.p.inv.add(window.__dev.newItem(k)); });
   await step(page, 'side: First Haul done (the side chain hangs off it)', async () => {
@@ -512,7 +514,7 @@ if (!mainOnly) {
 }
 
 // ================================================================ round 40: death and the body (src/game/body)
-{
+if (!buildOnly) {
   // (a seed of its own: waking in the same world is only proved where the default one would not do)
   const page = await session('&seed=4242');
   /** the same page after a reload: the helper object again */
@@ -558,8 +560,12 @@ if (!mainOnly) {
   await step(page, 'the body: an inhabitant can be bent over it, and leaves off when it notices the unit', async () => {
     const { until, g, p } = window.U, V = window.__body.dev(), b = window.__body.bodies()[0];
     await until(() => V.shown.get(b.id), 30000, 'the body in the level');
-    const c = V.bring(b.id); if (!c) throw new Error('nothing came');
-    await until(() => c.state === 'eat' && Math.hypot(c.x - b.x, c.z - b.y) < 1.8, 20000, 'at the body');
+    // (one that has the unit in sight already never settles to it: another is sent)
+    let c = null;
+    for (let k = 0; ; k++) {
+      c = V.bring(b.id); if (!c) throw new Error('nothing came');
+      try { await until(() => c.state === 'eat' && Math.hypot(c.x - b.x, c.z - b.y) < 1.8, 15000, 'at the body, ' + c.sp.key); break; } catch (e) { g.creatures.remove(c); if (k >= 3) throw e; }
+    }
     // held, as real noticing is: one nudge can fade under the threshold in a think tick before the body view reads it
     await until(() => { c.awareness.set(p.id, 1.2); return c.state !== 'eat'; }, 20000, 'it noticed');
     g.creatures.remove(c);
@@ -615,7 +621,7 @@ if (!mainOnly) {
 }
 
 // ================================================================ round 29: the hub (src/game/labUnlocks.ts, src/ui/menus/lab/doors.ts, title.ts)
-if (!mainOnly) {
+if (!mainOnly && !buildOnly) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
@@ -699,7 +705,7 @@ if (!mainOnly) {
 }
 
 // ================================================================ round 29: the opening film starts, and a held key skips it
-if (!mainOnly) {
+if (!mainOnly && !buildOnly) {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage();
   page.setDefaultTimeout(900000);
   page.on('pageerror', (e) => console.log('  <pageerror>', e.message, (e.stack || '').split('\n')[1] || ''));
@@ -716,8 +722,15 @@ if (!mainOnly) {
   await page.context().close();
 }
 
+// ================================================================ round 43: building and crafting
+if (!mainOnly) {
+  const page = await session();
+  await buildSteps(step, page);
+  await page.context().close();
+}
+
 await browser.close();
-console.log(`${passed} OK` + (mainOnly ? '' : ` of ${EXPECT} expected`));
-if (!mainOnly && !failed && passed !== EXPECT) { console.log(`expected ${EXPECT} steps, ran ${passed}`); failed++; }
+console.log(`${passed} OK` + (mainOnly ? '' : ` of ${buildOnly ? BUILD_STEPS : EXPECT} expected`));
+if (!mainOnly && !buildOnly && !failed && passed !== EXPECT) { console.log(`expected ${EXPECT} steps, ran ${passed}`); failed++; }
 console.log(failed ? `${failed} step(s) failed` : 'walkthrough complete');
 process.exit(failed ? 1 : 0);

@@ -35,7 +35,7 @@ export function installHud12() {
       const g: any = G, touch = isTouchMode();
       const allowed = !ctx.hidden && ctxAllowed();
       // the labels step aside for the pack, the inventory, photo mode and the eye view
-      const labels = allowed && !G.ui?.inventory?.open && !g.pack?.open && !g.camera?.photo?.active && !g.pr?.eyeCamera;
+      const labels = allowed && !G.ui?.inventory?.open && !g.pack?.open && !g.camera?.photo?.active && !g.pr?.eyeCamera && !g.build?.active;
       wp.update(dt, ctx.list, labels, touch);
       pad.update(ctx.list, allowed, touch);
     } catch (e) { console.warn('hud12', e); }

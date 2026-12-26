@@ -542,7 +542,8 @@ export class Game {
     v.lg.update(dt, p.x, p.z, this.time);
     // first-person close-ups take the light where the survivor stands (a lit torch helps)
     const here = v.lg.lightAt(p.x, p.z) * 0.85 + (p.flashlightOn ? 0.35 : 0);
-    this.pr.overlayLight = damp(this.pr.overlayLight, clamp(0.3 + here, 0.3, 1.1), 4, dt);
+    // (a crafting table and the blueprint tray bring their own lamps: src/craft/tables, src/build/bp/tray.ts)
+    this.pr.overlayLight = this.pr.overlayLit ? 1 : damp(this.pr.overlayLight, clamp(0.3 + here, 0.3, 1.1), 4, dt);
     this.perfMark('lights', t0);
     // vision cone narrows with panic & tiredness
     const m = p.body.mods(0);

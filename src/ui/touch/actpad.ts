@@ -76,7 +76,7 @@ export class ActPad {
   update(list: CtxAction[], allowed: boolean, touch: boolean) {
     const g: any = G, p = G.local;
     const tc = document.getElementById('nc-touch');
-    // (build mode holds the first-person clipboard, which hides the labels: the pad stays, with the build plates)
+    // (the blueprint hides the labels: the pad stays, with the build plates)
     const on = touch && (allowed || !!g.build?.active) && !!p && !p.inVehicle && !p.body.dead && g.touch?.adaptive !== false
       && !tc?.classList.contains('nc-suppressed') && !G.ui?.inventory?.open && !g.pack?.open;
     if (on !== this.on) { this.on = on; this.el.classList.toggle('on', on); if (!on) this.release(); }

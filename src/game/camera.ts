@@ -220,7 +220,8 @@ export class CameraController {
     if (inp.keyHit('PageUp')) this.tilt(1);
     if (inp.keyHit('PageDown')) this.tilt(-1);
     const alt = inp.keys.has('AltLeft') || inp.keys.has('AltRight');
-    if (inp.wheel && !over) {
+    // (the blueprint's tray turns on the wheel; Shift and the wheel still zoom)
+    if (inp.wheel && !over && (!this.g.build?.active || alt || inp.keys.has('ShiftLeft'))) {
       if (alt) this.tilt(-Math.sign(inp.wheel));
       else this.g.zoomCamera(-Math.sign(inp.wheel));
     }

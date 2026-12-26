@@ -1,7 +1,7 @@
 // FIRST-RUN KEY HINTS (round 18): the core keys, each shown once, at the moment it is needed, small and low over
 // the hotbar: key caps (./kit/keycap.ts; the cap sinks when the key is pressed) and the object of what it does. Move at the start; E the first time something can be used; Q when the first new thing
-// that can be scanned is near; F the first time it is dark round the unit; the build kit the first time the unit
-// picks something up (there is now something to build with); Tab for the wrist terminal a while in; round 19: B the
+// that can be scanned is near; F the first time it is dark round the unit; B (build) the first time the unit
+// picks something up (there is now something to build with); Tab for the wrist terminal a while in; round 19: I the
 // first pickup, Space in front of something to vault, Ctrl in front of a table, C after a while. Each goes
 // when its key is pressed (or after a few seconds) and never comes back (localStorage). Not on touch (the pad has
 // its own), not while a cinematic, the tutorial or a menu has the screen.
@@ -14,7 +14,7 @@ import { keycap, type KeyCap } from './kit/keycap';
 import { eyeActive } from '../fp/eye';
 
 // no words: each hint is its key caps and the object of what the key does (./kit/icons.ts), swaying
-const HINT_IC: Record<string, string> = { use: 'hand', scan: 'lens', lamp: 'lamp', build: 'hammer', watch: 'crt', pack: 'pack', vault: 'vault', crawl: 'crawl', crouch: 'crouch' };
+const HINT_IC: Record<string, string> = { use: 'hand', scan: 'lens', lamp: 'lamp', build: 'hammer', craft: 'wrench', watch: 'crt', pack: 'pack', vault: 'vault', crawl: 'crawl', crouch: 'crouch' };
 
 interface Hint { id: string; keys: string[]; word: string; done: string[]; when: (t: number) => boolean }
 const STORE = 'noclip.keyHints';
@@ -31,7 +31,8 @@ const HINTS: Hint[] = [
   { id: 'use', keys: ['E'], word: 'use', done: ['KeyE'], when: () => !!document.querySelector('#wprompt .wp-tag.prim.vis') },
   { id: 'scan', keys: ['Q'], word: 'hold: scan', done: ['KeyQ'], when: () => /Scan/.test(tagText()) },
   { id: 'lamp', keys: ['F'], word: 'lamp', done: ['KeyF'], when: () => dark() },
-  { id: 'build', keys: ['1'], word: 'build kit', done: ['Digit1'], when: () => pickedUp && !!G.local?.allItems?.().some((i) => i.key === 'build_kit') && !(G.build as { active?: boolean } | undefined)?.active },
+  { id: 'build', keys: ['B'], word: 'build', done: ['KeyB'], when: () => pickedUp && !(G.build as { active?: boolean } | undefined)?.active },
+  { id: 'craft', keys: ['N'], word: 'craft', done: ['KeyN'], when: (t) => pickedUp && t > 60 },
   { id: 'watch', keys: ['Tab'], word: 'wrist terminal', done: ['Tab'], when: (t) => t > 90 },
   // round 19: the new movement and the backpack key, each the first time it would help
   { id: 'pack', keys: ['I'], word: 'backpack', done: ['KeyI'], when: () => pickedUp },

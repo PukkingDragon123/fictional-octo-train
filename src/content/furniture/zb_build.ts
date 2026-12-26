@@ -78,37 +78,21 @@ function legs(mb: ModelBuilder, w: number, d: number, h: number, r = 0.025, t = 
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { P(mb, sx * w / 2, 0, sz * d / 2, sx * w / 2, h, sz * d / 2, r, t); bead(mb, sx * w / 2, h, sz * d / 2, r * 1.3); }
 }
 
-// ---------------------------------------------------------------- scaffold frames (state.piece, state.w weld 0..1, state.side for walls)
+// ---------------------------------------------------------------- a piece going up: its plot staked out on the floor
+// The piece itself, part by part, is drawn over it from state.w (src/build/bp/site.ts).
 function frameModel(mb: ModelBuilder, s: Record<string, any>) {
-  const pc = piece(s.piece as string);
-  const odd = (s.prot ?? 0) % 2 === 1;
-  const w = Math.max(0.6, ((odd ? pc?.d : pc?.w) ?? 1) - 0.1), d = Math.max(0.6, ((odd ? pc?.w : pc?.d) ?? 1) - 0.1), h = Math.max(0.12, pc?.h ?? 1);
-  const stage = Math.min(4, Math.floor((s.w ?? 0) * 4));
-  if (pc?.kind === 'wall' || pc?.kind === 'door') {
-    // a vertical frame along the edge: north (side 0) or west (side 1)
-    mb.push();
-    if (s.side === 1) mb.translate(-0.5, 0, 0).rotateY(Math.PI / 2); else mb.translate(0, 0, -0.5);
-    P(mb, -0.48, 0, 0, -0.48, h, 0); P(mb, 0.48, 0, 0, 0.48, h, 0); P(mb, -0.48, h, 0, 0.48, h, 0);
-    P(mb, -0.48, 0.05, 0, 0.48, 0.05, 0); P(mb, -0.48, 0.05, 0, 0.48, h, 0, 0.018);
-    for (let k = 0; k < stage; k++) mb.box(0, h * (k / 4), 0, 0.94, h / 4 - 0.02, 0.03, pc.wall === 'wood_built' ? 'plank' : 'bt_plate', { uvScale: 2 });
-    mb.pop();
-    return;
-  }
-  // a box skeleton the size of the finished piece, plates bolted on as the weld progresses
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(mb, sx * w / 2, 0, sz * d / 2, sx * w / 2, h, sz * d / 2, 0.02);
-  for (const y of [0.03, h]) { P(mb, -w / 2, y, -d / 2, w / 2, y, -d / 2, 0.018); P(mb, -w / 2, y, d / 2, w / 2, y, d / 2, 0.018); P(mb, -w / 2, y, -d / 2, -w / 2, y, d / 2, 0.018); P(mb, w / 2, y, -d / 2, w / 2, y, d / 2, 0.018); }
-  P(mb, -w / 2, 0.03, -d / 2, w / 2, h, d / 2, 0.014);
-  if (stage >= 1) mb.box(0, 0, 0, w * 0.96, 0.04, d * 0.96, 'bt_plate', { uvScale: 2 });
-  if (stage >= 2) mb.box(0, h * 0.3, -d / 2, w * 0.9, h * 0.4, 0.02, 'bt_plate', { uvScale: 2 });
-  if (stage >= 3) mb.box(-w / 2, h * 0.3, 0, 0.02, h * 0.4, d * 0.9, 'bt_plate', { uvScale: 2 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) if (stage >= 1) bead(mb, sx * w / 2, h, sz * d / 2, 0.022);
-  // hazard tape tag
-  mb.box(w / 2 - 0.05, h * 0.6, d / 2 + 0.005, 0.12, 0.04, 0.005, 'bt_hazard', { fit: true });
+  const pc = piece(s.piece as string), odd = (s.prot ?? 0) % 2 === 1, wall = pc?.kind === 'wall' || pc?.kind === 'door';
+  const w = wall ? 0.96 : ((odd ? pc?.d : pc?.w) ?? 1) - 0.08, d = wall ? 0.12 : ((odd ? pc?.w : pc?.d) ?? 1) - 0.08;
+  mb.push(); if (wall) { if (s.side === 1) mb.translate(-0.5, 0, 0).rotateY(Math.PI / 2); else mb.translate(0, 0, -0.5); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { mb.cylinder(sx * w / 2, 0, sz * d / 2, 0.012, 0.07, 6, ST); mb.sphere(sx * w / 2, 0.07, sz * d / 2, 0.02, 6, 4, 'bt_hazard'); }
+  for (const z of [-1, 1]) mb.box(0, 0.05, z * d / 2, w, 0.006, 0.006, 'bt_hazard', { uvScale: 2 });
+  for (const x of [-1, 1]) mb.box(x * w / 2, 0.05, 0, 0.006, 0.006, d, 'bt_hazard', { uvScale: 2 });
+  mb.pop();
 }
 const frameDef = (key: string, w: number, d: number) => defObj({
-  key, name: 'Weld Frame', w, d, height: 1.2, block: 'low', sound: 'metal', flammable: 0, hp: 60,
-  tags: ['build', 'bld_frame'], desc: 'A tacked-together frame waiting for the welder.',
-  variant: (s) => `${s.piece}:${Math.min(4, Math.floor((s.w ?? 0) * 4))}:${s.side ?? 0}:${(s.prot ?? 0) % 2}`,
+  key, name: 'Staked Plot', w, d, height: 1.2, block: 'none', sound: 'metal', flammable: 0, hp: 60,
+  tags: ['build', 'bld_frame', 'nobreak'], desc: 'Four stakes and a line. The parts are waiting for hands.',
+  variant: (s) => `${s.piece}:${s.side ?? 0}:${(s.prot ?? 0) % 2}`,
   model: (mb, s) => frameModel(mb, s),
 });
 frameDef('bld_frame', 1, 1);
@@ -118,9 +102,9 @@ frameDef('bld_frame_1x2', 1, 2);
 frameDef('bld_frame_3x2', 3, 2);
 frameDef('bld_frame_2x3', 2, 3);
 defObj({
-  key: 'bld_frame_wall', name: 'Wall Frame', w: 1, d: 1, height: 2.6, block: 'none', sound: 'metal', flammable: 0, hp: 60,
-  tags: ['build', 'bld_frame'], desc: 'A wall frame tacked to the floor, waiting for plates.',
-  variant: (s) => `${s.piece}:${Math.min(4, Math.floor((s.w ?? 0) * 4))}:${s.side ?? 0}`,
+  key: 'bld_frame_wall', name: 'Staked Wall', w: 1, d: 1, height: 2.6, block: 'none', sound: 'metal', flammable: 0, hp: 60,
+  tags: ['build', 'bld_frame', 'nobreak'], desc: 'A line on the floor where a wall goes. The parts are waiting for hands.',
+  variant: (s) => `${s.piece}:${s.side ?? 0}`,
   model: (mb, s) => frameModel(mb, s),
 });
 

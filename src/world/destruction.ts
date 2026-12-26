@@ -103,7 +103,7 @@ const MULT: Record<string, Partial<Record<Mat, number>>> = {
 export function matMult(kind: string, m: Mat): number { return (MULT[kind] ?? MULT.blunt)[m] ?? 1; }
 
 /** breakable walls and how much they take (concrete, brick, lab panels only chip) */
-function wallHpOf(w: WallDef): number {
+export function wallHpOf(w: WallDef): number {
   if (w.glass) return 20;
   if (w.key === 'cubicle') return 45;
   if (w.sound === 'drywall') return 95;
@@ -279,7 +279,8 @@ defOp('wallSmash', (a: WallArgs, ctx) => {
   const wid = a.side === 0 ? z.wallN[i] : z.wallW[i];
   if (!wid || z.edges.has(i * 2 + a.side)) return;
   const w = wallDef(wid);
-  const max = wallHpOf(w);
+  // a wall put up by steady hands takes more (src/build/ops.ts)
+  const max = wallHpOf(w) * ((z.meta.bldTough as Record<string, number> | undefined)?.[`${a.x},${a.y},${a.side}`] ?? 1);
   const key = i * 2 + a.side;
   let hm = wallHp.get(z); if (!hm) wallHp.set(z, hm = new Map());
   const wm = wallMatOf(w);

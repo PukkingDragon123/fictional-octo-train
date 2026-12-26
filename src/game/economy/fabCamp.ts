@@ -12,8 +12,8 @@ import type { TileObject } from '../../world/zone';
 import type { MenuOption } from '../../ui/ui';
 
 export const FAB_PIECES: Piece[] = [
-  { key: 'fab_filament', name: 'Filament Maker', cat: 'machine', kind: 'obj', obj: 'bld_filament', w: 2, d: 1, h: 1.7, cost: [['steel_frame', 1], ['motor', 1], ['pipe', 2], ['wire', 2], ['sheet_metal', 1]], weld: 10, node: 'bp_filament', stats: { power: -1 }, station: 'forge', desc: 'A hopper over two cutter shafts, a heated barrel and a screw, a water bath, a winder. Scrap in, a spool of filament out.' },
-  { key: 'fab_printer', name: 'Printer', cat: 'machine', kind: 'obj', obj: 'bld_printer', h: 1.75, cost: [['steel_frame', 2], ['motor', 1], ['electronics_scrap', 2], ['glass_pane', 1], ['wire', 2]], weld: 12, node: 'bp_printer', stats: { power: -1 }, station: 'forge', desc: 'A glazed fabricator: a bed that drops a layer at a time under a travelling head. Prints researched patterns from spools.' },
+  { key: 'fab_filament', name: 'Filament Maker', cat: 'tables', kind: 'obj', obj: 'bld_filament', w: 2, d: 1, h: 1.7, cost: [['steel_frame', 1], ['motor', 1], ['pipe', 2], ['wire', 2], ['sheet_metal', 1]], weld: 10, node: 'bp_filament', stats: { power: -1 }, station: 'forge', desc: 'A hopper over two cutter shafts, a heated barrel and a screw, a water bath, a winder. Scrap in, a spool of filament out.' },
+  { key: 'fab_printer', name: 'Printer', cat: 'tables', kind: 'obj', obj: 'bld_printer', h: 1.75, cost: [['steel_frame', 2], ['motor', 1], ['electronics_scrap', 2], ['glass_pane', 1], ['wire', 2]], weld: 12, node: 'bp_printer', stats: { power: -1 }, station: 'forge', desc: 'A glazed fabricator: a bed that drops a layer at a time under a travelling head. Prints researched patterns from spools.' },
 ];
 for (const p of FAB_PIECES) defPiece(p);
 treeOffers([

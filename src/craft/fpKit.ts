@@ -95,6 +95,8 @@ export function orientQuat(rot: Rot): THREE.Quaternion {
 export interface ItemObj { outer: THREE.Group; mesh: THREE.Mesh | null; key: string }
 /** an unknown item: a chamfered, faceted crate shape (never a raw cube) */
 const fallbackGeo = fbox(1, 1, 1, 0.18);
+/** a rod, a tube or a wire drawn as small as an icon would be a hair: fatten it (its long side stays) */
+export function stout(o: THREE.Group) { const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), k = Math.min(2.6, s.z / Math.max(1e-4, s.x, s.y) / 6); if (k > 1.15) { o.scale.x *= k; o.scale.y *= k; } }
 /** an item model wrapped for fitting: position/scale/quaternion go on `outer` */
 export function makeItemObj(key: string, mat?: THREE.Material, it?: Item | null): ItemObj {
   const outer = new THREE.Group();

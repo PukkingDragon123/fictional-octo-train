@@ -38,7 +38,7 @@ import { shake, punch } from '../gfx/juice';
 import { piece, pieceForObj, type Piece } from './pieces';
 import { upgradeOf, upgradeCost, CLAIM_OBJS } from './kit2';
 import { builtWalls, edgeKey } from './ops';
-import { sparks, splinters, welderFor, setVisor, type Welder } from './weld';
+import { sparks, splinters, welderFor, type Welder } from './weld';
 import { buildSpeed } from './speed';
 import { bump, mark } from './progress';
 import { stores, takeFromStore } from '../craft/stores';
@@ -106,13 +106,11 @@ class UpgradeAction extends TimedAction {
       this.fxT = hammer ? 0.45 : 0.05;
       const x = this.at.x + (Math.random() - 0.5) * 0.7, y = Math.random() * this.at.h, z = this.at.z + (Math.random() - 0.5) * 0.7;
       if (hammer) { splinters(x, y, z, 4); G.audio?.at?.('hammer', x, z, 0.8); if (this.p.isLocal) shake(0.06); }
-      else { sparks(x, y, z, 3, 2.6); G.pointLight(x, y + 0.1, z, 0xb8d8ff, 2, 4); if (Math.random() < 0.3) G.audio?.at?.('weld_crackle', x, z, 0.5); if (this.p.isLocal) setVisor(0.8, x, y, z); }
+      else { sparks(x, y, z, 3, 2.6); G.pointLight(x, y + 0.1, z, 0xb8d8ff, 2, 4); if (Math.random() < 0.3) G.audio?.at?.('weld_crackle', x, z, 0.5); }
     }
     if (Math.random() < dt * 2) bus.emit('noise', { x: this.at.x, z: this.at.z, radius: hammer ? 20 : 14, kind: 'build', zone: this.p.zoneKey, by: this.p.id });
   }
-  stop() { if (this.p.isLocal) setVisor(0); }
   perform() {
-    if (this.p.isLocal) setVisor(0);
     this.done_();
     sparks(this.at.x, this.at.h * 0.6, this.at.z, 22, 4);
     G.audio?.at?.(this.tool.kind === 'hammer' ? 'hammer' : 'metal_clank', this.at.x, this.at.z, 1);

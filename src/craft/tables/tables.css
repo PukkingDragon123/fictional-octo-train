@@ -1,0 +1,17 @@
+/* The crafting tables (src/craft/tables/table.ts): a layer that takes the pointer, and the few words that float over the
+   work in Alagard: the name of the thing under the pointer, have / need beside its makings, how it came out. */
+.cwk { position: fixed; inset: 0; z-index: 60; display: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: var(--cur-hand, pointer); font-family: var(--font-new); }
+.cwk.on { display: block; }
+.cwk.work { cursor: none; }
+.cwk-t { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1; pointer-events: none; text-shadow: var(--text-ink-2), 0 3px 0 #1c1006, 1px 4px 0 #1c1006, 0 7px 6px rgba(0, 0, 0, .55); color: #fff2d0; visibility: hidden; transition: none; }
+.cwk-t.on { visibility: visible; }
+.cwk-name { font-size: 34px; }
+.cwk-name.poor { color: #bcd4f0; }
+.cwk-name.pop { animation: cwk-pop .24s steps(6); }
+.cwk-name.fine { color: #ffd84a; }
+.cwk-name.crude { color: #d0b8a0; }
+.cwk-name.big { font-size: 46px; }
+@keyframes cwk-pop { 0% { margin-top: 16px; letter-spacing: 4px; } 60% { margin-top: -6px; } 100% { margin-top: 0; letter-spacing: 0; } }
+.cwk-n { font-size: 22px; }
+.cwk-n.no { color: #ff8a6a; }
+.cwk-rp { font-size: 38px; color: #9ff0ff; }

@@ -1,0 +1,30 @@
+/* The blueprint's few words (src/build/bp/tray.ts, sheet.ts, floats.ts): Alagard with a hard ink edge and a little depth,
+   floating; on the drafting sheet the same hand in navy, printed. */
+.bp-ui { position: fixed; inset: 0; z-index: 34; pointer-events: none; font-family: var(--font-new); opacity: 0; transition: opacity .15s steps(4); }
+.bp-ui.on { opacity: 1; }
+.bp-name, .bp-n { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1; text-shadow: var(--text-ink-2), 0 3px 0 #06142e, 1px 4px 0 #06142e, 0 6px 5px rgba(0, 0, 0, .5); }
+.bp-name { font-size: 20px; color: #fff6dc; }
+.bp-name.pop { animation: bp-pop .22s steps(6); }
+@keyframes bp-pop { 0% { margin-top: 9px; letter-spacing: 3px; } 60% { margin-top: -3px; } 100% { margin-top: 0; letter-spacing: 0; } }
+.bp-world { position: fixed; inset: 0; z-index: 28; pointer-events: none; font-family: var(--font-new); }
+.bp-n { font-size: 19px; color: #fff6dc; transition: opacity .15s steps(4); }
+.bp-n.no { color: #ff9a78; }
+.bp-n.gold { color: #ffd76a; }
+.bp-sheet { position: absolute; left: 0; top: 0; width: 286px; height: 404px; transform-origin: 0 0; color: #17386e; opacity: 0; transition: opacity .12s steps(4); }
+.bp-sheet b { position: absolute; left: 20px; right: 18px; top: 246px; font-size: 25px; line-height: 1; font-weight: normal; white-space: nowrap; text-shadow: 0 1px 0 #fff8e0; }
+.bp-sheet p { position: absolute; left: 21px; right: 16px; top: 275px; margin: 0; font-size: 15px; line-height: 16px; color: #2c4a7c; }
+.bp-sheet .f { position: absolute; left: 20px; right: 14px; top: 309px; display: flex; justify-content: space-between; gap: 5px; align-items: center; height: 26px; white-space: nowrap; width: max-content; min-width: 0; max-width: 252px; }
+.bp-sheet .f:has(span:nth-child(-n + 3):last-child) { gap: 14px; }
+.bp-sheet .f:has(span:nth-child(5)) span { font-size: 15px; gap: 1px; }
+.bp-sheet .f:has(span:nth-child(5)) canvas { width: 20px; height: 20px; }
+.bp-sheet .f span { display: flex; align-items: center; gap: 4px; font-size: 17px; line-height: 1; }
+.bp-sheet .f span.bad { color: #a63226; }
+.bp-sheet .f canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.bp-sheet .f canvas.bp-px { width: 22px; height: auto; }
+.bp-sheet i { position: absolute; font-style: normal; font-size: 14px; line-height: 1; color: #17386e; }
+.bp-sheet i.h { left: 27px; transform: translate(0, -50%) rotate(-90deg); background: none; }
+.bp-sheet i.w { top: 212px; transform: translateX(-50%); }
+.bp-sheet u { position: absolute; top: 369px; transform: translateX(-50%); font-size: 17px; line-height: 1; text-decoration: none; color: #1c5a2c; }
+.bp-sheet u.no { color: #b02c20; }
+/* while the sheet is out the world's own prompts and the lamp's key keep out of the drawing */
+body.bld-on :is(#wprompt, #hover-label, .gx-hint, .kh) { visibility: hidden; }
