@@ -5,6 +5,10 @@
   (compact output level 2, a one-line topic at the top of replies, layered snapshots when the conversation gets long,
   Q&A archived by concept). Data lives in `~/.claude/token-saver/` (config `~/.token-saver/config.json`).
 
+- **One sub-agent at a time, and only when it is worth its cost** (the user, 2026-12-26: "chill on sub agent dude why u so waste
+  full and shit work"). Small things are done directly. Finish one thing to a standard the user would like, show it, then start
+  the next.
+
 ## Project
 - Isometric pixel-art survival horror for the browser: Vite 8, TypeScript, three r186.
 - Checks: `npx tsc --noEmit -p .`, `node scripts/zonecheck.mjs`, `node scripts/walkthrough.mjs http://127.0.0.1:5199`
@@ -30,6 +34,8 @@
   a framed socket with coloured light behind it, never a small pale picture on a grey key. **An icon belongs to the thing that
   shows it**: on the hologram map markers are holograms themselves (solid light, scan lines, floating over a beam, turning), on
   a CRT they glow like its picture, on a metal device they are lit keys.
+- **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
+  game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
   Blender (Cycles bakes) or its equal, lamps that make pools and fall off, soft shadows that touch what casts them, dark in the
   corners, true reflections on metal, glass and lacquer. First-person scenes, crafting tables, the watch, the unit room and the
