@@ -11,8 +11,8 @@
 // while the level folds back into the floor, and grows again (a seamless loop).
 // Motion blur: the frame is rendered into an HDR target and accumulated with
 // the frames before it (more when the camera moves fast), with a radial zoom
-// blur on the pull-back; then ACES, a vignette and film grain. Rendered at
-// about 540 lines and shown with crisp pixels (the game's light pixel filter).
+// blur on the pull-back; then ACES and a vignette. Rendered at
+// about 360 lines, inked, in few dithered colours, and shown in whole pixels (the game's own look).
 // No UI of any kind. src/ui/loading.ts owns the overlay and the API.
 import * as THREE from 'three';
 import { WORD } from './word';
@@ -113,6 +113,8 @@ float lpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
     float hz = lpH(id);
     if (age < 1.6) on *= step(0.35, fract(sin(hz * 91.7 + uT * 23.0) * 437.5));
     if (hz < 0.06) on *= 0.35 + 0.65 * step(0.5, fract(sin(uT * 7.0 + hz * 50.0) * 91.3));
+    // each block of rooms has its own floor: the yellow carpet, green lino, red brown pile
+    float fl = lpH(floor(id / 3.0) + 7.0); vec3 ft = fl < 0.24 ? vec3(0.74, 0.94, 0.74) : fl < 0.42 ? vec3(1.02, 0.78, 0.62) : fl < 0.56 ? vec3(0.78, 0.88, 0.92) : vec3(1.0); diffuseColor.rgb *= mix(vec3(1.0), ft, smoothstep(6.0, 16.0, cameraPosition.y));
     float pool = exp(-dot(f, f) * 9.0) * 0.9 + exp(-dot(f, f) * 2.2) * 0.25;
     totalEmissiveRadiance += diffuseColor.rgb * pool * on * uPool * (hz < 0.12 ? 0.5 : 1.0);
     totalEmissiveRadiance += vec3(1.0, 0.72, 0.34) * exp(-pow((lpD - uR) / 0.7, 2.0)) * uEdge;
@@ -168,13 +170,17 @@ export class Expanse {
     tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const vs = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
     this.accMat = new THREE.ShaderMaterial({
-      uniforms: { tCur: { value: null }, tPrev: { value: null }, uKeep: { value: 0 }, uZoom: { value: 0 } },
+      uniforms: { tCur: { value: null }, tPrev: { value: null }, tDep: { value: null }, uKeep: { value: 0 }, uZoom: { value: 0 }, uNF: { value: new THREE.Vector2(0.1, 100) }, uPx: { value: new THREE.Vector2(1, 1) } },
       vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tCur, tPrev; uniform float uKeep, uZoom;
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tCur, tPrev, tDep; uniform float uKeep, uZoom; uniform vec2 uNF, uPx;
+        float dep(vec2 o) { float z = texture2D(tDep, vUv + o * uPx).x * 2.0 - 1.0; return 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
         void main() {
           vec2 d = (vUv - 0.5) * uZoom; vec3 c = vec3(0.0);
           for (int i = 0; i < 7; i++) { float k = float(i) / 6.0; c += texture2D(tCur, vUv - d * k).rgb * (1.0 - k * 0.5); }
           c /= 5.25;
+          // the ink: one dark pixel round whatever stands nearer, one lit pixel along its top and left
+          float z = dep(vec2(0.0)), a = dep(vec2(-1.0, 0.0)), b = dep(vec2(0.0, 1.0)), e = dep(vec2(1.0, 0.0)), f = dep(vec2(0.0, -1.0)), th = 0.28 + z * 0.018, still = 1.0 - smoothstep(0.0, 0.03, uZoom);
+          if (z - min(min(a, b), min(e, f)) > th) c *= mix(1.0, 0.16, still); else if (max(a, b) - z > th) c *= 1.0 + 0.6 * still;
           gl_FragColor = vec4(mix(c, texture2D(tPrev, vUv).rgb, uKeep), 1.0);
         }`,
     });
@@ -190,8 +196,9 @@ export class Expanse {
           gl_FragColor = vec4(c * uFade, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          float n = fract(sin(dot(floor(vUv * uRes) + fract(uT * 7.13) * 91.0, vec2(12.9898, 78.233))) * 43758.5453);
-          gl_FragColor.rgb += (n - 0.5) * 0.045 * uFade;
+          // few colours, their steps broken by an ordered dither: the game's own pixels
+          vec3 g = gl_FragColor.rgb; g = mix(vec3(dot(g, vec3(0.3, 0.59, 0.11))), g, 1.16); g = (g - 0.5) * 1.1 + 0.52; ivec2 p = ivec2(gl_FragCoord.xy) & 3; int m = p.x ^ p.y;
+          float b = (float(((m & 1) << 3) | ((p.y & 1) << 2) | (m & 2) | ((p.y & 2) >> 1)) + 0.5) / 16.0; gl_FragColor.rgb = floor(clamp(g, 0.0, 1.0) * 22.0 + 0.25 + b * 0.5) / 22.0;
         }`,
     });
     this.quad = new THREE.Mesh(tri, this.accMat); this.quad.frustumCulled = false;
@@ -203,7 +210,7 @@ export class Expanse {
     const U = this.U, scene = this.scene, rnd = rng(1915);
     const paper = tex(48, 108, paintPaper, 11);
     const wallM = wave(new THREE.MeshStandardMaterial({ map: paper, roughness: 0.93 }), U);
-    const letterTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#efe3bd', '#d8cba0', false), 3), roughness: 0.9, emissive: 0x3a3018, emissiveIntensity: 0.6 }), U);
+    const letterTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#e6d6a8', '#cdbb86', false), 3), roughness: 0.9, emissive: 0x3a3018, emissiveIntensity: 0.3 }), U);
     const partTop = wave(new THREE.MeshStandardMaterial({ map: tex(16, 16, paintTop('#b5a376', '#8f7f58', true), 4), roughness: 0.95 }), U);
     const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
     const matsL = [wallM, wallM, letterTop, wallM, wallM, wallM], matsP = [wallM, wallM, partTop, wallM, wallM, wallM];
@@ -367,14 +374,15 @@ export class Expanse {
   resize(w: number, h: number) {
     this.vw = w; this.vh = h;
     this.aspect = w / Math.max(1, h);
-    const k = Math.min(1, Math.max(0.36, 450 / Math.max(1, h))) * this.q;
-    const W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
+    const px = Math.max(1, Math.round(Math.max(1, h / 360) / this.q));
+    const W = Math.max(2, Math.ceil(w / px)), H = Math.max(2, Math.ceil(h / px));
     if (W === this.W && H === this.H) return;
     this.W = W; this.H = H;
     this.r.setSize(W, H, false);
     const o = { type: THREE.HalfFloatType, depthBuffer: false } as const;
     this.rtScene?.dispose(); this.rtA?.dispose(); this.rtB?.dispose();
-    this.rtScene = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 2 });
+    this.rtScene = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(W, H) });
+    this.accMat.uniforms.tDep.value = this.rtScene.depthTexture; (this.accMat.uniforms.uPx.value as THREE.Vector2).set(1 / W, 1 / H); (this.accMat.uniforms.uNF.value as THREE.Vector2).set(this.cam.near, this.cam.far);
     this.rtA = new THREE.WebGLRenderTarget(W, H, o); this.rtB = new THREE.WebGLRenderTarget(W, H, o);
     (this.outMat.uniforms.uRes.value as THREE.Vector2).set(W, H);
     this.cam.aspect = this.aspect; this.cam.updateProjectionMatrix();
@@ -444,15 +452,15 @@ export class Expanse {
     this.updateCeiling(P.h);
     // light: the corridor lamps up close, then a warm low key from one side (long shadows stand the letters up) and a soft sky
     const s = this.sun;
-    s.intensity = 2.7 * smoother(high);
+    s.intensity = 3.3 * smoother(high);
     const span = Math.max(14, P.h * 1.15);
     s.target.position.set(P.look.x, 0, P.look.z);
     s.position.set(P.look.x - span * 0.85, span * 1.05, P.look.z - span * 0.55);
     const sc = s.shadow.camera; sc.left = -span * 1.1; sc.right = span * 1.1; sc.top = span * 1.1; sc.bottom = -span * 1.1; sc.near = 0.5; sc.far = span * 4; sc.updateProjectionMatrix();
     s.castShadow = s.intensity > 0.05;
-    this.hemi.intensity = 0.95 - 0.2 * high;
+    this.hemi.intensity = 1.05;
     for (const l of this.lamps) l.intensity = 16 * (1 - smoother(clamp01((P.h - 2.2) / 3)));
-    U.uPool.value = 1.6 - 0.9 * high;
+    U.uPool.value = 1.6 - 0.35 * high;
     U.uEdge.value = 0.22 * (1 - 0.6 * high) * (R < Rm * 0.98 ? 1 : 0);
     this.fog.near = Math.max(9, P.h * 1.1); this.fog.far = Math.max(40, P.h * 3.2 + 20);
 

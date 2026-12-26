@@ -1,5 +1,5 @@
 /* floating choices (floatChoices.ts): type with depth in front of the scene, the same letters as the world text
-   (cineText.css .ct-g); no panel, no boxes */
+   (.ct-g, below); no panel, no boxes */
 .fc-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; perspective: 900px; perspective-origin: 70% 45%; }
 .fc-c {
   position: absolute; pointer-events: auto; cursor: pointer; white-space: nowrap; transform-style: preserve-3d;
@@ -35,3 +35,13 @@
   transform: translate3d(var(--fx, -200px), var(--fy, 0), -140px) rotateY(30deg) scale(0.4); opacity: 0; filter: brightness(1.6) blur(1px); }
 @media (max-width: 700px) { .fc-c { font-size: calc(var(--px, 2px) * 7 + 8px); } }
 .reduce-flash .fc-c { animation: none; }
+/* the letters: a stepped dark extrusion under and right of each; they drop and turn in from the lens, and dissolve upward */
+.ct-w { display: inline-block; white-space: nowrap; transform-style: preserve-3d; }
+.ct-g { display: inline-block; transform-style: preserve-3d; opacity: 0; white-space: pre; text-shadow: 1px 1px 0 #26302a, 2px 2px 0 #1a221d, 3px 3px 0 #10160f, 0 0 2px #000, 4px 8px 10px rgba(0, 0, 0, .55); animation: ct-in 0.62s cubic-bezier(.2, .9, .3, 1.15) var(--d, 0ms) forwards; }
+@keyframes ct-in {
+  0% { opacity: 0; transform: translate3d(0, -1.1em, 2.4em) rotateX(-78deg) scale(1.5); filter: blur(3px); }
+  45% { opacity: 1; filter: blur(0); }
+  70% { transform: translate3d(0, 0.08em, 0) rotateX(10deg) scale(1); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ct-out { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translate3d(0, -0.7em, 1.2em) rotateX(40deg) scale(1.15); filter: blur(4px); } }

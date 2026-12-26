@@ -39,7 +39,7 @@ export function partOf(c: Ctx, P: Props): string {
  * Build the per-material painters for a spec. Returns { mat: painter } (body, skin, hand, shoe, head, ear,
  * nose, hair, hat, hat2, acc) plus `overlay(c, o)`, the condition / body-mark pass.
  */
-export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCondition) {
+export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCondition, /** a close-up's arms: the glove ends at the wrist, taped to the sleeve */ close = false) {
   const H = P.H, hu = P.hu, D = sp.dress, skin = sp.skin, hair = sp.hair;
   const top = D.top, outer = D.outer, bot = D.bottom;
   const hz = D.suit === 'hazmat';
@@ -500,7 +500,7 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
     // taped seams: shoulders, sides, waist, cuffs, ankles, the front zip flap
     if (arm) {
       if (tape(c.y - (P.shoulderY - 0.008 * H), 0.009 * H)) return;
-      if (tape(c.y - (P.wristY + 0.075 * H), 0.012 * H)) return;
+      if (tape(c.y - (P.wristY + (close ? 0.026 : 0.075) * H), 0.012 * H)) return;
       const sx = Math.sign(c.x) || 1;
       if (sx * c.nx > 0.6 && Math.abs(c.y - (P.shoulderY - 0.06 * H)) < 0.008 * H) { shadeInto(o, [214, 218, 214], 1.08); return; } // reflective band
       if (-sx * c.nx > 0.8 && Math.abs(c.e) < 0.18) over(o, INK, 0.18);
@@ -704,7 +704,7 @@ export function makePainters(sp: GGSpec, P: Props, app: Appearance, cond: RigCon
     if (p === 'uarm' || p === 'farm') {
       const g = outer && outer.sleeve !== 'none' && y > outCuff ? outer : top && top.sleeve !== 'none' && y > topCuff ? top : null;
       if (g) topPx(c, o, g, g === outer); else skinPx(c, o);
-      if (D.hands && p === 'farm' && y < P.wristY + (D.hands.kind === 'hazmat' ? 0.07 : 0.03) * H) glovePx(c, o);
+      if (D.hands && p === 'farm' && y < P.wristY + (close ? 0.012 : D.hands.kind === 'hazmat' ? 0.07 : 0.03) * H) glovePx(c, o);
       return;
     }
     if (p === 'thigh' || p === 'calf' || p === 'shin') {

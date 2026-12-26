@@ -1,0 +1,7 @@
+/* the field exchange (./index.ts): everything is in the picture; the choices float beside it */
+.exch { position: fixed; inset: 0; z-index: 1300; opacity: 0; transition: opacity 0.16s; background: #0c0a07; user-select: none; -webkit-user-select: none; } .exch.on { opacity: 1; } .exch:not(.on) { pointer-events: none; }
+.exch .bench-st { position: absolute; inset: 0; overflow: hidden; }
+/* the real fields lie unseen on their paper strips: the picture draws what they hold */
+.exch-in { position: absolute; margin: 0; padding: 0; border: 0; background: none; opacity: 0; outline: none; cursor: text; font-size: 16px; } .exch-in[hidden] { display: none; }
+.exch .fch { position: absolute; left: 79%; top: 50%; translate: 0 -50%; gap: 16px; }
+.exch .fch.row { left: 0; right: 0; top: auto; bottom: 4%; translate: 0 0; flex-wrap: wrap; gap: 8px 18px; }

@@ -21,13 +21,11 @@ GREY = mat('grey', 0xb6b49a, 0xf0eed8, chips=0.25, chip_w=0.8, blotch=0.12, scra
 RED = mat('red', 0xc03a22, 0xff9a80, chips=0.4, blotch=0.12, grime=0.4, surf='plastic', **k)
 RUB = mat('rub', 0x24241f, 0x4a4a42, chips=0.2, blotch=0.15, grime=0.3, surf='rubber', **k)
 TX, TY, TW, TH = -148, 40, 142, 102; BX, BY, BW, BH = 90, 6, 262, 214
-KEYS = [(-196 + i * 48, -46 - j * 36) for j in range(2) for i in range(3)]
-b = [slab('ca', chamfer(470, 290, 20), -60, 0, OLIVE, 4, segs=3, holes=[(chamfer(TW + 10, TH + 10, 12, TX, TY), None), (chamfer(BW, BH, 8, BX, BY), None)] + [(chamfer(40, 28, 4, x, y), None) for x, y in KEYS])]
+b = [slab('ca', chamfer(470, 290, 20), -60, 0, OLIVE, 4, segs=3, holes=[(chamfer(TW + 10, TH + 10, 12, TX, TY), None), (chamfer(BW, BH, 8, BX, BY), None)])]
 b += [slab('bz', chamfer(TW + 26, TH + 26, 18, TX, TY), -4, 9, DARK, 2.6, segs=3, holes=[(chamfer(TW + 2, TH + 2, 10, TX, TY), None)]), slab('bz2', chamfer(TW + 8, TH + 8, 12, TX, TY), -26, 3, BLACK, 1, holes=[(chamfer(TW - 5, TH - 5, 9, TX, TY), None)])]
 for sx in (-1, 1):
     for sy in (-1, 1): b.append(screw('bs', TX + sx * (TW / 2 + 5), TY + sy * (TH / 2 + 5), 7.6, 3.2, BRASS, sx * 0.7 + sy)); b.append(screw('cs', sx * 222, sy * 132, -0.4, 4.6, STEEL, sx + sy))
 b += [slab('bf', chamfer(BW + 14, BH + 14, 12, BX, BY), -3, 6, BRASS, 2, segs=3, holes=[(chamfer(BW, BH, 8, BX, BY), None)]), slab('bw', rect(BW + 8, BH + 8, BX, BY), -58, -54, BLACK, 0)]
-for x, y in KEYS: b.append(slab('kr', chamfer(46, 34, 6, x, y), -2, 3, DARK, 1, holes=[(chamfer(40, 28, 4, x, y), None)]))
 b += [slab('hz', rect(444, 7, 0, -138.5), -1, 1.6, YELLOW, 0.6)] + [slab('hz2', [(x, -142), (x + 7, -142), (x + 14, -135), (x + 7, -135)], 1.2, 2.2, BLACK, 0) for x in range(-220, 212, 14)]
 b += [slab('vn', chamfer(142, 13, 4, TX, 126), -1, 2, DARK, 0.7, holes=[(rect(5, 7, TX - 60 + i * 10, 126), None) for i in range(13)]), slab('vb', rect(138, 11, TX, 126), -3, -1, BLACK, 0)]
 for s in (-1, 1): b.append(tube('hd', [(s * 235, 70, -30), (s * 252, 64, -24), (s * 252, -20, -24), (s * 235, -26, -30)], 5, STEEL, 50, 12))
@@ -49,8 +47,6 @@ kb = turn('k1', [(0, 2), (12.6, 2), (12.6, 4.4), (11.0, 5.4), (10.4, 15), (9.0, 
 P(weld([slab('t1', chamfer(22, 34, 5), -0.5, 2, STEEL, 0.9), turn('t2', [(0, 1.6), (7.6, 1.6), (7.6, 4.4), (6.0, 6.0), (0, 6.0)], BRASS, 6), screw('t3', 0, 13, 1.6, 1.8, STEEL, 0.6), screw('t4', 0, -13, 1.6, 1.8, STEEL, 1.5)], 'switch'))
 P(weld([turn('l1', [(0, 0), (3.4, 0), (2.6, 9), (3.6, 16), (4.6, 21), (4.0, 24.4), (0, 25.6)], BONE, 24)], 'bat')); P(weld([slab('u1', chamfer(15, 15, 3), -0.5, 6, BONE, 1.6, segs=3)], 'push'))
 P(weld([turn('j1', [(3.0, -0.5), (6.2, -0.5), (6.2, 1.8), (5.0, 3.0), (3.6, 2.8), (3.0, 1)], BRASS, 28)], 'jewel'))
-# the page key: a deep cap with a well for its picture
-P(slab('pkey', chamfer(38.6, 26.6, 4), -12, 5, BONE, 1.8, holes=[(chamfer(32, 20, 2.4), 3.8)], segs=3))
 # ---- the keyboard: caps by their width in units of 19 mm (x right, y away from the hands, z up), and the tray they sit in
 def cap(n, u, m=BONE):
     w = u * 19 - 1.4; prof = [(0, w, 17.6, 0), (6.6, w - 4.6, 13.4, 0.9), (7.6, w - 6.0, 12.2, 1.0)]; me = bmesh.new(); rings = []
@@ -64,4 +60,4 @@ for sx in (-1, 1):
     for sy in (-1, 1): e.append(screw('ks', sx * (kbw / 2 - 6), sy * 64, -1.4, 3.4, STEEL, sx + sy))
 P(weld(e, 'keyboard'))
 m_ = [ellipsoid('m0', (0, 0, -16), (31, 52, 34), None, 20)]; g = get_co(m_[0]); g[:, 2] = np.maximum(g[:, 2], -15); set_co(m_[0], g); shade(m_[0], 0.8); give(m_[0], GREY); m_ += [tube('mw', [(0, 50, -6), (4, 80, -10), (-20, 120, -13), (-10, 180, -14)], 2.6, RUB, 50, 8), slab('ms', rect(0.9, 44, 0, 28), 10, 18.4, BLACK, 0)]; P(weld(m_, 'mouse')); P(weld([turn('mh', [(0, 0), (8, 0), (8, 7), (0, 7)], RUB, 20, M(T(-3.5, 0, 0), RY(math.pi / 2)))], 'wheel'))
-finish_ui(objs, 'bench', 1024, fam=18, levels=7, density={'desk': 0.55, 'bank': 0.62, 'keyboard': 0.55, 'mouse': 0.6, 'slot': 0.9, 'cap': 1.2, 'knob': 1.2, 'ring': 1.0, 'switch': 1.0, 'bat': 1.0, 'push': 1.0, 'jewel': 1.0, 'pkey': 0.9, 'wheel': 0.8, **{c: 0.95 for c in ('cap1', 'cap1h', 'cap1q', 'cap1x', 'cap2', 'cap2q', 'cap2x', 'cap6')}})
+finish_ui(objs, 'bench', 1024, fam=18, levels=7, density={'desk': 0.55, 'bank': 0.62, 'keyboard': 0.55, 'mouse': 0.6, 'slot': 0.9, 'cap': 1.2, 'knob': 1.2, 'ring': 1.0, 'switch': 1.0, 'bat': 1.0, 'push': 1.0, 'jewel': 1.0, 'wheel': 0.8, **{c: 0.95 for c in ('cap1', 'cap1h', 'cap1q', 'cap1x', 'cap2', 'cap2q', 'cap2x', 'cap6')}})

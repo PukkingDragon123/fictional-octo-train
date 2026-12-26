@@ -6,13 +6,15 @@
 import * as THREE from 'three';
 import { MenuStage, type StageRoom } from '../monitor/stage';
 import { uiModel, uiLit, type UiModel } from '../../kit/uiModel';
-import { Spring, clamp, damp, ease, motion, snd } from '../../kit/feel';
+import { Spring, clamp, damp, motion, snd } from '../../kit/feel';
 import { Page, inkText } from '../../kit/px';
 import { iconCv, iconFrame, ICON_FRAMES } from '../../kit/icons';
 import { drawType } from '../../kit/type';
 import { makeTube, type Tube } from '../../bandos/tube';
 import { uiSettings } from '../settings';
 import { sfx } from '../sfx';
+import { shopWall } from './shop';
+import { Knob } from '../../kit/knob';
 import { pages, type BenchPage, type Ctl, type PageId } from './controls';
 import { actionName, clearKey, loose, moveTo, useOf, ACTION_ICON } from './binds';
 import { keyLabel, type Action } from '../../../core/input';
@@ -27,23 +29,18 @@ const lampTex = () => { const c = document.createElement('canvas'); c.width = c.
 
 export class BenchMachine implements StageRoom {
   readonly id = 'bench'; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 8); readonly hots = []; readonly grade = { exposure: 1.0, vig: 0.4, contrast: 1.15, haze: 0, scatter: 0.12, lift: [0.98, 1, 1.02] as [number, number, number], gain: [1.04, 1, 0.94] as [number, number, number], ao: 0.6, aoRad: 0.02, bounce: 0.18 };
-  readonly ready: Promise<void>; readonly pages: BenchPage[]; cur = 0; private m!: UiModel; private bank = new THREE.Group(); private live: Live[] = []; private sel: Live | null = null; private hot: Live | null = null; private plate!: THREE.Mesh; private plateT!: THREE.CanvasTexture; private plateCv = document.createElement('canvas'); private turn = new Spring(0, 190, 0.72); private turning = false; private keys: { p: BenchPage; g: THREE.Group; dn: Spring; lamp: THREE.MeshStandardMaterial; hit: THREE.Mesh }[] = [];
+  readonly ready: Promise<void>; readonly pages: BenchPage[]; cur = 0; private m!: UiModel; private bank = new THREE.Group(); private live: Live[] = []; private sel: Live | null = null; private hot: Live | null = null; private plate!: THREE.Mesh; private plateT!: THREE.CanvasTexture; private plateCv = document.createElement('canvas'); private turn = new Spring(0, 190, 0.72); private turning = false; private keys: { b: Knob; hit: THREE.Mesh }[] = [];
   private tube!: Tube; private scr = new Page(213, 153); private caps: KeyCap[] = []; private capHot: KeyCap | null = null; private held: { a: Action; slot: number; from: KeyCap | null } | null = null; private mouse = new THREE.Group(); private mice: THREE.Mesh[] = []; private mouseHot = -1; private t = 0; private up = new Spring(0, 130, 0.78); private look = new Spring(0, 80, 0.86); private px = 0; private py = 0; private lx = 0; private ly = 0; private ray = new THREE.Raycaster(); private drag: { l: Live; x: number; v: number; moved: boolean } | null = null; private ppm = 2; private asp = 16 / 9; private flash = 0; private msg = ''; private msgAt = -9; private glow = lampTex(); private closing = false; private looseAt = 0;
   constructor(private stage: MenuStage, start: PageId) {
-    this.pages = pages(() => this.again()); this.cur = Math.max(0, this.pages.findIndex((p) => p.id === start)); this.look.set(this.pages[this.cur].id === 'controls' ? 1 : 0); this.ready = uiModel('bench').then((m) => { this.m = m; if (stage.renderer) uiLit(m, stage.renderer); this.build(); });
+    this.pages = pages(() => this.again()); this.cur = Math.max(0, this.pages.findIndex((p) => p.id === start)); this.look.set(this.pages[this.cur].id === 'controls' ? 1 : 0); this.ready = Promise.all([uiModel('bench'), uiModel('knobs')]).then(([m, k]) => { this.m = m; if (stage.renderer) { uiLit(m, stage.renderer); uiLit(k, stage.renderer); } this.build(k); });
   }
   get page() { return this.pages[this.cur]; }
-  private wall() {
-    // the shop wall behind it (green over cream tiles, worn) and the bench top it all stands on
-    const tex = (w: number, h: number, f: (p: Page) => void, rx: number, ry: number) => { const p = new Page(w, h); f(p); const t = new THREE.CanvasTexture(p.cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }; let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const tile = tex(128, 128, (p) => { p.clear('#2a3a30'); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const b = ['#5f8268', '#587a60', '#668a70', '#54755c'][Math.floor(R() * 4)], x = i * 32, y = j * 32; p.box(x + 1, y + 1, 30, 30, b); p.box(x + 1, y + 1, 30, 2, '#86aa8c'); p.box(x + 1, y + 1, 2, 30, '#78a080'); p.box(x + 1, y + 29, 30, 2, '#3c5844'); p.box(x + 29, y + 1, 2, 30, '#42604a'); for (let k = 0; k < 26; k++) p.dot(x + 3 + R() * 25, y + 3 + R() * 25, R() < 0.5 ? '#4e6c56' : '#739878'); if (R() < 0.3) p.line(x + 4 + R() * 20, y + 2, x + 8 + R() * 20, y + 28, '#33493a'); } }, 5, 3), wall = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.14), new THREE.MeshStandardMaterial({ map: tile, roughness: 0.5 })); wall.position.set(0, 0.15, -0.2); this.scene.add(wall);
-    const wood = tex(256, 128, (p) => { p.clear('#6e4c30'); for (let j = 0; j < 4; j++) { const y = j * 32, c = ['#7c5a3a', '#705032', '#856340', '#775638'][j]; p.box(0, y, 256, 31, c); for (let k = 0; k < 34; k++) { const x = R() * 256, l = 20 + R() * 90, yy = y + 2 + R() * 27; p.box(x, yy, l, 1, R() < 0.5 ? '#5f4229' : '#94704a'); } for (let k = 0; k < 5; k++) { const x = R() * 240, yy = y + 6 + R() * 18; p.ring(x, yy, 3, '#6a4220'); p.disc(x, yy, 1, '#573418'); } p.box(0, y + 31, 256, 1, '#4a2e16'); p.box(0, y, 256, 1, '#a07c54'); } for (let k = 0; k < 26; k++) p.line(R() * 256, R() * 128, R() * 256, R() * 128, 'rgba(60,36,16,0.35)'); }, 2.4, 1.4), top = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.03, 0.75), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.75 })); top.position.set(0, -0.157 - 0.015, 0.16); this.scene.add(top); void ease;
-  }
-  private build() {
-    const m = this.m, sc = this.scene, at = (o: THREE.Object3D, x: number, y: number, z: number, p: THREE.Object3D = sc) => { o.position.set(x * K, y * K, z * K); p.add(o); return o; }; this.wall(); sc.add(m.part('desk')); at(this.bank, BX, BY, 0); this.bank.add(m.part('bank'));
+  private build(knobs: UiModel) {
+    const m = this.m, sc = this.scene, at = (o: THREE.Object3D, x: number, y: number, z: number, p: THREE.Object3D = sc) => { o.position.set(x * K, y * K, z * K); p.add(o); return o; }; shopWall(sc); sc.add(m.part('desk')); at(this.bank, BX, BY, 0); this.bank.add(m.part('bank'));
     this.plateT = new THREE.CanvasTexture(this.plateCv); this.plateT.colorSpace = THREE.SRGBColorSpace; this.plateT.magFilter = THREE.NearestFilter; this.plateT.minFilter = THREE.LinearFilter; this.plateT.generateMipmaps = false; this.plate = new THREE.Mesh(new THREE.PlaneGeometry((BW - 6) * K, (BH - 6) * K), new THREE.MeshStandardMaterial({ map: this.plateT, transparent: true, roughness: 0.6 })); at(this.plate, 0, 0, 0.25, this.bank);
     this.tube = makeTube(TW * K, TH * K, this.scr.cv); this.tube.u.uOn.value = 1; at(this.tube.mesh, TX, TY, -23); const gl = new THREE.PointLight(uiSettings().theme === 'amber' ? 0xffb040 : 0x8dff9a, 0.03, 0.5, 1.8); at(gl, TX, TY, 60);
-    const P: [number, number][] = [0, 1, 2, 3, 4, 5].map((i) => [-196 + (i % 3) * 48, -46 - Math.floor(i / 3) * 36]); this.pages.forEach((p, i) => { const g = new THREE.Group(), k = m.part('pkey'); g.add(k); const cv = new Page(52, 34), ic = iconCv(p.icon, 32), t = new THREE.CanvasTexture(cv.cv); if (ic) cv.img(ic, 26 - ic.width / 2, 17 - ic.height / 2); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; const mt = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 }), f = new THREE.Mesh(new THREE.PlaneGeometry(31 * K, 20.3 * K), mt); f.position.z = 4.1 * K; g.add(f); at(g, P[i][0], P[i][1], 0); const hit = this.pad(40, 28); hit.position.set(P[i][0] * K, P[i][1] * K, 6 * K); sc.add(hit); this.keys.push({ p, g, dn: new Spring(0, 560, 0.5), lamp: mt, hit }); });
+    // the pages' own objects, loose on the metal under the tube: three over the rest, middled on it
+    const n = this.pages.length; this.pages.forEach((p, i) => { const row = Math.floor(i / 3), len = Math.min(3, n - row * 3), x = TX + ((i % 3) - (len - 1) / 2) * 48, y = -47 - row * 39, b = new Knob(knobs, p.icon, 31); at(b.g, x, y, 0); const hit = this.pad(46, 38); hit.position.set(x * K, y * K, 8 * K); sc.add(hit); this.keys.push({ b, hit }); });
     this.board(); const amb = new THREE.HemisphereLight(0xf4f2ff, 0x5a4c3c, 0.8), key = new THREE.SpotLight(0xffecd0, 2.5, 0, 0.72, 0.7, 0), rim = new THREE.DirectionalLight(0x9fc0ff, 0.45), fill = new THREE.DirectionalLight(0xffe6c4, 0.28); key.position.set(-0.42, 0.78, 0.72); key.target.position.set(0.02, -0.06, 0.04); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0006; key.shadow.camera.near = 0.2; key.shadow.camera.far = 2.4; rim.position.set(0.8, 0.3, 0.5); fill.position.set(0.1, 0.1, 1); sc.add(amb, key, key.target, rim, fill);
     sc.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && q.visible) { q.castShadow = !(q.material as THREE.Material).transparent; q.receiveShadow = true; } }); this.up.to = 1; this.fill(false);
   }
@@ -77,7 +74,7 @@ export class BenchMachine implements StageRoom {
   private tex() { this.tube?.dirty(); }
   /** the page as it is now (a preset moved the others) */
   again() { if (!this.m) return; const id = this.sel?.c.id; this.fill(false); const l = this.live.find((q) => q.c.id === id); if (l) this.pick(l); }
-  go(i: number, quiet = false) { const n = this.pages.length; i = (i + n) % n; if (this.pages[i].run) i = (i + (i > this.cur ? 1 : -1) + n) % n; if (i === this.cur || !this.m) return; const d = i > this.cur ? 1 : -1; this.cur = i; this.drop(); this.look.to = this.page.id === 'controls' ? 1 : 0; this.turning = true; this.turn.set(0); this.turn.to = d; if (!quiet) { snd('switch'); snd('turn', 1.2); } this.keys[i]?.dn.kick(18); if (this.page.id === 'controls') this.paintCaps(); this.onPage?.(this.page); }
+  go(i: number, quiet = false) { const n = this.pages.length; i = (i + n) % n; if (this.pages[i].run) i = (i + (i > this.cur ? 1 : -1) + n) % n; if (i === this.cur || !this.m) return; const d = i > this.cur ? 1 : -1; this.cur = i; this.drop(); this.look.to = this.page.id === 'controls' ? 1 : 0; this.turning = true; this.turn.set(0); this.turn.to = d; if (!quiet) { snd('switch'); snd('turn', 1.2); } this.keys[i]?.b.press(); if (this.page.id === 'controls') this.paintCaps(); this.onPage?.(this.page); }
   onPage: ((p: BenchPage) => void) | null = null;
   // ---------------------------------------------------------------- touching things
   private pick(l: Live | null) { if (this.sel === l) return; this.sel = l; this.paintPlate(); }
@@ -100,7 +97,7 @@ export class BenchMachine implements StageRoom {
   }
   private keyHot = -1;
   down(x: number, y: number): boolean {
-    const u = this.under(x, y); if (typeof u === 'number') { this.keys[u].dn.kick(24); const run = this.pages[u].run; if (run) { snd('switch'); run(); } else this.go(u); return true; } if (!u) return this.mouseHot >= 0; if ('code' in u) { this.pressCap(u); return true; } const c = u.c; this.pick(u); u.push.kick(10); if (c.off) { snd('no'); return true; }
+    const u = this.under(x, y); if (typeof u === 'number') { this.keys[u].b.press(); const run = this.pages[u].run; if (run) { snd('switch'); run(); } else this.go(u); return true; } if (!u) return this.mouseHot >= 0; if ('code' in u) { this.pressCap(u); return true; } const c = u.c; this.pick(u); u.push.kick(10); if (c.off) { snd('no'); return true; }
     if (c.k === 'fader') { const r = this.at(x, y)!, h = r.intersectObject(u.hit, false)[0], p = this.bank.worldToLocal(h.point.clone()), v = clamp((p.x / K - u.x) / 94 + 0.5); if (Math.abs(v - u.s.v) > 0.09) this.put(u, c.min + v * (c.max - c.min)); this.drag = { l: u, x, v: c.get(), moved: false }; } else this.drag = { l: u, x, v: 0, moved: false }; return true;
   }
   release() { const d = this.drag; this.drag = null; if (d && !d.moved && d.l.c.k !== 'fader') this.use(d.l); }
@@ -133,7 +130,7 @@ export class BenchMachine implements StageRoom {
     const pp = this.stage.canvas.clientHeight / (2 * half * d0); if (Math.abs(pp - this.ppm) > 0.02) { this.ppm = pp; this.paintPlate(); }
     // the bank goes edge on, the other page comes round with it
     if (this.turning) { const q = this.turn.step(dt * 1.5), f = Math.abs(q); this.bank.rotation.y = f < 0.5 ? q * Math.PI : (q - Math.sign(q)) * Math.PI; if (f >= 0.5 && this.bankOf !== this.cur) { this.bankOf = this.cur; this.fill(true); } if (this.turn.still) { this.turning = false; this.bank.rotation.y = 0; } } else if (this.bankOf < 0) this.bankOf = this.cur;
-    this.keys.forEach((k, i) => { k.dn.to = i === this.cur ? 0.55 : this.keyHot === i ? 0.18 : 0; const q = k.dn.step(dt); k.g.position.z = -q * 6 * K; k.lamp.emissiveIntensity = damp(k.lamp.emissiveIntensity, i === this.cur ? 0.9 : this.keyHot === i ? 0.4 : 0, 14, dt); });
+    this.keys.forEach((k, i) => k.b.step(dt, i === this.cur, this.keyHot === i));
     for (const l of this.live) { const s = l.s.step(dt), p = l.push.step(dt), lit = l === (this.sel ?? this.hot) ? 1 : 0; if (l.c.k === 'fader') l.move.position.x = (s - 0.5) * 94 * K; else if (l.c.k === 'dial') { l.move.rotation.z = this.ang(l.c, s) + p * 0.02; } else if (l.c.k === 'switch') { l.move.rotation.x = (0.5 - s) * 0.95; if (l.lamp) { l.lamp.opacity = clamp(s) * (0.9 + 0.1 * Math.sin(t * 7)); (l.lamp.userData.b as THREE.MeshStandardMaterial).emissiveIntensity = clamp(s) * 1.6; } } else l.move.position.z = (0.4 + p * 0.2) * K; l.g.position.z = damp(l.g.position.z, lit * 1.6 * K, 18, dt); }
     this.flash = damp(this.flash, 0, 5, dt); for (const k of this.caps) { const held = this.held?.from === k ? 1 : 0, hot = this.capHot === k ? 1 : 0; k.dn.to = held; const q = k.dn.step(dt); k.g.position.y = (-9 - clamp(q, -0.4, 1.3) * 3.4 + hot * (1 - held) * 0.5) * K; } this.mice.forEach((_q, i) => void i);
     this.draw(dt); const tu = this.tube.u; tu.uT.value = t; tu.uWarm.value = 1; tu.uStatic.value = damp(tu.uStatic.value as number, this.turning ? 0.5 : 0.015, 10, dt);
@@ -155,5 +152,5 @@ export class BenchMachine implements StageRoom {
     void dt; this.tube.dirty();
   }
   private small = document.createElement('canvas'); private small2 = document.createElement('canvas');
-  dispose() { this.closing = true; void this.closing; this.tube?.dispose(); this.plateT?.dispose(); for (const k of this.caps) k.tex.dispose(); }
+  dispose() { this.closing = true; void this.closing; this.tube?.dispose(); this.plateT?.dispose(); for (const k of this.caps) k.tex.dispose(); for (const k of this.keys) k.b.dispose(); }
 }

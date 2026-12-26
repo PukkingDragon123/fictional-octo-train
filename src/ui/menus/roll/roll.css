@@ -1,0 +1,3 @@
+/* the credits' paper roll (./index.ts) */
+.roll { position: fixed; inset: 0; z-index: 1300; opacity: 0; transition: opacity 0.16s; background: #0c0a07; user-select: none; -webkit-user-select: none; } .roll.on { opacity: 1; } .roll:not(.on) { pointer-events: none; } .roll .bench-st { position: absolute; inset: 0; overflow: hidden; }
+.roll .fch { position: absolute; left: 20px; bottom: 14px; }

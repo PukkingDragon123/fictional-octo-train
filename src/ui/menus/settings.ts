@@ -12,8 +12,6 @@ export type UiTheme = 'green' | 'amber';
 export interface UiSettings { theme: UiTheme; scale: number; reduceFlash: boolean; /** 0 = auto, else art-pixel scale 2..4 */ px?: number;
   /** quick-time assists (round 17): hold a key instead of hammering it; slower needles, wider bands, longer struggles */
   qteHold?: boolean; qteSlow?: boolean;
-  /** round 18: spoken lines in the subtitle strip at the bottom instead of as world text beside the speaker */
-  subStrip?: boolean;
   /** round 23: losing the window (alt-tab, the Steam overlay) opens the pause (default on) */
   focusPause?: boolean }
 
@@ -86,8 +84,6 @@ export function coarsePointer(): boolean {
 /** the quick-time assists live in src/core/assist.ts (game logic reads them without importing UI) */
 export { qteAssist } from '../../core/assist';
 /** true when flicker / glitch / blinking effects should stay still */
-/** spoken lines go to the subtitle strip (accessibility) instead of floating beside the speaker */
-export function subStrip(): boolean { return !!uiSettings().subStrip; }
 export function calm(): boolean { return document.documentElement.classList.contains('reduce-flash'); }
 
 applyUiSettings();

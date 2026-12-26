@@ -42,7 +42,7 @@ export class BandOS implements WatchHost {
   private g3: THREE.Group | null = null; private armL!: Arm; private armR!: Arm; private lights: THREE.Light[] = [];
   private up = new Spring(0, 130, 0.72); private fumble = -1; private wake = -1; private lastOff = -1e9; private hurtWas = 100; private surge = 0; private crack = 0;
   private raf = 0; private last = 0; private t = 0; private huntT = 0; private ptr = { x: -1, y: -1, down: false, sx: 0, sy: 0, part: null as Part, moved: false }; private wheelT = 0;
-  private hand = { part: null as Part, t: 9, dur: 0.3, wind: 0, dir: 1 }; private handAt = new THREE.Vector3(); private tipOff = new THREE.Vector3(); private roll = 0;
+  private hand = { part: null as Part, t: 9, dur: 0.3, wind: 0, dir: 1 }; private handAt = new THREE.Vector3(); private tipOff = new THREE.Vector3(); private roll = 0; private handS = 1; private handH = false;
   private rc = new THREE.Raycaster(); private v1 = new THREE.Vector3(); private v2 = new THREE.Vector3(); private v3 = new THREE.Vector3(); private q1 = new THREE.Quaternion(); private Y = new THREE.Vector3(0, 1, 0);
 
   constructor() {
@@ -171,12 +171,12 @@ export class BandOS implements WatchHost {
   private arms(dt: number, d: number, r: number) {
     const b = this.body!, R = b.root, L = this.armL, W = this.armR, h = this.hand;
     L.elbow.copy(R.localToWorld(this.v1.set(-0.42, -0.03, -0.064))); L.target.copy(R.localToWorld(this.v2.set(0.122, -0.002, -0.06))); L.root.visible = r > 0.02; this.aimBack(L, dt);
-    // out of the way at the lower right; over the crown while it turns; on a key or the glass while it presses
-    h.t += dt; const going = h.part && h.t < h.dur && this.open, k = going ? 1 : 0; this.roll = damp(this.roll, going && h.part!.k === 'crown' ? h.dir * 0.5 * Math.sin(Math.min(1, h.t / h.dur) * Math.PI) : 0, 20, dt);
-    const rest = this.v1.set(d * 0.36, -d * 0.44, -d * 0.86).applyQuaternion(fpCamera().quaternion); let goal = rest;
-    if (going) { goal = b.spot(h.part!.k === 'glass' && this.g.held ? { k: 'glass', x: clamp(this.g.x, 0, PW), y: clamp(this.g.y, 0, PH) } : h.part!, this.v2); goal.sub(this.tipOff); }
-    const kk = going ? 34 : 9; this.handAt.lengthSq() === 0 ? this.handAt.copy(goal) : this.handAt.lerp(goal, 1 - Math.exp(-kk * dt)); W.want = h.part?.k === 'crown' && going ? 'pinch' : 'point';
-    W.target.copy(this.handAt); W.elbow.copy(this.handAt).add(this.v3.set(0.16, -0.27, 0.1).multiplyScalar(0.9)); W.root.visible = r > 0.3 && (k > 0 || this.handAt.distanceTo(rest) > 0.004); poseArm(W, -0.5 + this.roll, dt); W.root.updateMatrixWorld(true); W.fp.tip.getWorldPosition(this.v3); if (going || this.tipOff.lengthSq() === 0) this.tipOff.lerp(this.v3.sub(W.target), 0.5);
+    // off the case till it is wanted, then in from the side the control is on, the rest of the hand always clear of the page
+    h.t += dt; const pt = h.part && h.part.k !== 'glass' && h.part.k !== 'drum' ? h.part : null, going = !!pt && h.t < h.dur && this.open; this.roll = damp(this.roll, going && pt!.k === 'crown' ? h.dir * 0.5 * Math.sin(Math.min(1, h.t / h.dur) * Math.PI) : 0, 20, dt);
+    const hid = !W.root.visible, side = going ? (pt!.k === 'key' && pt!.i < 4 ? -1 : 1) : this.handS, high = going ? pt!.k === 'tog' : this.handH; if (hid || !going) { if (going) { this.handS = side; this.handH = high; } } const S = this.handS;
+    const rest = this.v1.set(d * 0.52 * S, this.handH ? d * 0.05 : -d * 0.46, -d * 0.86).applyQuaternion(fpCamera().quaternion); let goal = rest; if (going && S === side && this.handH === high) goal = b.spot(pt!, this.v2).sub(this.tipOff);
+    if (hid && going || this.handAt.lengthSq() === 0) this.handAt.copy(rest); else this.handAt.lerp(goal, 1 - Math.exp(-(goal === rest ? 11 : 34) * dt)); W.want = pt?.k === 'crown' && going ? 'pinch' : 'point';
+    W.target.copy(this.handAt); W.elbow.copy(this.handAt).add(this.v3.set(this.handH ? 0.27 : S < 0 ? -0.2 : 0.15, this.handH ? -0.1 : -0.24, 0.1).multiplyScalar(0.9).applyQuaternion(fpCamera().quaternion)); W.root.visible = r > 0.3 && (going || this.handAt.distanceTo(rest) > 0.012); poseArm(W, -0.5 * S + this.roll, dt); W.root.updateMatrixWorld(true); W.fp.tip.getWorldPosition(this.v3); if (going || this.tipOff.lengthSq() === 0) this.tipOff.lerp(this.v3.sub(W.target), 0.5);
   }
   /** the back of the forearm to the eyes */
   private aimBack(a: Arm, dt: number) { const dir = this.v3.subVectors(a.target, a.elbow).normalize(); this.q1.setFromUnitVectors(this.Y, dir).invert(); const l = this.v1.copy(a.target).applyQuaternion(this.q1); poseArm(a, Math.atan2(l.x, l.z) * a.side, dt); }

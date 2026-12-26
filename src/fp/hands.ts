@@ -120,10 +120,11 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
 
   // the hand: the unit's glove (the suit's rubber, a rubber or work glove) or its bare skin; the rig's mitten folds away
   const lum = (c: number) => (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255;
+  const suitCol = () => { const o = outfit(), t = (o.torsoOuter ?? o.torso) as { color?: number } | undefined; return t?.color ?? 0xeeb415; };
   const lookOf = (): HandLook => {
     let h: { kind: string; col: number[] } | undefined;
     try { h = dressOf(cosmeticOutfit(outfit(), app), app, 0).hands; } catch { h = undefined; }
-    if (h) return { kind: h.kind === 'hazmat' ? 'hazmat' : h.kind === 'rubber' ? 'rubber' : 'work', color: (h.col[0] << 16) | (h.col[1] << 8) | h.col[2] };
+    if (h) return { kind: h.kind === 'hazmat' ? 'hazmat' : h.kind === 'rubber' ? 'rubber' : 'work', color: (h.col[0] << 16) | (h.col[1] << 8) | h.col[2], suit: h.kind === 'hazmat' ? suitCol() : undefined };
     // (a near-black "skin" is a glove: the intro's guard)
     return lum(app.skin as number) < 0.13 ? { kind: 'leather', color: app.skin as number } : { kind: 'bare', color: app.skin as number };
   };

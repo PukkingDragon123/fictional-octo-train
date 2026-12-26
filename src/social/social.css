@@ -43,12 +43,11 @@
 @keyframes ft-drift { from { opacity: 0; translate: 0 4px; filter: blur(2px); } to { opacity: 0.94; translate: 0 0; filter: none; } }
 
 /* lines from someone out of sight (or with no position): low in the picture like film subtitles */
-.ft-subs { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); z-index: 62; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; width: min(760px, 92vw); }
+.ft-subs { position: fixed; left: 50%; bottom: 3vh; transition: bottom .16s ease-out; transform: translateX(-50%); z-index: 62; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; width: min(760px, 92vw); }
 .w-bubble.ft.offscreen { position: static; transform: none; left: auto; top: auto; max-width: 100%; }
 .w-bubble.ft.offscreen .ft-body { animation: none; }
 .w-bubble.ft.out { opacity: 0; filter: blur(1px); }
-body.noclip-cine .ft-subs { bottom: 14vh; }
-body.noclip-cine /* whistle notes rising off the whistler: pixel-art sprites (src/gfx/pixelFx.ts) that move in whole frames */
+/* whistle notes rising off the whistler: pixel-art sprites (src/gfx/pixelFx.ts) that move in whole frames */
 .w-bubble.ft-note { line-height: 0; animation: ft-note 1.6s steps(12, end) forwards; }
 .w-bubble.ft-note canvas { display: block; width: calc(var(--px, 2px) * 11 * 1.5); height: calc(var(--px, 2px) * 12 * 1.5); image-rendering: pixelated; }
 @keyframes ft-note {
