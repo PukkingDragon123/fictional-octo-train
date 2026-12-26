@@ -7,7 +7,7 @@ import { TimedAction } from '../actions/action';
 import { createItem } from '../items/factory';
 import { bus } from '../core/events';
 import { SkillKey } from '../survival/traits';
-import { homeOf } from '../craft/tables/kinds';
+import { homeOf, mended } from '../craft/tables/kinds';
 import { storeItems, storeOf, takeFromStore, craftQuality, applyQuality, GRADES } from '../craft/stores';
 import { craftSpeed } from '../build/speed';
 import { talentMul } from '../survival/talents';
@@ -28,9 +28,12 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
   let pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)];
   // things laid out on the workbench get used first
   if (prefer?.length) { const pref = new Set(prefer); pool = [...pool.filter((i) => pref.has(i)), ...pool.filter((i) => !pref.has(i))]; }
+  const fix = mended(r);
   for (const inp of r.inputs) {
     const need = inp.count ?? 1;
-    const cands = pool.filter((i) => !used.has(i) && matches(i, inp.item) && (i.cond > 0 || !itemDef(i.key).durability));
+    let cands = pool.filter((i) => !used.has(i) && matches(i, inp.item) && (i.cond > 0 || !itemDef(i.key).durability));
+    // a thing given back better: only one that needs it, the worst first
+    if (inp === fix && !inp.fluid) { const left = (i: Item) => Math.min(i.cond, i.uses ?? 1); cands = cands.filter((i) => left(i) < 0.98); if (!prefer?.length) cands.sort((a, b) => left(a) - left(b)); }
     let got: Item[] = [];
     if (inp.uses) got = cands.filter((i) => (i.uses ?? 1) >= inp.uses! - 1e-6).slice(0, 1);
     else if (inp.fluid) got = cands.filter((i) => i.fluid && i.fluid.type === inp.fluid![0] && i.fluid.amount >= inp.fluid![1] - 1e-6).slice(0, 1);
@@ -92,7 +95,7 @@ export class CraftAction extends TimedAction {
     for (const pk of chk.picks) {
       for (const it of pk.items) {
         // out of a camp store: it leaves through the store's op
-        if (!this.p.containerOf(it) && storeOf(this.p, it)) {
+        if (!this.p.containerOf(it) && storeOf(this.p, it) && !(pk.inp.keep && inPlace.has(pk.inp.item))) {
           if (pk.inp.keep) { const d = itemDef(it.key); if (d.durability) it.cond = Math.max(0, it.cond - 1 / d.durability); continue; }
           if (pk.inp.uses) { takeFromStore(this.p, it, (it.uses ?? 1) - pk.inp.uses); continue; }
           if (pk.inp.fluid && it.fluid) { it.fluid.amount -= pk.inp.fluid[1]; if (it.fluid.amount <= 0.005) it.fluid = null; continue; }

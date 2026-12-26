@@ -20,9 +20,9 @@ import { makeArm, poseArm, makeItemObj, fitItemObj, standUp, itemAlign, pointerR
 import { shadowBlob } from '../fpScene';
 import { storeItems } from '../stores';
 import type { HandPose } from '../../fp/handRig';
-import { kindOf, movesOf, madeBefore, noteMade, partKey, type Kind } from './kinds';
+import { kindOf, mended, movesOf, madeBefore, noteMade, partKey, type Entry, type Kind } from './kinds';
 import { setFor, type SetUp } from './sets';
-import { Rack, type Prod } from './rack';
+import { Rack, tone, type Prod } from './rack';
 import { Work, inkItem } from './work';
 import { makeAct, isRaw, type Act, type Ctx } from './acts';
 import { TakeApart, learnFrom, worth } from './find';
@@ -57,7 +57,7 @@ export class TableView {
     if (this.root) return; setPadMenuCheck(() => this.open); const r = (this.root = document.createElement('div')); r.className = 'cwk'; document.body.appendChild(r); const el = (c: string) => { const d = document.createElement('div'); d.className = 'cwk-t ' + c; r.appendChild(d); return d; }; this.nameEl = el('cwk-name'); this.rpEl = el('cwk-rp');
     r.addEventListener('pointerdown', (e) => { if (e.button === 2) { this.back(); return; } this.px = e.clientX; this.py = e.clientY; this.keyed = null; this.down = this.hit = true; });
     window.addEventListener('pointermove', (e) => { if (this.open) { this.px = e.clientX; this.py = e.clientY; this.keyed = null; } }); window.addEventListener('pointerup', () => { if (this.down) this.up = true; this.down = false; }); window.addEventListener('pointercancel', () => { this.down = false; });
-    r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('wheel', (e) => { this.page(Math.sign(e.deltaY)); e.preventDefault(); }, { passive: false }); window.addEventListener('keydown', (e) => this.key(e), true); window.addEventListener('keyup', (e) => { if (this.open && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { if (this.down) this.up = true; this.down = false; } }, true);
+    r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('wheel', (e) => { this.roll(Math.sign(e.deltaY)); e.preventDefault(); }, { passive: false }); window.addEventListener('keydown', (e) => this.key(e), true); window.addEventListener('keyup', (e) => { if (this.open && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { if (this.down) this.up = true; this.down = false; } }, true);
     bus.on('inventoryChanged', () => { this.dirty = true; }); bus.on('fpLost', (n: string) => { if (n === NAME && this.open) { this.suspended = true; this.root.classList.remove('on'); } }); bus.on('fpChange', (n: string | null) => { if (n === null && this.open && this.suspended) setTimeout(() => this.resume(), 0); });
     // the room goes on: a blow ends the work, a noise swings the lamp and rattles what hangs
     bus.on('playerHit', (p: unknown) => { if (this.open && p === G.local) { this.snd('crash', 0.5); this.close(); } });
@@ -90,18 +90,27 @@ export class TableView {
   private key(e: KeyboardEvent) {
     if (!this.open || this.suspended || G.input.textFocus) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.repeat) return; const b = G.input.bindings, c = e.code; G.input.pressed.delete(c);
     if (c === 'Escape' || c === 'Backspace') { this.back(); return; } if (b.craft?.includes(c)) { this.close(); return; }
-    if (c === 'Enter' || c === 'Space' || c === 'KeyE') { this.down = this.hit = true; return; } if (this.phase !== 'idle' && this.phase !== 'laid') return;
+    if (c === 'Enter' || c === 'Space' || c === 'KeyE') { this.down = this.hit = true; return; } if (this.phase !== 'idle' && this.phase !== 'laid') return; if (c === 'KeyR') { this.turn(e.shiftKey ? -1 : 1); return; }
     const ny = this.set.rack.ny, d = c === 'ArrowRight' || c === 'KeyD' ? ny : c === 'ArrowLeft' || c === 'KeyA' ? -ny : c === 'ArrowDown' || c === 'KeyS' ? 1 : c === 'ArrowUp' || c === 'KeyW' ? -1 : 0; if (d) this.step(d);
   }
-  /** a pad at the table: the left stick carries the pointer, the cross walks the rack, A presses, B steps back */
+  /** a pad at the table: the left stick carries the pointer, the cross walks the rack, the shoulders turn a thing
+   *  to its other ways, A presses, B steps back */
   private padHeld = new Set<number>();
   private pad(dt: number) {
     let g: Gamepad | null = null; try { g = [...(navigator.getGamepads?.() ?? [])].find((q) => q?.connected) ?? null; } catch { return; } if (!g) return; const on = (i: number) => !!g!.buttons[i] && (g!.buttons[i].pressed || g!.buttons[i].value > 0.5), fresh = (i: number) => { const v = on(i), was = this.padHeld.has(i); if (v) this.padHeld.add(i); else this.padHeld.delete(i); return v && !was; };
     const ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) > 0.18) { const v = innerHeight * (this.phase === 'work' ? 0.85 : 1.2) * dt; this.px = Math.max(0, Math.min(innerWidth, this.px + ax * v)); this.py = Math.max(0, Math.min(innerHeight, this.py + ay * v)); this.keyed = null; }
-    const a = this.padHeld.has(0) || this.padHeld.has(7); if (fresh(0) || fresh(7)) this.down = this.hit = true; else if (a && !on(0) && !on(7)) { if (this.down) this.up = true; this.down = false; } if (fresh(1)) this.back(); const ny = this.set.rack.ny; for (const [i, d] of [[14, -ny], [15, ny], [12, -1], [13, 1]]) if (fresh(i) && (this.phase === 'idle' || this.phase === 'laid')) this.step(d);
+    const a = this.padHeld.has(0) || this.padHeld.has(7); if (fresh(0) || fresh(7)) this.down = this.hit = true; else if (a && !on(0) && !on(7)) { if (this.down) this.up = true; this.down = false; } if (fresh(1)) this.back(); for (const [i, d] of [[4, -1], [5, 1]]) if (fresh(i)) this.turn(d); const ny = this.set.rack.ny; for (const [i, d] of [[14, -ny], [15, ny], [12, -1], [13, 1]]) if (fresh(i) && (this.phase === 'idle' || this.phase === 'laid')) this.step(d);
   }
   /** keys walk the rack */
   step(d: number) { const l = this.rack.prods, was = this.keyed ?? this.hov, i = was ? Math.max(0, Math.min(l.length - 1, l.indexOf(was) + d)) : 0, q = l[i]; if (!q) return; if (this.phase === 'laid') this.clear(); this.rack.see(q); this.keyed = q; this.snd('tab', 0.25); q.y.v += 0.8; }
+  /** the wheel turns the thing under the pointer to its other ways; anywhere else it moves the rack on */
+  private pagedAt = 0;
+  private roll(d: number) { const l = this.t - this.pagedAt > 0.5 && this.turn(d); if (!l) { this.pagedAt = this.t; this.page(d); } }
+  /** turn the thing under the pointer (or the one laid out) to another way of making it */
+  turn(d: number) {
+    if (this.phase !== 'idle' && this.phase !== 'laid') return false; const laid = this.phase === 'laid' && (!this.hov || this.hov === this.sel), q = laid ? this.sel : this.hov; if (!q || !this.rack.turn(q, d)) return false;
+    this.snd('cloth', 0.3); this.snd('tab', 0.35); if (laid) { this.choose(q); this.laidT = -0.8; } return true;
+  }
   private page(d: number) { if (this.phase === 'idle' || this.phase === 'laid') { if (this.rack.page(d)) this.snd('cloth', 0.25); } }
   /** the pack leans at the left of the work: things come out of it and go back in */
   private packUp() {
@@ -115,7 +124,7 @@ export class TableView {
     this.sel = null; this.phase = 'idle'; this.root?.classList.remove('work'); this.holdT = this.laidT = this.wrap = 0; this.want.r.pose = this.want.l.pose = 'relaxed'; this.word(this.rpEl, null);
   }
   private lay(key: string, at: THREE.Vector3, size: number, keep: boolean, miss: boolean, delay: number) {
-    const o = miss ? inkItem(key) : makeItemObj(key); fitItemObj(o, 0, size, size, size * 0.8, 3); standUp(o); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
+    const o = miss ? inkItem(key) : makeItemObj(key); fitItemObj(o, 0, size, size, size * 0.8, 3); standUp(o); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, keep ? 0.35 : -0.3 + Math.random() * 0.5)); const b = new THREE.Box3().setFromObject(o.outer), y = -b.min.y + 0.004; if (!miss) { o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(o.outer, Math.max(0.7, this.set.rack.tone ?? 0.9)); }
     const sh = shadowBlob((b.max.x - b.min.x) * 1.2, (b.max.z - b.min.z) * 1.2, miss ? 0 : 0.5); sh.position.set(at.x, 0.003, at.z); sh.visible = false; o.outer.visible = false; this.laid.add(o.outer, sh); this.parts.push({ o, sh, at, y, t: -delay, keep, miss, landed: false, gone: 0, to: null, aside: null });
   }
   private num(s: string, no: boolean, at: THREE.Vector3) { const el = document.createElement('div'); el.className = 'cwk-t cwk-n on' + (no ? ' no' : ''); el.textContent = s; this.root.appendChild(el); this.needs.push({ at, el }); }
@@ -123,10 +132,10 @@ export class TableView {
   private choose(q: Prod) {
     this.clear(); const p = G.local; this.sel = q; this.phase = 'laid'; this.ok = q.ok; this.snd('bag_zip', 0.35); this.snd('tab', 0.3); this.packS.v += 1.6;
     if (q.find) { this.lay(q.key, V(0, 0, 0.12), 0.26, false, false, 0.05); return; }
-    const r = q.e!.r, chk = checkRecipe(p, r), pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], use = r.inputs.filter((i) => !i.keep), tools = r.inputs.filter((i) => i.keep), place = chk.missing.map((m): [string, string] | null => { const k = PLACE.find(([re]) => re.test(m))?.[1], sk = /^([a-z_]+) (\d+)$/.exec(m); return k ? [k, ''] : sk ? [allItemDefs().some((d) => d.key === manual(sk[1])) ? manual(sk[1]) : 'mag_survival', sk[2]] : null; }).filter((k): k is [string, string] => !!k); this.ok = chk.ok; let i = 0;
+    const r = q.e!.r, chk = checkRecipe(p, r), pool = [...p.allItems().filter((i) => !p.isWorn(i)), ...storeItems(p)], fix = mended(r), use = r.inputs.filter((i) => !i.keep || i === fix), tools = r.inputs.filter((i) => i.keep && i !== fix), place = chk.missing.map((m): [string, string] | null => { const k = PLACE.find(([re]) => re.test(m))?.[1], sk = /^([a-z_]+) (\d+)$/.exec(m); return k ? [k, ''] : sk ? [allItemDefs().some((d) => d.key === manual(sk[1])) ? manual(sk[1]) : 'mag_survival', sk[2]] : null; }).filter((k): k is [string, string] => !!k); this.ok = chk.ok; let i = 0;
     const w = Math.min(0.17, 0.72 / Math.max(1, use.length)), x0 = -((use.length - 1) * w) / 2;
     use.forEach((inp, j) => {
-      const n = inp.count ?? 1, got = pool.filter((it) => matches(it, inp.item)), part = !!(inp.uses || inp.fluid), have = part ? (chk.picks.some((k) => k.inp === inp) ? 1 : 0) : got.length, key = got[0]?.key ?? partKey(inp.item, pool, () => allItemDefs()), x = x0 + j * w, show = Math.min(3, n);
+      const n = inp.count ?? 1, got = inp === fix ? chk.picks.find((k) => k.inp === inp)?.items ?? [] : pool.filter((it) => matches(it, inp.item)), part = !!(inp.uses || inp.fluid || inp === fix), have = part ? (chk.picks.some((k) => k.inp === inp) ? 1 : 0) : got.length, key = got[0]?.key ?? partKey(inp.item, pool, () => allItemDefs()), x = x0 + j * w, show = Math.min(3, n);
       for (let c = 0; c < show; c++) this.lay(got[Math.min(c, got.length - 1)]?.key ?? key, V(x + (c - (show - 1) / 2) * 0.045, 0, 0.185 - c * 0.03), Math.min(0.13, w * 0.85), false, part ? !have : c >= have, i++ * 0.075);
       this.num(part ? (inp.fluid ? `${inp.fluid[1]} L` : '') : `${Math.min(have, 99)}/${n}`, part ? !have : have < n, V(x, 0, 0.247));
     });
@@ -136,7 +145,7 @@ export class TableView {
 
   // ---------------------------------------------------------------- the work
   private spot(m: Act | null) { return (m && this.set.at[m.move]) ?? V(0, 0.004, 0.09); }
-  private main() { let m: Part | undefined; for (const q of this.parts) if (!q.keep && !q.miss && (!m || itemDef(q.o.key).weight > itemDef(m.o.key).weight)) m = q; return m; }
+  private main() { let m: Part | undefined; for (const q of this.parts) if (!q.keep && !q.miss && (this.sel?.find || q.o.key !== this.sel?.key) && (!m || itemDef(q.o.key).weight > itemDef(m.o.key).weight)) m = q; return m; }
   private ctx(dt: number): Ctx {
     const a = this.acts[this.ai] ?? null, at = this.spot(a), p = this.onPlane(at.y + 0.02), v = Math.max(dt, 1e-3); const c: Ctx = {
       top: this.top, set: this.set, at, t: this.t, dt, work: this.work!, main: this.main()?.o.key ?? this.sel?.key ?? 'cloth', out: this.sel?.key ?? '', p, vx: (p.x - this.lp.x) / v, vz: (p.z - this.lp.z) / v, down: this.down, hit: this.hit, up: this.up, taken: this.taken,
@@ -169,14 +178,14 @@ export class TableView {
     const r = q.e!.r, a = new CraftAction(p, r), had = new Set(p.allItems()); if (!checkRecipe(p, r).ok) { this.snd('cube_deny', 0.4); this.clear(); this.dirty = true; return; }
     const first = !madeBefore(p, r), graded = r.outputs.some((o) => { const d = o.item.startsWith('#') ? null : itemDef(o.item); return !!d && (!!d.durability || !!d.weapon); }); if (good !== null) { a.hand = good >= 0.8 ? 1 : good < 0.35 ? -1 : 0; if (good >= 0.8 && !graded && Math.random() < 1 / 3) a.spare = true; }
     a.quiet = true; a.perform(); if (this.kind !== 'mat') G.missions?.set?.('craft:bench'); G.missions?.set?.('craft:any'); noteMade(p, r); const nu = p.allItems().filter((i) => !had.has(i)), out = r.outputs[0], n = out?.count ?? 1; this.snd('craft_done', good !== null && good >= 0.8 ? 0.7 : 0.45); if (good !== null && good >= 0.8) this.snd('craft_clang', 0.25);
-    this.reveal(r.outputs.map((o) => o.item).filter((k) => !k.startsWith('#')), first && good !== null); const top = nu.find((i) => i.key === q.key); this.say(this.nameEl, (top ? itemName(top) : itemDef(q.key).name) + (n > 1 ? ` x${n}` : ''), 'big pop' + (a.graded >= 2 || (good !== null && good >= 0.8) ? ' fine' : a.graded === 0 ? ' crude' : ''));
+    this.reveal(r.outputs.map((o) => (o.item.startsWith('#') ? q.key : o.item)), first && good !== null); const top = nu.find((i) => i.key === q.key); this.say(this.nameEl, (top ? itemName(top) : itemDef(q.key).name) + (n > 1 ? ` x${n}` : ''), 'big pop' + (a.graded >= 2 || (good !== null && good >= 0.8) ? ' fine' : a.graded === 0 ? ' crude' : ''));
     if (good !== null && good >= 0.8) for (let i = 0; i < 3; i++) this.emit(this.spark, this.top.localToWorld(_v.set((i - 1) * 0.14, 0.36, 0.06)), 14, 0xffe08a, 0.7);
   }
   private reveal(keys: string[], big: boolean) {
     const from = this.wk.position.clone().setY(this.wk.position.y + 0.05); if (this.work) this.work.g.visible = false; for (const s of this.parts) if (!s.keep) { s.o.outer.visible = s.sh.visible = false; }
     keys.slice(0, 4).forEach((k, i) => { const o = makeItemObj(k), g = new THREE.Group(), al = itemAlign(k)?.base, long = al ? Math.max(0, Math.min(1, al[1] / Math.max(al[0], al[2]) / 5 - 0.6)) : 0, s = i ? 0.13 : 0.36 + 0.34 * long; fitItemObj(o, 0, s, s, s, 6); if (al) { const f = THREE.MathUtils.clamp(al[1] / Math.max(al[0], al[2]) / 10, 1, 2.6); o.outer.scale.x *= f; o.outer.scale.y *= f; }
       if (standUp(o)) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.3)); else o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2 - 0.35)).premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -0.4 - 0.5 * long));
-      g.add(o.outer); g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); g.position.copy(from); this.top.add(g); this.outs.push({ o, g, t: -i * 0.12, from, big: !i, dx: i ? (i % 2 ? 1 : -1) * (0.2 + 0.08 * i) : 0 }); });
+      g.add(o.outer); g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(g, this.set.rack.tone ?? 0.85); g.position.copy(from); this.top.add(g); this.outs.push({ o, g, t: -i * 0.12, from, big: !i, dx: i ? (i % 2 ? 1 : -1) * (0.2 + 0.08 * i) : 0 }); });
     this.endT = this.phase === 'quick' ? 0.75 : big ? 1.9 : 1.5; this.phase = 'show'; this.snd('vx_lift', 0.3);
   }
 
@@ -187,7 +196,7 @@ export class TableView {
   private put(el: HTMLElement, local: THREE.Vector3, dy = 0) { const s = this.scr(this.top.localToWorld(_v.copy(local))); el.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y + dy)}px) translate(-50%, 0)`; }
 
   /** the tutorial lays a thing on the table: what can be made with it comes forward */
-  stage(it: Item) { if (!this.open) return false; this.rack.fill(this.kind, G.local, () => { this.dirty = true; }); const q = this.rack.prods.find((d) => d.ok && d.e?.r.inputs.some((i) => !i.keep && matches(it, i.item))); if (!q) return false; this.rack.see(q); q.y.v += 1.4; q.rz.v += 5; this.keyed = q; return true; }
+  stage(it: Item) { if (!this.open) return false; this.rack.fill(this.kind, G.local, () => { this.dirty = true; }); const by = (e: Entry | null) => !!e?.ok && e.r.inputs.some((i) => !i.keep && matches(it, i.item)), q = this.rack.prods.find((d) => d.ways.some(by)); if (!q) return false; for (let i = 0; i < q.ways.length && !by(q.e); i++) this.rack.turn(q); this.rack.see(q); q.y.v += 1.4; q.rz.v += 5; this.keyed = q; return true; }
 
   // ---------------------------------------------------------------- every frame
   update() {
@@ -200,8 +209,8 @@ export class TableView {
     // the rack, and the thing under the pointer
     const canPick = (this.phase === 'idle' || this.phase === 'laid') && this.rise.x < 0.4, near = canPick ? this.keyed ?? this.rack.at(this.px, this.py, this.scr) : null; if (near !== this.hov) { this.hov = near; if (near) { this.snd('mn_hover', 0.22); near.rz.v += 3; } }
     this.rack.update(this.t, dt, this.hov, this.phase === 'idle' ? null : this.sel, this.phase === 'show' ? 0.6 : busy ? 0.8 : 1);
-    if (this.phase !== 'show') { const n = this.hov ?? (this.phase === 'laid' ? this.sel : null); if (n) { const sig = n.id + this.phase; this.say(this.nameEl, itemDef(n.key).name, n.ok ? '' : 'poor'); if (sig !== this.nameSig) { this.nameSig = sig; this.nameEl.classList.add('pop'); } if (n === this.sel && n !== this.hov) this.put(this.nameEl, V(0, 0, 0.0), 0); else this.put(this.nameEl, n.g.position.clone().add(this.set.rack.lie ? V(0, 0, 0.1) : V(0, -0.1, 0)), 0); } else { this.word(this.nameEl, null); this.nameSig = ''; } }
-    if (this.hit && this.hov && canPick) { this.choose(this.hov); this.hit = false; this.holdT = 0; this.keyed = null; } else if (this.hit && this.phase === 'show' && this.endT > 0.3) this.endT = 0.3;
+    if (this.phase !== 'show') { const n = this.hov ?? (this.phase === 'laid' ? this.sel : null); if (n) { const sig = n.id + this.phase; this.say(this.nameEl, n.e && n.e.r.outputs.every((o) => o.item.startsWith('#')) ? n.e.r.name : itemDef(n.key).name, n.ok ? '' : 'poor'); if (sig !== this.nameSig) { this.nameSig = sig; this.nameEl.classList.add('pop'); } if (n === this.sel && n !== this.hov) this.put(this.nameEl, V(0, 0, 0.0), 0); else this.put(this.nameEl, n.g.position.clone().add(this.set.rack.lie ? V(0, 0, 0.1) : V(0, -0.1, 0)), 0); } else { this.word(this.nameEl, null); this.nameSig = ''; } }
+    if (this.hit && this.hov && canPick && this.hov !== this.keyed && this.rack.onSrc(this.hov, this.px, this.py, this.scr)) { this.turn(1); this.hit = this.down = false; } else if (this.hit && this.hov && canPick) { this.choose(this.hov); this.hit = false; this.holdT = 0; this.keyed = null; } else if (this.hit && this.phase === 'show' && this.endT > 0.3) this.endT = 0.3;
     this.lay3(dt); if (this.phase === 'laid') this.laidStep(dt); else if (this.phase === 'quick') this.quickStep(dt); else if (this.phase === 'work') this.workStep(dt);
     if (this.work) this.work.update(dt, (w) => { this.emit(this.spark, w, 4, 0xfff0b0, 0.35); this.snd('tc_clack', 0.14); }); this.showStep(dt);
     for (const n of this.needs) this.put(n.el, n.at, 0); this.packS.to(0, dt); if (this.pack) this.pack.position.x = PACK.x - z * 0.3; if (this.pack) this.pack.scale.set(1 + this.packS.x * 0.2, 1 - this.packS.x * 0.22, 1 + this.packS.x * 0.2); this.hands(dt); this.spark.update(dt); this.grit.update(dt, 1.8); this.hit = this.up = false;
@@ -234,7 +243,7 @@ export class TableView {
   private showStep(dt: number) {
     if (this.phase !== 'show') return; this.endT -= dt; const hi = V(0, 0.4, 0.04); for (const o of this.outs) { o.t += dt; const k = clamp01(o.t / 0.42), e = 1 - (1 - k) ** 3, d = clamp01((0.32 - this.endT) / 0.32 - Math.abs(o.dx) * 0.4); o.g.visible = o.t >= 0; o.g.position.lerpVectors(o.from, _v.copy(hi).setX(o.dx).setY(hi.y - (o.big ? 0 : 0.1)), e); o.g.position.y += Math.sin(this.t * 3 + o.dx * 9) * 0.006; o.g.rotation.y = e * Math.PI * 2 + o.t * 0.9; o.g.scale.setScalar(0.4 + 0.6 * e + Math.sin(k * Math.PI) * 0.25); if (d > 0) { o.g.position.lerp(PACK, d * d); o.g.position.y += Math.sin(d * Math.PI) * 0.12; o.g.scale.multiplyScalar(1 - d * 0.6); } }
     this.want.l.p.set(-0.42, 0.02, 0.24); this.want.r.p.set(0.34, 0.02, 0.24); this.want.r.pose = this.want.l.pose = 'open'; this.put(this.nameEl, V(0, 0.15, 0.1), 0); if (this.rpEl.classList.contains('on')) this.put(this.rpEl, V(0, 0.15, 0.1), this.nameEl.classList.contains('on') ? 48 : 0);
-    if (this.endT <= 0) { this.packS.v += 4.4; this.snd('bag_place', 0.5); const was = this.sel, again = this.down && this.rep && !!was?.e; this.clear(); this.dirty = true; this.word(this.nameEl, null); this.nameSig = ''; if (again) { this.rack.fill(this.kind, G.local, () => { this.dirty = true; }); const q = this.rack.prods.find((d) => d.id === was!.id && d.ok); if (q) { this.choose(q); this.holdT = 0.3; } } }
+    if (this.endT <= 0) { this.packS.v += 4.4; this.snd('bag_place', 0.5); const was = this.sel, way = was?.e?.r.key, again = this.down && this.rep && !!way; this.clear(); this.dirty = true; this.word(this.nameEl, null); this.nameSig = ''; if (again) { this.rack.fill(this.kind, G.local, () => { this.dirty = true; }); const q = this.rack.prods.find((d) => d.id === was!.id && d.ok && d.e!.r.key === way); if (q) { this.choose(q); this.holdT = 0.3; } } }
   }
   private hands(dt: number) {
     if (this.phase === 'idle' || this.phase === 'laid') { const p = this.onPlane(0.03), r = this.want.r, l = this.want.l; r.p.set(Math.max(0.16, Math.min(0.62, 0.3 + p.x * 0.3)), 0.02, 0.28); r.pose = this.hov ? 'reach' : 'relaxed'; l.p.set(-0.4, 0.02, 0.29); l.pose = 'flat'; r.roll = l.roll = Math.PI; }

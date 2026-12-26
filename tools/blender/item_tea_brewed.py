@@ -1,4 +1,4 @@
-"""tea_brewed (see fam_kitchen.py)."""
+"""item_tea_brewed (see fam_dish.py)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fam_kitchen import build_tea_brewed
-build_tea_brewed('tea_brewed')
+from fam_dish import build
+build("tea_brewed")

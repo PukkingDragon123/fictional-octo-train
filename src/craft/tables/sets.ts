@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ModelBuilder } from '../../gfx/modelBuilder';
 import { blBuild } from '../../items/glbModels';
 import { fpMat, fpGlow, makeItemObj, fitItemObj } from '../fpKit';
+import { itemModelPending, loadItemModel } from '../../items/glbModels';
 import { pixMat, type TexKind, type PixMatOpts } from '../fpTex';
 import { ink, shade, shadowBlob, WorkLamp } from '../fpScene';
 import { Shape } from '../shapes';
@@ -16,8 +17,8 @@ export interface SetUp {
   at: Partial<Record<Move, THREE.Vector3>>;
   /** moving parts of the tools */
   part: Record<string, THREE.Object3D>;
-  /** the rack: middle, how far apart, how many across */
-  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean };
+  /** the rack: middle, how far apart, how many across; `tone` holds back what hangs right under the lamp */
+  rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number };
   tick?: (t: number, dt: number) => void;
 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -37,13 +38,17 @@ class Dress {
     const g = new THREE.Group(); if (!parts.length && !glow) g.add(bl(name)); else { g.add(bl(name, 'main')); for (const p of parts) { const m = bl(name, p); g.add(m); this.part[p] = m; } if (glow) { const m = bl(name, glow, 1); g.add(m); this.part[name + '_glow'] = m; } }
     this.part[name] = this.put(g, x, y, z, yaw, s, blob); return this.part[name];
   }
-  item(key: string, x: number, y: number, z: number, size: number, yaw = 0, stand = false) { const o = makeItemObj(key); fitItemObj(o, 0, size, size, size, 3); const g = this.put(o.outer, x, y, z, yaw); if (stand) o.outer.rotateX(-Math.PI / 2); else { const b = new THREE.Box3().setFromObject(o.outer); o.outer.position.y -= b.min.y - y; } return g; }
+  item(key: string, x: number, y: number, z: number, size: number, yaw = 0, stand = false) {
+    const o = makeItemObj(key), g = this.put(o.outer, x, y, z, yaw);
+    const fit = () => { fitItemObj(o, 0, size, size, size, 3); o.outer.position.set(0, 0, 0); if (stand) { o.outer.rotateX(-Math.PI / 2); return; } g.remove(o.outer); o.outer.position.y = -new THREE.Box3().setFromObject(o.outer).min.y; g.add(o.outer); };
+    fit(); if (itemModelPending(key)) void loadItemModel(key).then(fit); return g; // (its real model may still be on its way: it is fitted anew)
+  }
   done(kind: Kind, r: Partial<SetUp> & { lamp: [THREE.Vector3, THREE.Vector3, number, number][] }): SetUp {
     for (const { s, k, o } of this.sh.values()) this.g.add(new THREE.Mesh(s.build(), pixMat(k, o)));
     ink(this.g, 0.0024); shade(this.g);
     const lamps = r.lamp.map(([a, b, c, i], n) => new WorkLamp(this.g, a, b, { color: c, intensity: i, angle: 1.05, dist: 4, shadow: n === 0, mapSize: 1024 }));
     for (const l of lamps) l.spot.decay = 0.6; // (a soft fall-off: what hangs close to the lamp is not burnt out by it)
-    return { g: this.g, kind, lamps, at: r.at ?? {}, part: this.part, rack: r.rack ?? { y: 0.415, dy: 0.2, dx: 0.19, z: -0.29, nx: 6, ny: 2 }, tick: r.tick };
+    return { g: this.g, kind, lamps, at: r.at ?? {}, part: this.part, rack: r.rack ?? { y: 0.415, dy: 0.2, dx: 0.225, z: -0.29, nx: 5, ny: 2 }, tick: r.tick };
   }
 }
 /** a rack's frame: posts, a top rail, a shelf along it with things on */
@@ -53,7 +58,7 @@ function frame(d: Dress, wood: TexKind, tint: number, back: TexKind, btint: numb
   f.box(0, 0.62, -0.37, 2.4, 0.045, 0.06, tint, 0.006); f.box(0, 0, -0.355, 2.3, 0.035, 0.05, tint, 0.006); b.box(0, 0.03, -0.385, 2.3, 0.6, 0.014, btint, 0.002);
 }
 /** pegs the made things hang from */
-function pegs(d: Dress, k: TexKind = 'brass', x0 = 0, dx = 0.19, nx = 6, y0 = 0.505, dy = 0.2) { const p = d.s(k, 8); for (let r = 0; r < 2; r++) for (let i = 0; i < nx; i++) { const x = x0 + (i - (nx - 1) / 2) * dx, y = y0 - r * dy; p.rod([x, y, -0.376], [x, y + 0.006, -0.315], 0.0045, 0xffffff, 6); p.dome(x, y + 0.006, -0.313, 0.008, 0xffffff); } }
+function pegs(d: Dress, k: TexKind = 'brass', x0 = 0, dx = 0.225, nx = 5, y0 = 0.505, dy = 0.2) { const p = d.s(k, 8); for (let r = 0; r < 2; r++) for (let i = 0; i < nx; i++) { const x = x0 + (i - (nx - 1) / 2) * dx, y = y0 - r * dy; p.rod([x, y, -0.376], [x, y + 0.006, -0.315], 0.0045, 0xffffff, 6); p.dome(x, y + 0.006, -0.313, 0.008, 0xffffff); } }
 
 const board = (d: Dress, k: TexKind, tints: number[], uv = 2.3) => { const s = d.s(k, uv), n = tints.length, w = 0.74 / n; for (let i = 0; i < n; i++) s.jbox(0, -0.06, -0.37 + w * (i + 0.5), 2.7, 0.06, w - 0.002, tints[i], 0.0022, 11 + i); };
 
@@ -74,10 +79,10 @@ function wood(): SetUp {
 }
 
 function sew(): SetUp {
-  const d = new Dress(); board(d, 'plank', [0xffe2b8, 0xf8d8ac, 0xf0cc9e]); frame(d, 'plank', 0xd8b080, 'burlap', 0xf2dcc0, 4); pegs(d, 'brass', -0.08, 0.185, 4, 0.54, 0.19);
+  const d = new Dress(); board(d, 'plank', [0xffe2b8, 0xf8d8ac, 0xf0cc9e]); frame(d, 'plank', 0xd8b080, 'burlap', 0xf2dcc0, 4); pegs(d, 'brass', -0.04, 0.195, 4, 0.54, 0.19);
   // a brass rule let into the front edge
   const br = d.s('brass', 8); br.box(0, 0.0005, 0.345, 2.6, 0.002, 0.03, 0xffffff, 0.0008); const bk = d.s('rubber', 8); for (let i = -60; i <= 60; i++) bk.box(i * 0.02, 0.0026, 0.345 - (i % 5 ? 0.004 : 0), 0.0016, 0.0008, i % 5 ? 0.01 : 0.02, 0x201810, 0.0002);
-  d.tool('set_sew', ['wheel', 'needle'], 0.55, 0, -0.1, 0, 1.6, 0.6); d.tool('set_rolls', [], -0.8, 0, -0.14, 0.25, 1.35, 0.5); d.tool('set_spools', [], 0.98, 0, -0.2, -0.3, 1.2, 0.4); d.tool('set_lamp', [], -0.62, 0, -0.2, 0.9, 1.15, 0.2, 'glow');
+  d.tool('set_sew', ['wheel', 'needle'], 0.55, 0, -0.1, 0, 1.6, 0.6); d.tool('set_rolls', [], -0.8, 0, -0.14, 0.25, 1.35, 0.5); d.tool('set_spools', [], 0.98, 0, -0.2, -0.3, 1.2, 0.4); d.tool('set_lamp', [], -0.7, 0, -0.24, 0.9, 1.15, 0.2, 'glow');
   d.item('scissors', 0.72, 0, 0.18, 0.2, 0.6); d.item('sewing_kit', -0.9, 0, 0.2, 0.15, 0.5); d.item('chalk', 0.55, 0, 0.27, 0.06, 1.1); d.item('tape_measure', 0.9, 0, 0.2, 0.09, 0.2);
   // a tomato pin cushion, bunting of swatches on the board, folded cloth
   const fe = d.s('felt', 6), st = d.s('steel', 6); fe.gem(-0.6, 0.026, 0.06, 0.045, 0xe04838, 0.05, 4, [1, 0.7, 1]); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.012 + (i % 4) * 0.007, x = -0.6 + Math.cos(a) * r, z = 0.06 + Math.sin(a) * r; st.rod([x, 0.045, z], [x + Math.cos(a) * 0.012, 0.085 + (i % 3) * 0.006, z + Math.sin(a) * 0.012], 0.0014, 0xffffff, 4); fe.gem(x + Math.cos(a) * 0.012, 0.087 + (i % 3) * 0.006, z + Math.sin(a) * 0.012, 0.0055, [0xf8d040, 0x50b0e8, 0xf4f0e0, 0x70d070][i % 4], 0.1, i); }
@@ -86,12 +91,12 @@ function sew(): SetUp {
   const m = d.part.set_sew, w = d.part.wheel;
   // the wheel turns about its own shaft
   const sh = new THREE.Group(); w.parent!.add(sh); sh.position.set(0.186, 0.25, 0); w.position.set(-0.186, -0.25, 0); sh.add(w); d.part.wheel = sh; void m;
-  return d.done('sew', { rack: { x: -0.08, y: 0.45, dy: 0.19, dx: 0.185, z: -0.29, nx: 4, ny: 2 }, at: { stitch: V(0.55 - 0.137 * 1.6, 0.012, -0.1), cut: V(-0.1, 0.004, 0.1), rip: V(-0.1, 0.02, 0.1) }, lamp: [[V(-0.32, 0.6, 0.02), V(0.1, 0, 0.05), 0xffd694, 10], [V(0.8, 0.8, 0.35), V(0.2, 0, -0.1), 0xffeacc, 5.5]] });
+  return d.done('sew', { rack: { x: -0.04, y: 0.45, dy: 0.19, dx: 0.195, z: -0.29, nx: 4, ny: 2, tone: 0.6 }, at: { stitch: V(0.55 - 0.137 * 1.6, 0.012, -0.1), cut: V(-0.1, 0.004, 0.1), rip: V(-0.1, 0.02, 0.1) }, lamp: [[V(-0.4, 0.6, 0), V(0.1, 0, 0.05), 0xffd694, 8.4], [V(0.8, 0.8, 0.35), V(0.2, 0, -0.1), 0xffeacc, 5.5]] });
 }
 
 function med(): SetUp {
   const d = new Dress(); const en = d.s('enamelTop', 1.5); en.jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xb0bac8, 0.001, 3); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
-  frame(d, 'stainless', 0xffffff, 'tile', 0x6fb8a8, 4); pegs(d, 'chrome', 0.08, 0.185);
+  frame(d, 'stainless', 0xffffff, 'tile', 0x6fb8a8, 4); pegs(d, 'chrome', 0.08, 0.215);
   d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); d.tool('set_burner', [], 0.0, 0, -0.16, 0.5, 1.25, 0.22); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.2, 0.2, 'glow');
   d.part.pestle.position.set(0.02, 0.02, 0); d.part.pestle.rotation.z = -0.5;
   d.item('scalpel', 0.52, 0.026, 0.1, 0.15, 1.2); d.item('syringe', 0.62, 0.026, 0.15, 0.15, 1.5); d.item('bandage', 0.72, 0.026, 0.09, 0.08, 0.4); d.item('disinfectant', -0.72, 0, 0.16, 0.15, 0.3); d.item('painkillers', -0.94, 0, 0.18, 0.1, -0.4);
@@ -104,13 +109,13 @@ function med(): SetUp {
   // the flame
   const fl = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.012, 0.012], [0.014, 0.026], [0.006, 0.058], [0, 0.072]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   const fi = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.006, 0.008], [0.007, 0.018], [0, 0.04]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: 0.95, depthWrite: false })); const f = new THREE.Group(); f.add(fl, fi); f.position.set(0.03, 0.118, 0.02); d.part.set_burner.add(f); d.part.flame = f; f.userData.noInk = fl.userData.noInk = fi.userData.noInk = true;
-  return d.done('med', { rack: { x: 0.08, y: 0.415, dy: 0.2, dx: 0.185, z: -0.29, nx: 6, ny: 2 }, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(0.66, 0.66, 0.05), V(-0.05, 0, 0.05), 0xf2f8ff, 4.6], [V(-0.8, 0.8, 0.3), V(-0.2, 0, -0.1), 0xffe6c8, 3.4]] });
+  return d.done('med', { rack: { x: 0.08, y: 0.415, dy: 0.2, dx: 0.215, z: -0.29, nx: 5, ny: 2 }, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(0.66, 0.66, 0.05), V(-0.05, 0, 0.05), 0xf2f8ff, 4.6], [V(-0.8, 0.8, 0.3), V(-0.2, 0, -0.1), 0xffe6c8, 3.4]] });
 }
 
 function elec(): SetUp {
-  const d = new Dress(); board(d, 'masonite', [0xe8c89a, 0xdcb888], 3); frame(d, 'galv', 0xd8e0e8, 'pegboard', 0xb8c8d0); pegs(d, 'chrome');
+  const d = new Dress(); board(d, 'masonite', [0xe8c89a, 0xdcb888], 3); frame(d, 'galv', 0xd8e0e8, 'pegboard', 0xb8c8d0); pegs(d, 'chrome', -0.085, 0.208);
   const mat = d.s('felt', 4, { color: 0x3aa878 }); mat.jbox(0, 0, 0.08, 1.0, 0.006, 0.44, 0xffffff, 0.001, 2); const ln = d.s('enamelCream', 4); for (let i = -9; i <= 9; i++) ln.box(i * 0.05, 0.0062, 0.08, 0.0012, 0.0006, 0.42, 0xd8fff0, 0.0002); for (let i = -4; i <= 4; i++) ln.box(0, 0.0062, 0.08 + i * 0.05, 0.96, 0.0006, 0.0012, 0xd8fff0, 0.0002);
-  d.tool('set_bins', [], -0.92, 0.045, -0.3, 0.12, 1.15); d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); d.tool('set_lens', ['head'], 0.48, 0, -0.22, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
+  d.tool('set_bins', [], -0.92, 0.045, -0.3, 0.12, 1.15); d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); d.tool('set_lens', ['head'], 0.57, 0, -0.21, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
   d.part.iron.position.set(0.105, 0.05, 0.03); d.part.iron.rotation.z = -0.35;
   d.item('screwdriver', 0.66, 0, 0.17, 0.17, 1.2); d.item('pliers', 0.8, 0, 0.1, 0.16, -0.3); d.item('multimeter', -0.92, 0, 0.12, 0.17, 0.35); d.item('duct_tape', 0.96, 0, 0.18, 0.1, 0.2);
   // coils of coloured wire on the board, resistors and valves spilled over the mat's corner, a circuit board
@@ -118,19 +123,19 @@ function elec(): SetUp {
   const cer = d.s('enamelCream', 6), st = d.s('chrome', 6); for (let i = 0; i < 9; i++) { const x = -0.4 + (i % 4) * 0.045, z = 0.23 + Math.floor(i / 4) * 0.03, a = i * 1.3; cer.capsule(x, 0.012, z, 0.006, 0.026, [0xe8c890, 0x70b8e0, 0xd86a4a][i % 3], [Math.PI / 2, 0, a]); st.rod([x - Math.sin(a) * 0.024, 0.011, z - Math.cos(a) * 0.024], [x + Math.sin(a) * 0.024, 0.011, z + Math.cos(a) * 0.024], 0.0014, 0xffffff, 4); }
   d.tool('set_tray', [], 0.6, 0, 0.0, 0.2, 0.7, 0.2);
   const scr = d.part.set_scope_glow;
-  return d.done('elec', { at: { solder: V(0, 0.02, 0.09), screw: V(0, 0.03, 0.09), pry: V(0, 0.03, 0.09) }, tick: (t) => { if (scr) scr.visible = Math.sin(t * 40) > -0.96; }, lamp: [[V(0.42, 0.62, 0.06), V(0, 0, 0.08), 0xf4f6ff, 10], [V(-0.9, 0.8, 0.3), V(-0.3, 0, -0.1), 0xffd8a0, 6]] });
+  return d.done('elec', { rack: { x: -0.085, y: 0.415, dy: 0.2, dx: 0.208, z: -0.29, nx: 5, ny: 2 }, at: { solder: V(0, 0.02, 0.09), screw: V(0, 0.03, 0.09), pry: V(0, 0.03, 0.09) }, tick: (t) => { if (scr) scr.visible = Math.sin(t * 40) > -0.96; }, lamp: [[V(0.42, 0.62, 0.06), V(0, 0, 0.08), 0xf4f6ff, 10], [V(-0.9, 0.8, 0.3), V(-0.3, 0, -0.1), 0xffd8a0, 6]] });
 }
 
 function research(): SetUp {
   const d = new Dress(); board(d, 'handle', [0xf0c898, 0xe8bc8a, 0xdcae7c], 3); frame(d, 'plank', 0xc89868, 'burlap', 0xe8c898, 4);
   const bl0 = d.s('felt', 4, { color: 0x4a9a68 }); bl0.jbox(0, 0, 0.09, 0.9, 0.006, 0.44, 0xffffff, 0.001, 2); const le = d.s('leather', 5); for (const x of [-0.45, 0.45]) le.box(x, 0, 0.09, 0.05, 0.009, 0.45, 0xb87848, 0.002);
-  d.tool('set_lens', ['head'], 0.42, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.25, 0.2, 'glow'); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15);
+  d.tool('set_lens', ['head'], 0.47, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.25, 0.2, 'glow'); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15);
   d.item('notebook', -0.72, 0, 0.17, 0.24, 0.12); d.item('pencil', -0.55, 0, 0.2, 0.15, 0.5); d.item('tape_measure', 0.6, 0, -0.12, 0.09, 0.5); d.item('coffee_brewed', -0.98, 0, 0.1, 0.12, 0.3); d.item('specimen_jar', 0.62, 0, -0.28, 0.17, 0.3); d.item('glow_jar', 0.74, 0, -0.29, 0.15, 0.1);
   // the board behind: notes, drawings, red string between pins
   const pa = d.s('cardboard', 5, { color: 0xffffff }), pin = d.s('enamelRed', 6), tw = d.s('enamelRed', 9), pn = d.s('rubber', 5); const P: [number, number, number, number][] = [[0.72, 0.42, 0.13, 0.16], [0.92, 0.3, 0.15, 0.11], [1.04, 0.5, 0.11, 0.13], [0.72, 0.2, 0.12, 0.1]];
   P.forEach(([x, y, w, h], i) => { pa.jbox(x, y - h / 2, -0.372, w, h, 0.003, [0xfff4d8, 0xe0ecff, 0xfff0c8, 0xf4e8d0][i], 0.0015, i + 3, [0, 0, (i - 1.5) * 0.04]); for (let k = 0; k < 5; k++) pn.box(x - 0.01, y + h / 2 - 0.035 - k * 0.02, -0.3695, w * (0.7 - (k * 37 % 3) * 0.14), 0.004, 0.001, 0x3a4a6a, 0.0002); pin.dome(x, y + h / 2 - 0.012, -0.367, 0.009, 0xffffff, [0, 0, 0]); if (i) tw.rod([P[i - 1][0], P[i - 1][1] + P[i - 1][3] / 2 - 0.012, -0.363], [x, y + h / 2 - 0.012, -0.363], 0.002, 0xffffff, 4); });
-  pegs(d, 'brass', -0.06, 0.185, 5);
-  return d.done('research', { rack: { x: -0.06, y: 0.415, dy: 0.2, dx: 0.185, z: -0.29, nx: 5, ny: 2 }, at: { pry: V(0, 0.05, 0.09) }, lamp: [[V(0.66, 0.66, 0.05), V(0, 0, 0.06), 0xffd898, 10.5], [V(-0.8, 0.8, 0.3), V(-0.3, 0, -0.1), 0xe8f0ff, 5.5]] });
+  pegs(d, 'brass', -0.09, 0.18, 5);
+  return d.done('research', { rack: { x: -0.09, y: 0.415, dy: 0.2, dx: 0.18, z: -0.29, nx: 5, ny: 2, tone: 0.68 }, at: { pry: V(0, 0.05, 0.09) }, lamp: [[V(0.66, 0.66, 0.05), V(0, 0, 0.06), 0xffd898, 10.5], [V(-0.8, 0.8, 0.3), V(-0.3, 0, -0.1), 0xe8f0ff, 5.5]] });
 }
 
 /** the mat: a canvas roll unrolled on the carpet, loops and pockets sewn along its far half */
