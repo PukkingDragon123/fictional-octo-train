@@ -1,8 +1,6 @@
 // CLONING AND REVIVE (round 21, wave 4). Unlocked later, the lab's way:
-//   1. research the CLONE VAT on the lattice (Devices, "Lab" lane)
-//   2. fund and build its station in the control room (src/ui/menus/lab/stations.ts, key 'clone'):
-//      the first clone is grown with it
-//   3. press the vat to grow another one (dollars), one at a time: the Meridian file banks it
+//   1. open the skill tree's Spare: the vat stands in the lab with the first body in it, on the house
+//   2. press the vat to grow another one (dollars), one at a time: the Meridian file banks it
 // When the unit dies with a clone banked (solo), the death is held back (bus.gate, src/core/events.ts)
 // and the revive plays instead (./revive.ts): the vat drains, the sleeve lifts and the new body (the
 // unit's own HumanRig) steps out. The operator is linked into it and it is put down at the relay that
@@ -15,6 +13,7 @@ import type { Game } from '../game';
 import type { Player } from '../../entities/player';
 import type { Appearance } from '../../entities/humanRig';
 import { file, saveFile } from '../meridian';
+import { hasNode } from '../research';
 import { treeOffers } from '../treeData';
 import { dollars, spendDollars } from '../economy/money';
 
@@ -22,6 +21,8 @@ import { dollars, spendDollars } from '../economy/money';
 export const CLONE_NODE = 'clone_vat';
 export const CLONE_MAX = 1;
 export const CLONE_COST = 450;
+/** the first body in the vat is on the house (the skill tree's Spare) */
+export const cloneCost = () => (hasNode('clone_vat') && !cf().grown ? 0 : CLONE_COST);
 
 treeOffers([{
   key: CLONE_NODE, category: 'device', lane: 'Lab', title: 'Clone vat', cost: 8, item: 'syringe', alt: ['bandage'],
@@ -29,21 +30,24 @@ treeOffers([{
   gives: 'lab station: the clone vat (build it in the control room)',
 }]);
 
-interface CloneFile { clones?: number; cloneApp?: Appearance; revives?: number }
+interface CloneFile { grown?: number; clones?: number; cloneApp?: Appearance; revives?: number }
 const cf = () => file() as unknown as CloneFile;
 export const clonesBanked = () => { try { return Math.max(0, Math.min(CLONE_MAX, cf().clones ?? 0)); } catch { return 0; } };
 /** the body grown in the vat looks like the last unit linked */
 export const cloneLook = (): Appearance | null => cf().cloneApp ?? null;
 export function bankClone(n = 1) { const f = cf(); f.clones = Math.max(0, Math.min(CLONE_MAX, (f.clones ?? 0) + n)); saveFile(); bus.emit('cloneBank', f.clones); }
+bus.on('researchUnlocked', (k: string) => { if (k !== CLONE_NODE || cf().grown || clonesBanked()) return; cf().grown = 1; bankClone(1); });
 /** '' when another clone can be grown now; otherwise why not */
 export function canGrow(): string {
   if (clonesBanked() >= CLONE_MAX) return 'a clone is already in the vat';
-  if (dollars() < CLONE_COST) return `$${CLONE_COST}`;
+  if (dollars() < cloneCost()) return `$${cloneCost()}`;
   return '';
 }
 export function growClone(): boolean {
   if (canGrow()) return false;
-  if (!spendDollars(CLONE_COST, 'clone')) return false;
+  const cost = cloneCost();
+  if (cost && !spendDollars(cost, 'clone')) return false;
+  cf().grown = (cf().grown ?? 0) + 1;
   bankClone(1);
   return true;
 }

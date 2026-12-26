@@ -21,6 +21,7 @@ import { Spring, clamp, damp, motion, snd } from '../kit/feel';
 import { Page, inkText } from '../kit/px';
 import { Holo, holoU } from './holo';
 import { phosphorAmber } from '../kit/phosphor';
+import { thread } from '../../game/fn/survey';
 import { plotMarks, seenBox, surveyStep, togglePin, zoneNow, type Mark } from './plot';
 
 const K = 0.001, FOV = 30, WIN = { x: 0, y: 14, w: 250, h: 154 }, FLOOR = -8, RAIL = -88, LEV = [-44, -22, 0, 22, 44], HOME = -96, FLAT = 96, KNOB: [number, number] = [133, RAIL], PX = 0.5;
@@ -178,7 +179,10 @@ export class SurveyMap {
     }
     for (const [k, s] of this.stands) if (!s.seen) { s.g.removeFromParent(); this.stands.delete(k); }
     // a line of light runs to the job
-    const n = this.dashes.length; let i = 0; if (me && job && on > 0.9) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5.4; for (let q = 13 + run; q < L - 5 && i < n; q += 5.4) { const x = me.x + Math.cos(a) * q, y = me.y + Math.sin(a) * q; if (Math.abs(x - e.x) > e.w / 2 - 4 || Math.abs(y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(x * K, y * K, (FLOOR + 1) * K); o.rotation.z = a; } } for (; i < n; i++) this.dashes[i].visible = false;
+    const n = this.dashes.length; let i = 0; if (me && job && on > 0.9) { const L = Math.hypot(job.x - me.x, job.y - me.y), a = Math.atan2(job.y - me.y, job.x - me.x), run = (t * 9) % 5.4; for (let q = 13 + run; q < L - 5 && i < n; q += 5.4) { const x = me.x + Math.cos(a) * q, y = me.y + Math.sin(a) * q; if (Math.abs(x - e.x) > e.w / 2 - 4 || Math.abs(y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(x * K, y * K, (FLOOR + 1) * K); o.rotation.z = a; } }
+    // the thread to the way out (src/game/fn/survey.ts): light running along the walk
+    const way = here && on > 0.9 ? thread(z, p) : null; if (way) { const st = Math.max(1, Math.ceil(way.length / 40)); for (let q = 1 + (t * 1.6) % st; q + 1 < way.length && i < n; q += st) { const j = Math.floor(q), k = q - j, u = way[j], w = way[j + 1], f = this.toBoard(u[0] + 0.5 + (w[0] - u[0]) * k, u[1] + 0.5 + (w[1] - u[1]) * k), g = this.toBoard(w[0] + 0.5, w[1] + 0.5); if (Math.abs(f.x - e.x) > e.w / 2 - 4 || Math.abs(f.y - e.y) > e.h / 2 - 4) continue; const o = this.dashes[i++]; o.visible = true; o.position.set(f.x * K, f.y * K, (FLOOR + 1) * K); o.rotation.z = Math.atan2(g.y - f.y, g.x - f.x); } }
+    for (; i < n; i++) this.dashes[i].visible = false;
   }
   /** a fallen unit stands there by its own face (HumanRig, src/entities/portrait.ts) */
   private faceOf(s: Stand, m: Mark) {

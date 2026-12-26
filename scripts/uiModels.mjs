@@ -17,7 +17,7 @@ const DIR = path.join(ROOT, 'tools', 'blender', 'ui'), OUT = path.join(ROOT, 'pu
 const PY = process.env.BLENDER_PY || path.join(ROOT, 'tools', 'blender', '.venv', 'bin', 'python');
 if (!fs.existsSync(PY)) { console.error(`no python with bpy at ${PY} (see scripts/blenderModels.mjs)`); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(path.dirname(MAN), { recursive: true });
-const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && !['uikit.py', 'iconset.py', 'iconcam.py'].includes(f)).map((f) => f.slice(0, -3)).sort();
+const all = fs.readdirSync(DIR).filter((f) => f.endsWith('.py') && !['uikit.py', 'crkit.py', 'platekit.py', 'iconset.py', 'iconcam.py'].includes(f)).map((f) => f.slice(0, -3)).sort();
 const names = process.argv.slice(2).length ? process.argv.slice(2).filter((n) => n !== '-') : all;
 let failed = 0;
 for (const name of names) {

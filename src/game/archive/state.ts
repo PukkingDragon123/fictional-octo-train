@@ -3,6 +3,8 @@
 // to the profile (localStorage 'lp.archive.v1'); a profile from before the Archive keeps everything it had bought
 // (a cell any of whose old nodes was owned starts open).
 //   cellState(id)      'open' | 'claimable' (a quest done) | 'reachable' (a linked cell is open) | 'dark'
+//                      (a cell marked `soon` is not built yet: dark for whoever does not own it, and the way past it
+//                      stays open: what hangs from it is reached from what it hangs from)
 //   openCell(id)       pay an upgrade's research points and open it (false: not reachable, or too dear)
 //   claimQuest(id)     take a done quest's pay: money, points, nodes, rooms (null: not claimable)
 //   progressOf(id)     { n, goal, done }        activeQuests()  claimable()  tracked()  track(id)
@@ -80,17 +82,22 @@ export const isOpen = (id: string): boolean => {
   if (c.kind === 'creature') return (load().shots[id] ?? 0) > 0;
   return load().open.includes(id);
 };
-/** an inhabitant met (seen or scanned in any run) */
 /** the cell opened last */
 export const newest = (): string => { const o = load().open; return o[o.length - 1] ?? START; };
+/** an inhabitant met (seen or scanned in any run) */
 export const isMet = (c: CreatureCell): boolean => [c.species, ...c.also].some(isDiscovered) || (c.species === 'wild' && Object.keys(file().seen).some((k) => k.startsWith('wild_')));
-export const isReachable = (id: string): boolean => { const c = cell(id); return !!c && (isOpen(id) || c.links.some(isOpen)); };
+/** not built yet, and not owned from before */
+export const isSoon = (id: string): boolean => { const c = cell(id); return c?.kind === 'upgrade' && !!c.soon && !isOpen(id); };
+/** the way on from this cell is open: it is, or it is not built yet and the way to it is */
+const leads = (id: string, from: string[]): boolean => isOpen(id) || (isSoon(id) && !from.includes(id) && cell(id)!.links.some((l) => !from.includes(l) && leads(l, [...from, id])));
+const linked = (c: Cell): boolean => c.links.some((l) => leads(l, [c.id]));
+export const isReachable = (id: string): boolean => { const c = cell(id); return !!c && (isOpen(id) || (!isSoon(id) && linked(c))); };
 export function cellState(id: string): CellState {
   const c = cell(id);
   if (!c) return 'dark';
   if (isOpen(id)) return 'open';
   if (c.kind === 'creature') return isMet(c) ? 'reachable' : 'dark';
-  if (!c.links.some(isOpen)) return 'dark';
+  if (isSoon(id) || !linked(c)) return 'dark';
   return c.kind === 'quest' && progressOf(id).done ? 'claimable' : 'reachable';
 }
 export function progressOf(id: string): { n: number; goal: number; done: boolean } {

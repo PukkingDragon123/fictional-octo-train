@@ -1,3 +1,4 @@
+import { SHEET, SHEET_INK } from './sheet';
 import * as THREE from 'three';
 import { U } from './materials';
 import { atlas } from './atlas';
@@ -65,9 +66,10 @@ uniform vec2 uLowRes;
 uniform float uScale;
 uniform float uMargin;
 uniform vec3 uLift, uGain, uTint;
-uniform float uGamma, uSat, uLevels, uGrain, uTime, uLight, uVignette, uDark;
+uniform float uGamma, uSat, uLevels, uGrain, uTime, uLight, uVignette, uDark, uInk;
 uniform vec4 uEdge;
-float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+uniform sampler2D tDepth;
+${SHEET_INK}float h12(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer4(vec2 p) {
   ivec2 ip = ivec2(mod(p, 4.0));
   int i = ip.y * 4 + ip.x;
@@ -87,6 +89,7 @@ void main() {
     gl_FragColor = (n < 0.5 || uDark < 0.01) ? vec4(0.0) : uEdge;
     return;
   }
+  if (uInk > 0.0 && inkAt(uv, uInk) > 0.5) { gl_FragColor = vec4(uEdge.rgb * uEdge.rgb, c.a); return; }
   vec3 l = max(c.rgb, 0.0);
   vec3 s = mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, l));
   // the room's light dims what you hold up, but glowing things (screens, lamps, embers) keep their glow
@@ -140,6 +143,8 @@ export class PixelRenderer {
   overlayLit = false;
   /** 0..1: what is held up keeps its own colours instead of the zone's grade (a lit screen, a menu held in the hands) */
   overlayTrue = 0;
+  /** the look of the item sheets (src/gfx/sheet.ts): stepped light, a dark line on every edge, no zone grade */
+  overlaySheet = false;
   /** the one-pixel line round whatever is held up: near black, or the blueprint's white (src/build/bp/tray.ts) */
   readonly overlayEdge = new THREE.Vector4(0.035, 0.03, 0.024, 0.85);
   /** photo mode hides the held devices without touching overlayEnabled */
@@ -289,7 +294,7 @@ export class PixelRenderer {
         tSrc: { value: null }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uMargin: { value: 2 },
         uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) },
         uGamma: { value: 1 }, uSat: { value: 1 }, uLevels: { value: 30 }, uGrain: { value: 0.03 }, uTime: { value: 0 },
-        uLight: { value: 1 }, uVignette: { value: 0.35 }, uDark: { value: 1 }, uEdge: { value: this.overlayEdge },
+        uLight: { value: 1 }, uVignette: { value: 0.35 }, uDark: { value: 1 }, uEdge: { value: this.overlayEdge }, uInk: { value: 0 }, tDepth: { value: null },
       },
     });
     const nsd = new THREE.DepthTexture(1, 1);
@@ -332,6 +337,7 @@ export class PixelRenderer {
     const up = this.smooth ? THREE.LinearFilter : THREE.NearestFilter;
     this.rtPost = new THREE.WebGLRenderTarget(RW, RH, { minFilter: up, magFilter: up, depthBuffer: false });
     this.rtOverlay = new THREE.WebGLRenderTarget(RW, RH, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, type: THREE.HalfFloatType });
+    this.rtOverlay.depthTexture = new THREE.DepthTexture(RW, RH, THREE.UnsignedIntType);
     this.rtOverlayPost = new THREE.WebGLRenderTarget(RW, RH, { minFilter: up, magFilter: up, depthBuffer: false });
     this.overlayCamera.aspect = RW / RH;
     this.overlayCamera.updateProjectionMatrix();
@@ -691,7 +697,7 @@ export class PixelRenderer {
       r.setRenderTarget(this.rtOverlay);
       r.setClearColor(0x000000, 0);
       r.clear(true, true, true);
-      r.render(this.overlayScene, this.overlayCamera);
+      SHEET.uSheet.value = this.overlaySheet ? 1 : 0; r.render(this.overlayScene, this.overlayCamera); SHEET.uSheet.value = 0;
       const ou = this.overlayBlitMat.uniforms;
       ou.tSrc.value = this.rtOverlay.texture;
       ou.uLowRes.value.set(RW, RH);
@@ -702,6 +708,8 @@ export class PixelRenderer {
       ou.uTime.value = performance.now() / 1000;
       ou.uLight.value = this.overlayLight; ou.uDark.value = this.overlayFilm;
       const tr = this.overlayTrue; if (tr > 0) { ou.uLift.value.multiplyScalar(1 - tr); ou.uGain.value.lerp(ONE, tr); ou.uTint.value.lerp(ONE, tr); ou.uGamma.value += (1 - ou.uGamma.value) * tr; ou.uSat.value += (1 - ou.uSat.value) * tr; ou.uVignette.value *= 1 - tr; ou.uGrain.value *= 1 - tr; ou.uDark.value *= 1 - tr * 0.8; }
+      ou.uLight.value = this.overlayLight; ou.uDark.value = this.overlayFilm; ou.uInk.value = 0;
+      if (this.overlaySheet) { ou.uLift.value.setScalar(0); ou.uGain.value.setScalar(1); ou.uTint.value.setScalar(1); ou.uGamma.value = 1; ou.uSat.value = 1.06; ou.uLevels.value = 40; ou.uGrain.value = 0; ou.uVignette.value = 0.22; ou.uLight.value = 1; ou.uInk.value = 0.011; ou.tDepth.value = this.rtOverlay.depthTexture; }
       this.pass(this.overlayBlitMat, this.rtOverlayPost);
     }
     // 5. upscale to screen with sub-pixel camera offset, the close-up layer over it (one full-res pass)

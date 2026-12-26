@@ -11,6 +11,7 @@ import { homeOf, mended } from '../craft/tables/kinds';
 import { storeItems, storeOf, takeFromStore, craftQuality, applyQuality, GRADES } from '../craft/stores';
 import { craftSpeed } from '../build/speed';
 import { talentMul } from '../survival/talents';
+import { handTool } from '../survival/limbDo';
 
 export function matches(it: Item, key: string): boolean {
   if (key.startsWith('#')) { const d = itemDef(it.key); return (d.tags || []).includes(key.slice(1)) || d.key === key.slice(1); }
@@ -34,6 +35,8 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
     let cands = pool.filter((i) => !used.has(i) && matches(i, inp.item) && (i.cond > 0 || !itemDef(i.key).durability));
     // a thing given back better: only one that needs it, the worst first
     if (inp === fix && !inp.fluid) { const left = (i: Item) => Math.min(i.cond, i.uses ?? 1); cands = cands.filter((i) => left(i) < 0.98); if (!prefer?.length) cands.sort((a, b) => left(a) - left(b)); }
+    // a hand that is a tool stands in for one that is only used
+    else if (inp.keep && !cands.length && inp.item[0] === '#') { const h = handTool(p, inp.item); if (h) cands.push(h); }
     let got: Item[] = [];
     if (inp.uses) got = cands.filter((i) => (i.uses ?? 1) >= inp.uses! - 1e-6).slice(0, 1);
     else if (inp.fluid) got = cands.filter((i) => i.fluid && i.fluid.type === inp.fluid![0] && i.fluid.amount >= inp.fluid![1] - 1e-6).slice(0, 1);
@@ -44,7 +47,7 @@ export function checkRecipe(p: Player, r: Recipe, prefer?: Item[] | null): Craft
     } else { if (!inp.keep) got.forEach((g) => used.add(g)); picks.push({ inp, items: got }); }
   }
   if (r.skill) { const lvl = p.body.skill(r.skill[0] as SkillKey); if (lvl < r.skill[1]) missing.push(`${r.skill[0]} ${r.skill[1]}`); }
-  if (r.learned) { const known: Set<string> | undefined = (p as any).knownRecipes; if (!known?.has(r.key)) missing.push('unknown schematic'); }
+  if (r.learned && !p.knownRecipes.has(r.key)) missing.push('unknown schematic');
   const needs = (Array.isArray(r.needs) ? r.needs : r.needs ? [r.needs as any] : []) as string[];
   // round 43: a recipe's own table (src/craft/tables/kinds.ts) does for a bench, and the medical table's burner for a fire
   const home = homeOf(r), own = () => !!G.interact?.nearTag?.(p, 'craft_' + home);
@@ -182,7 +185,7 @@ export function recipesUsing(it: Item): Recipe[] {
 export function craftOptionsForItem(p: Player, it: Item): MenuOption[] {
   const out: MenuOption[] = [];
   for (const r of recipesUsing(it).slice(0, 14)) {
-    if (r.learned && !(p as any).knownRecipes?.has(r.key)) continue;
+    if (r.learned && !p.knownRecipes.has(r.key)) continue;
     const chk = checkRecipe(p, r);
     out.push({ label: r.name, disabled: chk.ok ? false : 'needs ' + chk.missing.slice(0, 2).join(', '), action: () => p.actions.add(new CraftAction(p, r)) });
     const n = chk.ok ? Math.min(5, craftableTimes(p, r, 5)) : 0;

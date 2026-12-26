@@ -30,14 +30,14 @@ import { profXp, profMul } from '../professions';
 import { discoverFrom } from '../../craft/stores';
 
 export const REGROW = 36;
-const FORAGE: Record<string, { plant: string; extra?: [string, number] }> = {
-  forage_moss: { plant: 'lamp_moss', extra: ['seeds_lamp_moss', 0.35] },
-  forage_thistle: { plant: 'almond_thistle', extra: ['seeds_thistle', 0.3] },
-  forage_ear: { plant: 'wallpaper_ear', extra: ['spawn_ear', 0.2] },
-  forage_morel: { plant: 'carpet_morel', extra: ['spawn_morel', 0.15] },
+const FORAGE: Record<string, { plant: string; extra?: [string, number][] }> = {
+  forage_moss: { plant: 'lamp_moss', extra: [['seeds_lamp_moss', 0.35], ['seeds_cotton', 0.25]] },
+  forage_thistle: { plant: 'almond_thistle', extra: [['seeds_thistle', 0.3], ['seeds_pepper', 0.3]] },
+  forage_ear: { plant: 'wallpaper_ear', extra: [['spawn_ear', 0.2]] },
+  forage_morel: { plant: 'carpet_morel', extra: [['spawn_morel', 0.15]] },
   forage_truffle: { plant: 'ceiling_truffle' },
-  forage_bluecap: { plant: 'bluecap', extra: ['spawn_bluecap', 0.2] },
-  forage_mint: { plant: 'hush_mint', extra: ['seeds_mint', 0.3] },
+  forage_bluecap: { plant: 'bluecap', extra: [['spawn_bluecap', 0.2]] },
+  forage_mint: { plant: 'hush_mint', extra: [['seeds_mint', 0.3]] },
 };
 export const isForage = (k: string) => k in FORAGE;
 const SKIP = new Set(['reality', 'exit', 'gallery']);
@@ -111,7 +111,7 @@ function forageMenu(p: Player, o: TileObject): MenuOption[] {
       const n = Math.round((pl.yield[0] + Math.floor(Math.random() * (pl.yield[1] - pl.yield[0] + 1))) * profMul('forage'));
       const got: Item[] = [];
       for (let i = 0; i < n; i++) if (hasItemDef(pl.item)) got.push(createItem(pl.item));
-      if (f.extra && Math.random() < f.extra[1] && hasItemDef(f.extra[0])) got.push(createItem(f.extra[0]));
+      for (const [k, c] of f.extra ?? []) if (Math.random() < c && hasItemDef(k)) got.push(createItem(k));
       for (const it of got) p.inv.add(it);
       op('objState', { z: p.zoneKey, uid: o.uid, patch: { at: G.clock.hours } });
       bus.emit('inventoryChanged', p);

@@ -24,6 +24,8 @@ import type { GameSystem } from '../game/game';
 import type { Player } from '../entities/player';
 import type { Zone } from '../world/zone';
 import type { MenuOption } from '../ui/ui';
+import { hasNode } from '../game/research';
+import { sparks } from '../build/weld';
 
 // ---------------------------------------------------------------- textures
 addTextureModule(() => {
@@ -79,6 +81,8 @@ export interface VehicleState {
   running: boolean; lights: boolean; seats: (string | null)[]; windows: number;
 }
 
+/** jumper cables on a unit that knows how to use them */
+export const cablesFor = (p: Player): boolean => hasNode('schematics') && p.allItems().some((i) => i.key === 'jumper_cables');
 export class Vehicle implements VehicleState {
   id = ''; type = 'sedan'; zone = ''; x = 0; z = 0; yaw = 0; color = 0xffffff;
   fuel = 0; battery = 1; engine = 1; locked = true; keyId = ''; hotwired = false;
@@ -279,6 +283,11 @@ export class VehicleSystem implements GameSystem {
   private tryStart(v: Vehicle, p: Player) {
     if (v.running) { op('veh', { id: v.id, patch: { running: false } }); return; }
     const key = this.hasKey(p, v) || v.hotwired;
+    // jumper cables and the know-how (the skill tree's SCHEMATICS): any car, no key, no fumbling, dead battery or not
+    if ((!key || v.battery < 0.05) && cablesFor(p)) {
+      p.actions.add(new UseObjectAction(p, 'Jump it', 5, 'craft', () => { sparks(v.x, 1, v.z, 14); G.audio?.at?.('cy_powerup', v.x, v.z, 0.7); op('veh', { id: v.id, patch: { hotwired: true, battery: Math.max(0.4, v.battery) } }); bus.emit('noise', { x: v.x, z: v.z, radius: 9, kind: 'engine', zone: v.zone, by: p.id }); }));
+      return;
+    }
     if (!key) {
       const can = p.body.skill('electrical' as any) >= 1 && p.body.skill('mechanics' as any) >= 1 || p.occupation === 'mechanic' || p.occupation === 'electrician';
       if (!can) { bus.emit('think', p, 'No key. I don\'t know how to hotwire it.'); return; }

@@ -17,7 +17,7 @@ export interface QuestDef {
   desc: string;
   category?: string;
   objectives: QuestObjective[];
-  reward?: { rp?: number; scrip?: number; unlock?: string[]; items?: [string, number][] };
+  reward?: { scrip?: number; unlock?: string[]; items?: [string, number][] };
   /** what accepting / completing costs (paid on completion unless payOnAccept) */
   cost?: { scrip?: number; items?: [string, number][]; payOnAccept?: boolean };
   /** quest keys (or mission flags prefixed 'flag:') needed before it is offered */

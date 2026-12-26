@@ -23,7 +23,7 @@ const REACH = 2.0;
 
 export class CraftSystem {
   readonly insp = new Inspect();
-  readonly benchV = new TableView();
+  readonly benchV = new TableView(); private look = 5;
   private synced = false;
 
   constructor() {
@@ -77,7 +77,8 @@ export class CraftSystem {
     if (!this.synced && G.local) { this.synced = true; try { syncKnowledge(); } catch { /* no player yet */ } }
     const u = G.ui; if (G.local && G.input.hit('craft') && !this.busy() && !u?.menuEl && !u?.modal && !u?.readerEl && !G.cook?.active) { consume('craft'); if (G.build?.active) G.build.toggle(false); this.openNear(); }
     this.insp.update();
-    this.benchV.update();
+    // a table's models are fetched when the unit comes near one, so a run without a bench never carries them
+    if (G.time > this.look && G.local) { this.look = G.time + 1; const p = G.local, z = G.getZone(p.zoneKey), x = p.tileX(), y = p.tileY(); for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) for (const o of z.objectsAt(x + i, y + j)) { const k = kindOf(o); if (k) void this.benchV.warm(k); } } this.benchV.update();
   }
 
   private onDbl(e: MouseEvent) {

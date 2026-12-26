@@ -7,6 +7,7 @@ import { TileObject, Zone, TF } from '../world/zone';
 import { Item, itemDef, itemName, FluidType } from '../items/item';
 import { queueAt, DrinkFromSourceAction, FillAction, WalkToAction } from '../actions/basic';
 import { PickLockAction } from '../actions/world';
+import { cutOption } from '../game/fn/torch';
 import { SkillCheck } from '../actions/skillCheck';
 import { DoorAction, BarricadeAction, UnbarricadeAction, WindowAction, ClimbAction, SearchAction, SitAction, SleepAction, sleepBlock, DisassembleAction, SwitchAction, UseObjectAction, DigAction, ForageAction, MarkAction, ButcherAction, VendAction, noise } from '../actions/world';
 import { queueTransfers } from '../actions/transfer';
@@ -254,6 +255,7 @@ export class Interact {
           op('objState', { z: z.key, uid: o.uid, patch: { pried: true } });
           unlock('The lock gives.');
         })) });
+        out.push(...cutOption(p, { x: cx, z: cz, y: Math.min(1.3, d.height * 0.8) }, at, () => { op('objState', { z: z.key, uid: o.uid, patch: { pried: true } }); op('invLock', { z: z.key, uid: o.uid, locked: false }); }));
         // work the pins with a needle, a screwdriver or a knife tip: a tap window per pin over the unit's head (round 17, src/actions/skillCheck.ts)
         const pick = pickTool(p);
         if (p.isLocal) out.push({ label: 'Work the pins', disabled: !pick ? 'needs a needle, a screwdriver or a knife' : false, action: () => { if (pick) at(new PickLockAction(p, { kind: 'obj', o }, pick))(); } });
@@ -360,6 +362,7 @@ export class Interact {
       }
       // round 19: a crowbar pries an ordinary lock open (loud, no timing)
       if (e.locked && !e.open && !key && !readerDoor(z, x, y, side) && p.findTool('#crowbar')) out.push({ label: 'Pry it open', action: at(new DoorAction(p, x, y, side, 'pry')) });
+      if (e.locked && !e.open) out.push(...cutOption(p, { x: px, z: pz }, at, () => { op('edge', { z: z.key, x, y, side, patch: { locked: false, open: true } }); G.audio?.at?.('door_open', px, pz, 0.8); }));
       if (e.locked && !e.open) out.push({ label: 'Kick down', danger: true, action: at(new DoorAction(p, x, y, side, 'kick')) });
     }
     if (e.kind === 'window') {

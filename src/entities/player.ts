@@ -4,6 +4,7 @@ import { HumanRig, Appearance, Outfit, RigCondition } from './humanRig';
 import { HAZMAT_YELLOW } from './gg/spec';
 import { HumanAnimator, Stance, FullBody, ActionAnim, AnimInput, ANIM_DUR } from './humanAnim';
 import { G } from '../game/G';
+import { book } from '../game/book';
 import { groundFn, ragWorldFor, pickLook, lodFor, gameTime, LookTarget } from './humanWorld';
 import { ActionQueue } from '../actions/action';
 import { Container } from '../items/container';
@@ -19,6 +20,7 @@ import { ModelBuilder } from '../gfx/modelBuilder';
 import { worldMaterial } from '../gfx/materials';
 import { crutchHeldModel } from './limbGear';
 import { size3 } from '../items/grid';
+import { handTool, limbDoes } from '../survival/limbDo';
 
 /** elbow crutch held in the fist (shared geometry) */
 const CRUTCH_GEO: Record<string, THREE.BufferGeometry> = {};
@@ -154,6 +156,12 @@ export class Player {
   scannerOpen = false;
   footstepCb?: (p: Player) => void;
 
+  /** what this player knows how to make: the Institute's book for the one at the keys (src/game/book.ts), a list of
+   *  their own for a companion. An old save's list is written into the book, never over it */
+  private pages = new Set<string>();
+  get knownRecipes(): Set<string> { return this.isLocal ? book() : this.pages; }
+  set knownRecipes(s: Set<string>) { if (this.isLocal) book().adopt(s); else this.pages = s; }
+
   constructor(id: string, name: string, app: Appearance, isLocal: boolean) {
     this.id = id; this.name = name; this.app = app; this.isLocal = isLocal;
     this.inv = new Container(uid(), 'Inventory', 'main', 50);
@@ -236,12 +244,14 @@ export class Player {
   /** tag lookup: '#hammer' style or plain key */
   findTool(tagOrKey: string, minUses = 0): Item | undefined {
     const tag = tagOrKey.startsWith('#') ? tagOrKey.slice(1) : null;
-    return this.findItem((it, d) => {
+    const had = this.findItem((it, d) => {
       if (tag ? !(d.tags || []).includes(tag) && d.key !== tag : d.key !== tagOrKey) return false;
       if (minUses > 0 && (it.uses ?? 1) < minUses) return false;
       if (it.cond <= 0 && d.durability) return false;
       return true;
     });
+    // (a multitool hand is a driver, pliers, a blade and a tin opener wherever one is asked for)
+    return had ?? (tag && minUses <= 0 ? handTool(this, tag) ?? undefined : undefined);
   }
   containerOf(it: Item): Container | null {
     for (const c of this.containers()) if (c.items.includes(it)) return c;
@@ -549,7 +559,7 @@ export class Player {
     if (this.carrying && !action) action = 'carry';
     // round 19: an armload of planks hugged to the belly, a body dragged by the ankle (src/interact/haul.ts)
     if (!action && local && (this as { armload?: unknown[] }).armload?.length) action = ((this as { armLong?: boolean }).armLong ? 'haul_long' : 'haul') as ActionAnim;
-    if (!action && local && (this as { dragging?: unknown }).dragging) action = 'drag_body' as ActionAnim;
+    if (!action && local && (this as { dragging?: unknown }).dragging) action = (limbDoes(this, 'gantry_spine') ? 'haul' : 'drag_body') as ActionAnim;
     if (!full) {
       if (this.body.dead) full = 'dead';
       else if (this.carriedBy) full = 'carried';

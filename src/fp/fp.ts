@@ -240,7 +240,7 @@ function paint() {
   if (!bars) return;
   const k = ease(blend);
   // 'none' claims (props held while you keep playing) show no bars or vignette
-  const h = mode === 'none' ? 0 : (mode === 'glance' ? FP_CUT.glanceBars : eyeActive() ? (owner === 'watch' || owner === 'map' ? 0 : FP_CUT.eyeBars) : FP_CUT.bars) * k;
+  const h = mode === 'none' ? 0 : (mode === 'glance' ? FP_CUT.glanceBars : eyeActive() ? (owner === 'watch' || owner === 'map' || owner === 'bench' ? 0 : FP_CUT.eyeBars) : FP_CUT.bars) * k;
   (bars.children[0] as HTMLElement).style.height = h + 'vh';
   (bars.children[1] as HTMLElement).style.height = h + 'vh';
   // a dip to black, not eyelids

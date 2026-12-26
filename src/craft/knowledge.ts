@@ -1,12 +1,11 @@
-// Crafting knowledge on the lab's research tree (branch 'recipe', bought between runs) and the
-// quests that teach hands-on crafting. Hand steps are found by doing; the
-// tree buys better methods (fewer strikes, tighter bindings, faster bench
-// work), blueprints for new tools, and the schematics that used to come only
-// from magazines.
-import { defNode, hasUnlock } from '../game/research';
+// Crafting knowledge on the skill tree (the old nodes of branch 'recipe', which cells hold as keys): better hands, new
+// hand work; and the pages the open nodes write into the Institute's book (src/game/book.ts). Then the pack lesson.
+import { defNode, hasNode, hasUnlock } from '../game/research';
+import { book } from '../game/book';
+import { GIVES, piecesOf, recOf } from '../game/archive/gives';
+import { PIECES } from '../build/pieces';
 import { defQuest } from '../game/quests';
-import { allRecipes, Recipe } from '../items/recipes';
-import { G } from '../game/G';
+import { allRecipes, OLD_PAGES, type Recipe } from '../items/recipes';
 import { bus } from '../core/events';
 
 defNode({ key: 'rc_scavenger', branch: 'recipe', title: 'Scavenger\'s Hands', cost: 0, icon: 'hand',
@@ -26,23 +25,22 @@ defNode({ key: 'rc_field_medic', branch: 'recipe', title: 'Field Kit', cost: 4, 
 defNode({ key: 'rc_schematics', branch: 'recipe', title: 'Recovered Schematics', cost: 8, requires: ['rc_bench'], icon: 'blueprint',
   desc: 'R&D\'s salvage archive, decrypted into the unit\'s suit memory: every remaining schematic, from traps to electronics.' });
 
-/** which research node teaches a schematic (learned: true) recipe */
-export function nodeForRecipe(r: Recipe): string {
-  if (r.category === 'tailoring') return 'rc_tailor';
-  if (r.category === 'medical') return 'rc_field_medic';
-  return 'rc_schematics';
-}
+/** the old rule, for profiles from before the book: which research node taught an old page */
+const oldNode = (r: Recipe) => (r.category === 'tailoring' ? 'rc_tailor' : r.category === 'medical' ? 'rc_field_medic' : 'rc_schematics');
 
-/** research you own teaches the survivor the schematics it covers */
+/** the nodes the Institute has open write their pages into the book (new ones too, when a node learns a new trick). The
+ *  first time there is a book at all, everything the profile knew before it goes in as well */
 export function syncKnowledge() {
-  const p = G?.local as any;
-  if (!p) return;
-  const known: Set<string> = p.knownRecipes || (p.knownRecipes = new Set<string>());
-  let n = 0;
-  for (const r of allRecipes()) if (r.learned && !known.has(r.key) && hasUnlock(nodeForRecipe(r))) { known.add(r.key); n++; }
-  if (n) bus.emit('think', p, n === 1 ? 'I know how to make something new.' : `${n} new schematics in my head.`);
+  const b = book();
+  if (b.fresh) {
+    b.fresh = false;
+    for (const r of allRecipes()) if (OLD_PAGES.has(r.key) && hasUnlock(oldNode(r))) b.add(r.key);
+    for (const pc of PIECES) if (pc.node && hasUnlock(pc.node)) b.add('bp:' + pc.key);
+    b.keep();
+  }
+  for (const id of Object.keys(GIVES)) if (hasNode(id)) for (const k of [...recOf(id), ...piecesOf(id).map((q) => 'bp:' + q)]) b.add(k);
 }
-bus.on('researchUnlocked', () => { try { syncKnowledge(); } catch (e) { console.warn('knowledge', e); } });
+bus.on('researchUnlocked', (key: string) => { if (String(key).startsWith('nd_')) try { syncKnowledge(); } catch (e) { console.warn('knowledge', e); } });
 
 // ---------------------------------------------------------------- quests
 const has = (m: any, f: string) => !!m?.flags?.has?.(f);
@@ -54,28 +52,4 @@ defQuest({
     { id: 'pack', text: 'Put something in the pack', check: (m) => has(m, 'pack:packed') },
     { id: 'holster', text: 'Draw a tool from the quick-draw holster (` or Y)', check: (m) => has(m, 'pack:holster'), optional: true },
   ],
-  reward: { rp: 2 },
-});
-defQuest({
-  key: 'cq_first_axe', title: 'Make Your First Axe', giver: 'DR. CALDER', category: 'crafting', requires: ['cq_cube'],
-  desc: 'Furniture won\'t smash itself and the Institute isn\'t issuing tools. A handle, a head and something to bind them. Find a chair, find scrap, find a shirt nobody needs. Double-click things to work on them.',
-  objectives: [
-    { id: 'leg', text: 'Saw or knock a leg off a chair', check: (m) => has(m, 'craft:chair_leg') },
-    { id: 'edge', text: 'Beat scrap metal to an edge with a rock or something hard', check: (m) => has(m, 'craft:sharp_iron') },
-    { id: 'strips', text: 'Tear cloth into strips (or find rope)', check: (m) => has(m, 'craft:cloth_strips') || has(m, 'craft:rope') || has(m, 'craft:crude_axe') },
-    { id: 'axe', text: 'Bind the head onto the handle', check: (m) => has(m, 'craft:crude_axe') },
-  ],
-  reward: { rp: 6, unlock: ['rc_edgework'] },
-});
-defQuest({
-  key: 'cq_rope', title: 'Over and Under', giver: 'MERIDIAN R&D', category: 'crafting', requires: ['cq_first_axe'],
-  desc: 'R&D would like to know whether a debtor can braid. Three strips of cloth. Twist them.',
-  objectives: [{ id: 'rope', text: 'Braid cloth strips into rope', check: (m) => has(m, 'craft:rope') }],
-  reward: { rp: 3, unlock: ['rc_lashing'] },
-});
-defQuest({
-  key: 'cq_bench', title: 'Bench Work', giver: 'MERIDIAN R&D', category: 'crafting', requires: ['cq_first_axe'],
-  desc: 'Find a workbench. Lay the parts out of your cube on the boards and make something with your hands.',
-  objectives: [{ id: 'bench', text: 'Make something at a workbench', check: (m) => has(m, 'craft:bench') }],
-  reward: { rp: 4 },
 });

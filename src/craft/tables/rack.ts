@@ -7,7 +7,7 @@ import { allItemDefs, type Item } from '../../items/item';
 import type { Player } from '../../entities/player';
 import { itemModelPending, loadItemModel } from '../../items/glbModels';
 import { Spring } from '../../build/bp/held';
-import { makeItemObj, fitItemObj, standUp } from '../fpKit';
+import { makeItemObj, fitItemObj, standUp, fpMat } from '../fpKit';
 import { listFor, mended, partKey, type Entry, type Kind } from './kinds';
 import type { SetUp } from './sets';
 import { inkItem } from './work';
@@ -22,6 +22,7 @@ function tell(e: Entry, others: Entry[]): string {
 /** what hangs close under a lamp, its paint held back by `k` so that it keeps its colours (the materials are shared out per tone) */
 const toned = new Map<string, THREE.Material>();
 export function tone(o: THREE.Object3D, k: number) {
+  if (k >= 1) return;
   o.traverse((n) => { const m = n as THREE.Mesh, a = m.material as THREE.MeshStandardMaterial; if (!m.isMesh || Array.isArray(a) || !a.color || a.userData.toned) return; const id = a.uuid + k; let b = toned.get(id) as THREE.MeshStandardMaterial | undefined;
     if (!b) { b = a.clone(); b.onBeforeCompile = a.onBeforeCompile; b.customProgramCacheKey = a.customProgramCacheKey; b.color.multiplyScalar(k); b.userData.toned = true; toned.set(id, b); } m.material = b; });
 }
@@ -52,14 +53,14 @@ export class Rack {
     // what is not in from the disk yet is not hung up as a stand-in: it hops onto its hook when it lands
     const later = (key: string) => { const w = itemModelPending(key); if (w) void loadItemModel(key).then(() => { q.stale = true; this.changed(); }); return w; }; q.wait = later(q.key);
     const hang = (key: string, ok: boolean, box: number, max: number, side = false) => {
-      const o = ok ? makeItemObj(key) : inkItem(key), axis = r.lie ? V(0, 1, 0) : V(0, 0, 1); fitItemObj(o, 0, box, box, box, 2.6);
+      const o = ok ? makeItemObj(key, fpMat()) : inkItem(key), axis = r.lie ? V(0, 1, 0) : V(0, 0, 1); fitItemObj(o, 0, box, box, box, 2.6);
       // what stands on a foot hangs upright, tipped to show its top; the rest hangs by one end, its face out
       if (standUp(o)) { o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -0.35)); if (!r.lie) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.42)); else if (side) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -1.25)); } // (on the mat a bottle lies down)
       else { if (!r.lie) o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)); o.outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, r.lie ? -0.55 : -0.42)); }
       const b = new THREE.Box3().setFromObject(o.outer), bw = b.max.x - b.min.x, bh = r.lie ? b.max.z - b.min.z : b.max.y - b.min.y; o.outer.scale.multiplyScalar(Math.min(max, (box + box * 0.3 * Math.min(1, Math.abs(bw - bh) / (box * 0.48))) / Math.max(bw, bh, 0.01)));
       if (ok) { o.outer.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); tone(o.outer, r.tone ?? 0.8); } return o.outer;
     };
-    const o = hang(q.key, q.ok, many ? BOX * 0.86 : BOX, 2.4); if (many) o.position.copy(r.lie ? V(-0.026, 0, -0.016) : V(-0.026, 0.016, 0)); q.g.add(o);
+    const B = r.box ?? BOX, o = hang(q.key, q.ok, many ? B * 0.86 : B, 2.4); if (many) o.position.copy(r.lie ? V(-0.026, 0, -0.016) : V(-0.026, 0.016, 0)); q.g.add(o);
     from.forEach((f, j) => { if (later(f.key)) return; const c = hang(f.key, f.ok, (j ? 0.066 : 0.1) * (r.lie ? 0.86 : 1), 3, true); c.position.copy(j === 1 ? V(0.034, 0.05, -0.03) : j === 2 ? V(-0.05, -0.014, -0.03) : V()); if (r.lie) c.position.set(c.position.x, c.position.z + 0.02, -c.position.y); q.src.add(c); });
     q.src.position.copy(this.beside(r.lie)); if (many) q.g.add(q.src);
   }

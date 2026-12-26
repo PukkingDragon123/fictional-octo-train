@@ -52,7 +52,7 @@ const POKES: [string, string?][] = [
 ];
 const TIPS = [
   'Placed things can be clicked. They like it.',
-  'Research points come from missions, scans and learning the rules.',
+  'Research points come from photographs, first scans, and coming back with anything at all.',
   'Build mode keeps every room separately. Go wild.',
   'Shelves take the small things. Statues want floor.',
   'New pieces come out of the archive. Research them and they turn up here.',

@@ -189,7 +189,7 @@ export class QuestRuntime {
   /** what the glance view follows: the pinned quest, else the first active one */
   focus(): string | null {
     const t = this.tracked, s = t ? this.status(t) : null;
-    if (t && (s === 'act' || s === 'ready')) return t;
+    if (t && this.def(t) && (s === 'act' || s === 'ready')) return t;
     return this.list('active')[0]?.key ?? null;
   }
   track(k: string | null) {
@@ -357,10 +357,9 @@ export class QuestRuntime {
     if (s === 'done' && prev?.s !== 'done') this.reward(d);
   }
 
-  /** local rewards: RP, research unlocks ("new functions uploaded"), items */
+  /** local rewards: research unlocks, items (never research points: the skill tree's quest cells pay those) */
   private reward(d: QuestX) {
     const w = d.reward;
-    if (w?.rp) grantResearch(w.rp, 'quest:' + d.key);
     for (const u of w?.unlock || []) grantNode(u);
     for (const [key, n] of w?.items || []) giveItems(G.local, key, n);
     bus.emit('questComplete', d.key);
@@ -458,7 +457,6 @@ function giveItems(p: Player, key: string, n: number) {
 export function rewardText(d: QuestDef): string {
   const w = d.reward; if (!w) return '';
   const out: string[] = [];
-  if (w.rp) out.push(`+${w.rp} RP`);
   if (w.scrip) out.push(`+$${fmt(w.scrip)}`);
   for (const u of w.unlock || []) out.push('↑' + (researchNode(u)?.title || u).toUpperCase());
   for (const [k, n] of w.items || []) out.push(`${n > 1 ? n + '× ' : ''}${itemLabel(k).toUpperCase()}`);

@@ -1,4 +1,4 @@
-// The skill tree's nodes, each photographed as it hangs in its ring: shown until its model is in (src/ui/menus/archive/tree.ts).
+// The skill tree's nodes, each photographed as it stands in its socket: shown until its model is in (src/ui/menus/archive/tree.ts).
 // Run it again after scripts/treeModels.mjs has made or changed a node.
 //   NOHMR=1 npx vite --port 5199 &   node scripts/stills.mjs http://127.0.0.1:5199   -> public/models/tree/stills.png, stills.data.ts
 import { chromium } from 'playwright-core';
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 const url = process.argv[2] ?? 'http://127.0.0.1:5199', S = 88, SPAN = 84, dir = mkdtempSync(join(tmpdir(), 'stills-'));
 const b = await chromium.launch({ executablePath: ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium'].find((f) => existsSync(f)), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.setDefaultTimeout(240000); await p.goto(url + '/?archive&bare');
 const ks = await p.evaluate(async () => { window.__J = await import('/src/ui/menus/archive/nodeshot.ts'); return window.__J.keys(); }), N = Math.ceil(Math.sqrt(ks.length)), miss = [];
-for (const [i, k] of ks.entries()) { const d = await p.evaluate(([k, S, W]) => window.__J.shoot(k, S, W, 62, 36.5), [k, S, SPAN]).catch((e) => (console.log(k, String(e).slice(0, 160)), '')); if (!d) { miss.push(k); continue; } writeFileSync(join(dir, `${i}.png`), Buffer.from(d.split(',')[1], 'base64')); }
+for (const [i, k] of ks.entries()) { const d = await p.evaluate(([k, S, W]) => window.__J.shoot(k, S, W), [k, S, SPAN]).catch((e) => (console.log(k, String(e).slice(0, 160)), '')); if (!d) { miss.push(k); continue; } writeFileSync(join(dir, `${i}.png`), Buffer.from(d.split(',')[1], 'base64')); }
 await b.close(); execFileSync('python3', ['-c', `
 import sys, os
 from PIL import Image

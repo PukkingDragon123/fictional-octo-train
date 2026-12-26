@@ -22,7 +22,7 @@ export type PanicAction = 'watch' | 'craft' | 'build' | 'read' | 'press';
 export type PanicWhy = 'hunted' | 'panic' | 'scare' | 'hurt';
 
 /** panic at or above this locks the fiddly things */
-const PANIC_AT = 65;
+export const PANIC_AT = 65;
 /** an inhabitant this close, chasing or attacking the unit, counts as hunting it (tiles) */
 const HUNT_R = 16;
 /** any threat this close and on the attack, whoever it is after */

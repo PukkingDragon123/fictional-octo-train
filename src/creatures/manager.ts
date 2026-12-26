@@ -38,6 +38,7 @@ import { physUndo, physApply } from './kit/bodyphys';
 import { parasiteFrame } from '../survival/parasite';
 import { talentMul } from '../survival/talents';
 import { profXp, profMul } from '../game/professions';
+import { holdOut, saltTakes } from '../game/fn/salt';
 
 /** what a creature was hit with (passed to the gore system) */
 export interface GoreHit { dmg: number; kind: string; fx: number; fz: number; crit?: boolean; by?: string; head?: boolean }
@@ -561,6 +562,7 @@ export class CreatureSystem implements GameSystem {
       const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), m = c.radius + p.radius;
       if (d > 0.001 && d < m) { const push = (m - d); c.x += (dx / d) * push * 0.6; c.z += (dz / d) * push * 0.6; if (p.isLocal) { p.x -= (dx / d) * push * 0.4; p.z -= (dz / d) * push * 0.4; } }
     }
+    holdOut(c, z);
     c.y = z.heightAt(Math.floor(c.x), Math.floor(c.z)) + (c.sp.flags?.swimmer ? -0.6 : 0);
   }
 
@@ -955,6 +957,7 @@ export interface HitInfo { dmg: number; kinds: InjuryType[]; corrupt: number; he
 export function applyHitToPlayer(p: Player, h: HitInfo) {
   // a dodge's i-frames, an execution in progress (src/game/combat.ts)
   if (G.combat?.evade?.(p, h)) return;
+  if (saltTakes(p, h.from, h.by)) return; // (a closed ring of salt: src/game/fn/salt.ts)
   // a raised guard (right mouse in a fight): a parry stops it, a block takes most of it on the arms
   const gm: number = G.combat?.guard?.(p, h) ?? 1;
   if (gm <= 0) return;

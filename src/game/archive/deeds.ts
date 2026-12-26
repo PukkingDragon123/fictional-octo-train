@@ -6,9 +6,11 @@ import { bus } from '../../core/events';
 import { G } from '../G';
 import { itemDef, hasItemDef } from '../../items/item';
 import { itemValue } from '../debt/values';
+import { learnedRules } from '../../creatures/rules';
 import { objDef } from '../../world/objects';
 import type { Item } from '../../items/item';
 import { deed, lifeLost } from './state';
+import type { Deed } from './cells';
 import '../economy/homecoming';
 
 const valuable = (k: string) => { try { return hasItemDef(k) && (itemDef(k).tags || []).includes('valuable'); } catch { return false; } };
@@ -20,6 +22,7 @@ bus.on('deposited', (e: { by?: string; keys?: string[]; items?: Item[]; credit?:
   if (!e.by || !mine(e.by)) return;
   const keys = e.keys ?? [];
   deed('press', keys.length);
+  if (G.local?.zoneKey === 'hotel') deed('checkout', Math.round(e.credit ?? 0));
   const n = keys.filter(valuable).length;
   if (n) { deed('sell', n); deed('cash', Math.round(e.credit ?? 0)); }
 });
@@ -47,18 +50,28 @@ bus.on('sampleTaken', (e: { p?: unknown; src?: string; kind?: string }) => { if 
 bus.on('feedSighted', (e: { id?: string; key?: string }) => { if (G?.local) deed('cams', 1, e?.key ?? e?.id ?? ''); });
 bus.on('creatureKilled', (c: { sp?: { threat?: number } }, killer: unknown) => { if (killer && mine(killer) && (c?.sp?.threat ?? 1) >= 1) deed('kill'); });
 bus.on('tamed', (p: unknown) => { if (mine(p)) deed('tame'); });
+bus.on('thrallMade', (r: { owner?: string; id?: string }) => { if (mine(r?.owner)) deed('thrall', 1, 't:' + (r?.id ?? '')); });
+// a rule learned; the ones this profile knew from before count too (the poll below)
+bus.on('ruleLearned', (e: { key: string }) => { if (G?.local) deed('rules', 1, 'r:' + e.key); });
 
 // ---------------------------------------------------------------- hands' work
 bus.on('stitched', (e: { by?: string; clean?: boolean }) => { if (mine(e?.by) && e.clean) deed('stitch'); });
 bus.on('lockPicked', (e: { by?: string }) => { if (mine(e?.by)) deed('pick'); });
 bus.on('crafted', (p: unknown) => { if (mine(p)) deed('craft'); });
 bus.on('handCrafted', (p: unknown) => { if (mine(p)) deed('craft'); });
-bus.on('dishPlated', (p: unknown) => { if (mine(p)) deed('cook'); });
+bus.on('dishPlated', (p: unknown, _dish?: unknown, q?: number) => { if (mine(p)) { deed('cook'); if ((q ?? 0) >= 0.92) deed('perfect'); } });
 bus.on('cropHarvested', (p: unknown) => { if (mine(p)) deed('harvest'); });
 bus.on('spoolWound', () => deed('spool'));
 bus.on('printed', (e: { keys?: string[] }) => deed('print', Math.max(1, e?.keys?.length ?? 1)));
 bus.on('bldWelded', (_z: unknown, pc: { obj?: string; key?: string } | null, _o: unknown, by: string | null) => { if (by && mine(by) && pc?.obj && objDef(pc.obj)?.sleep) deed('bed'); });
 bus.on('campBedSet', () => deed('bed'));
+
+// ---------------------------------------------------------------- the story's own marks (mission flags: one per world)
+const MARKS: Record<string, [Deed, string]> = {
+  'craft:crude_axe': ['axe', 'axe'], 'bld#camp:probed': ['probe', 'probe'], pumps_on: ['pumps', 'pumps'], 'vx:checkmate': ['mate', 'mate'], escaped: ['noclip', 'noclip'], 'visit:moon': ['moon', 'moon'],
+  'read:journal_camp': ['team', 'j:camp'], 'read:journal_survey_2': ['team', 'j:2'], 'read:journal_survey_3': ['team', 'j:3'], 'read:journal_survey_4': ['team', 'j:4'],
+};
+bus.on('flag', (k: string, on: boolean) => { const m = MARKS[k]; if (m && on && G?.local) deed(m[0], 1, m[1]); });
 
 // ---------------------------------------------------------------- places
 bus.on('enterZone', (z: { key?: string }, p: unknown) => {
@@ -67,6 +80,7 @@ bus.on('enterZone', (z: { key?: string }, p: unknown) => {
   if (k !== 'lobby') deed('map', 1, 'z:' + k);
   if (k === 'deepend' || k === 'deep') deed('dive');
 });
+bus.on('holeJump', (p: unknown) => { if (mine(p)) deed('fall'); });
 bus.on('inventoryChanged', (p: { allItems?: () => { key: string; uid?: number }[] }) => {
   if (!p || p !== (G?.local as unknown) || !p.allItems) return;
   for (const it of p.allItems()) if (it.key === 'meridian_tag') deed('retrieve', 1, 'tag:' + (it.uid ?? 0));
@@ -113,7 +127,7 @@ function poweredCamp(): boolean {
   return gens.some((g) => built.filter((b) => b !== g && Math.hypot(b.x - g.x, b.y - g.y) <= 10).length >= 3);
 }
 
-let pollT = 0, campT = 0, nightSeen = false;
+let pollT = 0, campT = 0, nightSeen = false, rulesIn = false;
 export function deedTick(dt: number) {
   pollT -= dt; campT -= dt;
   const p = G.local;
@@ -137,6 +151,7 @@ export function deedTick(dt: number) {
   // a night survived: the clock went through the small hours and out the other side with the unit standing
   const hod = (G as unknown as { clock?: { hourOfDay: number } }).clock?.hourOfDay;
   if (hod !== undefined) { if (hod >= 22 || hod < 4) nightSeen = true; else if (nightSeen && hod >= 6 && hod < 10) { nightSeen = false; bus.emit('nightSurvived'); } }
+  if (!rulesIn) { rulesIn = true; for (const k of learnedRules()) deed('rules', 1, 'r:' + k); }
   if (campT <= 0) { campT = 3; if (poweredCamp()) deed('camp', 1, 'camp'); }
 }
 /** what the valuables in a pack are worth (the way home and the report read it) */

@@ -148,3 +148,14 @@ export function ambience(kind: 'room' | 'hall' | 'map' | null) {
     amb.timer = window.setTimeout(drip, 2500);
   }
 }
+/** several recorded loops running together, each at its own loudness: mix() sets them (call it as the scene runs: a second and a
+ *  half without a call and they fade, so nothing hums on behind a closed scene) */
+export function bed(keys: string[]): { mix(v: number[]): void; stop(): void } {
+  const ctx = context(); if (!ctx) return { mix: () => { /* no sound here */ }, stop: () => { /* nor here */ } };
+  const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); const src: AudioBufferSourceNode[] = []; let dead = false, timer = 0, last = -1;
+  const g = keys.map((k) => { const n = ctx.createGain(); n.gain.value = 0; n.connect(out); playSample(ctx, k, 1, { loop: true, dest: n, onSrc: (s) => { if (dead) { try { s.stop(); } catch { /* gone */ } } else src.push(s); } }); return n; });
+  return {
+    mix(v) { const t = ctx.currentTime; clearTimeout(timer); timer = window.setTimeout(() => { out.gain.setTargetAtTime(0, ctx.currentTime, 0.4); last = -1; }, 1500); if (last >= 0 && t - last < 0.25) return; last = t; out.gain.setTargetAtTime(volume(), t, 0.8); v.forEach((q, i) => g[i]?.gain.setTargetAtTime(q, t, 0.9)); },
+    stop() { dead = true; clearTimeout(timer); out.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { src.forEach((s) => { try { s.stop(); } catch { /* gone */ } }); out.disconnect(); }, 1500); },
+  };
+}

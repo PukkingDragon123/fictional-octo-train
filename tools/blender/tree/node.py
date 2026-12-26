@@ -3,7 +3,7 @@
 #   hard edges kept hard; unwrapped afresh; then its colour, the shade in its corners, the worn light on its edges and the
 #   fine relief of its normal map are baked with Cycles into one small texture, levelled so it reads at eighty pixels, and
 #   brought down to a short palette. Its metal and polish go into a second, smaller one.
-#   python node.py job.json          [{key, src, turn, only, cut, out, real, tris}]
+#   python node.py job.json          [{key, src, turn, only, cut, over, out, real, tris}]     turn: 'x,y,z' degrees, or 'flat:angle,x,y*fat'
 # `real`: a thing for the scenes instead: kept at its own size in metres, standing on its floor, its middle over the origin.
 import bpy, json, math, os, re, struct, sys, io
 import numpy as np
@@ -18,7 +18,7 @@ def reset():
     s.render.bake.margin = 6; s.render.bake.use_selected_to_active = True; s.render.bake.use_clear = True
     return s
 
-def load(src, only, cut=''):
+def load(src, only, cut='', over=None):
     if src.startswith('made:'): sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import made; made.make(src[5:])
     else: bpy.ops.import_scene.gltf(filepath=src)
     ms = [o for o in bpy.data.objects if o.type == 'MESH']
@@ -37,6 +37,9 @@ def load(src, only, cut=''):
     if cut: # a pane that would hide what is behind it
         import bmesh
         b = bmesh.new(); b.from_mesh(o.data); no = {i for i, m in enumerate(o.data.materials) if m and re.search(cut, m.name, re.I)}; bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in no], context='FACES'); b.to_mesh(o.data); b.free()
+    if over is not None: # only what stands above this height, in its own metres
+        import bmesh
+        b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < over], context='VERTS'); b.to_mesh(o.data); b.free()
     P = np.array([v.co for v in o.data.vertices]); lo, hi = P.min(0), P.max(0); k = 1 / (hi - lo).max()
     o.data.transform(Matrix.Diagonal((k, k, k, 1)) @ Matrix.Translation(-Vector((lo + hi) / 2))); o['k'] = float(k); return o
 
@@ -114,7 +117,10 @@ def write(l, turn, base, mr, out, real=0.0):
     me = l.data; me.calc_loop_triangles(); uv = me.uv_layers[0].data; cn = me.corner_normals; T = np.array([list(t.loops) for t in me.loop_triangles]).reshape(-1); vi = np.array([me.loops[int(i)].vertex_index for i in T]); co = np.array([v.co for v in me.vertices], dtype=np.float32)
     P = co[vi]; N = np.array([cn[int(i)].vector for i in T], dtype=np.float32); U = np.array([uv[int(i)].uv for i in T], dtype=np.float32); U[:, 1] = 1 - U[:, 1]
     # Blender is z up; the game y up. Then its best side, and its own middle and size
-    P, N = P[:, [0, 2, 1]] * [1, 1, -1], N[:, [0, 2, 1]] * [1, 1, -1]; x, y, z = [math.radians(float(q)) for q in turn.split(',')]; R = np.array(Matrix.Rotation(z, 3, 'Z') @ Matrix.Rotation(x, 3, 'X') @ Matrix.Rotation(y, 3, 'Y')); P, N = P @ R.T, N @ R.T
+    P, N = P[:, [0, 2, 1]] * [1, 1, -1], N[:, [0, 2, 1]] * [1, 1, -1]; flat = turn.startswith('flat:')
+    if flat: # a long flat thing: its longest way laid at an angle in the picture, its thinnest way toward the eye, then turned a little; `fat`: that much thicker than it is, so it holds its own when small
+        turn, fat = turn[5:].split('*'); fat = float(fat); q = P - (P.min(0) + P.max(0)) / 2; w, E = np.linalg.eigh(np.cov(q.T)); B = np.stack([E[:, 2], E[:, 1], np.cross(E[:, 2], E[:, 1])]); P, N = (q @ B.T) * [1, fat, fat], (N @ B.T) * [1, 1 / fat, 1 / fat]; a, x, y = [math.radians(float(q)) for q in turn.split(',')]; R0 = np.array(Matrix.Rotation(a, 3, 'Z') @ Matrix.Rotation(x, 3, 'X') @ Matrix.Rotation(y, 3, 'Y')); P, N = P @ R0.T, N @ R0.T; turn = '0,0,0'
+    x, y, z = [math.radians(float(q)) for q in turn.split(',')]; R = np.array(Matrix.Rotation(z, 3, 'Z') @ Matrix.Rotation(x, 3, 'X') @ Matrix.Rotation(y, 3, 'Y')); P, N = P @ R.T, N @ R.T
     lo, hi = P.min(0), P.max(0); size = 1.0
     if real: P = (P - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) / real; size = float(np.abs(P).max()); P = P / size
     else: P = (P - (lo + hi) / 2) / max(hi[1] - lo[1], (hi[0] - lo[0]) * 0.94)
@@ -133,7 +139,7 @@ def write(l, turn, base, mr, out, real=0.0):
 def main():
     for q in json.load(open(sys.argv[1])):
         try:
-            sc = reset(); h = load(q['src'], q['only'], q.get('cut')); n0 = len(h.data.polygons); l = thin(h, q.get('tris') or TRIS); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
+            sc = reset(); h = load(q['src'], q['only'], q.get('cut'), q.get('over')); n0 = len(h.data.polygons); l = thin(h, q.get('tris') or TRIS); V = views(h); col = bake(sc, h, l, V, 'col', TEX); met = bake(sc, h, l, V, 'met', TEX); ro = bake(sc, h, l, V, 'ro', TEX); ao = bake(sc, h, l, V, 'ao', TEX, 6); ed = bake(sc, h, l, V, 'edge', TEX, 6); cav = bake(sc, h, l, V, 'cav', TEX)
             # (a ray that missed leaves nothing at all: no shade in its corner either)
             on = (col[..., 3] > 0.5) & (ao[..., 0] > 0.004); col, met, ro, ao, ed, cav = [fill(q, on) for q in (col, met, ro, ao, ed, cav)]; col[..., 3] = np.maximum(on, 0.0)
             base = png(grade(col, ao, ed, cav, met), 64); r = np.zeros((TEX, TEX, 3), np.uint8); r[..., 1] = np.clip(ro[..., 0] * 255, 0, 255); r[..., 2] = np.clip(met[..., 0] * 255, 0, 255); r = np.array(Image.fromarray(r).resize((MR, MR), Image.BILINEAR)) // 16 * 16
