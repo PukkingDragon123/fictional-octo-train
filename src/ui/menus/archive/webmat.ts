@@ -7,8 +7,6 @@ import { hook, isLit, type Hooked } from './lamps';
 
 export interface NodeU { uLit: { value: number }; uGlow: { value: THREE.Color }; uRim: { value: THREE.Color }; uFade: { value: number }; [k: string]: { value: unknown } }
 export const nodeU = (): NodeU => ({ uLit: { value: 1 }, uGlow: { value: new THREE.Color(0) }, uRim: { value: new THREE.Color(0) }, uFade: { value: 1 } });
-/** drawn before the scene whatever stands nearer: its depth is laid just in front of the lens */
-export const NEAR_Z = 'gl_Position.z = (0.70 + (gl_Position.z / gl_Position.w - 0.85) * 0.9) * gl_Position.w;';
 export const LIT = /* glsl */`
 vec3 wLight(vec3 base, vec3 N, vec3 V, float lit, vec3 rim, float gloss) {
   vec3 K = normalize(vec3(-0.55, 0.72, 0.5)), B = normalize(vec3(0.8, -0.25, 0.35)), R = normalize(vec3(0.62, 0.45, -0.65));
@@ -19,7 +17,6 @@ vec3 wLight(vec3 base, vec3 N, vec3 V, float lit, vec3 rim, float gloss) {
 `;
 const patch = (u: NodeU, gloss: number, emis: boolean) => (sh: THREE.WebGLProgramParametersWithUniforms) => {
   Object.assign(sh.uniforms, u, { uGloss: { value: gloss } });
-  sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + NEAR_Z);
   sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFade < 0.3) discard;').replace('#include <common>', '#include <common>\nuniform float uLit, uFade, uGloss; uniform vec3 uGlow, uRim;\n' + LIT)
     .replace('#include <opaque_fragment>', (emis ? 'outgoingLight *= 0.06 + 0.94 * min(1.0, uLit) + 0.4 * max(0.0, uLit - 1.0);' : 'outgoingLight = wLight(diffuseColor.rgb, normalize(normal), normalize(vViewPosition), uLit, uRim, uGloss) + diffuseColor.rgb * uGlow + totalEmissiveRadiance * uLit;') + '\n#include <opaque_fragment>\n gl_FragColor.a = uFade;');
 };

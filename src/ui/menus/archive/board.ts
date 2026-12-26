@@ -1,7 +1,9 @@
-// THE BOARD (round 43): what the skill tree tells the player, as things in the round that hang just before the picture:
-// letters of cut metal (./type.ts), the real items, a flask, a coin, a switch, the prints. It has a small renderer of its
-// own, at the screen's full sharpness, clear where nothing hangs. One unit is one pixel of a 1280 by 720 picture.
+// THE BOARD (round 43, 49): everything the skill tree shows, as things in the round before a level of the Backrooms. Three
+// pictures laid over one another by one renderer: the level (./level.ts), before it the great wheel that turns, faint; all
+// that is solid, brought down to the look of the crafted items (./pix.ts); and, sharp on top, letters, paper and the
+// viewer's tube (layer 1). One unit is one pixel of a 1280 by 720 picture.
 //   board.g     everything, x right and y up from the top left corner      board.k     how many real pixels one is
+//   board.at(x, y, z, group)     stands a group at z where it is seen at x, y in its true size
 import * as THREE from 'three';
 import { atlas } from '../../../gfx/atlas';
 import { itemModelPending, loadItemModel } from '../../../items/glbModels';
@@ -11,6 +13,8 @@ import type { FMats } from '../scene/pixtex';
 import { loadProp } from '../props/glb';
 import { nodeU, webTree, type NodeU } from './webmat';
 import { CLOCK, POINTER, RAMP, Type } from './type';
+import { LevelView } from './level';
+import { Pix } from './pix';
 
 const EXT = import.meta.env.VITE_SANDBOXED ? '.glb.txt' : '.glb', B = import.meta.env.BASE_URL, FOV = 30, TAN = Math.tan((FOV * Math.PI) / 360);
 export type Thing = 'coin' | 'flask' | 'pin' | 'switch' | 'nail' | 'door';
@@ -24,15 +28,19 @@ export class Piece {
   dispose() { this.dead = true; this.g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (this.g.userData.own) m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) if (q.userData.own) q.dispose(); }); this.g.removeFromParent(); }
 }
 export class Board {
-  readonly cv = document.createElement('canvas'); readonly r: THREE.WebGLRenderer | null = null; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(FOV, 1, 10, 4000); readonly g = new THREE.Group(); k = 1; W = 1280; H = 720; private ro: ResizeObserver; px = 0; py = 0; private ex = 0; private ey = 0; onSize?: () => void; t = 0;
+  readonly cv = document.createElement('canvas'); readonly r: THREE.WebGLRenderer | null = null; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(FOV, 1, 10, 4000); readonly g = new THREE.Group(); k = 1; W = 1280; H = 720; private ro: ResizeObserver; px = 0; py = 0; private ex = 0; private ey = 0; onSize?: () => void; t = 0; readonly level = new LevelView(); readonly pix = new Pix(); /** what turns behind the tree, in the board's own units */ readonly back = new THREE.Scene(); shake = 0; private d = 1; private lost = 0;
   constructor(readonly host: HTMLElement, readonly mats: FMats, readonly low: boolean) {
-    this.cv.className = 'arc-bd'; host.append(this.cv); this.scene.add(this.g); try { const r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true, powerPreference: 'default' }); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); r.setPixelRatio(low ? 1 : Math.min(2, devicePixelRatio || 1)); this.r = r; } catch (e) { console.warn('[archive] board', e); } this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host); this.size();
+    this.cv.className = 'arc-bd'; host.append(this.cv); this.scene.add(this.g); try { const r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: false, powerPreference: 'default' }); r.outputColorSpace = THREE.SRGBColorSpace; r.setPixelRatio(low ? 1 : Math.min(2, devicePixelRatio || 1)); r.info.autoReset = true; this.r = r; } catch (e) { console.warn('[archive] board', e); } this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host); this.size();
   }
-  private size() { const w = this.host.clientWidth || 1280, h = this.host.clientHeight || 720; this.k = Math.max(0.42, Math.min(w / 1280, h / 720)); this.W = w / this.k; this.H = h / this.k; this.r?.setSize(w, h, false); const c = this.cam; c.aspect = w / h; const d = this.H / 2 / TAN; c.position.set(this.W / 2, -this.H / 2, d); c.near = d * 0.35; c.far = d * 1.7; c.updateProjectionMatrix(); this.onSize?.(); }
+  private size() { const w = this.host.clientWidth || 1280, h = this.host.clientHeight || 720; this.k = Math.max(0.42, Math.min(w / 1280, h / 720)); this.W = w / this.k; this.H = h / this.k; const r = this.r; if (r) { r.setSize(w, h, false); const W = this.cv.width, H = this.cv.height, q = Math.max(1, Math.floor(this.k * r.getPixelRatio() + 0.01)); this.pix.size(Math.ceil(W / q), Math.ceil(H / q)); const m = Math.max(1, Math.round(H / 720)); this.level.size(Math.ceil(W / m), Math.ceil(H / m)); } const c = this.cam; c.aspect = w / h; const d = (this.d = this.H / 2 / TAN); c.position.set(this.W / 2, -this.H / 2, d); c.near = d * 0.35; c.far = d * 1.7; c.updateProjectionMatrix(); this.onSize?.(); }
+  /** how much nearer things at z seem */
+  near(z: number) { return this.d / (this.d - z); }
+  at(x: number, y: number, z: number, g: THREE.Object3D, k = 1) { const n = this.near(z); g.position.set(this.W / 2 + (x - this.W / 2) / n, -this.H / 2 + (y + this.H / 2) / n, z); g.scale.setScalar(k / n); return g; }
   /** the shaders of everything it may show, before it is needed */
-  warm() { const g = new THREE.Group(), t = new Type({ px: 1, ramp: RAMP.gold }).say('a'); g.add(t); this.scene.add(g); try { this.r?.compile(this.scene, this.cam); } catch { /* compiled when first seen */ } g.removeFromParent(); t.dispose(); }
+  warm() { const g = new THREE.Group(), t = new Type({ px: 1, ramp: RAMP.gold }).say('a'); g.add(t); this.scene.add(g); this.cam.layers.enableAll(); try { this.r?.compile(this.scene, this.cam); } catch { /* compiled when first seen */ } g.removeFromParent(); t.dispose(); }
   render(dt: number) {
-    this.t += dt; CLOCK.value = this.t; this.ex += (this.px - this.ex) * (1 - Math.exp(-5 * dt)); this.ey += (this.py - this.ey) * (1 - Math.exp(-5 * dt)); const c = this.cam, d = this.H / 2 / TAN; POINTER.value.set((this.px * this.W) / 2, (this.py * this.H) / 2, 110); c.position.set(this.W / 2 + this.ex * 26, -this.H / 2 + this.ey * 15, d); c.rotation.set(-Math.atan((this.ey * 15) / d), Math.atan((this.ex * 26) / d), 0, 'YXZ'); this.r?.render(this.scene, c);
+    this.t += dt; CLOCK.value = this.t; this.ex += (this.px - this.ex) * (1 - Math.exp(-5 * dt)); this.ey += (this.py - this.ey) * (1 - Math.exp(-5 * dt)); const c = this.cam, r = this.r; POINTER.value.set((this.px * this.W) / 2, (this.py * this.H) / 2, 110); this.shake = Math.max(0, this.shake - dt * 1.7); const s = Math.round(this.shake * this.shake * 7 * Math.sin(this.t * 83)), q = Math.round(this.shake * this.shake * 6 * Math.sin(this.t * 97)); c.position.set(this.W / 2 + s, -this.H / 2 + q, this.d); if (!r || r.getContext().isContextLost()) { this.lost++; return; }
+    this.level.render(r, dt, this.px, this.py); this.scene.updateMatrixWorld(); this.pix.render(r, this.scene, c, this.back, this.level.tex); r.setRenderTarget(null); r.autoClear = false; r.clearDepth(); c.layers.set(1); r.render(this.scene, c); c.layers.enableAll();
   }
   /** an item, or a thing of the board's own */
   piece(k: Thing | (string & {}), size: number): Piece {
@@ -40,7 +48,7 @@ export class Board {
     const b = new FacetBuilder(); if (THINGS[k as Thing]) { const arm = THINGS[k as Thing](b), g = b.build(this.mats, { cast: false }); if (arm) { const a = arm.b.build(this.mats, { cast: false }); a.position.set(...arm.at); g.add(a); p.arm = a; } p.put(g, k === 'coin' ? [0, -0.35, 0] : k === 'switch' ? [0.1, -0.55, 0] : [0.12, -0.3, 0], true); if (k === 'flask') p.u.uGlow.value.setRGB(0.05, 0.22, 0.09); return p; }
     const put = () => { const m = makeItemMesh(k); if (m && !p.dead) p.put(plain(m.geometry), [0.35, -0.6, 0], true); }; if (itemModelPending(k)) void loadItemModel(k).then(put); else put(); return p;
   }
-  dispose() { this.ro.disconnect(); this.r?.dispose(); this.r?.forceContextLoss(); this.cv.remove(); }
+  dispose() { this.ro.disconnect(); this.level.dispose(); this.pix.dispose(); this.r?.dispose(); this.r?.forceContextLoss(); this.cv.remove(); }
 }
 /** a game model in colours of its own, a few to a facet: the board has its own renderer and never loads the world's great atlas */
 const PLAIN = new THREE.MeshLambertMaterial({ vertexColors: true });

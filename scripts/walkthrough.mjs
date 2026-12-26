@@ -641,25 +641,25 @@ if (!mainOnly && !buildOnly) {
     T.section('room');
     return { start, keys: keys0 };
   });
-  // round 43: the skill tree (src/ui/menus/archive): opened from the lab, walked from node to node by its flights, a node
+  // round 43: the skill tree (src/ui/menus/archive): opened from the lab, walked from node to node, a node
   // opened by holding, a quest claimed, an inhabitant's home with its prints; and back in the lab the room it opened plays in
   const E = async (what, fn, ms = 240000, arg = null) => { await page.waitForFunction(fn, arg, { polling: 250, timeout: ms }).catch(() => { throw new Error('timeout ' + what); }); };
   const eye = async (id) => { await page.evaluate((id) => window.__archive.go(id), id); await E('the scene of ' + id, (id) => { const W = window.__archive, s = W.room.cur; return W.sel === id && !W.room.flight && s?.c.id === id && s.ready; }, 240000, id); };
-  await step(page, 'tree: the hub\'s key flies up to the model and into the first scene; the tree stands on the right', async () => {
+  await step(page, 'tree: the hub\'s key opens it: a branch stands there as a whole, with nothing chosen', async () => {
     void window.__title.openLattice();
     const until = async (fn, ms, what) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout ' + what); await new Promise((r) => setTimeout(r, 250)); } };
-    await until(() => window.__archive?.room.cur?.ready, 120000, 'the scene'); const W = window.__archive, w = W.room.web;
-    await until(() => window.__title.stage.paused, 20000, 'the lab going still'); await until(() => w.get(W.sel)?.load === 2, 60000, 'the chosen node\'s model');
-    if (!w.screen(W.sel)) throw new Error('the chosen node is not on the screen');
-    return { at: W.sel, branch: w.emb.on };
+    await until(() => window.__archive?.up && window.__archive.room.web.whole && window.__archive.hud.board.level.ready, 120000, 'the branch and its level'); const W = window.__archive, w = W.room.web;
+    await until(() => window.__title.stage.paused, 20000, 'the lab going still'); W.branch('unit'); await until(() => w.emb.on === 'unit' && w.whole, 60000, 'the unit branch');
+    if (W.sel || W.hud.view.down) throw new Error('something is chosen: ' + W.sel); if (!w.screen('light_fingers')) throw new Error('its nodes are not on the screen');
+    return { branch: w.emb.on, nodes: w.cur.ns.length };
   });
   const s0 = await page.evaluate(() => { const W = window.__archive; W.go('light_fingers'); return W.sel; });
   await E('the first flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'light_fingers' && window.__archive.room.cur.ready);
   await page.keyboard.press('KeyD'); await E('a step to the right', () => window.__archive.sel === 'keen_eye'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'keen_eye');
-  await page.keyboard.press('Tab'); await E('the next branch', () => window.__archive.room.web.emb.on === 'combat'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.ready);
+  await page.keyboard.press('Tab'); await E('the next branch', () => window.__archive.room.web.emb.on === 'combat'); await E('the combat branch', () => window.__archive.room.web.whole && !window.__archive.sel); await page.waitForTimeout(2500);
   const spot = await page.evaluate(() => { const W = window.__archive, w = W.room.web, r = W.hud.el.getBoundingClientRect(), id = [...w.nodes.values()].find((n) => n.b === 'combat' && n.id !== W.sel && w.screen(n.id)).id, q = w.screen(id); return { id, x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height }; });
   await page.mouse.move(spot.x, spot.y); await page.waitForTimeout(300); await page.mouse.down(); await page.mouse.up();
-  await step(page, 'tree: keys step to a neighbour, Tab turns to the next branch, a click on a node flies there', async ([s0, id]) => {
+  await step(page, 'tree: keys step to a neighbour, Tab turns to the next branch, a click on a node chooses it', async ([s0, id]) => {
     const W = window.__archive, t = performance.now(); while (W.sel !== id || W.room.flight || W.room.cur?.c.id !== id) { if (performance.now() - t > 120000) throw new Error(`clicked ${id}, at ${W.sel}`); await new Promise((r) => setTimeout(r, 250)); }
     return { from: s0, to: id };
   }, [s0, spot.id]);
