@@ -52,7 +52,10 @@ async function step(name, f) { try { const r = await f(); good++; log('ok  ', na
 const A = await player('A'), B = await player('B');
 /** the co-op switchboard from the main menu */
 async function board(p) {
-  await p.goto(base + '/?notour&labintro=0'); await until(p, () => document.querySelector('.fr.on .fch-i[data-id=coop]')); await p.evaluate(() => document.querySelector('.fch-i[data-id=coop]').click()); await until(p, () => document.querySelector('.exch.on') && window.__exch);
+  await p.goto(base + '/?notour&labintro=0'); await until(p, () => window.__title?.mode === 'menu' && window.__hall?.glass.live.some((l) => l.w.key === 'coop'));
+  // (down the words on the hall's great screen to Co-op, and Enter, as a player does)
+  for (let i = 0; i < 9 && await p.evaluate(() => { const g = window.__hall.glass; return g.live[g.sel].w.key !== 'coop'; }); i++) { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300); }
+  await p.keyboard.press('Enter'); await until(p, () => document.querySelector('.exch.on') && window.__exch);
 }
 /** a unit out of the creator as it stands: Begin */
 async function unit(p) { await until(p, () => window.__intake?.phase === 'look' && !window.__intake.busy); await p.evaluate(() => { const b = document.querySelector('.cz-next'); delete window.__intake; b.click(); }); }

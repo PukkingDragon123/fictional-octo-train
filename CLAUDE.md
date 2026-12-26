@@ -29,15 +29,22 @@
   something is wrong (furniture grown into the walls, liminal, like the Backrooms film), and on down. The old menu scenes,
   the corridor film, the old lab icons and the old wrist device are to be removed once their replacements work: the user
   finds them ugly. The unit creator and the opening film get the same industrial, realistic standard.
-- **The watch, hologram map and settings cabinet of 2026-12-26 are liked** (docs/style/ui-watch.png, ui-map.png, ui-settings.png):
-  keep their design. **Icons on them are at the level of the skill tree's** (docs/style/ui-tree.png): one rich finished object in
-  a framed socket with coloured light behind it, never a small pale picture on a grey key. **An icon belongs to the thing that
-  shows it**: on the hologram map markers are holograms themselves (solid light, scan lines, floating over a beam, turning), on
-  a CRT they glow like its picture, on a metal device they are lit keys.
-- **The life bars** (src/ui/bars, docs/style/ui-bars.png) replaced the brain and heart machine on 2026-12-26 ("do better, real game
-  bars on bottom left ... a game called Stone got good UI"). The measure is Stoneshard: one solid housing at the bottom left, two
-  thick bars with their numbers, small ones under them, status icons over them; ours is industrial, a Blender model with fluid in
-  glass. Take ideas from that game, never its art.
+- **The hologram map and settings cabinet of 2026-12-26 are liked** (docs/style/ui-map.png, ui-settings.png): keep their design.
+  **An icon belongs to the thing that shows it**: on the hologram map markers are holograms themselves (solid light, scan lines,
+  floating over a beam, turning), on a metal device they are lit keys in framed sockets (docs/style/ui-tree.png).
+- **The watch is an old office computer** (src/ui/bandos, docs/style/ui-watch.png; the user, 2026-12-26: "make it kinda like window
+  nostalgic computer", "more green like fallout", "have text"): grey bevelled windows, title bars, desktop icons, a bar with the
+  hour, green light on black glass for whatever is measured. Five programs: Status, Map, Tasks, Mail, Settings. **No shop and no
+  skill tree on it** ("why there's 2 skill trees"): one place for each thing, no useless functions.
+- **The organ machine is the health display, at the TOP LEFT** (src/ui/bars, docs/style/ui-bars.png): brain, caged heart, lungs in a
+  press, stomach, kidneys on a tank, the backpack; under each its name, number and bar; what ails the unit shows in shuttered
+  hatches built into it, never floating. The smooth fluid life bars at the bottom left were rejected outright ("cartoony bullshit,
+  use the old og one on top, just make it look better").
+- **One finish for everything on the screen**: the item icons' own pixel pass. Anything rendered in Blender for the UI goes through
+  tools/blender/ui/itempass.py; an icon of something that is an item IS that item's model; actions are the real unit doing them
+  (scripts/iconPoses.mjs); wounds are wounds. The game is pixel art: no smooth renders, no gradients, whole screen pixels.
+- **The unit looks the same everywhere**: any menu that shows it uses the rig with the world's own paint (no `hd`), so its clothes
+  match the game.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
