@@ -655,7 +655,7 @@ if (!mainOnly && !buildOnly) {
   });
   const s0 = await page.evaluate(() => { const W = window.__archive; W.go('light_fingers'); return W.sel; });
   await E('the first flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'light_fingers' && window.__archive.room.cur.ready);
-  await page.keyboard.press('KeyD'); await E('a step to the right', () => window.__archive.sel === 'keen_eye'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'keen_eye');
+  await page.keyboard.press('KeyD'); await E('a step to the right', () => window.__archive.sel === 'soft_soles'); await E('that flight', () => !window.__archive.room.flight && window.__archive.room.cur?.c.id === 'soft_soles');
   await page.keyboard.press('Tab'); await E('the next branch', () => window.__archive.room.web.emb.on === 'combat'); await E('the combat branch', () => window.__archive.room.web.whole && !window.__archive.sel); await page.waitForTimeout(2500);
   const spot = await page.evaluate(() => { const W = window.__archive, w = W.room.web, r = W.hud.el.getBoundingClientRect(), id = [...w.nodes.values()].find((n) => n.b === 'combat' && n.id !== W.sel && w.screen(n.id)).id, q = w.screen(id); return { id, x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height }; });
   await page.mouse.move(spot.x, spot.y); await page.waitForTimeout(300); await page.mouse.down(); await page.mouse.up();
