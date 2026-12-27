@@ -8,6 +8,8 @@ import type { Dims } from '../humanModel';
 import type { Appearance, RigCondition } from '../humanRig';
 import { ggProps, planBody, type BodyPlan } from './body';
 import { buildMesh, type Face, type Block } from './mesh';
+import { spotOn, wrapsOf, type Spot } from './wounds';
+import type { WoundMark } from '../../survival/wounds';
 import { makePainters, type Ctx, type Painter } from './paint';
 import { fineArm } from './fine';
 import { FacePainter, exprParams, EXPRESSIONS, type Expr } from './face';
@@ -51,16 +53,16 @@ export class GGSkin {
   /** faces animate (expressions, blinks, talking); off for far / crowd rigs */
   animateFace = true;
 
-  constructor(k: number, page: { tex: THREE.DataTexture; data: Uint8Array }) {
+  constructor(k: number, page: { tex: THREE.DataTexture; data: Uint8Array }, /** the first person's sleeves and gloves (./fine.ts) */ private fine = k >= 4) {
     this.k = k; this.S = 256 * k;
     this.data = page.data; this.tex = page.tex;
     this.base = new Uint8Array(this.S * this.S * 4);
   }
 
   /** rebuild the geometry for a spec */
-  build(spec: GGSpec, dims: Dims, severed: Set<string>, lod: number, boneIndex: (b: BoneKey) => number): THREE.BufferGeometry {
+  build(spec: GGSpec, dims: Dims, severed: Set<string>, lod: number, boneIndex: (b: BoneKey) => number, marks?: WoundMark[]): THREE.BufferGeometry {
     const P = ggProps(spec, dims);
-    const plan = planBody(spec, P, { severed, lod });
+    const plan = planBody(spec, P, { severed, lod, wraps: lod > 0 ? [] : wrapsOf(P, marks) });
     if (lod > 0) plan.segs = plan.segs.filter((s) => s.part !== 'thumb' && s.part !== 'ear' && s.part !== 'clip' && s.part !== 'hose' && s.part !== 'packPocket');
     const m = buildMesh(plan.segs, P, this.k, boneIndex);
     this.faces = m.faces; this.block = m.block; this.P = P; this.plan = plan; this.tris = m.tris;
@@ -68,6 +70,8 @@ export class GGSkin {
     return m.geometry;
   }
 
+  /** the point on the (rest pose) surface at a place on a part: degrees round it, height along it 0..1 */
+  spot(part: string, deg: number, h: number): Spot | null { return this.P ? spotOn(this.P, this.faces, part, deg, h) : null; }
   /** set while rigs are made for later: their painting is handed over as steps to run a few milliseconds a frame
    *  (src/ui/menus/archive/live.ts); null: painted at once */
   static later: ((job: Generator<void>) => void) | null = null;
@@ -80,15 +84,15 @@ export class GGSkin {
     if (!this.P || !this.block) return;
     const P = this.P;
     this.spec = spec;
-    this.paint = makePainters(spec, P, app, cond, this.k >= 4);
+    this.paint = makePainters(spec, P, app, cond, this.fine, this.faces);
     if (baseKey !== this.baseKey) {
       this.baseKey = baseKey;
       this.base.fill(0);
-      yield* this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); if (this.k >= 4 && (c.part === 'uarm' || c.part === 'farm' || c.part === 'cuff')) fineArm(c, o, P.wristY, P.elbowY); }, false);
+      yield* this.walk(this.base, (c, o) => { const fn = this.paint![c.mat] || this.paint!.body; fn(c, o); if (this.fine && (c.part === 'uarm' || c.part === 'farm' || c.part === 'cuff')) fineArm(c, o, P.wristY, P.elbowY); }, false);
     }
     this.data.set(this.base);
     // the overlay only visits the faces of parts that carry something (everything when wet / dirty / corrupted)
-    const parts = new Set<string>([...Object.keys(cond.blood || {}), ...Object.keys(cond.bandage || {}), ...(cond.splint || []), ...Object.keys(cond.bruise || {}), ...Object.keys(cond.cut || {})]);
+    const parts = new Set<string>([...Object.keys(cond.blood || {}), ...Object.keys(cond.bandage || {}), ...(cond.splint || []), ...Object.keys(cond.bruise || {}), ...Object.keys(cond.cut || {}), ...(cond.wounds || []).flatMap((w) => downOf(w.p))]);
     const marks = !!((app.tattoos && Object.keys(app.tattoos).length) || (app.bodyScars && Object.keys(app.bodyScars).length));
     const all = !!(cond.wet || cond.dirt || cond.corrupt);
     this.hasOverlay = all || marks || parts.size > 0;
@@ -224,6 +228,17 @@ export class GGSkin {
   }
 }
 
+/** a wounded part and everything its blood can run down over */
+function downOf(part: string): string[] {
+  const sd = part.slice(-2), k = part.startsWith('torso') ? part : part.slice(0, -2);
+  switch (k) {
+    case 'uarm': return [part, 'farm' + sd, 'hand' + sd];
+    case 'farm': return ['uarm' + sd, part, 'hand' + sd];
+    case 'thigh': return [part, 'shin' + sd, 'foot' + sd];
+    case 'shin': return ['thigh' + sd, part, 'foot' + sd];
+    default: return [part];
+  }
+}
 /** the item body parts a segment's bone can carry (for the condition overlay) */
 function faceParts(bone: string, side: number): string[] {
   const sd = bone.endsWith('R') || side < 0 ? '_r' : '_l';

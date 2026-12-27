@@ -13,6 +13,7 @@ import {
   isTourniquet, isStump, tourniquetable,
 } from '../../actions/medical';
 import { G } from '../../game/G';
+import { woundNeeds, woundFlow, isOpen } from '../../survival/wounds';
 
 export interface TreatOpt {
   key: 'tq' | 'untq' | 'pull' | 'disinfect' | 'stitch' | 'bandage' | 'rebandage' | 'unbandage' | 'splint' | 'caut' | 'close';
@@ -41,17 +42,18 @@ function bestBandage(p: Player): Item | null {
 function usableDisinfect(p: Player): Item | null {
   return has(p, (it, d) => d.medical?.type === 'disinfect' && (d.fluidCap ? (it.fluid?.amount ?? 0) > 0.02 : (it.uses ?? 1) > 0.01));
 }
+/** clean water: a wash for a wound when there is nothing better */
+function usableWater(p: Player): Item | null {
+  return has(p, (it, d) => !!d.fluidCap && it.fluid?.type === 'water' && it.fluid.amount >= 0.1);
+}
 const nm = (it: Item | null) => (it ? itemDef(it.key).name : undefined);
 
+/** what it bleeds now (a wound does not know whose it is: the talents that slow it are left out) */
+const flowOf = (inj: Injury) => woundFlow(inj);
 /** a wound that still wants something done (drives the hole's "needs care" pulse) */
 export function needsCare(inj: Injury): boolean {
-  if (inj.type === 'bruise') return false;
-  if (inj.type === 'fracture') return !inj.splinted;
-  if (inj.foreign) return true;
   if (isStump(inj)) return !inj.bandage || (!inj.stitched && !inj.caut);
-  if (inj.bandage && inj.bandage.soak > 0.8) return true;
-  if (inj.type === 'burn') return !inj.bandage;
-  return !inj.bandage || inj.infection > 0.15;
+  return woundNeeds(inj, flowOf(inj)) !== null;
 }
 
 export function treatOptions(p: Player, inj: Injury): TreatOpt[] {
@@ -65,7 +67,8 @@ export function treatOptions(p: Player, inj: Injury): TreatOpt[] {
   const tweez = has(p, (_it, d) => d.medical?.type === 'tweezers');
   const tq = has(p, (it) => isTourniquet(it));
   const stump = isStump(inj);
-  const bleedsHard = inj.bleed >= 0.5 && !inj.stitched && !inj.caut;
+  const water = dis ? null : usableWater(p), wash = dis ?? water;
+  const bleedsHard = inj.bleed * (1 - (inj.clot ?? 0)) >= 0.5 && !inj.stitched && !inj.caut;
   for (const h of TREAT_HOOKS) { try { h(p, inj, o, run); } catch (e) { console.error('treat hook', e); } }
 
   if (inj.tq != null) o.push({ key: 'untq', label: 'Loosen tourniquet', run: run(new RemoveTourniquetAction(p, p, inj)) });
@@ -86,7 +89,7 @@ export function treatOptions(p: Player, inj: Injury): TreatOpt[] {
       o.push({ key: 'close', label: 'Stitch the stump', using: nm(needle), missing: needle ? undefined : 'a needle', run: needle ? run(new CloseStumpAction(p, p, inj, needle, thread)) : undefined });
     }
   } else {
-    if (inj.disinfected <= 0 || inj.infection > 0.1) o.push({ key: 'disinfect', label: 'Disinfect', using: nm(dis), missing: dis ? undefined : 'alcohol or disinfectant', run: dis ? run(new DisinfectAction(p, p, inj, dis)) : undefined });
+    if (isOpen(inj) && (inj.disinfected <= 0 || inj.infection > 0.1)) o.push({ key: 'disinfect', label: water ? 'Wash' : 'Disinfect', using: nm(wash), missing: wash ? undefined : 'disinfectant or clean water', run: wash ? run(new DisinfectAction(p, p, inj, wash)) : undefined });
     if ((inj.type === 'deep' || inj.type === 'laceration' || inj.type === 'bite') && !inj.stitched && !inj.foreign) o.push({ key: 'stitch', label: 'Stitch', using: nm(needle), missing: needle ? undefined : 'a needle', run: needle ? run(new StitchAction(p, p, inj, needle, thread)) : undefined });
   }
   if (!inj.bandage) o.push({ key: 'bandage', label: 'Bandage', using: nm(bandage), missing: bandage ? undefined : 'a bandage or rag', run: bandage ? run(new BandageAction(p, p, inj, bandage)) : undefined });
@@ -98,13 +101,18 @@ export function treatOptions(p: Player, inj: Injury): TreatOpt[] {
 }
 
 /** what a plain click does: stop the bleeding first, then clean, close and cover */
+const NEXT: Record<NonNullable<ReturnType<typeof woundNeeds>>, TreatOpt['key'][]> = {
+  stop: ['bandage', 'rebandage', 'tq', 'stitch'], pull: ['pull', 'bandage'], clean: ['disinfect', 'bandage', 'rebandage'],
+  close: ['stitch', 'splint', 'bandage', 'rebandage'], cover: ['bandage'], change: ['rebandage'],
+};
 const ORDER: TreatOpt['key'][] = ['tq', 'bandage', 'rebandage', 'pull', 'disinfect', 'stitch', 'close', 'caut', 'splint'];
 export function bestTreatment(inj: Injury, opts: TreatOpt[]): TreatOpt | null {
   const ok = opts.filter((x) => x.run && !x.missing && x.key !== 'unbandage' && x.key !== 'untq');
-  const bleeding = inj.bleed * (1 - inj.heal) > 0.25 && !inj.bandage && inj.tq == null && !inj.stitched;
-  // a foreign body under a bandage keeps cutting: pull it first unless it is pouring
-  const order = bleeding ? ORDER : (['pull', 'disinfect', 'stitch', 'close', 'caut', 'bandage', 'rebandage', 'splint', 'tq'] as TreatOpt['key'][]);
-  for (const k of order) { const f = ok.find((x) => x.key === k); if (f) return f; }
+  // the wound says what it wants next (src/survival/wounds.ts); what cannot be done for want of a thing is passed over
+  const need = isStump(inj) ? null : woundNeeds(inj, flowOf(inj)), from = need === null ? ORDER : NEXT[need];
+  // a dressed wound that is quiet is left alone: nobody opens it again for the sake of it
+  if (need === null && !isStump(inj) && inj.bandage) return ok.find((x) => x.key === 'rebandage') ?? null;
+  for (const k of from) { const f = ok.find((x) => x.key === k); if (f) return f; }
   return null;
 }
 

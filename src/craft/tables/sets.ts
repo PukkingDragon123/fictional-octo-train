@@ -11,6 +11,7 @@ import { ink, shade, shadowBlob, WorkLamp } from '../fpScene';
 import { Shape } from '../shapes';
 import { craftNow, part as crPart, craftMat, type CraftModel } from './look';
 import { LEVER_Y } from './games/thread';
+import { tone } from './rack';
 import type { Kind, Move } from './kinds';
 
 export interface SetUp {
@@ -87,7 +88,7 @@ function sew(): SetUp {
 function med(): SetUp {
   const d = new Dress(), rack = { x: 0.08, y: 0.425, dy: 0.215, dx: 0.2, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.175 }; d.s('enamelCream', 2, { color: 0xffffff, metal: 0.1, rough: 0.8 }).jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xa9b4b8, 0.001, 3); d.craft('cr_wood_top', ['floor']); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
   d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'lamp', 'glow']); hooks(d, rack, -0.385);
-  d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); d.tool('set_burner', [], 0.0, 0, -0.16, 0.5, 1.25, 0.22); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42);
+  d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); tone(d.part.set_bottles, 0.8, 0xe8dccc); d.tool('set_burner', [], 0.3, 0, -0.06, 0.5, 1.1, 0.2); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42);
   d.part.pestle.position.set(0.02, 0.02, 0); d.part.pestle.rotation.z = -0.5;
   d.item('scalpel', 0.52, 0.026, 0.1, 0.15, 1.2); d.item('syringe', 0.62, 0.026, 0.15, 0.15, 1.5); d.item('bandage', 0.72, 0.026, 0.09, 0.08, 0.4); d.item('disinfectant', -0.72, 0, 0.16, 0.15, 0.3); d.item('painkillers', -0.94, 0, 0.18, 0.1, -0.4);
   // a rack of tubes in five colours
@@ -105,7 +106,7 @@ function med(): SetUp {
 function elec(): SetUp {
   const d = new Dress(), rack = { x: -0.03, y: 0.425, dy: 0.215, dx: 0.205, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.18 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'drawers']); hooks(d, rack, -0.385);
   const mat = d.s('enamelCream', 1.2, { color: 0x4c6a5c, metal: 0, rough: 0.95 }); mat.jbox(0, 0, 0.08, 1.0, 0.006, 0.44, 0xffffff, 0.001, 2); const ln = d.s('enamelCream', 4); for (let i = -9; i <= 9; i++) ln.box(i * 0.05, 0.0062, 0.08, 0.0012, 0.0006, 0.42, 0x9db0a4, 0.0002); for (let i = -4; i <= 4; i++) ln.box(0, 0.0062, 0.08 + i * 0.05, 0.96, 0.0006, 0.0012, 0x9db0a4, 0.0002);
-  d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); d.tool('set_lens', ['head'], 0.57, 0, -0.21, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
+  d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); tone(d.part.set_solder, 0.95, 0xd8a890); d.tool('set_lens', ['head'], 0.57, 0, -0.21, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
   d.part.iron.position.set(0.105, 0.05, 0.03); d.part.iron.rotation.z = -0.35;
   d.item('screwdriver', 0.66, 0, 0.17, 0.17, 1.2); d.item('pliers', 0.8, 0, 0.1, 0.16, -0.3); d.item('multimeter', -0.92, 0, 0.12, 0.17, 0.35); d.item('duct_tape', 0.96, 0, 0.18, 0.1, 0.2);
   // coils of coloured wire on the board, resistors and valves spilled over the mat's corner, a circuit board
@@ -119,7 +120,7 @@ function elec(): SetUp {
 function research(): SetUp {
   const d = new Dress(), rack = { x: -0.12, y: 0.425, dy: 0.215, dx: 0.18, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.16 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_sew', ['wall', 'back']); d.craft('cr_wood', ['lamp', 'glow'], 0.06); hooks(d, rack, -0.386);
   const bl0 = d.s('enamelCream', 1.2, { color: 0x55694f, metal: 0, rough: 0.95 }); bl0.jbox(0, 0, 0.09, 0.9, 0.006, 0.44, 0xffffff, 0.001, 2); const le = d.s('leather', 5); for (const x of [-0.45, 0.45]) le.box(x, 0, 0.09, 0.05, 0.009, 0.45, 0xb87848, 0.002);
-  d.tool('set_lens', ['head'], 0.47, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15);
+  d.tool('set_lens', ['head'], 0.47, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15); tone(d.part.set_bottles, 0.8, 0xe8dccc);
   d.item('notebook', -0.72, 0, 0.17, 0.24, 0.12); d.item('pencil', -0.55, 0, 0.2, 0.15, 0.5); d.item('tape_measure', 0.6, 0, -0.12, 0.09, 0.5); d.item('coffee_brewed', -0.98, 0, 0.1, 0.12, 0.3); d.item('specimen_jar', 0.62, 0, -0.28, 0.17, 0.3, true).position.y = 0.085; d.item('glow_jar', 0.75, 0, -0.29, 0.15, 0.1, true).position.y = 0.075;
   // the board behind: notes, drawings, red string between pins
   const pa = d.s('cardboard', 5, { color: 0xffffff }), pin = d.s('enamelRed', 6), tw = d.s('enamelRed', 9), pn = d.s('rubber', 5); const P: [number, number, number, number][] = [[0.72, 0.42, 0.13, 0.16], [0.92, 0.3, 0.15, 0.11], [1.04, 0.5, 0.11, 0.13], [0.72, 0.2, 0.12, 0.1]];

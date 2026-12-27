@@ -10,7 +10,7 @@
 // body console's own treatments, ./treat.ts, and its tool models, ./models.ts;
 // what you do not carry stands there as a glass ghost): click one, or pick it
 // up and drop it on the wound, and the unit does it (the medical timed actions).
-// On the wall: two brass dials for health and blood, and a lamp that lights
+// On the wall: two dials for health and blood, and a lamp that lights
 // while a treatment is under way. Esc, or a click on the empty bay, closes it.
 import * as THREE from 'three';
 import { G } from '../../game/G';
@@ -23,119 +23,15 @@ import type { Injury } from '../../survival/body';
 import { INJURY_INFO, PART_NAMES } from '../../survival/body';
 import { ModelBuilder } from '../../gfx/modelBuilder';
 import { worldMaterial } from '../../gfx/materials';
-import { addTextureModule, atlas, makeRamp, mixHex, bayer, ph, tileFbm, type PixelCanvas } from '../../content/furniture/a_lib';
+import { ph } from '../../content/furniture/a_lib';
+import { uiModel, type UiModel } from '../kit/uiModel';
+import { part, sheetLights } from '../../craft/tables/look';
+import { WorkLamp } from '../../craft/fpScene';
 import { treatOptions, bestTreatment, needsCare, type TreatOpt } from './treat';
 import { toolModel, type ToolKey } from './models';
 import { BodyStage } from './stage';
 import { isTouchMode } from '../touch/mode';
 import './health3d.css';
-
-// ---------------------------------------------------------------- textures (the game's atlas, 32 px a metre)
-const K = 0x0c0b09;
-function fill(pc: PixelCanvas, ramp: number[], seed: number, amp = 0.3, cells = 4, x0 = 0, y0 = 0, w = pc.w, h = pc.h) {
-  const n = ramp.length;
-  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-    let v = 0.5 + (tileFbm(x, y, pc.w, pc.h, cells, 3, seed) - 0.5) * amp * 2.4;
-    v = v < 0 ? 0 : v > 1 ? 1 : v;
-    const f = v * (n - 1); let i = Math.floor(f);
-    if (f - i > bayer(x, y)) i++;
-    pc.set(x, y, ramp[Math.min(n - 1, i)]);
-  }
-}
-addTextureModule(() => {
-  const A = atlas();
-  // glazed celadon wall tiles: a cushion highlight on each tile, grey grout, a chip or a hairline crack now and then
-  A.add('hv_tile', 32, 32, (pc, rng) => {
-    const R = makeRamp(0xb8d4bc, 6, { spread: 0.22 });
-    for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {
-      const x0 = tx * 8, y0 = ty * 8, tone = (ph(tx, ty, 41) - 0.5) * 0.12;
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const edge = x === 0 || y === 0;
-        if (edge) { pc.set(x0 + x, y0 + y, (x + y) % 3 ? 0x7e8a80 : 0x6e786e); continue; }
-        let v = 0.55 + tone + (y === 1 || x === 1 ? 0.25 : 0) - (y === 7 || x === 7 ? 0.2 : 0) + (ph(x0 + x, y0 + y, 43) - 0.5) * 0.12;
-        v = Math.max(0, Math.min(1, v));
-        const f = v * 5; let i = Math.floor(f); if (f - i > bayer(x, y)) i++;
-        pc.set(x0 + x, y0 + y, R[Math.min(5, i)]);
-      }
-      if (ph(tx, ty, 47) < 0.12) { pc.set(x0 + 6, y0 + 2, 0xeaf6ec); pc.set(x0 + 5, y0 + 2, 0xeaf6ec); }
-    }
-    for (let i = 0; i < 3; i++) { const x = rng.int(1, 30), y = rng.int(1, 30); pc.set(x, y, 0x8a9a8c); pc.set(x + 1, y, 0x6a7a6c); }
-    // a hairline crack across two tiles
-    let cx = rng.int(4, 26), cy = rng.int(4, 26);
-    for (let i = 0; i < 9; i++) { pc.blend(cx, cy, 0x4a544a, 0.6); cx += rng.int(0, 1); cy += 1; }
-  });
-  // olive enamel on steel (the body console's own): chipped to dark metal, rubbed bright on the edges
-  A.add('hv_olive', 32, 32, (pc, rng) => {
-    fill(pc, makeRamp(0x5c6440, 6, { spread: 0.3 }), 8811, 0.24);
-    for (let i = 0; i < 9; i++) { const x = rng.int(0, 30), y = rng.int(0, 30); pc.set(x, y, 0x2c2e24); if (rng.next() < 0.6) pc.set(x + 1, y, 0x3a3c2e); }
-    for (let i = 0; i < 6; i++) { const x = rng.int(0, 31), y = rng.int(0, 31); pc.blend(x, y, 0x9aa47a, 0.5); }
-    pc.grime(0x2a2c1e, 0.7, 3, 8812, 0.6);
-  });
-  // brass: warm, streaked, dark in the creases
-  A.add('hv_brass', 16, 16, (pc) => {
-    const R = makeRamp(0xc89a3a, 6, { spread: 0.4 });
-    for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) {
-      let v = 0.55 + Math.sin(x * 0.9 + y * 0.2) * 0.12 + (ph(x, y >> 2, 8813) - 0.5) * 0.3;
-      v = Math.max(0, Math.min(1, v)); const f = v * 5; let i = Math.floor(f); if (f - i > bayer(x, y)) i++;
-      pc.set(x, y, R[Math.min(5, i)]);
-    }
-    for (let x = 0; x < 16; x++) { pc.set(x, 0, 0xf2d488); pc.set(x, 15, 0x6a4a18); }
-  });
-  // ribbed black rubber mat
-  A.add('hv_mat', 32, 32, (pc) => {
-    fill(pc, makeRamp(0x2a2a28, 5, { spread: 0.3 }), 8814, 0.25);
-    for (let y = 0; y < 32; y += 4) for (let x = 0; x < 32; x++) { pc.set(x, y, 0x4a4a46); pc.set(x, y + 1, 0x3a3a36); pc.set(x, y + 3, 0x141412); }
-  });
-  // hazard band
-  A.add('hv_haz', 32, 8, (pc) => {
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 32; x++) pc.set(x, y, (x + y) % 8 < 4 ? (ph(x, y, 8815) < 0.15 ? 0xa8801a : 0xe0b42a) : 0x181610);
-    for (let x = 0; x < 32; x++) { pc.set(x, 0, 0x0c0b09); pc.set(x, 7, 0x0c0b09); }
-    pc.grime(0x2a2418, 0.6, 3, 8816, 0.6);
-  });
-  // brushed stainless (the trolley)
-  A.add('hv_steel', 32, 32, (pc) => {
-    const R = makeRamp(0xb4b8bc, 6, { spread: 0.3 });
-    for (let x = 0; x < 32; x++) {
-      const col = ph(x, 0, 8817) - 0.5;
-      for (let y = 0; y < 32; y++) {
-        let v = 0.55 + col * 0.35 + (ph(x, y >> 3, 8818) - 0.5) * 0.12;
-        v = Math.max(0, Math.min(1, v)); const f = v * 5; let i = Math.floor(f); if (f - i > bayer(x, y)) i++;
-        pc.set(x, y, R[Math.min(5, i)]);
-      }
-    }
-    pc.stain(22, 20, 3, 0x9a9c98, 0x7a7c78, 4);
-  });
-  // worn lino: green and cream squares, scuffed paths
-  A.add('hv_lino', 32, 32, (pc) => {
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-      const sq = ((x >> 4) + (y >> 4)) % 2 === 0;
-      const base = sq ? 0xd8d0b0 : 0x6a8a6a;
-      const v = (tileFbm(x, y, 32, 32, 4, 3, 8819) - 0.5) * 0.18;
-      pc.set(x, y, mixHex(base, v > 0 ? 0xffffff : 0x000000, Math.abs(v)));
-    }
-    for (let i = 0; i < 32; i++) { pc.set(i, 0, 0x8a8a76); pc.set(0, i, 0x8a8a76); }
-    pc.grime(0x5a5440, 0.7, 4, 8820, 0.55);
-  });
-  // white enamel with a blue rim (the kidney dish)
-  A.add('hv_enamel', 16, 16, (pc) => {
-    fill(pc, makeRamp(0xece8dc, 4, { spread: 0.15 }), 8821, 0.15);
-    for (let x = 0; x < 16; x++) { pc.set(x, 0, 0x2a4a8a); pc.set(x, 1, 0x3a5aa0); }
-    pc.set(5, 9, 0x3a3a3a); pc.set(6, 9, 0x5a5a5a);
-  });
-  // the exam lamp's glass (emissive)
-  A.add('hv_glass', 16, 16, (pc) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5) / 8; pc.set(x, y, mixHex(0xfffbe8, 0xe8dcb0, Math.min(1, d * d + (ph(x, y, 8822) - 0.5) * 0.1))); }
-  });
-  // gauze
-  A.add('hv_gauze', 16, 16, (pc) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) pc.set(x, y, (x % 3 === 0 || y % 3 === 0) ? 0xe2dccc : 0xf6f2e6);
-  });
-  // a measuring rule: ticks only
-  A.add('hv_rule', 8, 32, (pc) => {
-    fill(pc, makeRamp(0xc89a3a, 5, { spread: 0.35 }), 8823, 0.25);
-    for (let y = 0; y < 32; y += 2) { const l = y % 16 === 0 ? 7 : y % 8 === 0 ? 5 : 3; for (let x = 0; x < l; x++) pc.set(x, y, K); }
-  });
-});
 
 // ---------------------------------------------------------------- the dials (canvas faces, pixel art)
 function dialFace(icon: 'heart' | 'drop'): { tex: THREE.CanvasTexture } {
@@ -177,7 +73,7 @@ interface Drop { p: THREE.Vector3; v: THREE.Vector3; t: number }
 const D = 2.4;
 const BAY_Z = -1.3;
 const TRAY_Y = 0.86;
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 /** the exam stance: arms a little out from the sides so the hands and the flanks show */
 const EXAM: Pose = { uarmL: [0.05, 0, 0.26], uarmR: [0.05, 0, -0.26], farmL: [-0.12, 0, 0.05], farmR: [-0.12, 0, -0.05] };
 /** a hand picked: the unit holds the fist up in front of its chest, knuckles to the eye */
@@ -197,7 +93,10 @@ export class HealthView {
   private outfitSig = '';
   private dials: Dial[] = [];
   private lamp!: THREE.Mesh;
-  private lampLight!: THREE.PointLight;
+  private room: UiModel | null = null; private coming = false;
+  private lamps: WorkLamp[] = [];
+  /** the exam light, swung round onto the wound that is being looked at */
+  private woundLight!: THREE.PointLight;
   private marks: Mark[] = [];
   private markGeo!: { bead: THREE.BufferGeometry; ring: THREE.BufferGeometry };
   private tools: Tool[] = [];
@@ -256,9 +155,10 @@ export class HealthView {
     const p = G.local, g: any = G;
     if (!p || p.body.dead || g.intro?.running) return;
     if (fpOwner() && fpOwner() !== 'health') return;
+    if (!this.room) { if (!this.coming) { this.coming = true; void readyExam().then((m) => { this.coming = false; this.room = m; this.openUp(); }, (er) => { this.coming = false; console.warn('exam room', er); }); } return; }
     this.build();
     if (!fpClaim('health', 4, { cinematic: 'none' })) return;
-    this.open = true; this.closing = false; this.show = 0; this.t = 0;
+    this.open = true; this.closing = false; this.show = 0; this.t = 0; G.pr.overlayLit = G.pr.overlaySheet = true;
     this.outfitSig = ''; this.sel = null; this.hoverMark = null; this.hoverTool = -1;
     this.yaw = 0.35; this.yawV = 1.4; this.yawGoal = null; this.zk = 0; this.zoom = 1; this.present = 0;
     for (const s of this.splats) s.visible = false;
@@ -280,7 +180,7 @@ export class HealthView {
     if (G.input) G.input.pointerOverUI = false;
     document.body.style.cursor = '';
     G.audio?.ui?.('cube_shut', 0.3);
-    if (lost) { this.closing = false; this.show = 0; if (this.g) this.g.visible = false; }
+    if (lost) { this.closing = false; this.show = 0; G.pr.overlayLit = G.pr.overlaySheet = false; if (this.g) this.g.visible = false; }
   }
 
   // ================================================================ building
@@ -288,23 +188,22 @@ export class HealthView {
     if (this.built) return;
     this.built = true;
     const g = this.g = fpGroup('health');
-    // bright exam-room light: a warm key from the lamp side, cool fill, a rim off the tiles
-    g.add(new THREE.HemisphereLight(0xf6f8f2, 0x606a58, 1.3));
-    const key = new THREE.DirectionalLight(0xfffaf0, 2.1); key.position.set(-1.4, 2.6, 2.2); g.add(key);
-    const fill = new THREE.DirectionalLight(0xe4f0ff, 0.85); fill.position.set(2.2, 0.6, 1.6); g.add(fill);
-    const rim = new THREE.DirectionalLight(0xc8f0d8, 1.1); rim.position.set(1.4, 1.8, -2.4); g.add(rim);
-    this.lampLight = new THREE.PointLight(0xfff2d0, 0, 4, 1.5); g.add(this.lampLight);
+    // the light of the close-ups: a clean cool key, a soft fill, and the surgical lamp's warm pool on the unit (it casts the shadows)
+    sheetLights(g);
+    this.lamps = [new WorkLamp(this.set, new THREE.Vector3(1.05, 1.98, 0.62), new THREE.Vector3(0, 0.95, 0), { color: 0xffe2b4, intensity: 3.4, angle: 0.95, dist: 14, mapSize: 1024 }), new WorkLamp(this.set, new THREE.Vector3(-1.5, 2.7, 1.5), new THREE.Vector3(0.2, 1.2, -1.3), { color: 0xdfe8f4, intensity: 1.7, angle: 1.1, dist: 14, shadow: false })];
+    for (const l of this.lamps) l.spot.decay = 0.6;
+    this.woundLight = new THREE.PointLight(0xfff6e6, 0, 3, 1.2); g.add(this.woundLight);
     g.add(this.set);
     this.set.add(this.buildBay(), this.pivot, this.trolley);
     this.pivot.add(this.turn);
-    this.turn.add(this.buildTurntable());
+    this.turn.add(this.piece('table'));
     this.buildTrolley();
     this.trolley.position.set(1.0, 0, 0.18);
     this.trolley.rotation.y = -0.38;
     // markers: a cut glass bead in a thin brass ring, always facing the eye
     this.markGeo = { bead: new THREE.IcosahedronGeometry(0.016, 0), ring: new THREE.TorusGeometry(0.03, 0.0045, 4, 16) };
     // blood: drops (stretched cubes) and the splats they leave on the mat
-    this.dropMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8a1012 }), 48);
+    this.dropMesh = new THREE.InstancedMesh(new THREE.LatheGeometry([[0, -0.5], [0.34, -0.42], [0.5, -0.2], [0.42, 0.02], [0.2, 0.3], [0, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 7), new THREE.MeshLambertMaterial({ color: 0x8a1012 }), 48);
     this.dropMesh.count = 0; this.dropMesh.frustumCulled = false;
     g.add(this.dropMesh);
     const sg = new THREE.CircleGeometry(1, 9); sg.rotateX(-Math.PI / 2);
@@ -312,51 +211,21 @@ export class HealthView {
     for (let i = 0; i < 28; i++) { const s = new THREE.Mesh(sg, sm); s.visible = false; this.turn.add(s); this.splats.push(s); }
   }
 
-  /** the tiled bay: lino floor, celadon tiles over an olive wainscot with a hazard band and a brass rail, the rule, the dials, the lamp */
+  /** a part of the room's model */
+  private piece(name: string, x = 0, y = 0, z = 0): THREE.Group { const g = part(this.room!, name); g.position.set(x, y, z); g.traverse((o) => { o.frustumCulled = false; }); return g; }
+  /** the room: lengths of wall and squares of floor side by side, what stands about in it, the dials, the lamp */
   private buildBay(): THREE.Object3D {
-    const mb = new ModelBuilder(), glow = new ModelBuilder();
-    // floor and walls
-    mb.box(0, -0.02, 2.6, 12, 0.02, 8.4, 'hv_lino', { ao: false, bevel: false });
-    mb.box(0, 1.08, BAY_Z - 0.06, 12, 4.6, 0.1, 'hv_tile', { ao: false, bevel: false, uvScale: 1.6 });
-    mb.box(0, 0, BAY_Z + 0.0, 12, 0.98, 0.06, 'hv_olive', { ao: false, bevel: false });
-    mb.box(0, 0.98, BAY_Z + 0.02, 12, 0.08, 0.06, 'hv_haz', { ao: false, bevel: false, fit: { south: true } as any });
-    mb.cylinderX(0, 1.13, BAY_Z + 0.07, 0.018, 12, 6, 'hv_brass', { ao: false });
-    for (let x = -5.5; x <= 5.5; x += 0.8) mb.box(x, 1.105, BAY_Z + 0.035, 0.03, 0.05, 0.05, 'hv_brass', { ao: false });
-    // a deep skirting shadow line and a floor drain by the turntable
-    mb.box(0, 0, BAY_Z + 0.04, 12, 0.06, 0.04, 'hv_olive', { color: 0x5a5a50, ao: false, bevel: false });
-    mb.cylinder(-0.75, -0.005, 0.55, 0.09, 0.008, 8, 'hv_steel', { color: 0x8a8a84 });
-    for (let i = -2; i <= 2; i++) mb.box(-0.75 + i * 0.03, 0.004, 0.55, 0.012, 0.004, 0.14, 'hv_mat', { ao: false, bevel: false });
-    // the height rule behind the unit, brass on two brackets
-    mb.box(-0.6, 0.05, BAY_Z + 0.04, 0.05, 2.0, 0.012, 'hv_rule', { fit: { south: true } as any, ao: false, bevel: false });
-    for (const y of [0.3, 1.8]) mb.box(-0.6, y, BAY_Z + 0.02, 0.07, 0.03, 0.04, 'hv_brass', { ao: false });
-    // the wall box the dials sit in: olive enamel, rivets
-    mb.box(-1.55, 1.25, BAY_Z + 0.06, 0.62, 0.36, 0.1, 'hv_olive', {});
-    for (const [x, y] of [[-1.82, 1.29], [-1.28, 1.29], [-1.82, 1.57], [-1.28, 1.57]]) mb.cylinderZ(x, y, BAY_Z + 0.115, 0.009, 0.01, 6, 'hv_brass', {});
-    // the conduit up to it and a junction box
-    mb.box(-1.55, 1.61, BAY_Z + 0.04, 0.04, 2.4, 0.04, 'hv_steel', { color: 0xa0a49c });
-    // the treatment lamp's caged housing on the wall
-    mb.box(-1.55, 1.68, BAY_Z + 0.08, 0.12, 0.12, 0.08, 'hv_olive', {});
-    glow.box(-1.55, 1.7, BAY_Z + 0.125, 0.07, 0.08, 0.01, 'hv_glass', { emissive: 1, ao: false, bevel: false });
-    // the exam lamp: an arm off the wall, a green enamel dome, warm glass under it
-    mb.box(1.6, 2.1, BAY_Z + 0.2, 0.05, 0.05, 0.4, 'hv_steel', {});
-    mb.box(1.6, 2.1, BAY_Z + 0.4, 0.05, 0.05, 1.0, 'hv_steel', { color: 0xb0b4b0 });
-    mb.cylinder(1.6, 1.98, BAY_Z + 1.25, 0.26, 0.16, 12, 'hv_olive', { rTop: 0.12 });
-    mb.cylinder(1.6, 2.14, BAY_Z + 1.25, 0.05, 0.06, 8, 'hv_brass', {});
-    glow.cylinder(1.6, 1.965, BAY_Z + 1.25, 0.23, 0.02, 12, 'hv_glass', { emissive: 1, ao: false });
-    const mat = worldMaterial({ noVis: true, noFog: true, noGrid: true });
     const bay = new THREE.Group();
-    const m = new THREE.Mesh(mb.build(), mat); m.frustumCulled = false; m.receiveShadow = false;
-    const gm = new THREE.Mesh(glow.build(), worldMaterial({ noVis: true, noFog: true, noGrid: true, unlit: true }));
-    gm.frustumCulled = false;
-    bay.add(m, gm);
-    this.lamp = new THREE.Mesh(new THREE.CircleGeometry(0.03, 10), new THREE.MeshBasicMaterial({ color: 0x3a3020 }));
-    this.lamp.position.set(-1.55, 1.7, BAY_Z + 0.135);
+    for (let i = -4; i <= 4; i++) { bay.add(this.piece('panel', i * 1.2)); for (let k = 0; k < 4; k++) bay.add(this.piece('floor', i * 1.2, 0, -0.7 + k * 1.2)); }
+    for (const n of ['dials', 'rule', 'cabinet', 'sink', 'couch', 'drip', 'lamp']) bay.add(this.piece(n));
+    const glow = this.piece('glow'); glow.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = new THREE.MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false }); m.castShadow = false; } }); bay.add(glow);
+    this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a3020 }));
+    this.lamp.rotation.x = Math.PI / 2; this.lamp.position.set(-1.55, 1.705, BAY_Z + 0.088);
     bay.add(this.lamp);
     // the two dials: health and blood
-    const bez = new THREE.MeshLambertMaterial({ color: 0xd0a040 });
+    const bez = new THREE.MeshLambertMaterial({ color: 0x9aa4aa });
     for (const [x, icon] of [[-1.7, 'heart'], [-1.4, 'drop']] as [number, 'heart' | 'drop'][]) {
       const root = new THREE.Group(); root.position.set(x, 1.43, BAY_Z + 0.115);
-      const rimM = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 6, 20), bez);
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), new THREE.MeshLambertMaterial({ map: dialFace(icon).tex }));
       face.position.z = 0.002;
       const glass = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
@@ -366,58 +235,16 @@ export class HealthView {
       nm.position.y = 0.032; needle.add(nm);
       const tip = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.004), new THREE.MeshLambertMaterial({ color: 0xc82018 })); tip.position.y = 0.068; needle.add(tip);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 8), bez); hub.rotation.x = Math.PI / 2; hub.position.z = 0.012;
-      root.add(rimM, face, glass, needle, hub);
+      root.add(face, glass, needle, hub);
       bay.add(root);
       this.dials.push({ root, needle, v: 0, vv: 0 });
     }
     return bay;
   }
 
-  /** the turntable: an olive drum on a hazard skirt, a brass band, the ribbed rubber top */
-  private buildTurntable(): THREE.Object3D {
-    const mb = new ModelBuilder();
-    mb.cylinder(0, 0, 0, 0.5, 0.035, 18, 'hv_haz', { ao: false });
-    mb.cylinder(0, 0.035, 0, 0.47, 0.03, 18, 'hv_olive', {});
-    mb.cylinder(0, 0.065, 0, 0.475, 0.012, 18, 'hv_brass', {});
-    mb.cylinder(0, 0.077, 0, 0.455, 0.012, 18, 'hv_mat', { ao: false });
-    // rivets round the drum and the feet marks
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; mb.box(Math.cos(a) * 0.472, 0.045, Math.sin(a) * 0.472, 0.016, 0.016, 0.016, 'hv_brass', {}); }
-    for (const sx of [-1, 1]) mb.box(sx * 0.085, 0.089, 0.02, 0.09, 0.003, 0.2, 'hv_olive', { color: 0xc8b060, ao: false, bevel: false });
-    const m = new THREE.Mesh(mb.build(), worldMaterial({ noVis: true, noFog: true, noGrid: true }));
-    m.frustumCulled = false;
-    return m;
-  }
-
-  /** the instrument trolley: brushed steel on castors, two trays, a push bar; a kidney dish and gauze on top */
+  /** the instrument trolley, and the places on it */
   private buildTrolley() {
-    const mb = new ModelBuilder();
-    const W = 0.62, Dd = 0.38;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      mb.cylinder(sx * (W / 2 - 0.02), 0.06, sz * (Dd / 2 - 0.02), 0.012, TRAY_Y - 0.06, 6, 'hv_steel', {});
-      mb.cylinder(sx * (W / 2 - 0.02), 0.0, sz * (Dd / 2 - 0.02), 0.03, 0.03, 8, 'hv_mat', {});
-      mb.box(sx * (W / 2 - 0.02), 0.03, sz * (Dd / 2 - 0.02), 0.02, 0.03, 0.04, 'hv_steel', {});
-    }
-    // the trays (a lip all round)
-    for (const y of [0.28, TRAY_Y]) {
-      mb.box(0, y, 0, W, 0.016, Dd, 'hv_steel', {});
-      mb.box(0, y + 0.016, Dd / 2 - 0.008, W, 0.03, 0.016, 'hv_steel', {});
-      mb.box(0, y + 0.016, -Dd / 2 + 0.008, W, 0.03, 0.016, 'hv_steel', {});
-      mb.box(W / 2 - 0.008, y + 0.016, 0, 0.016, 0.03, Dd, 'hv_steel', {});
-      mb.box(-W / 2 + 0.008, y + 0.016, 0, 0.016, 0.03, Dd, 'hv_steel', {});
-    }
-    // the push bar
-    mb.cylinder(W / 2 + 0.02, TRAY_Y + 0.02, -0.12, 0.012, 0.12, 6, 'hv_steel', {});
-    mb.cylinder(W / 2 + 0.02, TRAY_Y + 0.02, 0.12, 0.012, 0.12, 6, 'hv_steel', {});
-    mb.cylinderZ(W / 2 + 0.02, TRAY_Y + 0.14, 0, 0.014, 0.28, 6, 'hv_mat', {});
-    // on the lower shelf: a stack of folded towels and a brown bottle
-    mb.box(-0.12, 0.296, 0, 0.2, 0.06, 0.16, 'hv_gauze', {});
-    mb.cylinder(0.14, 0.296, 0.02, 0.035, 0.12, 8, 'hv_mat', { color: 0x8a4a1a });
-    // on top: the kidney dish at the back corner, a pad of gauze
-    mb.cylinder(-0.2, TRAY_Y + 0.016, -0.1, 0.07, 0.025, 10, 'hv_enamel', { rTop: 0.08 });
-    mb.box(0.2, TRAY_Y + 0.016, -0.11, 0.1, 0.012, 0.08, 'hv_gauze', {});
-    const m = new THREE.Mesh(mb.build(), worldMaterial({ noVis: true, noFog: true, noGrid: true }));
-    m.frustumCulled = false;
-    this.trolley.add(m);
+    this.trolley.add(this.piece('trolley'));
     // six places on the top tray for what could treat the picked wound
     for (let i = 0; i < 6; i++) {
       const root = new THREE.Group();
@@ -439,7 +266,7 @@ export class HealthView {
     const cond: RigCondition = { ...(o.cond || {}) };
     return {
       torso: fem ? { tex: 'c_bandeau', color: 0xd8d4c8, sleeve: 'none' } : { tex: 'c_bare', color: p.app?.skin ?? 0xe8b98f, sleeve: 'none' },
-      legs: { tex: 'c_underwear', color: 0xd8d4c8 }, legsKind: 'shorts',
+      legs: { tex: 'c_underwear', color: 0xd8d4c8 },   // (briefs: a thigh is as often hurt as anything)
       wrist: o.wrist,
       cond,
     };
@@ -449,8 +276,8 @@ export class HealthView {
     const sig = JSON.stringify(out);
     if (!this.rig) {
       try {
-        this.rig = createPreviewRig(p.app, out, { outline: false });
-        this.rig.root.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
+        this.rig = createPreviewRig(p.app, out, { outline: false, paint: 4 });
+        this.rig.root.traverse((o) => { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; });
         this.rig.root.position.y = 0.083;
         this.turn.add(this.rig.root);
         this.outfitSig = sig;
@@ -612,8 +439,10 @@ export class HealthView {
       const loc = this.turn.worldToLocal(P.clone());
       // (a hand or a forearm three-quarters on, so the back of it and the knuckles face the eye)
       const limb = /^(farm|uarm)/.test(m.part);
+      // (the wound itself knows which way it looks)
+      const inj = m.inj, N = inj.at && inj.type !== 'amputation' && !m.part.startsWith('hand') && this.rig?.spotPoint(m.part, inj.at[0], inj.at[1], new THREE.Vector3(), _n) ? _n.transformDirection(this.turn.matrixWorld.clone().invert()) : null;
       // (a hand is held up to the eye: face the eye, turned a little toward that side)
-      const want = m.part.startsWith('hand') ? (m.part.endsWith('_r') ? 0.3 : -0.3) : -Math.atan2(loc.x, loc.z) * (limb ? 0.55 : 1) + (m.part.endsWith('_l') ? -0.2 : m.part.endsWith('_r') ? 0.2 : 0);
+      const want = m.part.startsWith('hand') ? (m.part.endsWith('_r') ? 0.3 : -0.3) : N ? -Math.atan2(N.x, N.z) + (N.x > 0 ? 0.14 : -0.14) : -Math.atan2(loc.x, loc.z) * (limb ? 0.55 : 1) + (m.part.endsWith('_l') ? -0.2 : m.part.endsWith('_r') ? 0.2 : 0);
       let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yawGoal = this.yaw + d; this.yawV = 0;
     }
@@ -706,7 +535,7 @@ export class HealthView {
     dt = Math.min(dt, 0.05);
     this.t += dt;
     this.show = Math.max(0, Math.min(1, this.show + (this.open ? dt / 0.32 : -dt / 0.22)));
-    if (!this.open && this.show <= 0) { this.closing = false; fpRelease('health'); this.setTag('', 0, 0); for (const m of this.marks) this.g.remove(m.root); this.marks.length = 0; return; }
+    if (!this.open && this.show <= 0) { this.closing = false; G.pr.overlayLit = G.pr.overlaySheet = false; fpRelease('health'); this.setTag('', 0, 0); for (const m of this.marks) this.g.remove(m.root); this.marks.length = 0; return; }
     if (!p) return;
     const e = this.show * this.show * (3 - 2 * this.show);
     const cam = fpCamera(), asp = cam.aspect;
@@ -728,7 +557,7 @@ export class HealthView {
       // as close as keeps the wound and the trolley's top both in frame (up and down, and across to the tools)
       const across = Math.max(0.3, this.cartX + 0.34 - this.focus.x);
       const tx0 = wide ? -0.3 * hw : -0.12 * hw;
-      const want = THREE.MathUtils.clamp(Math.min((0.95 * hh) / Math.max(0.12, dy * s), (0.94 * hw - tx0) / (across * s)), 1, wide ? 3.0 : 2.4);
+      const want = THREE.MathUtils.clamp(Math.min((0.95 * hh) / Math.max(0.12, dy * s), (0.94 * hw - tx0) / (across * s)), 1, wide ? 3.7 : 2.4);
       this.zoom += (want - this.zoom) * Math.min(1, dt * 4);
       const Z = s * this.zoom, fyl = THREE.MathUtils.lerp(this.focus.y, TRAY_Y + 0.08, this.present > 0.5 ? 0.25 : 0.5);
       const tx = wide ? -0.3 * hw : -0.12 * hw, ty = -0.04 * hh;
@@ -741,7 +570,7 @@ export class HealthView {
     } else this.set.position.set(px, py, -D);
     this.set.scale.set(sc * (0.7 + 0.3 * e), sc * Math.max(0.02, e), sc);
     // the trolley: rolls in beside the unit when a wound is picked (castors, a lurch when it stops), back out after
-    const cartGoal = (wide ? 1.0 : 0.62) - (this.sel ? (wide ? 0.24 : 0.12) : 0);
+    const cartGoal = (wide ? 1.0 : 0.62) - (this.sel ? (wide ? 0.36 : 0.12) : 0);
     const cartA = (cartGoal - this.cartX) * 26 - this.cartV * 8.5;
     this.cartV += cartA * dt; this.cartX += this.cartV * dt;
     this.cartTiltV += (-cartA * 0.012 - this.cartTilt * 90 - this.cartTiltV * 7) * dt; this.cartTilt += this.cartTiltV * dt;
@@ -776,7 +605,9 @@ export class HealthView {
     const busy = !!p.actions?.current?.started;
     (this.lamp.material as THREE.MeshBasicMaterial).color.setHex(busy ? (Math.sin(this.t * 9) > 0 ? 0xffd060 : 0xb88a20) : b.bleedRate() > 0.05 ? 0xc02818 : 0x3a6a2a);
     this.set.updateMatrixWorld(true);
-    _v.set(1.6, 1.85, BAY_Z + 1.25); this.set.localToWorld(_v); this.lampLight.position.copy(_v); this.lampLight.intensity = 2.2 * e;
+    for (const l of this.lamps) l.update(dt, 0.02);
+    _v.copy(this.focus); this.set.localToWorld(_v); _v.y += 0.28 * sc; _v.x -= 0.22 * sc; _v.z += 0.62 * sc;
+    this.woundLight.position.copy(_v); this.woundLight.intensity = 2.6 * this.zk * e * sc;
     this.placeMarks(e);
     this.placeTools(dt, e);
     this.bleed(dt, p, this.set.scale.z);
@@ -878,7 +709,7 @@ export class HealthView {
       for (const inj of b.allInjuries()) {
         const r = b.injuryBleed(inj);
         if (r < 0.03 || Math.random() > r * 1.6) continue;
-        const P = rig.partPoint(inj.part, new THREE.Vector3());
+        const P = (inj.at && inj.type !== 'amputation' && !inj.part.startsWith('hand') ? rig.spotPoint(inj.part, inj.at[0], Math.max(0.02, inj.at[1] - 0.12), new THREE.Vector3()) : null) ?? rig.partPoint(inj.part, new THREE.Vector3());
         if (!P || this.drops.length >= 48) continue;
         this.drops.push({ p: P, v: new THREE.Vector3((Math.random() - 0.5) * 0.05, -0.05, (Math.random() - 0.5) * 0.05).multiplyScalar(s), t: 0 });
       }
@@ -908,7 +739,7 @@ export class HealthView {
         continue;
       }
       const sp = Math.min(3, d.v.length() / s);
-      M.compose(d.p, _q.identity(), S.set(0.008 * s, 0.008 * s * (1 + sp * 1.5), 0.008 * s));
+      M.compose(d.p, _q.identity(), S.set(0.009 * s, 0.009 * s * (1 + sp * 0.9), 0.009 * s));
       this.dropMesh.setMatrixAt(n++, M);
     }
     this.dropMesh.count = n;
@@ -935,8 +766,9 @@ export class HealthView {
       this.pivot.getWorldPosition(_v); _v.y = m.root.position.y; _v.project(fpCamera());
       const mid = (_v.x + 1) / 2 * window.innerWidth;
       const right = Math.abs(m.scr.x - mid) < 12 ? m.scr.x < window.innerWidth * 0.62 : m.scr.x > mid;
+      const cam = fpCamera(), pad = this.zk * (/^(torso|groin)/.test(m.part) ? 0.13 : 0.075) * this.set.scale.z * window.innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * D);
       const sub = [PART_NAMES[inj.part], ...[...new Set(others)].slice(0, 2), state].filter(Boolean).join(' · ');
-      this.setTag(`<b>${esc(woundName(inj))}</b><i class="${r > 0.15 ? 'bad' : ''}">${esc(sub)}</i>`, m.scr.x, m.scr.y, right);
+      this.setTag(`<b>${esc(woundName(inj))}</b><i class="${r > 0.15 ? 'bad' : ''}">${esc(sub)}</i>`, m.scr.x + (right ? pad : -pad), m.scr.y, right);
       return;
     }
     this.setTag('', 0, 0);
@@ -952,7 +784,7 @@ function grip(rig: HumanRig, side: 'L' | 'R', g: number) {
 }
 /** a wound's name as the unit would say it */
 function woundName(inj: Injury): string {
-  if ((inj as Injury & { cause?: string }).cause === 'knuckles') return 'Split Knuckles';
+  if (inj.knuckles) return 'Split Knuckles';
   if (inj.type === 'fracture') return inj.part.startsWith('hand') ? 'Broken Hand' : inj.part.startsWith('farm') ? 'Broken Wrist' : inj.part.startsWith('foot') ? 'Broken Foot' : 'Fracture';
   if (inj.type === 'bruise' && inj.part.startsWith('hand')) return 'Bruised Knuckles';
   return INJURY_INFO[inj.type].name;
@@ -970,6 +802,8 @@ function stage(): BodyStage { return STAGE ?? (STAGE = new BodyStage()); }
 function solidMat(st: BodyStage) { return SOLID ?? (SOLID = st.solid({ wear: 0.3 })); }
 function ghostMat(st: BodyStage) { return GHOST ?? (GHOST = st.surf('glass', { alpha: 0.2, color: 0xa8b4b8 })); }
 
+/** the room's model, fetched ahead of the first look */
+export const readyExam = () => uiModel('cr_exam');
 let view: HealthView | null = null;
 /** the health check (built on first use) */
 export function healthView(): HealthView { return view ?? (view = new HealthView()); }

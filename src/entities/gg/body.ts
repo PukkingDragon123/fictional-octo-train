@@ -4,6 +4,7 @@
 // authored on the left and mirrored onto the right bones; unlike the original, the mirror gets its own texture
 // space so injuries, tattoos and the watch can differ left and right.
 import type { Dims, BoneName, RegKey } from '../humanModel';
+import { wrapSegs, type Wrap } from './wounds';
 import type { Seg, GGSpec, Props, BoneKey, SecBone } from './types';
 
 type Ring = number[]; // [cx, cz, hx, hz]
@@ -85,7 +86,7 @@ const TOP_T: Record<string, number> = {
 const OUTER_T: Record<string, number> = { jacket: 0.009, leather: 0.01, coat: 0.016, labcoat: 0.007, vest: 0.005 };
 const LEG_T: Record<string, number> = { jeans: 0.004, slacks: 0.004, sweats: 0.008, shorts: 0.005, pajama: 0.006, uniform: 0.006, scrubs: 0.006, jumpsuit: 0.007, coverall: 0.007, guard: 0.006, hazmat: 0.018, brief: 0.001, skirt: 0 };
 
-export interface PlanOpts { severed: Set<string>; lod: number }
+export interface PlanOpts { severed: Set<string>; lod: number; /** the stretches of a limb under a bandage */ wraps?: Wrap[] }
 export interface BodyPlan { segs: Seg[]; pivots: Partial<Record<SecBone, number[]>> }
 
 /** Everything: body + garment shells + hair + hats + accessories. */
@@ -205,9 +206,9 @@ export function planBody(sp: GGSpec, P: Props, opts: PlanOpts): BodyPlan {
     };
     out.push(m);
   }
-  // ---- limb loss: severed parts (and what hangs off them) are not built
-  const gone = goneBones(opts.severed);
-  return { segs: gone.size ? out.filter((s) => !gone.has(s.bone as BoneName)) : out, pivots };
+  // ---- limb loss: severed parts (and what hangs off them) are not built; a bandage stands off the limb it is wound round
+  const gone = goneBones(opts.severed), left = gone.size ? out.filter((s) => !gone.has(s.bone as BoneName)) : out;
+  return { segs: opts.wraps?.length ? wrapSegs(left, opts.wraps, splitAt) : left, pivots };
 }
 
 /** bones that are not built for a set of severed body parts (items' part keys) */

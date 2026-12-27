@@ -5,6 +5,7 @@ import { Rng, uid } from '../core/rng';
 import { MindState, newMind, ssriEffect, anxiolyticEffect } from './mind';
 import { LimbAids, LimbState, limbState, noAids, aidsKey, redirectPart } from './limbs';
 import { talentMul, talentAdd } from './talents';
+import { WoundCause, Scar, fillWound, woundFelt, woundFlow, stepWound, scarOf, addScar, isOpen } from './wounds';
 
 export type InjuryType = 'scratch' | 'laceration' | 'deep' | 'bite' | 'burn' | 'fracture' | 'glass' | 'bullet' | 'bruise' | 'amputation';
 
@@ -15,8 +16,8 @@ export interface Injury {
   sev: number;            // 0..1
   bleed: number;          // base bleed rate 0..1 (blood loss per hour = bleed * 12)
   heal: number;           // 0..1 healed
-  healTime: number;       // game hours to heal fully under good conditions
-  bandage: null | { clean: boolean; soak: number; sterile: boolean };
+  healTime: number;       // game hours to heal fully when it is clean, closed and covered
+  bandage: null | { clean: boolean; soak: number; sterile: boolean; /** the item it was */ key?: string };
   disinfected: number;    // hours of protection remaining
   stitched: boolean;
   splinted: boolean;
@@ -30,18 +31,32 @@ export interface Injury {
   caut?: boolean;
   /** what the tourniquet was (given back when it comes off) */
   tqItem?: string | null;
+  // ---- the rest of the record (src/survival/wounds.ts fills it in; a wound out of an old save gets it on its first hour)
+  /** what made it */
+  cause?: WoundCause;
+  /** where on the part: degrees round it (0 front; + outward on a limb, + the left on the trunk), height along it 0..1 */
+  at?: [number, number];
+  /** the turn of a slash (deg), its length (cm), 0 skin .. 1 bone */
+  rot?: number; size?: number; depth?: number;
+  /** 0..1: dirt in it, the clot holding it, blood run over the skin, swelling, how badly it is healing */
+  dirt?: number; clot?: number; mess?: number; swell?: number; bad?: number;
+  /** its own look */
+  seed?: number;
+  /** knuckles split on something hard */
+  knuckles?: boolean;
 }
 
+/** pain at its peak, base bleed, hours to heal (from the lightest to the worst), and how readily a dirty one festers */
 export const INJURY_INFO: Record<InjuryType, { name: string; pain: number; bleed: number; heal: [number, number]; infect: number }> = {
-  bruise: { name: 'Bruise', pain: 6, bleed: 0, heal: [4, 10], infect: 0 },
-  scratch: { name: 'Scratch', pain: 6, bleed: 0.12, heal: [7, 15], infect: 0.02 },
-  laceration: { name: 'Laceration', pain: 15, bleed: 0.4, heal: [10, 20], infect: 0.05 },
-  deep: { name: 'Deep Wound', pain: 30, bleed: 0.9, heal: [15, 20], infect: 0.08 },
-  bite: { name: 'Bite', pain: 25, bleed: 0.55, heal: [50, 80], infect: 0.12 },
-  burn: { name: 'Burn', pain: 30, bleed: 0, heal: [50, 100], infect: 0.06 },
+  bruise: { name: 'Bruise', pain: 6, bleed: 0, heal: [84, 156], infect: 0 },
+  scratch: { name: 'Scratch', pain: 6, bleed: 0.12, heal: [30, 54], infect: 0.02 },
+  laceration: { name: 'Laceration', pain: 15, bleed: 0.4, heal: [84, 132], infect: 0.05 },
+  deep: { name: 'Deep Wound', pain: 30, bleed: 0.9, heal: [156, 216], infect: 0.08 },
+  bite: { name: 'Bite', pain: 25, bleed: 0.55, heal: [132, 204], infect: 0.12 },
+  burn: { name: 'Burn', pain: 30, bleed: 0, heal: [144, 264], infect: 0.06 },
   fracture: { name: 'Fracture', pain: 40, bleed: 0, heal: [720, 1440], infect: 0 },
-  glass: { name: 'Glass Shard', pain: 18, bleed: 0.3, heal: [10, 18], infect: 0.08 },
-  bullet: { name: 'Bullet Wound', pain: 35, bleed: 0.8, heal: [40, 60], infect: 0.1 },
+  glass: { name: 'Glass Shard', pain: 18, bleed: 0.3, heal: [60, 96], infect: 0.08 },
+  bullet: { name: 'Bullet Wound', pain: 35, bleed: 0.8, heal: [216, 312], infect: 0.1 },
   // a stump: the cut part of a lost limb (Body.severed). Bleed is set per cut by limbs.stumpBleed.
   amputation: { name: 'Amputation', pain: 70, bleed: 5, heal: [200, 360], infect: 0.14 },
 };
@@ -161,6 +176,8 @@ export class Body {
   /** body parts that are gone (a lost upper arm lists the forearm and hand too). See src/survival/limbs.ts. */
   severed: BodyPart[] = [];
   isSevered(part: BodyPart) { return this.severed.includes(part); }
+  /** what healed wounds left on the skin (src/survival/wounds.ts) */
+  scars: Scar[] = [];
   /** crutches and prosthetics in use (set every frame by the limb system from held / worn items) */
   limbAids: LimbAids = noAids();
   /** phantom limb pain: hours left of the current episode, and hours until the next one may start */
@@ -210,23 +227,19 @@ export class Body {
   allInjuries(): Injury[] { const out: Injury[] = []; for (const p of BODY_PARTS) out.push(...this.parts[p].injuries); return out; }
 
   bleedRate(): number {
-    let b = 0;
-    for (const inj of this.allInjuries()) b += this.injuryBleed(inj);
-    return b;
+    // the worst wound bleeds in full; the others share what pressure it leaves them
+    let b = 0, top = 0;
+    for (const inj of this.allInjuries()) { const f = this.injuryBleed(inj); b += f; if (f > top) top = f; }
+    return top + (b - top) * 0.6;
   }
   injuryBleed(inj: Injury): number {
-    if (inj.heal > 0.8) return 0;
-    let b = inj.bleed * (1 - inj.heal);
-    if (inj.stitched) b *= 0.05;
-    if (inj.bandage) b *= inj.bandage.soak > 0.95 ? 0.6 : 0.08;
-    if (inj.tq != null) b *= 0.03;
-    return b * talentMul(this, 'bleed');
+    return woundFlow(inj) * talentMul(this, 'bleed');
   }
   pain(): number {
     let p = 0;
     for (const inj of this.allInjuries()) {
       const info = INJURY_INFO[inj.type];
-      let v = info.pain * (0.4 + inj.sev * 0.8) * (1 - inj.heal * 0.85);
+      let v = info.pain * (0.4 + inj.sev * 0.8) * woundFelt(inj);
       if (inj.splinted) v *= 0.5;
       if (inj.infection > 0.2) v += 15 * inj.infection;
       // a tourniquet hurts, more the longer it stays on
@@ -246,27 +259,26 @@ export class Body {
   }
   partDamage(part: BodyPart): number {
     let d = 0;
-    for (const inj of this.parts[part].injuries) d += (INJURY_INFO[inj.type].pain + 10) * (0.5 + inj.sev) * (1 - inj.heal);
+    for (const inj of this.parts[part].injuries) d += (INJURY_INFO[inj.type].pain + 10) * (0.5 + inj.sev) * Math.min(1, woundFelt(inj));
     return clamp(d, 0, 100);
   }
-  legPenalty(): number {
+  /** how much a leg or an arm is spared, 0..0.8: by what the wound cut through, and by how much it hurts today */
+  limbHurt(limb: 'leg' | 'arm', side: 'l' | 'r'): number {
     let p = 0;
-    for (const part of ['thigh_l', 'thigh_r', 'shin_l', 'shin_r', 'foot_l', 'foot_r'] as BodyPart[]) {
-      for (const inj of this.parts[part].injuries) {
-        let v = (inj.type === 'fracture' ? 0.55 : inj.type === 'deep' || inj.type === 'bite' ? 0.22 : inj.type === 'glass' && part.startsWith('foot') ? 0.3 : 0.08) * (1 - inj.heal);
+    for (const k of limb === 'leg' ? ['thigh', 'shin', 'foot'] : ['uarm', 'farm', 'hand']) {
+      for (const inj of this.parts[`${k}_${side}` as BodyPart].injuries) {
+        let v = inj.type === 'fracture' ? 0.55 : inj.type === 'bruise' ? 0.03 + 0.17 * inj.sev : (0.05 + 0.36 * (inj.depth ?? 0.4)) * (0.55 + 0.45 * inj.sev);
+        if (k === 'foot' && isOpen(inj)) v *= 1.3;
         if (inj.splinted) v *= 0.5;
-        p += v;
+        p += v * Math.min(1.1, woundFelt(inj) + inj.infection * 0.5);
       }
     }
     return clamp(p, 0, 0.8);
   }
-  armPenalty(): number {
-    let p = 0;
-    for (const part of ['uarm_l', 'uarm_r', 'farm_l', 'farm_r', 'hand_l', 'hand_r'] as BodyPart[]) {
-      for (const inj of this.parts[part].injuries) p += (inj.type === 'fracture' ? 0.45 : inj.type === 'deep' ? 0.15 : 0.05) * (1 - inj.heal);
-    }
-    return clamp(p, 0, 0.8);
-  }
+  legPenalty(): number { const l = this.limbHurt('leg', 'l'), r = this.limbHurt('leg', 'r'); return clamp(Math.max(l, r) + Math.min(l, r) * 0.5, 0, 0.8); }
+  /** the leg it limps on: the worse one */
+  limpSide(): 'L' | 'R' { return this.limbHurt('leg', 'l') >= this.limbHurt('leg', 'r') ? 'L' : 'R'; }
+  armPenalty(): number { return clamp(this.limbHurt('arm', 'l') * 0.7 + this.limbHurt('arm', 'r'), 0, 0.8); }
 
   // ---------------- skills ----------------
   skill(k: SkillKey) { return this.skills[k]?.level ?? 0; }
@@ -292,35 +304,40 @@ export class Body {
   }
 
   // ---------------- injuries ----------------
-  addInjury(part: BodyPart, type: InjuryType, sev: number, opts: { corruptChance?: number; dirty?: boolean } = {}): Injury {
+  addInjury(part: BodyPart, type: InjuryType, sev: number, opts: { corruptChance?: number; dirty?: boolean; /** what made it, and the side it came from (deg, see hitAngle) */ cause?: WoundCause; from?: number } = {}): Injury {
     // a wound on a part that is gone lands on the stump (the cut part stands for the stump)
     if (type !== 'amputation' && this.severed.length && this.severed.includes(part)) part = redirectPart(this.severed, part);
-    const info = INJURY_INFO[type];
     if (this.has('thin_skinned')) sev = Math.min(1, sev * 1.25);
     // Lucky Socks: as long as they are on, fate pulls its punches
     if (this.has('lucky_socks') && this.wearingSocks && type !== 'fracture' && type !== 'amputation') {
       sev *= 0.78;
       if ((type === 'scratch' || type === 'laceration' || type === 'bite') && this.rng.chance(0.2)) type = 'bruise';
     }
+    const info = INJURY_INFO[type];
     const inj: Injury = {
       id: uid(), type, part, sev: clamp01(sev), bleed: info.bleed * (0.6 + sev * 0.8),
-      heal: 0, healTime: info.heal[0] + (info.heal[1] - info.heal[0]) * this.rng.next(),
+      heal: 0, healTime: info.heal[0] + (info.heal[1] - info.heal[0]) * clamp01(sev * 0.75 + this.rng.next() * 0.25),
       bandage: null, disinfected: 0, stitched: false, splinted: false,
       foreign: type === 'glass' || (type === 'bullet' && this.rng.chance(0.6)),
-      infection: opts.dirty && this.rng.chance(info.infect * 2) ? 0.05 : 0,
+      infection: 0,
       corrupt: !!opts.corruptChance && this.rng.chance(opts.corruptChance * (this.has('resilient') ? 0.7 : 1)),
       age: 0,
     };
-    // stacking a new injury of same type on same part worsens it instead
-    const same = this.parts[part].injuries.find((i) => i.type === type && i.heal < 0.5);
-    if (same && type !== 'fracture') {
+    // every wound keeps its own record; a part that already carries three of a kind has the nearest one torn wider instead
+    const here = this.parts[part].injuries, kin = here.filter((i) => i.type === type && i.heal < 0.5);
+    if (kin.length >= (type === 'fracture' ? 1 : 3)) {
+      const same = kin.reduce((a, i) => (i.sev < a.sev ? i : a));
+      if (type === 'fracture') { same.sev = Math.max(same.sev, inj.sev); same.heal *= 0.5; same.splinted = false; return same; }
       same.sev = clamp01(same.sev + sev * 0.5);
-      same.bleed = Math.max(same.bleed, inj.bleed);
-      same.heal = Math.max(0, same.heal - 0.3);
+      same.bleed = Math.max(same.bleed, inj.bleed); same.clot = 0; same.stitched = false;
+      same.heal = Math.max(0, same.heal - 0.3); same.age = Math.min(same.age, 1);
       if (inj.corrupt) same.corrupt = true;
       if (same.corrupt) this.corruptInfected = true;
       return same;
     }
+    // more of the same on one part hurts a little less each time (it is already swollen and numb)
+    if (kin.length) { const k = Math.pow(0.8, kin.length); inj.sev *= k; inj.bleed *= k; }
+    fillWound(inj, { cause: opts.cause, from: opts.from, dirty: opts.dirty, near: here });
     this.parts[part].injuries.push(inj);
     if (inj.corrupt) this.corruptInfected = true;
     let scare = (10 + sev * 20) * (this.perks.has('steady') ? 0.45 : 1) * (this.has('hypochondriac') ? 2 : 1) * (this.has('dramatic') ? 1.5 : 1);
@@ -330,9 +347,14 @@ export class Body {
     return inj;
   }
 
-  /** remove fully healed injuries */
+  /** a healed wound leaves the list: what it left is on the skin */
   private cleanup() {
-    for (const p of BODY_PARTS) this.parts[p].injuries = this.parts[p].injuries.filter((i) => i.heal < 1);
+    for (const p of BODY_PARTS) {
+      const L = this.parts[p].injuries;
+      if (!L.some((i) => i.heal >= 1)) continue;
+      for (const i of L) if (i.heal >= 1) { const s = scarOf(i); if (s) addScar(this, s); }
+      this.parts[p].injuries = L.filter((i) => i.heal < 1);
+    }
   }
 
   // ---------------- consumption ----------------
@@ -489,52 +511,14 @@ export class Body {
     this.temp += clamp((tTarget - this.temp) * Math.min(1, dh * 0.8), -tRate * dh, tRate * dh);
 
     // ---- injuries: bleeding, healing, infection ----
-    let bleedTotal = 0;
-    const healMul = (T('fast_healer') ? 1.5 : 1) * (T('slow_healer') ? 0.6 : 1) * (env.asleep ? 1.6 : 1) * (this.hunger > 45 ? 0.6 : 1) * (this.thirst > 45 ? 0.6 : 1) * talentMul(this, 'heal');
-    for (const inj of this.allInjuries()) {
-      inj.age += dh;
-      if (inj.tq != null) inj.tq += dh;
-      const b = this.injuryBleed(inj);
-      bleedTotal += b;
-      // scratches & minor wounds clot on their own
-      if (!inj.stitched && (inj.type === 'scratch' || inj.type === 'bruise') && inj.age > 1.2) inj.bleed *= Math.pow(0.4, dh);
-      if (inj.type === 'laceration' && inj.age > 6) inj.bleed *= Math.pow(0.85, dh);
-      if (inj.bandage) {
-        inj.bandage.soak = clamp01(inj.bandage.soak + (b * 1.6 + 0.01) * dh);
-        if (inj.bandage.soak > 0.6) inj.bandage.clean = false;
-      }
-      // infection chance per hour
-      const info = INJURY_INFO[inj.type];
-      if (inj.disinfected > 0) { inj.disinfected -= dh; inj.infection = Math.max(0, inj.infection - 0.3 * dh); }
-      else if (inj.heal < 0.9) {
-        let p = info.infect * dh * 0.25;
-        if (!inj.bandage) p *= 1.6; else if (!inj.bandage.clean) p *= 3;
-        if (inj.foreign) p *= 2;
-        if (inj.caut) p *= 0.35;
-        if (inj.tq != null && inj.tq > 3) p *= 2;   // tissue starved under a tourniquet left on too long
-        if (T('prone_illness')) p *= 1.5;
-        if (inj.infection === 0 && this.rng.chance(p)) inj.infection = 0.05;
-      }
-      if (inj.infection > 0) {
-        if (this.antibiotics > 0) inj.infection = Math.max(0, inj.infection - 0.25 * dh);
-        else inj.infection = clamp01(inj.infection + 0.02 * dh);
-      }
-      // healing
-      let canHeal = !inj.foreign && inj.infection < 0.3;
-      if (inj.type === 'deep' && !inj.stitched && inj.heal > 0.55) canHeal = false;
-      if (inj.type === 'fracture' && !inj.splinted) { if (inj.heal > 0.3) canHeal = false; }
-      // a stump only closes once it is sealed (stitched or cauterised) and the tourniquet is off
-      if (inj.type === 'amputation' && ((!inj.stitched && !inj.caut && inj.heal > 0.15) || (inj.tq != null && inj.heal > 0.3))) canHeal = false;
-      if (canHeal) {
-        let rate = healMul / inj.healTime;
-        if (inj.type === 'fracture' && inj.splinted) rate *= 2.2;
-        if (inj.bandage?.clean) rate *= 1.2;
-        inj.heal = clamp01(inj.heal + rate * dh);
-      }
-    }
+    const healMul = (T('fast_healer') ? 1.5 : 1) * (T('slow_healer') ? 0.6 : 1) * (env.asleep ? 1.6 : env.resting ? 1.2 : 1) * (this.hunger > 45 ? 0.6 : 1) * (this.thirst > 45 ? 0.6 : 1) * talentMul(this, 'heal');
+    const care = { heal: healMul, asleep: env.asleep, resting: env.resting || !env.moving, running: env.running, wetFloor: Math.min(1, env.floorWet * 50), antibiotics: this.antibiotics > 0, sickly: T('prone_illness') };
+    const bleedTotal = this.bleedRate();
+    for (const inj of this.allInjuries()) stepWound(inj, dh, this.injuryBleed(inj), care);
+    for (const s of this.scars) s.t += dh;
     this.cleanup();
     this.blood = clamp(this.blood - bleedTotal * 12 * dh, 0, 100);
-    if (bleedTotal < 0.01 && this.hunger < 60 && this.thirst < 60) this.blood = clamp(this.blood + 1.6 * dh, 0, 100);
+    if (bleedTotal < 0.08 && this.hunger < 60 && this.thirst < 60) this.blood = clamp(this.blood + 1.6 * (1 - bleedTotal * 10) * dh, 0, 100);
 
     // ---- drugs ----
     this.painkiller = Math.max(0, this.painkiller - dh);
@@ -700,7 +684,7 @@ export class Body {
     const panic = this.panic / 100;
     const drunk = this.drunk / 100;
     const cold = this.temp < 36.5 ? clamp01((36.5 - this.temp) / 8) : 0;
-    let move = 1 - legs * 0.75 - fat * 0.15 - Math.max(0, heavyLoad) * 0.45 - cold * 0.25 - (this.endurance < 0.2 ? 0.2 : 0) - drunk * 0.2;
+    let move = 1 - legs * 0.95 - fat * 0.15 - Math.max(0, heavyLoad) * 0.45 - cold * 0.25 - (this.endurance < 0.2 ? 0.2 : 0) - drunk * 0.2;
     if (this.wetness > 70) move -= 0.05;
     const mind = this.mind;
     const attackFit = mind.attack > 0 ? 1 : 0;

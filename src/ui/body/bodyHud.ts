@@ -29,7 +29,7 @@ import { shake } from '../../gfx/juice';
 import { fontsReady } from '../../gfx/crt';
 import { itemDef } from '../../items/item';
 import { EatFp } from './eatFp';
-import { healthView } from './health3d';
+import { healthView, readyExam } from './health3d';
 
 type Kind = 'bag' | 'lung' | 'jar' | 'brain' | 'console' | 'moodle' | 'pack';
 interface Hover { kind: Kind | null; part: BarPart | null; key: string }
@@ -111,6 +111,7 @@ export class BodyHud {
     bus.on('vomit', (p: Player) => { if (p?.isLocal) { this.bars.kick(5, -14); this.vit.scare(0.4); } });
     bus.on('panicAttack', (p: Player) => { if (!p || p.isLocal) this.vit.scare(1); });
 
+    setTimeout(() => { readyExam().catch(() => { /* tried again when it is opened */ }); }, 15000);
     G.addSystem({ name: 'hudBody', update: (dt) => this.update(dt) });
     (G as any).hudBody = this;
   }

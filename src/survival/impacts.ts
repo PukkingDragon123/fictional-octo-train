@@ -113,7 +113,7 @@ export function bareStrike(p: Player, surf: Surface, o: { force?: number; hand?:
     const k = b.addInjury(hand, H >= 0.9 ? 'laceration' : 'scratch', Math.min(0.6, 0.15 + 0.15 * H * F + rnd() * 0.1), { dirty: true });
     // knuckle skin bleeds, but it is not an artery
     k.bleed = Math.min(k.bleed, 0.12 + 0.1 * H);
-    (k as Injury & { cause?: string }).cause = 'knuckles';
+    k.knuckles = true; k.cause = 'blunt';
     keep(k);
     sound(p, 'gore_wet_hit', 0.25);
     think(p, ['My knuckles split open.', 'Ow. Ow. That opened my knuckles.', 'Skin\'s gone off my knuckles.'], 8);
@@ -154,7 +154,7 @@ export function fallImpact(p: Player, how: 'front' | 'back', strength: number, s
   let worst: Injury | null = null;
   const hit = (part: BodyPart, type: Injury['type'], sev: number, dirty = false) => {
     if (b.isSevered(part)) return null;
-    const i = b.addInjury(part, type, Math.min(1, sev), { dirty });
+    const i = b.addInjury(part, type, Math.min(1, sev), { dirty, cause: type === 'bruise' ? 'blunt' : 'fall', from: how === 'front' ? 0 : 180 });
     if (!worst || rank(i) > rank(worst)) worst = i;
     return i;
   };
