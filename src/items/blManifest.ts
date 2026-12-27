@@ -162,7 +162,7 @@ export const BL_MODELS: Record<string, BlEntry> = {
   item_hush_tea: {"v":"12985bcc2f","size":[0.1146,0.1701,0.0834],"min":[-0.0572,0,-0.0425],"tris":2276,"tex":136,"parts":["main"]},
   item_incubator: {"v":"0a22939caf","size":[0.3796,0.312,0.2373],"min":[-0.1898,-0.0007,-0.1187],"tris":2200,"tex":136,"parts":["main"]},
   item_instant_noodles: {"v":"d86e06558f","size":[0.1055,0.1097,0.0956],"min":[-0.0527,0,-0.0478],"tris":2764,"tex":160,"parts":["main"]},
-  item_iron_cube: {"v":"8b85e320eb","size":[0.383,0.4994,0.339],"min":[-0.191,0.0003,-0.1697],"tris":2598,"tex":256,"parts":["main"],"credit":"\"Tactical Backpack 1T\" by yronthal (sketchfab.com), CC BY 4.0, changed"},
+  item_iron_cube: {"v":"d17de875e2","size":[0.383,0.4994,0.339],"min":[-0.191,0.0003,-0.1697],"tris":2598,"tex":256,"parts":["main"],"credit":"\"Tactical Backpack 1T\" by yronthal (sketchfab.com), CC BY 4.0, changed"},
   item_iron_tonic: {"v":"b2856cc267","size":[0.0911,0.15,0.0803],"min":[-0.0455,0,-0.0402],"tris":2284,"tex":96,"parts":["main"]},
   item_jacket_denim: {"v":"27aec77ddb","size":[0.3252,0.0755,0.37],"min":[-0.1626,-0.0002,-0.185],"tris":2974,"tex":152,"parts":["main"]},
   item_jacket_leather: {"v":"588a6b7a69","size":[0.3106,0.0774,0.3704],"min":[-0.1553,-0.0009,-0.1852],"tris":2956,"tex":152,"parts":["main"]},

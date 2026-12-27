@@ -34,8 +34,8 @@ for m in ob.data.materials: tn = m.node_tree.nodes.new('ShaderNodeTexImage'); tn
 activate(ob); bpy.ops.object.bake(type='EMIT', margin=0, use_clear=False); px = np.empty(BIG * BIG * 4, np.float32); img.pixels.foreach_get(px); b = px.reshape(N_, q, N_, q, 4).transpose(0, 2, 1, 3, 4).reshape(N_, N_, q * q, 4)
 a = b[..., 3]; cov = a.mean(-1) > 0.12; c = np.clip((b[..., :3] * a[..., None]).sum(2) / np.maximum(1e-6, a.sum(-1))[..., None], 0, 1); l = (c * X.LW).sum(-1); near = _blur(l, cov, 5); med = np.median(l[cov]); sd = float(np.std(l[cov])) + 1e-6
 yy, xx = np.mgrid[0:N_, 0:N_]; D = np.tile(X.B4, (N_ // 4, N_ // 4)); yellow = _blur(c[..., 0] - c[..., 2], cov, 1) > 0.07; tag = ~yellow & (_blur(l, cov, 1) > med + 3.2 * sd)
-t = 3.1 + np.clip((l - near) / 0.045, -2, 1.7) + np.clip((near - med) / sd, -1.5, 1.2) * 0.7 + ((xx + yy) % 2 - 0.5) * 0.22 + D * 0.3
-o = X.CANVAS[np.clip(np.round(t), 0, 6).astype(int)]; o[yellow] = X.OCHRE[np.clip(np.round(t + 0.3), 0, 5).astype(int)][yellow]; o[tag] = X.CANVAS[5]; u0, u1, v0, v1 = (int(round(k * N_)) for k in (0.760, 0.802, 0.328, 0.456)); o[v0:v1, u0:u1] = X.LEATH[1]; o[v0 + 1:v1 - 1, u0 + 1:u1 - 1] = X.LEATH[3]; o[v0 + 1:v1 - 1, u0 + 1] = X.LEATH[2]      # (the name patch: a blank leather tab)
+t = 2.45 + np.clip((l - near) / 0.055, -1.8, 1.5) + np.clip((near - med) / sd, -1.2, 1.2) * 0.6 + D * 0.3
+o = X.CANVAS[np.clip(np.round(t), 0, 6).astype(int)]; o[yellow] = X.OCHRE[np.clip(np.round(t + 0.8), 0, 5).astype(int)][yellow]; o[tag] = X.CANVAS[5]; u0, u1, v0, v1 = (int(round(k * N_)) for k in (0.760, 0.802, 0.328, 0.456)); o[v0:v1, u0:u1] = X.LEATH[1]; o[v0 + 1:v1 - 1, u0 + 1:u1 - 1] = X.LEATH[3]; o[v0 + 1:v1 - 1, u0 + 1] = X.LEATH[2]      # (the name patch: a blank leather tab)
 o = _dilate(o, cov, 4)
 fin = bpy.data.images.new('item_iron_cube_albedo', N_, N_, alpha=False); fin.colorspace_settings.name = 'sRGB'; fin.pixels.foreach_set(np.concatenate([o, np.ones((N_, N_, 1))], -1).astype(np.float32).ravel()); fin.pack()
 bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.0004); bm.to_mesh(ob.data); bm.free()
