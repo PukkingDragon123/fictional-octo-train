@@ -40,9 +40,12 @@
   press, stomach, kidneys on a tank, the backpack; under each its name, number and bar; what ails the unit shows in shuttered
   hatches built into it, never floating. The smooth fluid life bars at the bottom left were rejected outright ("cartoony bullshit,
   use the old og one on top, just make it look better").
-- **One finish for everything on the screen**: the item icons' own pixel pass. Anything rendered in Blender for the UI goes through
-  tools/blender/ui/itempass.py; an icon of something that is an item IS that item's model; actions are the real unit doing them
-  (scripts/iconPoses.mjs); wounds are wounds. The game is pixel art: no smooth renders, no gradients, whole screen pixels.
+- **UI icons are drawn, not shrunk photographs** (docs/style/ui-icons.png; the user, 2026-12-27: "make sure all is stylized, not lazy
+  pixel art, and fit the window theme too"). A model is the drawing's bones only: tools/blender/ui/stylepass.py sorts it into a few
+  flat paints with five clean tones each, no grain, no specks, one firm dark line, readable at 16 pixels. On the watch the programs
+  are old office computer icons (a beige machine, a folded plan, a steno pad, an open envelope, a panel of sliders). An icon of
+  something that is an item IS that item's model; actions are the real unit doing them (scripts/iconPoses.mjs); wounds are wounds.
+  Larger pieces (the organ machine) go through itempass.py. No smooth renders, no gradients, whole screen pixels, no gilt.
 - **The unit looks the same everywhere**: any menu that shows it uses the rig with the world's own paint (no `hd`), so its clothes
   match the game.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the

@@ -86,7 +86,7 @@ export class Desk {
     if (g.x >= 0) arrow(g);
   }
   private start(y: number) {
-    const g = this.g, p = g.p, L: [string, string, () => void][] = [['pack', 'Backpack', () => this.os.pack()], ['medkit', 'Health check', () => this.os.check()], ['pmap', 'Survey map', () => this.os.big()], ['door', 'Put away', () => this.os.close()]], h = L.length * 26 + 6, Y = y - h + 2;
+    const g = this.g, p = g.p, L: [string, string, () => void][] = [['pack', 'Backpack', () => this.os.pack()], ['medkit', 'Health check', () => this.os.check()], ['map', 'Survey map', () => this.os.big()], ['door', 'Put away', () => this.os.close()]], h = L.length * 26 + 6, Y = y - h + 2;
     g.zone('off', 0, 0, p.w, p.h - BAR, () => { this.menu = false; }, { snd: '' }); this.slab(3, Y, 164, h); for (let i = 0; i < h - 6; i++) p.box(6, Y + 3 + i, 20, 1, `rgb(${12 + Math.round(i / h * 40)},${44 + Math.round(i / h * 70)},${28 + Math.round(i / h * 40)})`);
     L.forEach(([ic, name, fn], i) => { const Yi = Y + 3 + i * 26, a = g.zone('s' + i, 28, Yi, 136, 26, () => { this.menu = false; fn(); }, { snd: 'press' }), on = a.up > 0.35; if (on) p.box(28, Yi, 136, 26, W.pick); this.pic(ic, 42, Yi + 13, 20, { spin: on }); p.text(name, 58, Yi + 3, on ? W.pickInk : W.ink); });
   }
