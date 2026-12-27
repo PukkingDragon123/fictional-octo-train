@@ -24,4 +24,4 @@ export async function craftModel(n: CraftModel): Promise<UiModel> { const m = aw
 /** the model if it is here already */
 export const craftNow = (n: CraftModel) => ready.get(n);
 /** the light the sheets are seen in: a clean white key from the upper left, a soft fill */
-export function sheetLights(g: THREE.Object3D) { g.add(new THREE.HemisphereLight(0xf4f6ff, 0x9a9288, 1.05)); const k = new THREE.DirectionalLight(0xffffff, 1.12); k.position.set(-0.42, 0.75, 0.66); g.add(k, k.target); }
+export function sheetLights(g: THREE.Object3D) { g.add(new THREE.HemisphereLight(0xf4f6ff, 0x8a8278, 0.86)); const k = new THREE.DirectionalLight(0xffffff, 0.8); k.position.set(-0.42, 0.75, 0.66); g.add(k, k.target); }

@@ -29,8 +29,6 @@ import type { Act, Ctx, View } from './act';
 import { craftModel, craftNow, sheetLights, type CraftModel } from './look';
 import { Glints } from './games/kit';
 import { qteAssist } from '../../core/assist';
-import { loadShop, shopNow } from './shop/pack';
-import { HUD_LAYER } from './shop/shop';
 import { TakeApart, learnFrom, worth } from './find';
 import './tables.css';
 
@@ -39,7 +37,7 @@ const NAME = 'bench', PACK = V(0.02, -0.16, 0.72);
 /** the camera's place over the top: at rest, and leaning in over the work */
 const IDLE = V(0, -0.33, -2), MAT = V(0, -0.04, -1.78), CLOSE = V(0, -0.09, -1.34);
 /** the tables rebuilt in the look of the sheets (round 47), and the models each stands on */
-const SHEETED: Partial<Record<Kind, CraftModel[]>> = { wood: ['cr_wood_kit'], sew: ['cr_wood', 'cr_sew', 'cr_sew_top', 'cr_sew_mc', 'cr_sew_kit'] };
+const SHEETED: Partial<Record<Kind, CraftModel[]>> = { wood: ['cr_wood', 'cr_wood_top', 'cr_wood_kit'], sew: ['cr_wood', 'cr_sew', 'cr_sew_top', 'cr_sew_mc', 'cr_sew_kit'] };
 interface Want { p: THREE.Vector3; pose: HandPose; roll: number; from: [number, number, number] | null }
 /** one thing laid out for the work */
 interface Part { o: ItemObj; sh: THREE.Mesh; at: THREE.Vector3; y: number; t: number; keep: boolean; miss: boolean; landed: boolean; gone: number; to: THREE.Vector3 | null; aside: THREE.Vector3 | null }
@@ -71,7 +69,7 @@ export class TableView {
     r.addEventListener('pointerdown', (e) => { if (e.button === 2) { this.back(); return; } this.px = e.clientX; this.py = e.clientY; this.keyed = null; this.down = this.hit = true; });
     window.addEventListener('pointermove', (e) => { if (this.open) { this.px = e.clientX; this.py = e.clientY; this.keyed = null; } }); window.addEventListener('pointerup', () => { if (this.down) this.up = true; this.down = false; }); window.addEventListener('pointercancel', () => { this.down = false; });
     r.addEventListener('contextmenu', (e) => e.preventDefault()); r.addEventListener('wheel', (e) => { this.roll(Math.sign(e.deltaY)); e.preventDefault(); }, { passive: false }); window.addEventListener('keydown', (e) => this.key(e), true); window.addEventListener('keyup', (e) => { if (this.open && (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter')) { if (this.down) this.up = true; this.down = false; } }, true);
-    bus.on('inventoryChanged', () => { this.dirty = true; }); bus.on('fpLost', (n: string) => { if (n === NAME && this.open) { this.suspended = true; this.film(); this.root.classList.remove('on'); } }); bus.on('fpChange', (n: string | null) => { if (n === null && this.open && this.suspended) setTimeout(() => this.resume(), 0); });
+    bus.on('inventoryChanged', () => { this.dirty = true; }); bus.on('fpLost', (n: string) => { if (n === NAME && this.open) { this.suspended = true; this.root.classList.remove('on'); } }); bus.on('fpChange', (n: string | null) => { if (n === null && this.open && this.suspended) setTimeout(() => this.resume(), 0); });
     // the room goes on: a blow ends the work, a noise swings the lamp and rattles what hangs
     bus.on('playerHit', (p: unknown) => { if (this.open && p === G.local) { this.snd('crash', 0.5); this.close(); } });
     bus.on('noise', (n: { x: number; z: number; radius: number; by?: string; zone?: string }) => { const p = G.local; if (!this.open || !p || n.by === p.id || (n.zone && n.zone !== p.zoneKey)) return; const k = clamp01(1 - Math.hypot(n.x - p.x, n.z - p.z) / Math.max(6, n.radius)); if (k > 0.05) this.shudder(k); });
@@ -79,28 +77,26 @@ export class TableView {
     this.top.add(this.rack.g, this.laid, this.wk); g.add(this.top); this.spark = new Particles(220, true, 3); this.grit = new Particles(220, false, 3); g.add(this.spark.points, this.grit.points); for (const s of [1, -1] as const) { const a = makeArm(s, 1.42); g.add(a.root); this.arms.push(a); }
   }
   /** something out there: the lamp swings, what hangs rattles, grit comes down */
-  private shudder(k: number) { this.set.shop?.dip(k); this.sway.v += (Math.random() < 0.5 ? -1 : 1) * k * 2.4; this.rack.shake(k); this.dread = Math.max(this.dread, k); if (k > 0.35) { this.kickY.v -= k * 0.6; this.emit(this.grit, this.top.localToWorld(_v.set((Math.random() - 0.5) * 1.2, 0.62, -0.3)), 12, 0xb8a888, 0.35); } }
+  private shudder(k: number) { this.sway.v += (Math.random() < 0.5 ? -1 : 1) * k * 2.4; this.rack.shake(k); this.dread = Math.max(this.dread, k); if (k > 0.35) { this.kickY.v -= k * 0.6; this.emit(this.grit, this.top.localToWorld(_v.set((Math.random() - 0.5) * 1.2, 0.62, -0.3)), 12, 0xb8a888, 0.35); } }
   private snd(k: string, v = 0.4) { G.audio?.ui?.(k, v); }
   private emit(s: Particles, w: THREE.Vector3, n: number, c: number, v = 0.5) { s.emit(w.x, w.y, w.z, n, c, v, 0.6); }
 
   // ---------------------------------------------------------------- sit down, get up
   /** sit down at a table (null = unroll the mat where you stand) */
   show(o: TileObject | null) {
-    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; } const ms = SHEETED[k]; const here = () => !ms || (ms.every(craftNow) && (k !== 'wood' || !!shopNow('wood'))); if (!here()) { void this.warm(k).then(() => { if (here()) this.show(o); }); return; }
+    const p = G.local, k = kindOf(o); if (!p || !k || k === 'cook' || p.body.dead || this.open) return; if (panicLocks('craft')) { panicFumble('craft'); return; } const ms = SHEETED[k]; if (ms && !ms.every(craftNow)) { void this.warm(k).then(() => { if (ms.every(craftNow)) this.show(o); }); return; }
     this.build(); this.kind = k; if (!fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return;
     if (G.ui?.inventory?.open) G.ui.inventory.toggle(false); if (this.set) this.top.remove(this.set.g); this.set = setFor(k); this.top.add(this.set.g); this.lampAt = this.set.lamps.map((l) => l.spot.position.clone()); this.open = true; this.suspended = false;
-    G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; const sheet = !!SHEETED[k]; G.pr.overlaySheet = this.newL.visible = sheet; this.oldL.visible = !sheet; this.eye.at.set(0, 0, 0); this.eye.s.copy(this.set.rack.lie ? MAT : IDLE); this.eye.yaw = 0; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); this.film(); for (const a of this.arms) a.fp.wear({ kind: 'work', color: 0x9a8f78 });
+    G.hudBody?.setHidden?.('bench', true); G.input.pointerOverUI = true; this.root.classList.add('on'); G.pr.overlayLit = true; const sheet = !!SHEETED[k]; G.pr.overlaySheet = this.newL.visible = sheet; this.oldL.visible = !sheet; this.eye.at.set(0, 0, 0); this.eye.s.copy(this.set.rack.lie ? MAT : IDLE); this.eye.yaw = 0; document.body.classList.add('cwk-on'); this.clear(); this.rack.clear(); this.dirty = true; this.rise.x = 1; this.rise.v = 0; this.zoom.x = this.zoom.v = 0; this.dread = 0; this.down = this.hit = this.up = false; this.keyed = this.hov = null; this.last = performance.now(); for (const a of this.arms) a.fp.wear({ kind: 'work', color: 0x9a8f78 });
     this.snd(k === 'mat' ? 'carpet_rustle' : 'ct_open', k === 'mat' ? 0.5 : 0.8); if (k !== 'mat') this.snd('switch', 0.3); bus.emit('tableOpen', p, k);
   }
   /** a table's models, fetched while there is time */
   private warming = new Map<Kind, Promise<unknown>>();
-  warm(k: Kind) { let w = this.warming.get(k); if (!w) this.warming.set(k, (w = Promise.all([...(SHEETED[k] ?? []).map(craftModel), ...(k === 'wood' ? [loadShop('wood')] : [])]).catch((e) => { this.warming.delete(k); console.warn('craft models', e); }))); return w; }
+  warm(k: Kind) { let w = this.warming.get(k); if (!w) this.warming.set(k, (w = Promise.all((SHEETED[k] ?? []).map(craftModel)).catch((e) => { this.warming.delete(k); console.warn('craft models', e); }))); return w; }
   private get pitch() { return this.kind === 'mat' ? 50 : 24; }
-  private resume() { if (!this.open || fpOwner() || !fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return; keepEye(NAME, this.pitch); this.suspended = false; this.film(); this.root.classList.add('on'); G.input.pointerOverUI = true; this.dirty = true; }
-  /** a table that has its own workshop is drawn at the screen's own size, in the light of its lamp */
-  private film() { const sh = this.set?.shop, on = !!sh && this.open && !this.suspended; G.pr.full = on ? (r, w, h) => { this.hud.traverse((o) => o.layers.set(HUD_LAYER)); const k = Math.min(1, 1920 / w); return sh!.draw(r, G.pr.overlayScene, fpCamera(), this.set.g, Math.round(w * k), Math.round(h * k)); } : null; }
+  private resume() { if (!this.open || fpOwner() || !fpClaim(NAME, 3, { cinematic: 'full', eyePitch: this.pitch })) return; keepEye(NAME, this.pitch); this.suspended = false; this.root.classList.add('on'); G.input.pointerOverUI = true; this.dirty = true; }
   close() {
-    if (!this.open) return; this.open = false; this.film(); this.clear(); this.root.classList.remove('on', 'work'); document.body.classList.remove('cwk-on'); G.hudBody?.setHidden?.('bench', false); G.pr.overlayLit = G.pr.overlaySheet = false; this.word(this.nameEl, null); this.word(this.rpEl, null);
+    if (!this.open) return; this.open = false; this.clear(); this.root.classList.remove('on', 'work'); document.body.classList.remove('cwk-on'); G.hudBody?.setHidden?.('bench', false); G.pr.overlayLit = G.pr.overlaySheet = false; this.word(this.nameEl, null); this.word(this.rpEl, null);
     if (fpOwner() === NAME) fpRelease(NAME); G.input.pointerOverUI = false; this.down = false; bus.emit('tableClose', G.local);
   }
   /** one step back: put the work down, or get up */
@@ -151,7 +147,7 @@ export class TableView {
       for (let c = 0; c < show; c++) this.lay(got[Math.min(c, got.length - 1)]?.key ?? key, V(x + (c - (show - 1) / 2) * 0.045 * big, 0, 0.185 - c * 0.03 * big), Math.min(0.13 * big, w * 0.85), false, part ? !have : c >= have, i++ * 0.075);
       this.num(part ? (inp.fluid ? `${inp.fluid[1]} L` : '') : `${Math.min(have, 99)}/${n}`, part ? !have : have < n, V(x, 0, 0.247));
     });
-    tools.forEach((inp, j) => { const got = pool.find((it) => matches(it, inp.item)); this.lay(got?.key ?? partKey(inp.item, pool, () => allItemDefs()), this.kind === 'wood' ? V(0.36 + j * 0.11, 0, -0.03) : V(this.kind === 'sew' ? -0.4 - j * 0.12 : 0.47 + j * 0.1, 0, 0.17 - j * 0.02), 0.2, true, !got, i++ * 0.075); });
+    tools.forEach((inp, j) => { const got = pool.find((it) => matches(it, inp.item)); this.lay(got?.key ?? partKey(inp.item, pool, () => allItemDefs()), V(this.kind === 'sew' ? -0.4 - j * 0.12 : 0.47 + j * 0.1, 0, 0.17 - j * 0.02), 0.2, true, !got, i++ * 0.075); });
     place.forEach(([k, n], j) => { const at = V(this.kind === 'sew' ? -0.42 - (tools.length + j) * 0.13 : 0.5 + (tools.length + j) * 0.13, 0, 0.15); this.lay(k, at, 0.17, true, true, i++ * 0.075); if (n) this.num(n, true, V(at.x, 0, at.z + 0.1)); });
   }
 

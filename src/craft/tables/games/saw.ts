@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Act, type Ctx, type View } from '../act';
 import { part } from '../look';
-import { V, near, clamp, clamp01, wander, kit, tool, Gauge, split, geoOf, Chips, mark } from './kit';
+import { V, near, clamp, clamp01, wander, kit, Gauge, split, geoOf, Chips, mark } from './kit';
 
 /** the board: its top, its underside, its far and near edge, where the line is */
 const TOP = 0.042, LOW = 0.018, FAR = -0.058, NEAR = 0.058, CX = 0.158, NEED = 1.7;
@@ -17,14 +17,14 @@ export class SawCut extends Act {
   private get tilt() { return 0.2 * (1 - this.k) ** 1.5 + 0.02; }
   private get front() { return clamp(FAR + (TOP - this.y0) / Math.tan(this.tilt), FAR, NEAR); }
   begin(c: Ctx) {
-    const m = kit('cr_wood_kit'); this.g.position.copy(c.at); this.g.add(tool(c.set, m, 'hook'));
-    const b = geoOf(tool(c.set, m, 'stock'))[0], [gl, gr] = split(b.geometry, CX); this.left = new THREE.Mesh(gl, b.material); this.right = new THREE.Group(); const rm = new THREE.Mesh(gr, b.material); this.right.add(rm); for (const q of [this.left, rm]) { q.castShadow = q.receiveShadow = true; q.position.y = TOP; }
+    const m = kit('cr_wood_kit'); this.g.position.copy(c.at); this.g.add(part(m, 'hook'));
+    const b = geoOf(part(m, 'stock'))[0], [gl, gr] = split(b.geometry, CX); this.left = new THREE.Mesh(gl, b.material); this.right = new THREE.Group(); const rm = new THREE.Mesh(gr, b.material); this.right.add(rm); for (const q of [this.left, rm]) { q.castShadow = q.receiveShadow = true; q.position.y = TOP; }
     this.g.add(this.left, this.right);
     // the fresh wood on both faces of the cut, shut inside until the end comes off
-    const e1 = tool(c.set, m, 'cutend'), e2 = tool(c.set, m, 'cutend'); e1.position.set(CX - 0.0009, TOP, 0); e2.position.set(CX + 0.0009, TOP, 0); this.g.add(e1); this.right.add(e2);
+    const e1 = part(m, 'cutend'), e2 = part(m, 'cutend'); e1.position.set(CX - 0.0009, TOP, 0); e2.position.set(CX + 0.0009, TOP, 0); this.g.add(e1); this.right.add(e2);
     const ln = mark(0.0016, NEAR - FAR, 0x2a2623); ln.position.set(CX, TOP + 0.0004, 0); this.g.add(ln); const lf = new THREE.Mesh(new THREE.PlaneGeometry(0.0016, TOP - LOW), ln.material); lf.position.set(CX, (TOP + LOW) / 2, NEAR + 0.0004); this.g.add(lf);
     const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(25 * 2 * 3), 3)); const ix: number[] = []; for (let i = 0; i < 24; i++) ix.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); kg.setIndex(ix); const dk = new THREE.MeshBasicMaterial({ color: 0x140b05, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }); this.kerf = new THREE.Mesh(kg, dk); this.kerf.frustumCulled = false; this.slit = new THREE.Mesh(new THREE.PlaneGeometry(0.0034, 1), dk); this.slit.visible = false; this.g.add(this.kerf, this.slit);
-    this.saw = tool(c.set, m, 'saw'); this.saw.rotation.order = 'YXZ'; this.g.add(this.saw); this.bits = new Chips(m, 'cutend', 170, [0.0028, 0.0016, 0.0022]); this.grit = new Chips(m, 'cutend', 120, [0.0036, 0.002, 0.003], 0xf2dcb8); this.g.add(this.bits.m, this.grit.m);
+    this.saw = part(m, 'saw'); this.saw.rotation.order = 'YXZ'; this.g.add(this.saw); this.bits = new Chips(m, 'cutend', 170, [0.0028, 0.0016, 0.0022]); this.grit = new Chips(m, 'cutend', 120, [0.0036, 0.002, 0.003], 0xf2dcb8); this.g.add(this.bits.m, this.grit.m);
     this.gauge = new Gauge(c.hud, m, { sight: [0, 0, 0], sight_needle: [0, -0.002, 0.004], sight_cursor: [-0.06, -0.08, 0.004] }, -0.325, 0.125, 1.02, 0.28);
   }
   view(): View { const k = this.fall >= 0 ? 1 : 0; return { at: V(this.g.position.x + 0.105 - k * 0.03, TOP, this.g.position.z + 0.085), d: 0.64 - this.k * 0.05 + k * 0.06, pitch: 0.8, yaw: 0.46, sx: 0, sy: 0 }; }

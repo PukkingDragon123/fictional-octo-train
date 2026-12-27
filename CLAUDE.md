@@ -48,9 +48,15 @@
   Larger pieces (the organ machine) go through itempass.py. No smooth renders, no gradients, whole screen pixels, no gilt.
 - **The unit looks the same everywhere**: any menu that shows it uses the rig with the world's own paint (no `hd`), so its clothes
   match the game.
-- **Crafting tables are the workbench** (docs/style/ui-workbench.png, tools/blender/bench, src/craft/tables/shop): a real workshop with
-  its light baked in Cycles, everything that moves lit by the same lamp (src/gfx/lamp.ts), drawn at the screen's own size, no ink
-  line, no backpack; leather and knit work gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
+- **IT IS A PIXEL-ART GAME. EVERYTHING STAYS IN THE GAME'S OWN OLD STYLE** (the user, 2026-12-27, on a workbench rebuilt from photographed
+  textures with baked light: "we have lost the plot, is this still the same game", "make it like the old game style, everything,
+  polish, don't give me any more bs"). Painted pixel textures in the game's palette, crisp pixels, the dark line, the game's colours.
+  "Realistic lighting" means a lamp that makes a warm pool, soft fall-off and shadows WITHIN that style, never a photo look, never
+  photographed textures shown raw, never native-resolution smooth 3D. This rule beats every other line here. Before showing anything:
+  put its screenshot next to one of the level (docs/style/game.png) and ask whether it is one game. Polish what exists; do not replace it.
+- **Crafting tables** (docs/style/ui-workbench.png): the painted benches (tools/blender/ui/cr_*.py) through the close-up pixel pass, a
+  cool key and a warm desk lamp; no backpack; knit and leather gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
+  Metal is one clean tone with worn edges (tools/blender/ui/unblotch.py), never patches.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
