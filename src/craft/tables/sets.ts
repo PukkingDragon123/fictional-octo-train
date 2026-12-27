@@ -130,17 +130,19 @@ function research(): SetUp {
 
 /** the mat: a canvas roll unrolled on the carpet, loops and pockets sewn along its far half */
 function mat(): SetUp {
-  const d = new Dress(), c = d.s('canvas', 3.4), h = d.s('tarp', 4), le = d.s('leather', 5), br = d.s('brass', 8);
-  c.jbox(0, 0, 0, 1.72, 0.012, 0.86, 0xd8d4c0, 0.003, 5); h.box(0, 0.0, -0.44, 1.76, 0.014, 0.05, 0x9ab070, 0.004); h.box(0, 0.0, 0.44, 1.76, 0.014, 0.05, 0x9ab070, 0.004); for (const x of [-0.87, 0.87]) h.box(x, 0, 0, 0.04, 0.014, 0.92, 0x9ab070, 0.004);
+  const d = new Dress(), c = d.s('canvas', 3.4), h = d.s('tarp', 4), le = d.s('leather', 5), br = d.s('steel', 8);
+  // the level's old carpet under it
+  d.s('felt', 2.2, { color: 0xe0c070 }).jbox(0, -0.02, 0, 5, 0.018, 4, 0xffffff, 0.001, 2);
+  c.jbox(0, 0, 0, 1.72, 0.012, 0.86, 0xe8dcc0, 0.003, 5); h.box(0, 0.0, -0.44, 1.76, 0.014, 0.05, 0x8c8a78, 0.004); h.box(0, 0.0, 0.44, 1.76, 0.014, 0.05, 0x8c8a78, 0.004); for (const x of [-0.87, 0.87]) h.box(x, 0, 0, 0.04, 0.014, 0.92, 0x8c8a78, 0.004);
   // the far end still curls; two straps
-  c.cyl(-0.9, 0.05, 0, 0.0, 0.0001, 0xffffff, 6); h.capsule(0, 0.04, -0.5, 0.045, 1.74, 0xa8bc7c, [0, 0, Math.PI / 2]); for (const x of [-0.55, 0.55]) { le.box(x, 0.004, -0.02, 0.05, 0.014, 0.99, 0xc88850, 0.003); le.ring(x, 0.04, -0.5, 0.05, 0.012, 0xc88850, 10, [0, Math.PI / 2, 0]); br.ring(x, 0.022, 0.4, 0.024, 0.005, 0xffffff, 6, [Math.PI / 2, 0, 0]); }
+  c.cyl(-0.9, 0.05, 0, 0.0, 0.0001, 0xffffff, 6); h.capsule(0, 0.04, -0.5, 0.045, 1.74, 0x9a9884, [0, 0, Math.PI / 2]); for (const x of [-0.55, 0.55]) { le.box(x, 0.004, -0.02, 0.05, 0.014, 0.99, 0xc89068, 0.003); le.ring(x, 0.04, -0.5, 0.05, 0.012, 0xc89068, 10, [0, Math.PI / 2, 0]); br.ring(x, 0.022, 0.4, 0.024, 0.005, 0xffffff, 6, [Math.PI / 2, 0, 0]); }
   // the pocket strip where the things lie: dark felt, sewn down in a dozen squares, a leather lip on each
-  const fe = d.s('felt', 4, { color: 0x4a6a58 }), st = d.s('burlap', 9); fe.jbox(0, 0.012, -0.235, 1.26, 0.006, 0.43, 0xffffff, 0.002, 4); for (let r = 0; r < 3; r++) le.jbox(0, 0.017, -0.445 + r * 0.208, 1.27, 0.005, 0.013, 0xb87844, 0.001, r + 2); for (let i = 0; i <= 6; i++) le.box((i - 3) * 0.208, 0.017, -0.235, 0.008, 0.005, 0.41, 0xb87844, 0.001);
+  const fe = d.s('felt', 4, { color: 0x6c7880 }), st = d.s('burlap', 9); fe.jbox(0, 0.012, -0.235, 1.26, 0.006, 0.43, 0xffffff, 0.002, 4); for (let r = 0; r < 3; r++) le.jbox(0, 0.017, -0.445 + r * 0.208, 1.27, 0.005, 0.013, 0xb88058, 0.001, r + 2); for (let i = 0; i <= 6; i++) le.box((i - 3) * 0.208, 0.017, -0.235, 0.008, 0.005, 0.41, 0xb88058, 0.001);
   for (let i = 0; i < 44; i++) st.box(-0.6 + i * 0.028, 0.0185, -0.028, 0.014, 0.001, 0.003, 0xfff0c0, 0.0003);
   d.item('knife_hunting', 0.72, 0.014, -0.06, 0.24, 0.1); d.item('rope', -0.73, 0.014, -0.1, 0.2, 0.4); d.item('pliers', 0.74, 0.014, 0.2, 0.17, -0.4); d.item('matches', -0.76, 0.014, 0.14, 0.09, 0.5); d.item('needle', 0.67, 0.014, 0.33, 0.08, 0.9);
   d.tool('set_mortar', ['bowl', 'pestle'], -0.7, 0.012, 0.32, 0, 1.1, 0.2); d.part.pestle.position.set(0.02, 0.02, 0); d.part.pestle.rotation.z = -0.5;
-  const la = d.item('lantern', 1.06, 0, -0.24, 0.42, 0.4, true); la.position.y = 0.2;
-  return d.done('mat', { rack: { y: 0.03, dy: 0.208, dx: 0.208, z: -0.34, nx: 6, ny: 2, lie: true }, lamp: [[V(0.95, 0.75, -0.1), V(-0.1, 0, 0.05), 0xffdcaa, 12], [V(-0.8, 0.9, 0.5), V(0, 0, 0), 0xffe8c8, 6]] });
+  const la = d.item('lantern', 1.06, 0, -0.24, 0.42, 0.4, true); la.position.y = 0.0;
+  return d.done('mat', { sheet: true, rack: { y: 0.03, dy: 0.208, dx: 0.208, z: -0.34, nx: 6, ny: 2, lie: true }, lamp: [[V(0.95, 0.62, -0.1), V(-0.05, 0, 0.05), 0xffcf8a, 4.4], [V(-0.8, 1.05, 0.6), V(0, 0, 0), 0xe8ecf4, 2.0]] });
 }
 
 const MAKE: Record<Kind, () => SetUp> = { wood, sew, med, elec, research, mat, cook: wood };

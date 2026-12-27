@@ -127,20 +127,19 @@ function enamel(p: PixelCanvas, r: Rng, base: number, seed: number, chips = 14) 
 
 // ---------------------------------------------------------------- cloth
 function weave(p: PixelCanvas, r: Rng, o: { base: number; coarse?: number; stripes?: [number, number][]; stains?: number; seed: number; gap?: number }) {
-  const ramp = makeRamp(o.base, 6, { hueShift: 0.02, spread: 0.4 });
-  const k = o.coarse ?? 1;
+  const ramp = makeRamp(o.base, 6, { hueShift: 0.02, spread: 0.24 });
+  const k = o.coarse ?? 1; // (one even cloth: no patches of another shade, no stains, which read as camouflage)
   p.each((x, y) => {
     const cx = Math.floor(x / k), cy = Math.floor(y / k);
     const over = (cx + cy) & 1;
     const th = over ? (y % k) / k : (x % k) / k;
-    let v = 0.5 + (over ? 0.12 : -0.12) + (fbm(p, x, y, 3, o.seed, 2) - 0.5) * 0.45 + (hashf(over ? cx : cy, 7, o.seed) - 0.5) * 0.25;
+    let v = 0.5 + (over ? 0.09 : -0.09) + (hashf(over ? cx : cy, 7, o.seed) - 0.5) * 0.12;
     if (k > 1) v -= Math.abs(th - 0.5) * 0.35;
     if (o.gap && ((x % k === 0 && !over) || (y % k === 0 && over))) v -= o.gap;
     p.set(x, y, rampAt(p, ramp, x, y, v));
   });
   for (const [y, c] of o.stripes ?? []) for (let x = 0; x < p.w; x++) for (let j = 0; j < 2; j++) p.blend(x, y + j, c, ((x + j) & 1) ? 0.85 : 0.65);
-  for (let i = 0; i < (o.stains ?? 0); i++) p.stain(r.float(0, p.w), r.float(0, p.h), r.float(3, 8), scaleHex(o.base, 0.6), scaleHex(o.base, 0.42), i + o.seed);
-  p.grime(scaleHex(o.base, 0.45), 0.5, 4, o.seed + 6, 0.5);
+  for (let i = 0; i < (o.stains ?? 0); i++) { const x = r.int(0, p.w - 1), y = r.int(0, p.h - 1); for (let j = 0; j < 3; j++) p.blend(x + j, y, ramp[1], 0.6); } // a pulled thread here and there
 }
 
 // ---------------------------------------------------------------- recipes
@@ -249,22 +248,21 @@ const R: Record<TexKind, Recipe> = {
   } },
   rubber: { w: 32, h: 32, rough: 0.9, metal: 0, draw: (p, r) => { const ramp = makeRamp(0x2a2622, 5, { spread: 0.35 }); p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.5 + (hashf(x, y, 131) - 0.5) * 0.5))); scratch(p, r, ramp[4], 5, 6, -1, 0.4); } },
   leather: { w: 64, h: 64, rough: 0.7, metal: 0, draw: (p, r) => {
-    const ramp = makeRamp(0x6a3e22, 6, { spread: 0.45 });
-    p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.55 + (fbm(p, x, y, 8, 141, 3) - 0.5) * 0.36 + (hashf(x, y, 141) - 0.5) * 0.12)));
-    for (let i = 0; i < 14; i++) { const x = r.float(0, 64), y = r.float(0, 64), l = r.float(4, 12), a = r.float(0, 3); for (let k = 0; k < l; k++) p.blend(x + Math.cos(a) * k, y + Math.sin(a) * k + Math.sin(k) * 0.6, ramp[0], 0.5); }
+    const ramp = makeRamp(0x7a563c, 6, { spread: 0.24 });
+    p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.55 + (hashf(x, y, 141) - 0.5) * 0.06)));
+    for (let i = 0; i < 5; i++) { const x = r.float(0, 64), y = r.float(0, 64), l = r.float(4, 12), a = r.float(0, 3); for (let k = 0; k < l; k++) p.blend(x + Math.cos(a) * k, y + Math.sin(a) * k + Math.sin(k) * 0.6, ramp[1], 0.4); }
   } },
 
-  canvas: { w: 64, h: 64, rough: 0.95, metal: 0, draw: (p, r) => weave(p, r, { base: 0x7a7250, coarse: 1, stains: 4, seed: 151 }) },
+  canvas: { w: 64, h: 64, rough: 0.95, metal: 0, draw: (p, r) => weave(p, r, { base: 0xa89c80, coarse: 1, stains: 4, seed: 151 }) },
   burlap: { w: 64, h: 64, rough: 1, metal: 0, draw: (p, r) => {
     weave(p, r, { base: 0x9a8058, coarse: 3, gap: 0.45, stains: 2, seed: 161 });
     for (let i = 0; i < 60; i++) { const x = r.float(0, 64), y = r.float(0, 64), a = r.float(0, 3.14); for (let k = 0; k < 4; k++) p.blend(x + Math.cos(a) * k, y + Math.sin(a) * k, 0xc8a878, 0.5); }
   } },
   tarp: { w: 64, h: 64, rough: 0.7, metal: 0, draw: (p, r) => {
-    weave(p, r, { base: 0x4a5444, coarse: 1, stains: 3, seed: 171 });
-    for (let i = 0; i < 3; i++) p.stain(r.float(0, 64), r.float(0, 64), r.float(5, 11), 0x3a0a08, 0x22060a, i + 4);
+    weave(p, r, { base: 0x7a7c70, coarse: 1, stains: 3, seed: 171 });
   } },
   rag: { w: 64, h: 64, rough: 0.95, metal: 0, draw: (p, r) => weave(p, r, { base: 0xb8a888, coarse: 1, stripes: [[10, 0x8a2a22], [14, 0x8a2a22], [44, 0x2a3a6a]], stains: 5, seed: 181 }) },
-  felt: { w: 64, h: 64, rough: 1, metal: 0, draw: (p, r) => { const ramp = makeRamp(0x2e4a34, 6, { spread: 0.35 }); p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.5 + (hashf(x, y, 191) - 0.5) * 0.4 + (fbm(p, x, y, 4, 192, 2) - 0.5) * 0.3))); p.stain(20, 30, 9, 0x1e3424, 0x12241a, 2); void r; } },
+  felt: { w: 64, h: 64, rough: 1, metal: 0, draw: (p, r) => { const ramp = makeRamp(0x8c8c84, 6, { spread: 0.24 }); p.each((x, y) => { const h = hashf(x, y, 191); p.set(x, y, ramp[h < 0.07 ? 2 : h > 0.95 ? 4 : 3]); }); void r; } },
 
   stone: { w: 64, h: 64, rough: 0.92, metal: 0, draw: (p, r) => {
     const ramp = makeRamp(0x6e6a62, 6, { spread: 0.5 });

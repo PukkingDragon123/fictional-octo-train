@@ -37,7 +37,7 @@ const NAME = 'bench', PACK = V(0.02, -0.16, 0.72);
 /** the camera's place over the top: at rest, and leaning in over the work */
 const IDLE = V(0, -0.33, -2), MAT = V(0, -0.04, -1.78), CLOSE = V(0, -0.09, -1.34);
 /** the tables rebuilt in the look of the sheets (round 47), and the models each stands on */
-const SHEETED: Partial<Record<Kind, CraftModel[]>> = { wood: ['cr_wood', 'cr_wood_top', 'cr_wood_kit'], sew: ['cr_wood', 'cr_sew', 'cr_sew_top', 'cr_sew_mc', 'cr_sew_kit'], med: ['cr_wood', 'cr_wood_top'], elec: ['cr_wood', 'cr_wood_top'], research: ['cr_wood', 'cr_wood_top', 'cr_sew'] };
+const SHEETED: Partial<Record<Kind, CraftModel[]>> = { wood: ['cr_wood', 'cr_wood_top', 'cr_wood_kit'], sew: ['cr_wood', 'cr_sew', 'cr_sew_top', 'cr_sew_mc', 'cr_sew_kit'], med: ['cr_wood', 'cr_wood_top'], elec: ['cr_wood', 'cr_wood_top'], mat: ['cr_wood', 'cr_wood_top'], research: ['cr_wood', 'cr_wood_top', 'cr_sew'] };
 interface Want { p: THREE.Vector3; pose: HandPose; roll: number; from: [number, number, number] | null }
 /** one thing laid out for the work */
 interface Part { o: ItemObj; sh: THREE.Mesh; at: THREE.Vector3; y: number; t: number; keep: boolean; miss: boolean; landed: boolean; gone: number; to: THREE.Vector3 | null; aside: THREE.Vector3 | null }

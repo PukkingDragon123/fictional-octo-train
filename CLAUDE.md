@@ -59,6 +59,9 @@
 - **Crafting tables** (docs/style/ui-workbench.png): the painted benches (tools/blender/ui/cr_*.py) through the close-up pixel pass, a
   cool key and a warm desk lamp; no backpack; knit and leather gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
   Metal is one clean tone with worn edges (tools/blender/ui/unblotch.py), never patches.
+- **The health check** (docs/style/ui-health.png): the painted exam room (tools/blender/ui/cr_exam.py): off-white tiles, grey enamel,
+  checked lino, surgical lamp. Wounds are painted on the skin where they landed (src/survival/wounds.ts, src/entities/gg/wounds.ts) and
+  go through bleeding, dressed, soaked, stitched, scar. Close-up surfaces (src/craft/fpTex.ts) are one even coat or cloth, never patches.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
