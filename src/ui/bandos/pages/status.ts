@@ -1,6 +1,6 @@
 // STATUS: three panes. What its body reads, with the pulse as it beats; the unit itself in the scanner, live, in the clothes
 // it has on, every sore burning on the body where it is; and what is wrong with it, by name, the worst first. Pressing a
-// wound opens the health check, where it is treated.
+// wound opens the health check here, where it is treated; it can be floated out over the game.
 import { G } from '../../../game/G';
 import { Figure } from '../../kit/figure';
 import { INJURY_INFO, PART_NAMES, type Injury } from '../../../survival/body';
@@ -8,7 +8,7 @@ import { clamp } from '../../kit/feel';
 import type { Glass, WatchPage } from '../glass';
 import { PH, VIEW, W } from '../look';
 import { AIL } from '../../kit/ails';
-import { healthPanel } from '../../body/healthPanel';
+import { HealthView, healthPanel } from '../../body/healthPanel';
 
 interface Ail { key: string; name: string; level: number; good: boolean }
 const vitals = () => { const b = G.local?.body as unknown as Record<string, number> | undefined, v = G.hudBody as unknown as { vit?: { sanityShown?: number } } | undefined; return b ? { heart: Math.max(0, b.health ?? 100), mind: Math.max(0, v?.vit?.sanityShown ?? b.lucidity ?? 100), food: 100 - (b.hunger ?? 0), water: 100 - (b.thirst ?? 0), rest: 100 - (b.fatigue ?? 0), panic: b.panic ?? 0 } : null; };
@@ -23,6 +23,8 @@ const LW = 128, FX = LW + 5, FW = 140, FH = VIEW.h - 2, RX = FX + FW + 6, RW = V
 /** how it stands: what the next hand on it would be for */
 const state = (w: Injury, bleed: number): string[] => [bleed > 0.02 ? 'blood' : '', w.infection > 0.15 ? 'germ' : '', w.splinted ? 'splint' : '', w.stitched ? 'stitch' : '', w.bandage ? 'bandage' : ''].filter(Boolean).slice(0, 2);
 export function statusPage(): WatchPage {
+  /** the health check is up in this window: a wound was pressed */
+  let care = false; const view = new HealthView();
   let fig: Figure | null = null, head = 0, ph = 0, turnV = 0, lastX = -999, bad = 0; const trace = new Float32Array(N);
   /** the pulse, drawn as it beats */
   const pulse = (g: Glass, dt: number, x0: number, y0: number, bpm: number, dead: boolean, col: string) => {
@@ -31,9 +33,10 @@ export function statusPage(): WatchPage {
   };
   return {
     note: () => (bad ? `${bad} wound${bad > 1 ? 's' : ''}` : 'No wounds'),
-    close() { fig?.dispose(); fig = null; },
+    close() { fig?.dispose(); fig = null; view.close(); care = false; },
+    wheel: (d) => care && view.wheel(d),
     draw(g, d, dt) {
-      const p = g.p, u = G.local, v = vitals(); if (!u || !v) return; const t = g.t, body = u.body; fig ??= new Figure(FW - 4, FH - 4, SPAN); fig.mid = 0.95;
+      const p = g.p, u = G.local, v = vitals(); if (!u || !v) return; if (care) { view.draw(g, d, dt, u, 0, 0, VIEW.w, VIEW.h, [['Float', () => { const id = view.sel; os_(); setTimeout(() => healthPanel().show(id ?? undefined), 260); }], ['Back', () => { care = false; view.close(); }]]); return; } const t = g.t, body = u.body; fig ??= new Figure(FW - 4, FH - 4, SPAN); fig.mid = 0.95;
       // ---- what it reads
       d.group('Readings', 0, 0, LW, 172); const val = [v.heart, v.mind, v.food, v.water, v.rest];
       ROWS.forEach(([k, name, c, hi], i) => { const y = 17 + i * 30, n = val[i], low = n < 30, up = low && Math.sin(t * 8) > 0; d.pic(k, 19, y + 15, 20, { up: up ? 1 : 0 }); p.text(name, 34, y - 1, W.ink); p.text(String(Math.round(n)), LW - 8, y - 1, low ? '#a01c10' : W.ink, { align: 'r' }); d.meter(33, y + 16, LW - 41, 12, n / 100, low ? (up ? '#ff5a3a' : '#8a1c10') : c, low ? '#ffb09c' : hi); });
@@ -49,7 +52,7 @@ export function statusPage(): WatchPage {
       const ails = (body as unknown as { moodles(h: number): Ail[] }).moodles((u as unknown as { heavyLoad(): number }).heavyLoad?.() ?? 0).filter((m) => !m.good && !READ.has(m.key)).sort((m, n) => n.level - m.level), wn = Math.min(4, shown.length), an = Math.min(ails.length, 5 - Math.max(1, wn)), wh = Math.max(1, wn) * 40 + 20, from = ails.length > an ? Math.floor(t / 3) % ails.length : 0;
       d.group('Wounds', RX, 0, RW, wh); if (!wn) { d.pic('bandage', RX + 20, 36, 20, { dim: true }); p.text('Nothing open', RX + 36, 25, W.dim); }
       shown.forEach(({ w, b }, i) => {
-        const y = 17 + i * 40, id = 'w' + w.id, z = g.zone(id, RX + 4, y, RW - 8, 38, () => { os_(); setTimeout(() => healthPanel().show(w.id), 260); }), on = z.up > 0.4, wet = b > 0.02, rot = w.infection > 0.15; if (on) p.box(RX + 4, y, RW - 8, 38, W.pick); d.slab(RX + 5, y + 1, 36, 36, true, '#1c1a14'); d.pic(CAUSE[w.type] ?? 'blood', RX + 23, y + 19, 32); const ink = on ? W.pickInk : W.ink;
+        const y = 17 + i * 40, id = 'w' + w.id, z = g.zone(id, RX + 4, y, RW - 8, 38, () => { care = true; view.sel = w.id; }), on = z.up > 0.4, wet = b > 0.02, rot = w.infection > 0.15; if (on) p.box(RX + 4, y, RW - 8, 38, W.pick); d.slab(RX + 5, y + 1, 36, 36, true, '#1c1a14'); d.pic(CAUSE[w.type] ?? 'blood', RX + 23, y + 19, 32); const ink = on ? W.pickInk : W.ink;
         p.text(PART_NAMES[w.part], RX + 45, y - 1, ink, { max: RW - 52 }); const s = wet ? 'Bleeding' : rot ? 'Infected' : w.bandage ? 'Dressed' : w.stitched ? 'Stitched' : w.splinted ? 'Splinted' : INJURY_INFO[w.type].name; p.text(s, RX + 45, y + 13, wet || rot ? (on ? '#ffb09a' : '#a01c10') : on ? '#bfe8b8' : W.dim, { max: RW - 52 }); d.meter(RX + 45, y + 28, 60, 9, w.sev, wet || rot ? '#e0412e' : '#d8862c', '#ffc0a0'); state(w, b).forEach((k, q) => d.pic(k, RX + 118 + q * 17, y + 30, 16));
         // a line from the sore to its row
         const at = fig!.at(w.part); if (at) { const sx = Math.round(FX + 2 + clamp(at[0], 8, FW - 12)), sy = Math.round(2 + clamp(at[1], 8, FH - 12)), ry = y + 19, kx = FX + FW - 20 + i * 4, c = on ? PH.hot : wet || rot ? PH.red : PH.gold, r = 5 + (on ? 1 : 0); for (const [X, Y, w_, h_] of [[Math.min(sx + r, kx), sy, Math.abs(kx - sx - r) + 1, 1], [kx, Math.min(sy, ry), 1, Math.abs(ry - sy) + 1], [kx, ry, FX + FW - 3 - kx, 1]]) { p.box(X, Y + 1, w_, h_, '#020604'); p.box(X, Y, w_, h_, c); } p.frame(sx - r, sy - r, r * 2 + 1, r * 2 + 1, c); }

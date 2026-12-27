@@ -57,13 +57,17 @@
   And not over-pixelated either (the user, same day: "don't pixelate that much, just make sure everything is good and stylized"): the level's own fine
   pixel size, clean painted tones, a firm dark line. The menu hall uses `drawn` in its Grade (src/ui/menus/scene/post.ts, uPaint).
 - **Crafting tables** (docs/style/ui-workbench.png): the painted benches (tools/blender/ui/cr_*.py) through the close-up pixel pass, a
-  cool key and a warm desk lamp; no backpack; knit and leather gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
+  cool key and a warm desk lamp; no backpack; the unit's own blocky gloves and plain yellow sleeve.
   Metal is one clean tone with worn edges (tools/blender/ui/unblotch.py), never patches.
 - **The health check is a small window over the live game, like Project Zomboid's** (src/ui/body/healthPanel.ts, docs/style/ui-health.png; the user, 2026-12-27, on
-  a painted exam room: "what is hospital room or something, remove that bs, make game feel more like zomboid, realistic"). Never a
+  a painted exam room: "what is hospital room or something, remove that bs, make game feel more like zomboid, realistic"). It is also in the
+  watch's Status program, the same view (HealthView); the window is the quick way. Never a
   separate room or camera for a routine thing: the world goes on, the unit does the work where it stands as a timed action. The
   body with its real wounds, the hurt parts and how they stand, what can be done and with what. Wounds go through bleeding,
   dressed, soaked, stitched, scar (src/survival/wounds.ts). Close-up surfaces (src/craft/fpTex.ts) are one even coat, no patches.
+- **First-person hands are the unit's own blocky hands** (src/fp/handRig.ts, glovePaint.ts; the user, 2026-12-27, on a scanned smooth
+  glove: "hands make it the same blocky hands bro"): faceted fingers, the glove it wears in the level, painted in pixels, one even
+  coat, under the same stepped light as the table. Never a scan, never smooth, never other gloves put on for a job.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in

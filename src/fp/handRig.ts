@@ -14,7 +14,7 @@
 // fingers close on the thing instead of through it.
 import * as THREE from 'three';
 import { handPaint, handUv, type HandLook, type Zone } from './glovePaint';
-import { handPack, whenHands, handMat, picOf, handInverses } from './handSkin';
+import { SHEET, sheetLight } from '../gfx/sheet';
 export type { HandLook } from './glovePaint';
 
 export type F3 = [number, number, number];
@@ -244,11 +244,13 @@ export function gripFor(kind: 'cyl' | 'ball', r: number): PoseDef {
 }
 
 // ---------------------------------------------------------------- the look
-/** the hand's material: its own painted atlas (./glovePaint.ts), lit plainly so the paint's few tones stay themselves; a
- *  little of its own light, so a black glove never sinks into the dark */
-function material(look: HandLook): THREE.MeshStandardMaterial {
+/** the hand's material: its own painted atlas (./glovePaint.ts), under the light everything else in the close-ups is under
+ *  (a few clean steps, src/gfx/sheet.ts), with a breath of its own so a black glove never sinks into the dark */
+function material(look: HandLook): THREE.MeshLambertMaterial {
   const map = handPaint(look, [...FING.map((f) => f.len as number[]), THUMB.len as number[]]), gum = look.kind === 'hazmat' || look.kind === 'rubber';
-  return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: gum ? 0.56 : look.kind === 'leather' ? 0.62 : look.kind === 'work' ? 0.95 : 0.74, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: gum ? 0.3 : 0.1 });
+  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: gum ? 0.12 : 0.04 });
+  m.onBeforeCompile = (s) => { s.uniforms.uSheet = SHEET.uSheet; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSheet;').replace('#include <envmap_fragment>', sheetLight(gum ? '0.4' : '0.1', undefined, '0.95')); };
+  m.customProgramCacheKey = () => 'fp-hand' + gum; return m;
 }
 
 // ---------------------------------------------------------------- the mesh (Gacha Garage's low-poly hand)
@@ -330,9 +332,8 @@ export class HandRig {
   private fb: THREE.Bone[][] = [];
   private tb: THREE.Bone[] = [];
   private mesh: THREE.SkinnedMesh;
-  private mat: THREE.MeshStandardMaterial;
+  private mat: THREE.MeshLambertMaterial;
   private look: HandLook;
-  private skel: THREE.Skeleton; private gone = false;
   private S = new Float32Array(NS);
   private from = new Float32Array(NS);
   private to = new Float32Array(NS);
@@ -377,8 +378,7 @@ export class HandRig {
     this.mesh.name = 'handMesh';
     this.group.add(this.mesh);
     this.group.updateMatrixWorld(true);
-    this.mesh.bind(this.skel = new THREE.Skeleton(bones), new THREE.Matrix4());
-    if (!this.real()) void whenHands().then(() => { if (!this.gone) this.real(); });
+    this.mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
     vecOf(this.target, this.S); vecOf(this.target, this.to);
     this.apply(this.S, false);
     this.anchors();
@@ -449,15 +449,9 @@ export class HandRig {
     return G.geometry();
   }
 
-  /** the modelled hand in place of the plain one (false: it is not here yet) */
-  private real(): boolean {
-    const p = handPack(); if (!p) return false; const m = this.mesh; if (m.geometry !== p.geo.glove && m.geometry !== p.geo.bare) { m.geometry.dispose(); this.mat.dispose(); m.bind(new THREE.Skeleton(this.skel.bones, handInverses(p, FING, THUMB)), new THREE.Matrix4()); }
-    m.geometry = this.look.kind === 'bare' ? p.geo.bare : p.geo.glove; m.material = handMat(p, picOf(this.look), this.look.color); return true;
-  }
-
   setLook(look: HandLook) {
     if (look.kind === this.look.kind && look.color === this.look.color && look.suit === this.look.suit) return;
-    this.look = look; if (this.real()) return;
+    this.look = look;
     const old = this.mesh.geometry;
     this.mesh.geometry = this.build(look);
     old.dispose();
@@ -605,7 +599,8 @@ export class HandRig {
   }
 
   dispose() {
-    this.gone = true; const p = handPack(); if (!p || (this.mesh.geometry !== p.geo.glove && this.mesh.geometry !== p.geo.bare)) { this.mesh.geometry.dispose(); this.mat.dispose(); }
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
     this.mesh.skeleton.dispose();
     this.group.removeFromParent();
   }

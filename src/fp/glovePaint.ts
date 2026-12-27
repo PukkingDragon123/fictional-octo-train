@@ -45,7 +45,7 @@ export function handPaint(look: HandLook, lens: number[][]): THREE.CanvasTexture
     const u = (x + 0.5) / WZ(z), E = z < 5 ? [0.25, 0.5, 0.75] : [0.14, 0.5, 0.64], side = u < E[0] ? 0 : u < E[1] ? 1 : u < E[2] ? 2 : 3, a = side ? E[side - 1] : 0, e = (u - a) / ((side < 3 ? E[side] : 1) - a);
     const palm = side === 1, back = side === 3, j = z < 5 ? J[z] : null, n = noise(x * 0.16 + z * 9, y * 0.16, 3), m = noise(x * 0.42, y * 0.42 + z * 5, 7), wX = X0(z) + x;
     // the light a round thing has: its middle paler than its edges, the back over the palm
-    let v = 2.9 + (back ? 0.45 : palm ? -0.1 : -0.35) + (0.5 - Math.abs(e - 0.42)) * 0.9 + (n - 0.5) * 1.3, R = main, soil = 0;
+    let v = 2.9 + (back ? 0.45 : palm ? -0.1 : -0.35) + (0.5 - Math.abs(e - 0.42)) * 0.9 + (n - 0.5) * 0.25, R = main, soil = 0;
     if (j) {
       for (const [i, q] of j.slice(0, 3).entries()) {
         const d = y - q; if (back) { v += bump(d, 4.5) * (bare ? 0.35 : 1.25) * (0.5 + m); if (i && (Math.abs(d) < 0.7 || Math.abs(Math.abs(d) - 2.4) < 0.6 && e > 0.16 && e < 0.84)) v -= bare ? 0.8 : 1.5; } else if (Math.abs(d) < 0.7) v -= bare ? 0.7 : 1.2; else if (Math.abs(d - 1.4) < 0.6) v += 0.5;
@@ -55,7 +55,7 @@ export function handPaint(look: HandLook, lens: number[][]): THREE.CanvasTexture
       if (palm && !bare) { const q = (x + (y >> 1) * 2) % 4; v += y & 1 ? -0.5 : q < 2 ? 0.8 : -0.7; }
       if (!palm && tip < 5) v += 0.7;
       if (bare && back && tip < 7.6 && tip > -1.5 && e > 0.2 && e < 0.8) { v = tip < 0.5 ? 6 : Math.abs(tip - 7) < 0.7 ? 2 : 4.7 + (e < 0.5 ? 0.6 : 0); soil = tip < 0.5 ? 0.35 : 0; }
-      if (kind === 'work' && palm) { R = HIDE; v = 3 + (n - 0.5) * 2.4 + (m > 0.72 ? -1 : 0); }
+      if (kind === 'work' && palm) { R = HIDE; v = 3 + (n - 0.5) * 0.3; }
     } else if (z === 5) {
       const y0 = (0.082 - Y0[5]) / TEX, wr = (0 - Y0[5]) / TEX;
       if (back) { const f = ((e * 4) % 1) - 0.5; v += bump(y - y0, 7) * (bare ? 0.3 : 1.5) * bump(f, 0.42) * (0.55 + m * 0.7); if (!bare && Math.abs(f) > 0.4 && y > y0 - 15) v -= 0.8; if (bare) { const t = Math.abs(((e * 4 + (y - y0) * 0.012 * (e - 0.5) * 4) % 1) - 0.5); if (t < 0.07 && y < y0 - 4 && y > wr) v += 0.6; if (noise(x * 0.12 + 40, y * 0.05, 9) > 0.7) v -= 0.4; } }
@@ -72,8 +72,8 @@ export function handPaint(look: HandLook, lens: number[][]): THREE.CanvasTexture
     // the seam down both edges: a groove with its lit lip; stitched on cloth
     if (!bare && !(z === 6 && R !== main) && (x === 0 || Math.floor((u - 0.5) * WZ(z)) === 0)) v = kind === 'work' ? (y % 3 < 2 ? 5.4 : 0.6) : 0.8; else if (!bare && gum && (x === 1 || Math.floor((u - 0.5) * WZ(z)) === 1)) v += 1.1;
     // scuffs and cracks
-    if (!bare && R === main) { if (noise(x * 0.4 + 20, y * 0.2 + z * 3, 11) > 0.84) v += gum ? 1.6 : 0.8; if (kind === 'leather' && noise(x * 0.6, y * 0.6, 13) > 0.72) v -= 1.3; }
-    let c = pick(R, v, x, y); soil += Math.max(0, noise(x * 0.11 + z * 17, y * 0.13, 21) - 0.62) * 1.8;
+    if (!bare && R === main) { if (noise(x * 0.4 + 20, y * 0.2 + z * 3, 11) > 0.93) v += 0.8; if (kind === 'leather' && noise(x * 0.6, y * 0.6, 13) > 0.72) v -= 1.3; }
+    let c = pick(R, v, x, y); 
     const s = Math.min(0.7, soil * (bare ? 0.3 : 0.8)); if (s > 0.3 + dith(x, y) * 0.08) c = mix(c, SOIL, bare ? 0.2 : 0.42);
     const o = ((H - 1 - y) * W + wX) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
   }

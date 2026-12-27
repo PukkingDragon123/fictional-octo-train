@@ -574,7 +574,7 @@ function inject(mat: THREE.MeshLambertMaterial, defines: Record<string, string |
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_WET)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_EMISSIVE)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + FRAG_LIGHTGRID)
-      .replace('#include <envmap_fragment>', sheetLight('0.22'))
+      .replace('#include <envmap_fragment>', sheetLight('0.12', undefined, '0.95'))
       .replace('#include <fog_fragment>', FRAG_FOG)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + FRAG_OUT);
   };
