@@ -177,7 +177,7 @@ export class HotbarStrip {
   update(dt: number) {
     const p = G.local;
     // round 19: also up under the backpack scene (things are dragged between the pack and the slots there)
-    const on = !this.hidden && !!p && (ctxAllowed() || (!!(G as any).pack?.open && fpOwner() === 'pack'));
+    const on = !this.hidden && !!p && (ctxAllowed());
     this.el.classList.toggle('on', on);
     this.el.classList.toggle('touch', isTouchMode());
     if (!on || !p) return;

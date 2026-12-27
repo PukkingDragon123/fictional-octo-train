@@ -123,7 +123,7 @@ export class SelfInspect {
     if (this.open) return;
     const p = G.local, g: any = G;
     if (!p || p.body.dead || g.intro?.running) return;
-    if (fpOwner() === 'pack') g.pack?.toggle?.(false);
+    if (g.pack?.open) g.pack.toggle(false);
     if (fpOwner() === 'broadcast') { g.broadcast?.close?.(true); fpRelease('broadcast'); }
     if (fpOwner() && fpOwner() !== 'self') return;
     this.build();
@@ -414,7 +414,7 @@ export class SelfInspect {
       if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey) return;
       const g: any = G;
       if (g.paused || G.ui?.modal || G.ui?.menuEl || G.ui?.readerEl || g.transitioning) return;
-      if (fpOwner() && fpOwner() !== 'pack') return;
+      if (fpOwner()) return;
       this.toggle(true);
       if (this.open) { e.preventDefault(); e.stopImmediatePropagation(); }
       return;

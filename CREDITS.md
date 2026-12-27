@@ -145,3 +145,9 @@ The licence texts ship beside the font files (`fonts/OFL-*.txt`, `fonts/LICENSE-
 
 The systemic survival of Project Zomboid, the 2019 "noclip" creepypasta, liminal-space photography and
 VHS-era found footage. No assets, names or designs from those works are used.
+
+## The field pack
+
+The backpack picture in the inventory, on the health machine and in the icons (`public/art/pack/pack.png`, the `pack` row of `public/art/icons`) is drawn from
+"Tactical Backpack 1T" by yronthal, https://sketchfab.com/3d-models/62728f54804a4c5fa082bf0fed4f49e3, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed: recoloured and redrawn as pixel art (`tools/blender/ui/packreal.py`).

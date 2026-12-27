@@ -10,7 +10,6 @@ import type { Item } from '../../items/item';
 import { fpGroup, fpClaim, fpRelease, fpOwner, fpCamera } from '../../fp/fp';
 import { eyeActive, eyeCamera, eyeEnter } from '../../fp/eye';
 import { makeArm, poseArm, makeItemObj, itemAlign, damp, type Arm, type ItemObj } from '../../craft/fpKit';
-import { texturizeSleeves } from '../pack/packTex';
 import { itemIconFor, iconResCss } from '../icons';
 
 const DEG = Math.PI / 180;
@@ -118,7 +117,7 @@ export class GrabCut {
       this.g.add(this.set);
       this.set.add(new THREE.HemisphereLight(0xe8e0cc, 0x3a3226, 1.0));
       const key = new THREE.DirectionalLight(0xfff0dc, 1.8); key.position.set(-0.4, 3, 0.5); this.set.add(key);
-      this.arm = makeArm(1, 1.05); texturizeSleeves(this.arm.root);
+      this.arm = makeArm(1, 1.05);
       this.g.add(this.arm.root);
     }
     if (!this.hookFn) this.hookFn = (dt) => { try { this.frame(dt); } catch (e) { console.warn('grab', e); this.end(); } };

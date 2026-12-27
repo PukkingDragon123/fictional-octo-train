@@ -12,7 +12,7 @@ const SIZES = ROWS.sizes as number[], ROW = new Map(ROWS.names.map((n, i) => [n,
 /** the ones that also exist as light, for a tube (g<size>.png) */
 const LIT = new Map(((ROWS as { glow?: string[] }).glow ?? []).map((n, i) => [n, i])), LSZ = [20, 32, 48];
 /** names other code uses for the same object */
-const ALIAS: Record<string, string> = { eye: 'crt', tree: 'lattice', wrist: 'crt', speech: 'phone', letter: 'pmail' };
+const ALIAS: Record<string, string> = { eye: 'crt', tree: 'lattice', wrist: 'crt', speech: 'phone', letter: 'pmail', hand: 'lift' };
 /** pictures large enough for a page's own keys at three pixels to one (t108.png) */
 const BIG = new Map(((ROWS as { big?: string[] }).big ?? []).map((n, i) => [n, i]));
 const sheets = new Map<string, HTMLImageElement>(), waiting = new Map<string, (() => void)[]>();

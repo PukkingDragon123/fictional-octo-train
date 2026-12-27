@@ -46,7 +46,7 @@ defItem({
   key: 'iron_cube', name: 'Meridian Field Pack', cat: 'bag', weight: 3.0, value: 40, noStack: true, tags: ['bag', 'backpack', 'cube', 'frame', 'fabric'],
   desc: 'A Meridian-issue rucksack on a steel frame: slate canvas, five fists to a side, stencilled with an asset number and your debtor number. The zips are sealed with a padlock that opens to your BAILIFF band and nobody else\'s. Everything inside counts against your knees.',
   bag: { capacity: 30, reduction: 0, slot: 'back' },
-  clothing: { slot: 'back', covers: [], insulation: 0, wind: 0, bite: 0, scratch: 0, water: 0, look: { part: 'back', tex: 'c_backpack', color: 0x56604e } },
+  clothing: { slot: 'back', covers: [], insulation: 0, wind: 0, bite: 0, scratch: 0, water: 0, look: { part: 'back', tex: 'c_backpack', color: 0x4e5a60 } },
   grid: [5, 5],
   model: (mb) => {
     // standing upright on its frame: the bulging body, the crowned flap, side pockets

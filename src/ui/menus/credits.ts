@@ -25,7 +25,7 @@ export function creditLines(): Print[] {
     { say: 'All names, places, inhabitants and story are original. Inspired by systemic survival games, the 2019 "noclip" creepypasta, liminal-space photography and VHS-era found footage.' },
     { head: 'Sound', icon: 'speaker' }, { say: 'Every sound effect, ambience and music track is a recording from OpenGameArt.org or the Internet Archive, dedicated to the public domain (CC0 1.0). With thanks to' }, ...authors.map((a) => ({ name: a, of: '' })),
     { head: 'Voice', icon: 'phone' }, { name: 'Dr. Iris Calder', of: 'Synthesised speech, Kokoro-82M, Apache 2.0' },
-    { head: 'Props', icon: 'crate' }, { say: `Lab props from Poly Haven (polyhaven.com), CC0 1.0: ${PROP_CREDITS.join(', ')}. Every other model, texture and inhabitant is made for the game.` },
+    { head: 'Props', icon: 'crate' }, { say: `Lab props from Poly Haven (polyhaven.com), CC0 1.0: ${PROP_CREDITS.join(', ')}. The field pack's picture is drawn from "Tactical Backpack 1T" by yronthal (sketchfab.com), CC BY 4.0, changed. Every other model, texture and inhabitant is made for the game.` },
     { head: 'Type', icon: 'letter' }, ...FONT_CREDITS.map(([n, by, lic]) => ({ name: n, of: `${by}, ${lic}` })),
     { head: 'Software', icon: 'gear' }, ...LIB_CREDITS.map(([n, lic]) => ({ name: n, of: lic })),
     { head: 'Privacy', icon: 'key' }, { say: 'Limbo Phobia collects no data. There are no accounts, analytics, ads or telemetry. Saves, settings and the error log stay on this computer (and in Steam Cloud, if you use it). Co-op is the only part that uses the network: it connects to the relay address you type in, and nothing else.' },
