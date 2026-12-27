@@ -74,3 +74,23 @@ def clock():  # the clock of every office of the Institute, a little after ten
     o = [tn(BLK4, [(0, -5), (20.6, -5), (21.6, -3), (21.6, 3), (20, 5), (17.4, 5), (17.4, 2), (0, 2)], 44), tn(CREAM, [(0, 1.6), (17.6, 1.6), (17.6, 2.6), (0, 2.6)], 44)]
     o += [rot([bx(BLK4, 0, 14.0, 2.9, 2.3 if k % 3 == 0 else 1.5, 4.6 if k % 3 == 0 else 2.6, 0.6, 0)], RZ(k * math.pi / 6))[0] for k in range(12)]
     return o + rot([bx(BLK4, 0, 4.2, 3.6, 2.8, 11.0, 0.8, 0.1)], RZ(0.98)) + rot([bx(BLK4, 0, 5.8, 4.4, 2.2, 14.6, 0.8, 0.1)], RZ(-0.95)) + rot([bx(REDI, 0, 3.6, 5.2, 1.2, 18.0, 0.6, 0)], RZ(2.6)) + [cy(REDI, 0, 0, 5.6, 2.2, 1.2, 'z', 0.2)]
+STEEL4 = R_('steel4', 0x9aa6b0, 'metal', wear=0.0, metal=0.2); STEELD = R_('steeld', 0x5e6a76, 'metal', wear=0.0, metal=0.2); BRASS4 = R_('brass4', 0xb08a3c, 'metal', wear=0.0, metal=0.2); BOARD = R_('board4', 0x1f7046, 'bake', wear=0.0)
+@new
+def wrench():  # a combination spanner: the open jaw at one end, the ring at the other, the grip let into its shank
+    J = [(-5, -2), (-10.5, 3), (-11.5, 10), (-8.5, 16.5), (-4.4, 18), (-4.4, 7.4), (0, 4.6), (4.4, 7.4), (4.4, 18), (8.5, 16.5), (11.5, 10), (10.5, 3), (5, -2)]
+    return rot(rot([sl(STEEL4, J, -3.0, 3.0, 1.0)], M(T(0, 17, 0), RZ(-0.26))) + [sl(STEEL4, [(-4.2, -17), (4.2, -17), (3.4, 0), (4.6, 17), (-4.6, 17), (-3.4, 0)], -2.2, 2.2, 0.8), sl(STEELD, chamfer(3.0, 22, 1.2, 0, 0), 2.0, 2.7), sl(STEEL4, circ(8.8, 28, 0, -22), -3.2, 3.2, 1.0, [(circ(4.9, 6, 0, -22), None)])], RZ(-0.72))
+@new
+def lattice():  # a relay card out of the Institute's switchboard: three relays, a coil, the gilt fingers it plugs in by
+    o = [bx(BOARD, 0, 1, -1, 44, 32, 2.6, 0.4)] + [bx(BRASS4, x, -17.4, -0.6, 3.6, 6, 2.2, 0.1) for x in np.linspace(-17, 17, 6)]
+    for x, m in ((-13.4, BLK4), (0, BLUK), (13.4, BLK4)): o += [bx(m, x, 7.4, 4.4, 10.4, 13, 9.4, 0.8), bx(CREAM, x, 9.4, 9.2, 6.4, 3.6, 0.5, 0)]
+    o += [bx(YELK, -14, -6.4, 2.6, 10, 5.6, 5, 0.7), bx(REDK, 14.6, -6.4, 2.0, 8.4, 4.0, 4, 0.7)] + rot([lt(R_('cop4', 0xc06a30, 'metal', wear=0.0, metal=0.2), [(0, -5), (4.2, -5), (4.2, 5), (0, 5)], 18), cy(BLK4, 0, -5.8, 0, 5.2, 1.6), cy(BLK4, 0, 5.8, 0, 5.2, 1.6)], M(T(1, -6.2, 4.4), RZ(math.pi / 2)))
+    return o
+@new
+def cage():  # a box trap: wire on a steel frame, its door up on the trigger
+    o = [bx(STEELD, 0, -13, 0, 44, 2.6, 24, 0.5)] + [bx(STEELD, x, 0, z, 2.6, 26, 2.6, 0.3) for x in (-20.6, 20.6) for z in (-10.6, 10.6)] + [bx(STEELD, 0, 12.6, z, 44, 2.6, 2.6, 0.3) for z in (-10.6, 10.6)] + [bx(STEELD, x, 12.6, 0, 2.6, 2.6, 22, 0.3) for x in (-20.6, 20.6)]
+    o += [bx(STEEL4, x, 0, 10.8, 1.5, 25, 1.4, 0) for x in np.linspace(-14, 14, 5)] + [bx(STEEL4, x, 0, -10.8, 1.5, 25, 1.4, 0) for x in np.linspace(-14, 14, 5)] + [bx(STEEL4, 0, 0, 11.2, 42, 1.5, 1.2, 0)] + [bx(STEEL4, x, 12.8, 0, 1.5, 1.4, 21, 0) for x in np.linspace(-14, 14, 5)]
+    return o + rot([bx(REDK, 0, 7, 0, 1.8, 15, 21, 0.4)], M(T(21.4, 13, 0), RZ(-0.9))) + [bx(YELK, -6, -9.6, 0, 10, 4.2, 9, 0.8)] + [tb(STEEL4, [(-6, 13.6, 0), (-6, 20, 0), (6, 20, 0), (6, 13.6, 0)], 1.4, 24, 8)]
+@new
+def plug():  # a cable's own plug: a black body, three flat pins, the yellow lead
+    o = [bx(BLK4, 0, 4, 0, 28, 21, 17, 3.4), sl(BLK4, [(-9, -13), (9, -13), (13, -5), (-13, -5)], -6.6, 6.6, 1.4), bx(PCD, 0, 4, 8.8, 15, 9, 0.8, 0.2)] + [bx(BRASS4, x, 19.6, 0, 4.4, 12, 3.0, 0.4) for x in (-8.4, 8.4)] + [bx(STEEL4, 0, 20.6, -3, 4.0, 14, 3.0, 0.4)]
+    return rot(o + [cy(BLK4, 0, -14.6, 0, 5.0, 4.4), tb(YELK, [(0, -14, 0), (0, -21, 0), (6, -25, 1), (14, -22, 1), (18, -14, 1)], 2.7, 40, 10)], RZ(0.30))
