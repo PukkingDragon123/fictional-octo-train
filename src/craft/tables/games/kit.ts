@@ -10,6 +10,9 @@ export const clamp = THREE.MathUtils.clamp, clamp01 = (v: number) => clamp(v, 0,
 /** smooth wandering noise, -1..1 */
 export const wander = (t: number, s = 0) => Math.sin(t * 1.3 + s) * 0.5 + Math.sin(t * 2.9 + s * 2.1) * 0.3 + Math.sin(t * 0.61 + s * 3.7) * 0.4;
 export const kit = (n: CraftModel): UiModel => { const m = craftNow(n); if (!m) throw new Error('craft model not here yet: ' + n); return m; };
+/** a piece of the wood kit: out of the workshop's pack when the table stands in one, else the old one */
+const REAL: Record<string, string[]> = { hook: ['hookstop'], stock: ['stock'], batten: ['batten'], cutend: ['cutend'], nail: ['nail'], hammer: ['hammer'], saw: ['saw_blade', 'saw_grip'] };
+export const tool = (set: { shop?: { thing(...n: string[]): THREE.Group } }, m: UiModel, n: string): THREE.Group => (set.shop && REAL[n] ? set.shop.thing(...REAL[n]) : part(m, n));
 export const geoOf = (g: THREE.Object3D): THREE.Mesh[] => { const l: THREE.Mesh[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) l.push(o as THREE.Mesh); }); return l; };
 
 /** a gauge: Blender parts in a group before the eye. It swings in, breathes, jumps when struck */

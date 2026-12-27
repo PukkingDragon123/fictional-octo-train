@@ -12,6 +12,7 @@ import { Shape } from '../shapes';
 import { craftNow, part as crPart, craftMat, type CraftModel } from './look';
 import { LEVER_Y } from './games/thread';
 import type { Kind, Move } from './kinds';
+import { shopFor, type Shop } from './shop/shop';
 
 export interface SetUp {
   g: THREE.Group; kind: Kind; lamps: WorkLamp[];
@@ -22,6 +23,8 @@ export interface SetUp {
   /** the rack: middle, how far apart, how many across; `tone` holds back what hangs right under the lamp */
   rack: { y: number; dy: number; dx: number; z: number; nx: number; ny: number; x?: number; lie?: boolean; tone?: number; box?: number };
   tick?: (t: number, dt: number) => void;
+  /** the workshop it stands in, lit in Blender: it draws the whole picture (shop/shop.ts) */
+  shop?: Shop;
 }
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -71,9 +74,7 @@ const board = (d: Dress, k: TexKind, tints: number[], uv = 2.3) => { const s = d
 /** the hooks things hang from, one for every place on the rack: a bent steel pin on its plate */
 function hooks(d: Dress, r: SetUp['rack'], back: number, lift = 0.08) { const st = d.s('chrome', 8); for (let j = 0; j < r.ny; j++) for (let i = 0; i < r.nx; i++) { const x = (r.x ?? 0) + (i - (r.nx - 1) / 2) * r.dx, y = r.y - j * r.dy + lift; st.rod([x, y, back], [x, y + 0.002, r.z - 0.01], 0.0026, 0xd8dcde, 7); st.rod([x, y + 0.001, r.z - 0.011], [x, y + 0.013, r.z - 0.008], 0.0026, 0xd8dcde, 7); st.box(x, y - 0.011, back + 0.002, 0.014, 0.022, 0.004, 0xb8bcbe, 0.0015); } }
 function wood(): SetUp {
-  const d = new Dress(), rack = { y: 0.425, dy: 0.215, dx: 0.215, z: -0.27, nx: 5, ny: 2, x: -0.03, tone: 1, box: 0.19 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'tools', 'drawers', 'vise', 'jaw', 'bar', 'lamp', 'glow', 'dust', 'odds']); d.part.dust.position.x = -0.19; hooks(d, rack, -0.385);
-  d.item('pliers', 0.6, 0, 0.12, 0.17, -0.5); d.item('screwdriver', 0.48, 0, 0.2, 0.17, 1.9); d.item('tape_measure', 0.82, 0, 0.06, 0.085, 0.4); d.item('glue', -0.66, 0, -0.16, 0.12, 0.2);
-  return d.done('wood', { sheet: true, rack, at: { saw: V(0, 0, 0.262), nail: V(0, 0, 0.13), file: V(-0.41, 0.245, 0.035), hone: V(0, 0.02, 0.08) }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xfff8ec, 3.8], [V(0.76, 0.5, -0.1), V(0.4, 0, 0.05), 0xffdca8, 1.7]] });
+  const shop = shopFor('wood')!; return { g: shop.g, kind: 'wood', lamps: [], part: {}, shop, rack: { y: 0.425, dy: 0.215, dx: 0.215, z: -0.345, nx: 5, ny: 2, x: -0.03, tone: 1, box: 0.19 }, at: { saw: V(0, 0, 0.215), nail: V(0, 0, 0.13), file: V(-0.485, 0.262, 0.2), hone: V(0, 0.02, 0.08) }, tick: (_t, dt) => shop.update(dt) };
 }
 
 function sew(): SetUp {

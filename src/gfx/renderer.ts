@@ -44,10 +44,11 @@ uniform float uMargin;
 uniform vec2 uCanvas;
 uniform float uSmooth;
 uniform vec3 uOvRes; // the close-up layer's own size, and how many of its pixels go to one of the world's
+uniform float uFull;
 void main() {
   vec2 sp = gl_FragCoord.xy;
   vec2 lp = sp / uScale + vec2(uMargin);
-  vec4 c = texture2D(tSrc, (lp + uOffset) / uLowRes);
+  vec4 c = texture2D(tSrc, uFull > 0.5 ? sp / uCanvas : (lp + uOffset) / uLowRes);
   if (uOvOn > 0.5) {
     vec2 op = lp * uOvRes.z; vec4 o = texture2D(tOv, (uSmooth > 0.5 || fract(uOvRes.z * uScale) > 0.01 && uOvRes.z > 1.0 ? op : floor(op) + 0.5) / uOvRes.xy);
     c.rgb = mix(c.rgb, o.rgb, o.a);
@@ -287,7 +288,7 @@ export class PixelRenderer {
     });
     this.blitMat = new THREE.ShaderMaterial({
       vertexShader: FS_VERT, fragmentShader: BLIT_FRAG, depthTest: false, depthWrite: false,
-      uniforms: { tSrc: { value: null }, tOv: { value: null }, uOvOn: { value: 0 }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uOffset: { value: new THREE.Vector2() }, uMargin: { value: 2 }, uCanvas: { value: new THREE.Vector2() }, uSmooth: { value: 0 }, uOvRes: { value: new THREE.Vector3(1, 1, 1) } },
+      uniforms: { tSrc: { value: null }, tOv: { value: null }, uOvOn: { value: 0 }, uLowRes: { value: new THREE.Vector2() }, uScale: { value: 2 }, uOffset: { value: new THREE.Vector2() }, uMargin: { value: 2 }, uCanvas: { value: new THREE.Vector2() }, uSmooth: { value: 0 }, uFull: { value: 0 }, uOvRes: { value: new THREE.Vector3(1, 1, 1) } },
     });
     this.overlayBlitMat = new THREE.ShaderMaterial({
       vertexShader: FS_VERT, fragmentShader: OVERLAY_BLIT_FRAG, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
@@ -647,6 +648,7 @@ export class PixelRenderer {
     this.rebuildFx();
     this.prepLights();
     this.applyGrade(dt);
+    if (this.full) { const c = r.domElement, t = this.full(r, c.width, c.height); this.present(t, null, true); for (const f of this.afterRender) f(r); return; }
     const eye = this.eyeCamera;
     if (eye) this.setupEye(eye, this.lowW + this.margin * 2, this.lowH + this.margin * 2);
     // 1. scene into low-res MRT
@@ -700,9 +702,17 @@ export class PixelRenderer {
       this.motion.quality = this.qualityOverride ?? this.quality;
       shown = this.motion.run(this.pass, this.rtPost.texture, this.rtScene.depthTexture!, eye ?? this.camera, dt, eye ? eye.position : this.target, this.postfx);
     }
+    this.present(shown, eye, false);
+    this.warmStep();
+    // 6. small screen-space layers drawn with this same context (the body HUD): no second WebGL context
+    for (const f of this.afterRender) f(r);
+  }
+  /** the close-up layer through its film, then the picture and it onto the screen */
+  private present(shown: THREE.Texture, eye: THREE.Camera | null, full: boolean) {
+    const r = this.renderer, pu = this.postMat.uniforms, RW = this.lowW + this.margin * 2, RH = this.lowH + this.margin * 2;
     // 4. overlay scene (held devices) into its own low-res target, then its film (grade, outline, grain)
     // once per low-res pixel into rtOverlayPost
-    const overlay = this.overlayEnabled && !this.hideOverlay;
+    const overlay = !full && this.overlayEnabled && !this.hideOverlay;
     if (overlay) {
       r.setRenderTarget(this.rtOverlay);
       r.setClearColor(0x000000, 0);
@@ -732,13 +742,13 @@ export class PixelRenderer {
     bu.uScale.value = this.scale;
     bu.uSmooth.value = this.smooth ? 1 : 0;
     bu.uMargin.value = this.margin;
-    bu.uOffset.value.copy(this.subOffset);
+    bu.uOffset.value.copy(this.subOffset); bu.uFull.value = full ? 1 : 0; if (full) bu.uCanvas.value.set(r.domElement.width, r.domElement.height);
     this.fsQuad.material = this.blitMat;
     r.render(this.fsScene, this.fsCam);
-    this.warmStep();
-    // 6. small screen-space layers drawn with this same context (the body HUD): no second WebGL context
-    for (const f of this.afterRender) f(r);
   }
+  /** a room that fills the screen and is drawn at its own size (a workshop, src/craft/tables/shop): its finished picture
+   *  stands where the world's would, which is not drawn at all; the close-up layer is drawn in it, not over it */
+  full: ((r: THREE.WebGLRenderer, w: number, h: number) => THREE.Texture) | null = null;
   /** a screen-space redraw of the finished world picture (null: the picture as it is); the isometric camera only */
   redraw: ((c: RedrawCtx) => THREE.Texture | null) | null = null;
   /** called at the end of every render with the renderer, default framebuffer bound */

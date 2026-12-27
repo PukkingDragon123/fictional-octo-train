@@ -45,6 +45,8 @@ export interface Grade {
   bounce?: number;
   /** world points of up to three lamps that throw screen-space shafts (scene/post.ts), their strength (default 0.6) and colour */
   shafts?: THREE.Vector3[]; shaftK?: number; shaftColor?: number;
+  /** the soft line where depth steps (default 0.28) */
+  outline?: number;
   /** the rush of a flight: the point the picture streaks from (0..1 across and up) and how far */
   rush?: [number, number, number];
 }
@@ -407,7 +409,7 @@ export function applyGrade(u: PostUniforms, g: Grade, cam: THREE.PerspectiveCame
   const hc = g.hazeColor ?? 0x6a7a98;
   u.uHaze.value.set(((hc >> 16) & 255) / 255, ((hc >> 8) & 255) / 255, (hc & 255) / 255, g.haze ?? 0.35);
   u.uSharp.value = 0.08; u.uKeepSat.value = 0.5; u.uHalation.value = 0.22;
-  u.uOutline.value = 0.28; u.uAA.value = 1; u.uLevels.value = 255;
+  u.uOutline.value = g.outline ?? 0.28; u.uAA.value = 1; u.uLevels.value = 255;
   u.uSide.value.set(...(g.side ?? [1, 0, 0, 0.4]));
   u.uNear.value = cam.near; u.uFar.value = cam.far;
   // shading: contact occlusion from depth, the lamps' glow in the air (the rooms' own cones and dust carry the shafts), the lens
@@ -446,12 +448,13 @@ export class PostView {
   private bloom = Object.assign(new Bloom(), { thr: 2.1, knee: 0.45 });
   private fill = Object.assign(new Bloom(), { thr: 0.06, knee: 0.05 });
   private tmp = new THREE.Vector3();
-  constructor(readonly w: number, readonly h: number) {
+  /** `canvas`: the picture is written as the screen shows it, not as light for another room's glass */
+  constructor(readonly w: number, readonly h: number, canvas = false) {
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h) });
     this.out = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     const u = this.post.u;
     u.tColor.value = this.rt.texture; u.tDepth.value = this.rt.depthTexture; u.uRes.value.set(w, h);
-    u.uLinOut.value = 1;
+    u.uLinOut.value = canvas ? 0 : 1;
   }
   get texture() { return this.out.texture; }
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, g: Grade, t: number, low: boolean) {

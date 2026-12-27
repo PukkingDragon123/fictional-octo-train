@@ -6,23 +6,23 @@
 import * as THREE from 'three';
 import { Act, type Ctx, type View } from '../act';
 import { part } from '../look';
-import { V, near, clamp, clamp01, kit, Gauge, Bender, Chips, mark } from './kit';
+import { V, near, clamp, clamp01, kit, tool, Gauge, Bender, Chips, mark } from './kit';
 
 const TOP = 0.048, LEN = 0.076, HEAD = 0.0006, SPOTS: [number, number][] = [[-0.031, -0.03], [0.029, -0.002], [-0.016, 0.034]], GRIP = V(0, 0.048, 0.215), YAW = 0.7;
 interface Nail { g: THREE.Group; b: Bender; d: number; x: number; z: number; bx: number; bz: number }
 export class Nailing extends Act {
-  private ham!: THREE.Group; private batten!: THREE.Group; private nails: Nail[] = []; private i = 0; private state: 'set' | 'drive' | 'pull' | 'end' = 'set'; private gauge!: Gauge; private ring!: THREE.Mesh; private chips!: Chips;
+  private ham!: THREE.Group; private set!: Ctx['set']; private batten!: THREE.Group; private nails: Nail[] = []; private i = 0; private state: 'set' | 'drive' | 'pull' | 'end' = 'set'; private gauge!: Gauge; private ring!: THREE.Mesh; private chips!: Chips;
   private p = 0; private up = 1; private sw = -1; private p0 = 0; private back = 1; private goal = 0.4; private slug = 0; private slugTo = -1; private bellJ = 0; private aim = V(); private hold0 = true; private T = 0; private jolt = 0; private jv = 0; private stop = 0; private at0 = V(); private drop = 0; private mine = false;   // (the press that takes the work over does not set the nail)
   private fine = 0; private wrist = V();
   begin(c: Ctx) {
-    const m = kit('cr_wood_kit'); this.g.position.copy(c.at); const b = part(m, 'stock'); b.position.y = 0.024; this.batten = part(m, 'batten'); this.batten.position.y = TOP; this.g.add(b, this.batten);
+    const m = kit('cr_wood_kit'); this.set = c.set; this.g.position.copy(c.at); const b = tool(c.set, m, 'stock'); b.position.y = 0.024; this.batten = tool(c.set, m, 'batten'); this.batten.position.y = TOP; this.g.add(b, this.batten);
     for (const [x, z] of SPOTS) for (const r of [0.8, -0.8]) { const q = mark(0.011, 0.0013, 0x2f2a27, 0.9); q.rotation.z = r; q.position.set(x, TOP + 0.0004, z); this.g.add(q); }
     for (const s of [-1, 1]) { const q = mark(0.0012, 0.116, 0x2f2a27, 0.5); q.position.set(s * 0.0575, 0.0244, 0); this.g.add(q); }
-    for (let i = 0; i < 3; i++) this.nails.push(this.nail(m)); this.ham = part(m, 'hammer'); this.ham.rotation.order = 'YXZ'; this.g.add(this.ham); this.chips = new Chips(m, 'cutend', 60, [0.004, 0.0012, 0.0018]); this.g.add(this.chips.m);
+    for (let i = 0; i < 3; i++) this.nails.push(this.nail(m)); this.ham = tool(c.set, m, 'hammer'); this.ham.rotation.order = 'YXZ'; this.g.add(this.ham); this.chips = new Chips(m, 'cutend', 60, [0.004, 0.0012, 0.0018]); this.g.add(this.chips.m);
     const rg = new THREE.RingGeometry(0.0112, 0.0138, 22); rg.rotateX(-Math.PI / 2); this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xf3e6c4, transparent: true, depthTest: false })); this.ring.renderOrder = 5; this.ring.raycast = () => {}; this.g.add(this.ring);
     this.gauge = new Gauge(c.hud, m, { striker: [0, 0, 0], striker_slug: [-0.012, 0, 0.002], striker_clip: [-0.012, 0.06, 0.002], striker_bell: [-0.012, 0.19, -0.009] }, -0.372, 0.0, 1.0, 0.3); this.at0.set(...SPOTS[0], 0).set(SPOTS[0][0], TOP, SPOTS[0][1]);
   }
-  private nail(m = kit('cr_wood_kit')): Nail { const g = part(m, 'nail'), b = new Bender(g, LEN); g.visible = false; this.g.add(g); return { g, b, d: 0, x: 0, z: 0, bx: 0, bz: 0 }; }
+  private nail(m = kit('cr_wood_kit')): Nail { const g = tool(this.set, m, 'nail'), b = new Bender(g, LEN); g.visible = false; this.g.add(g); return { g, b, d: 0, x: 0, z: 0, bx: 0, bz: 0 }; }
   private y(n: Nail) { return TOP + LEN * (1 - n.d) + HEAD - Math.hypot(n.bx, n.bz) * 0.35; }
   private put(n: Nail, y = TOP + LEN * (1 - n.d)) { n.g.position.set(n.x, y, n.z); n.b.bend(n.bx, n.bz, clamp01(n.d)); }
   view(): View { const n = this.nails[Math.min(this.i, 2)], h = this.state === 'set' ? 0.05 : Math.max(0.012, LEN * (1 - n.d) * 0.55), at = this.at0; return { at: V(this.g.position.x + at.x, TOP + h, this.g.position.z + at.z), d: (this.state === 'set' ? 0.45 : this.state === 'end' ? 0.62 : 0.4) + this.p * 0.045, pitch: 0.6 + (this.state === 'end' ? 0.15 : 0), yaw: 0.3, sx: -0.012, sy: -0.012 - this.p * 0.02 }; }

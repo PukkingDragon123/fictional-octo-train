@@ -25,6 +25,7 @@ import { HandRig, HAND_POSES, type HandLook, type HandPose, type PoseDef } from 
 import { CLIPS, IDLE_CLIPS, type ClipDef, type ClipKey } from './handClips';
 import { fpClaim, fpGroup, fpRelease } from './fp';
 import { makeItemMesh } from '../items/itemMeshes';
+import { handPack, whenHands, handMat } from './handSkin';
 export { HAND_POSES, gripFor, type HandPose, type PoseDef } from './handRig';
 export { CLIPS, type ClipDef, type HandClip } from './handClips';
 
@@ -50,6 +51,8 @@ export interface FpArm {
   /** ease toward a pose (instant snaps) */
   pose(p: HandPose | PoseDef, instant?: boolean): void;
   update(dt: number): void;
+  /** gloves put on for a job over whatever the hands wear (null: off again) */
+  wear(l: HandLook | null): void;
   setLook(o: { skin?: number; sleeve?: number | null; sleeveStyle?: 'long' | 'rolled' | 'none' }): void;
   /** fear tremor 0..1 */
   tremor: number;
@@ -132,6 +135,14 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
   palm.add(hand.group);
   ha.scale.setScalar(TINY);
   let tremT = Math.random() * 10;
+  /** the suit's sleeve (or the bare forearm) as it is modelled, in place of the rig's: only for a plain suit or no sleeve at all */
+  const cloth = new THREE.Mesh(); cloth.name = 'fpSleeve'; cloth.visible = false; cloth.frustumCulled = false; root.add(cloth); let gloves: HandLook | null = null, dead = false;
+  function dressArm() {
+    const p = handPack(); if (!p) return; const o = outfit(), t = (o.torsoOuter ?? o.torso) as { tex?: string; sleeve?: string } | undefined, long = t?.sleeve === 'long' && /uniform|hazmat|suit|coverall|jump/.test(t.tex ?? ''), bare = t?.sleeve === 'none' || t?.sleeve === 'short';
+    cloth.visible = long || bare; fa.scale.set(cloth.visible ? TINY : 1, cloth.visible ? TINY : FOREARM / handLen, cloth.visible ? TINY : 1); if (!cloth.visible) return;
+    cloth.geometry = long ? p.geo.sleeve : p.geo.arm; cloth.material = long ? handMat(p, 'sleeve', suitCol()) : handMat(p, 'arm', app.skin as number);
+  }
+  if (handPack()) dressArm(); else void whenHands().then(() => { if (!dead) dressArm(); });
   const sync = () => { grip.position.copy(hand.at); tip.position.copy(hand.tipPos); thumbTip.position.copy(hand.thumbPos); };
 
   const shoulder = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
@@ -354,9 +365,10 @@ export function fpArm(side: 'right' | 'left' = 'right', o: FpArmOpts = {}): FpAr
       // or the hand drifts off the wrist and out of the shot)
       if (l.skin != null) { rig.setAppearance(app); fa.position.set(0, 0, 0); ha.position.set(0, 0, 0); rig.j.hips.position.set(0, 0, 0); }
       rig.setOutfit(outfit());
-      hand.setLook(lookOf());
+      hand.setLook(gloves ?? lookOf()); dressArm();
     },
-    dispose() { hand.dispose(); rig.dispose(); root.removeFromParent(); },
+    wear(l) { gloves = l; hand.setLook(l ?? lookOf()); },
+    dispose() { dead = true; hand.dispose(); rig.dispose(); root.removeFromParent(); },
   };
   arm.pose('relaxed', true);
   return arm;

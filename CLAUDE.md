@@ -43,11 +43,14 @@
 - **UI icons are drawn, not shrunk photographs** (docs/style/ui-icons.png; the user, 2026-12-27: "make sure all is stylized, not lazy
   pixel art, and fit the window theme too"). A model is the drawing's bones only: tools/blender/ui/stylepass.py sorts it into a few
   flat paints with five clean tones each, no grain, no specks, one firm dark line, readable at 16 pixels. On the watch the programs
-  are old office computer icons (a beige machine, a folded plan, a steno pad, an open envelope, a panel of sliders). An icon of
+  are old office computer icons (a beige machine, a folded plan, a steno pad, an open envelope; Settings keeps its old one, the user: "setting old one is pretty solid"). An icon of
   something that is an item IS that item's model; actions are the real unit doing them (scripts/iconPoses.mjs); wounds are wounds.
   Larger pieces (the organ machine) go through itempass.py. No smooth renders, no gradients, whole screen pixels, no gilt.
 - **The unit looks the same everywhere**: any menu that shows it uses the rig with the world's own paint (no `hd`), so its clothes
   match the game.
+- **Crafting tables are the workbench** (docs/style/ui-workbench.png, tools/blender/bench, src/craft/tables/shop): a real workshop with
+  its light baked in Cycles, everything that moves lit by the same lamp (src/gfx/lamp.ts), drawn at the screen's own size, no ink
+  line, no backpack; leather and knit work gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in

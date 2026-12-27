@@ -14,6 +14,7 @@
 // fingers close on the thing instead of through it.
 import * as THREE from 'three';
 import { handPaint, handUv, type HandLook, type Zone } from './glovePaint';
+import { handPack, whenHands, handMat, picOf, handInverses } from './handSkin';
 export type { HandLook } from './glovePaint';
 
 export type F3 = [number, number, number];
@@ -331,6 +332,7 @@ export class HandRig {
   private mesh: THREE.SkinnedMesh;
   private mat: THREE.MeshStandardMaterial;
   private look: HandLook;
+  private skel: THREE.Skeleton; private gone = false;
   private S = new Float32Array(NS);
   private from = new Float32Array(NS);
   private to = new Float32Array(NS);
@@ -375,7 +377,8 @@ export class HandRig {
     this.mesh.name = 'handMesh';
     this.group.add(this.mesh);
     this.group.updateMatrixWorld(true);
-    this.mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+    this.mesh.bind(this.skel = new THREE.Skeleton(bones), new THREE.Matrix4());
+    if (!this.real()) void whenHands().then(() => { if (!this.gone) this.real(); });
     vecOf(this.target, this.S); vecOf(this.target, this.to);
     this.apply(this.S, false);
     this.anchors();
@@ -446,9 +449,15 @@ export class HandRig {
     return G.geometry();
   }
 
+  /** the modelled hand in place of the plain one (false: it is not here yet) */
+  private real(): boolean {
+    const p = handPack(); if (!p) return false; const m = this.mesh; if (m.geometry !== p.geo.glove && m.geometry !== p.geo.bare) { m.geometry.dispose(); this.mat.dispose(); m.bind(new THREE.Skeleton(this.skel.bones, handInverses(p, FING, THUMB)), new THREE.Matrix4()); }
+    m.geometry = this.look.kind === 'bare' ? p.geo.bare : p.geo.glove; m.material = handMat(p, picOf(this.look), this.look.color); return true;
+  }
+
   setLook(look: HandLook) {
     if (look.kind === this.look.kind && look.color === this.look.color && look.suit === this.look.suit) return;
-    this.look = look;
+    this.look = look; if (this.real()) return;
     const old = this.mesh.geometry;
     this.mesh.geometry = this.build(look);
     old.dispose();
@@ -596,8 +605,7 @@ export class HandRig {
   }
 
   dispose() {
-    this.mesh.geometry.dispose();
-    this.mat.dispose();
+    this.gone = true; const p = handPack(); if (!p || (this.mesh.geometry !== p.geo.glove && this.mesh.geometry !== p.geo.bare)) { this.mesh.geometry.dispose(); this.mat.dispose(); }
     this.mesh.skeleton.dispose();
     this.group.removeFromParent();
   }
