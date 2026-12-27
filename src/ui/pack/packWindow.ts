@@ -79,10 +79,11 @@ export class PackWindow {
     addEventListener('resize', () => this.place());
   }
   private get live() { return this.on && !this.hidden; }
-  /** a cabinet of so many rows: its head, its rows, its foot */
-  private box(cv: HTMLCanvasElement, art: string, rows: number, head: number, foot: number) {
+  /** a cabinet of so many rows: its head, its rows, its foot. `kind`: which of the cabinets drawn side by side (each is worn its own way) */
+  private box(cv: HTMLCanvasElement, art: string, rows: number, head: number, foot: number, kind = 0) {
     const m = this.pics[art], H = head + rows * CELL + foot; cv.width = TW; cv.height = H; const c = cv.getContext('2d')!; if (!m?.naturalWidth) return cv;
-    c.drawImage(m, 0, 0, TW, head, 0, 0, TW, head); for (let r = 0; r < rows; r++) { const y = r === rows - 1 ? head + CELL : head; c.drawImage(m, 0, y, TW, CELL, 0, head + r * CELL, TW, CELL); } c.drawImage(m, 0, m.naturalHeight - foot, TW, foot, 0, H - foot, TW, foot); return cv;
+    const x = (kind * TW) % m.naturalWidth, n = Math.round((m.naturalHeight - head - foot) / CELL), put = (y: number, h: number, to: number) => c.drawImage(m, x, y, TW, h, 0, to, TW, h);
+    put(0, head, 0); for (let r = 0; r < rows; r++) put(head + (r === rows - 1 ? n - 1 : r % (n - 1)) * CELL, CELL, head + r * CELL); put(m.naturalHeight - foot, foot, H - foot); return cv;
   }
   private async build() {
     await Promise.all(['tray', 'chest', 'pack'].map((n) => new Promise<void>((ok) => { const m = new Image(); m.onload = m.onerror = () => ok(); m.src = `${PAT}${n}.png`; this.pics[n] = m; })));
@@ -108,15 +109,15 @@ export class PackWindow {
     const q = condOf(it); if (q !== null && q < 0.97) { const u = document.createElement('u'), s = document.createElement('s'); s.style.cssText = `width:${Math.max(6, Math.round(q * 100))}%;background:${tint(q)}`; u.append(s); b.append(u); }
     this.of.set(b, { g, c }); return b;
   }
-  private tray(t: Tray): HTMLElement {
+  private tray(t: Tray, kind: number): HTMLElement {
     const rows = Math.max(1, Math.ceil(t.items.length / COLS)), H = HEAD + rows * CELL + FOOT, d = div('pk-tray');
-    d.style.height = H + 'px'; d.append(this.box(document.createElement('canvas'), 'tray', rows, HEAD, FOOT)); const cap = div('pk-cap', d); cap.append(Object.assign(document.createElement('span'), { textContent: t.name }));
+    d.style.height = H + 'px'; d.append(this.box(document.createElement('canvas'), 'tray', rows, HEAD, FOOT, kind)); const cap = div('pk-cap', d); cap.append(Object.assign(document.createElement('span'), { textContent: t.name }));
     if (t.of) { const B = (s: string, n: number) => { const b = document.createElement('button'); b.textContent = s; b.addEventListener('click', () => this.h.turn(n)); return b; }; cap.append(Object.assign(document.createElement('b'), { textContent: t.of }), B('<', -1), B('>', 1)); }
     const bed = div('pk-bed', d); bed.style.left = EDGE + 'px'; bed.style.top = HEAD + 'px'; bed.style.height = rows * CELL + 'px'; bed.append(...t.items.map((g) => this.thing(g, t.c, this.seen.size > 0 && !this.seen.has(g[0].uid)))); return d;
   }
   set(cube: Container | null, items: Item[][], trays: Tray[]) {
     if (!this.built) return; const one = (g: Item[]) => g.map((i) => i.uid).join('.') + ':' + (condOf(g[0]) ?? 1).toFixed(2) + ((g[0].data as { hot?: number } | undefined)?.hot ?? ''), sig = items.map(one).join(',') + '#' + trays.map((t) => t.key + t.name + (t.of ?? '') + items.length + t.items.map(one).join(',')).join('|'); if (sig === this.sig) return; this.sig = sig;
-    const keep = this.hovered && this.of.get(this.hovered)?.g[0].uid, top = this.side.scrollTop; this.cube = cube; this.hovered = null; this.bed.replaceChildren(...items.map((g) => this.thing(g, cube!, this.seen.size > 0 && !this.seen.has(g[0].uid)))); const L = trays.map((t) => this.tray(t)); this.side.replaceChildren(...L);
+    const keep = this.hovered && this.of.get(this.hovered)?.g[0].uid, top = this.side.scrollTop; this.cube = cube; this.hovered = null; this.bed.replaceChildren(...items.map((g) => this.thing(g, cube!, this.seen.size > 0 && !this.seen.has(g[0].uid)))); const L = trays.map((t, k) => this.tray(t, k)); this.side.replaceChildren(...L);
     this.drops = trays.map((t, i) => ({ el: L[i], c: t.c })); if (cube) this.drops.push({ el: this.pack, c: cube }); this.side.classList.toggle('tall', L.reduce((n, q) => n + parseFloat(q.style.height) + GAP, -GAP) > PHT); this.side.scrollTop = top;
     this.seen = new Set([...items, ...trays.flatMap((t) => t.items)].flat().map((i) => i.uid)); this.seen.add(-1);
     const again = keep ? [...this.el.querySelectorAll<HTMLElement>('.pk-it')].find((b) => this.of.get(b)?.g[0].uid === keep) : null; if (again) this.point(again, true); else if (this.sayT <= 0) this.idle();

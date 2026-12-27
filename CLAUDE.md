@@ -69,12 +69,15 @@
   glove: "hands make it the same blocky hands bro"): faceted fingers, the glove it wears in the level, painted in pixels, one even
   coat, under the same stepped light as the table. Never a scan, never smooth, never other gloves put on for a job.
 - **The inventory is a 2D pixel-art window over the live game** (src/ui/inventory.ts, src/ui/pack/packWindow.ts, docs/style/ui-pack.png; the user, 2026-12-27:
-  "no have more 2d ui, 2d pixel art detailed stylized"): grey steel cabinets with bolted octagonal sockets, black bays and brass ends, out of the organ
+  "no have more 2d ui, 2d pixel art detailed stylized"): worn gunmetal cabinets with bolted octagonal sockets, black bays and brass ends, out of the organ
   machine's own kit (tools/blender/ui/packui.py). Never a tile grid, never a first-person bag, never olive green panels.
 - **Never model a backpack, or any soft or complex thing, from boxes and tubes.** Four in a row were rejected ("ass", "ugly ass style"). Take a real finished
   model with a free licence (CC0 or CC BY, credited in CREDITS.md and src/ui/menus/credits.ts), dye it, render its bare paint with no light
   (tools/blender/ui/packreal.py) and let the icons' drawn finish (stylepass.py) light it: flat tones, crisp pixels, one dark line ("make it more pixel art,
-  the model is good now"). Steel panels the same way: one flat coat, truly flat faces, a few chips on the rims. Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
+  the model is good now"). **Then it is painted with texture** (texpass.py; the user, same day, on flat clean
+  steel and a pale grey pack: "make the ui textured pixel art, the salt white back looks so ass"): gunmetal in nine tones with a dithered grain, a pressed
+  seam, dirt run down from the bolts, small torn rust chips, a ribbed dark mat in the bays, like the hotbar's metal; canvas dark with a weave. Never flat
+  vector grey, never pale or white. The same pack is what the unit wears on its back. Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
