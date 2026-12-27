@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cosmeticOutfit, syncCosmetics } from './cosmetics3d';
 import { syncDiveGear } from './diveGear3d';
+import { syncPack } from './wornPack';
 import { worldMaterial } from '../gfx/materials';
 import { GLOWU } from '../gfx/postfx';
 import { BONES, BoneName, BONE_PARENT, BI, Dims, rigDims, cutSpec, PAGE } from './humanModel';
@@ -814,6 +815,7 @@ export class HumanRig {
     this.updateGear(cond, sh);
     syncCosmetics(this, full, this.baseMat);
     syncDiveGear(this, full, this.baseMat);
+    { const at = D.back?.kind === 'field' ? this.gg.plan?.pivots.packAt : undefined, piv = this.gg.plan?.pivots.pack; syncPack(this, this.sec?.pack ?? this.bones.chest, this.sec && piv ? piv : this.dims.rest.chest, at ? { bottom: at[0], top: at[1], back: at[2] } : null, this.baseMat); }
     if (this.hull) this.refreshOutlines();
   }
 

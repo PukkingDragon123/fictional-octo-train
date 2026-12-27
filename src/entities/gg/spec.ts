@@ -60,7 +60,7 @@ export function dressOf(o: Outfit, app: Appearance, seed: number): Dress {
   if (o.head) { const hk = o.head.tex === 'c_riot_helmet' ? 'riot' : o.head.hat || 'cap'; D.hat = garm(o.head, hk); }
   if (o.eyes) { const it = o.eyes.item || ''; D.eyes = garm(o.eyes, it.includes('goggle') || (!it && o.eyes.color === 0x4aa0d8) ? 'goggles' : it.includes('sun') || (!it && lum(o.eyes.color) < 0.12) ? 'sun' : 'glasses'); }
   if (o.face) { const it = o.face.item || ''; D.mask = garm(o.face, it.includes('gas') || (!it && o.face.color === 0x3a3a3a) ? 'gasmask' : it.includes('scarf') || (!it && o.face.color === 0xa83a3a) ? 'scarf' : 'mask'); }
-  if (o.back) { const it = o.back.item || ''; D.back = { ...garm(o.back, it.includes('hiking') ? 'hiking' : 'pack'), size: o.back.size ?? 1 }; }
+  if (o.back) { const it = o.back.item || ''; D.back = { ...garm(o.back, it.includes('hiking') ? 'hiking' : it === 'iron_cube' ? 'field' : 'pack'), size: o.back.size ?? 1 }; }
   if (o.wrist) D.wrist = garm(o.wrist, 'watch');
   if (D.suit === 'hazmat') {
     // the suit brings its own gloves, boots and hood: nothing else shows on the head

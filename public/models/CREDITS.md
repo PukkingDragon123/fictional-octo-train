@@ -193,6 +193,7 @@ Modelled for this project with headless Blender (scripts/blenderModels.mjs); tex
 | item_hush_tea | tools/blender/item_hush_tea.py | original (project) |
 | item_incubator | tools/blender/item_incubator.py | original (project) |
 | item_instant_noodles | tools/blender/item_instant_noodles.py | original (project) |
+| item_iron_cube | tools/blender/item_iron_cube.py | "Tactical Backpack 1T" by yronthal (sketchfab.com), CC BY 4.0, changed |
 | item_iron_tonic | tools/blender/item_iron_tonic.py | original (project) |
 | item_jacket_denim | tools/blender/item_jacket_denim.py | original (project) |
 | item_jacket_leather | tools/blender/item_jacket_leather.py | original (project) |

@@ -87,7 +87,7 @@ const OUTER_T: Record<string, number> = { jacket: 0.009, leather: 0.01, coat: 0.
 const LEG_T: Record<string, number> = { jeans: 0.004, slacks: 0.004, sweats: 0.008, shorts: 0.005, pajama: 0.006, uniform: 0.006, scrubs: 0.006, jumpsuit: 0.007, coverall: 0.007, guard: 0.006, hazmat: 0.018, brief: 0.001, skirt: 0 };
 
 export interface PlanOpts { severed: Set<string>; lod: number; /** the stretches of a limb under a bandage */ wraps?: Wrap[] }
-export interface BodyPlan { segs: Seg[]; pivots: Partial<Record<SecBone, number[]>> }
+export interface BodyPlan { segs: Seg[]; pivots: Partial<Record<SecBone | 'packAt', number[]>> }
 
 /** Everything: body + garment shells + hair + hats + accessories. */
 export function planBody(sp: GGSpec, P: Props, opts: PlanOpts): BodyPlan {
@@ -95,7 +95,7 @@ export function planBody(sp: GGSpec, P: Props, opts: PlanOpts): BodyPlan {
   const { H, hu } = P, h = H;
   const D = sp.dress;
   const hz = D.suit === 'hazmat';
-  const pivots: Partial<Record<SecBone, number[]>> = {};
+  const pivots: BodyPlan['pivots'] = {};
   // ---- garment thickness
   const topK = D.top?.kind ?? '', outK = D.outer?.kind ?? '';
   const tTorso = (TOP_T[topK] ?? 0.003) * (D.top ? 1 : 0) + (OUTER_T[outK] ?? 0) * (D.outer ? 1 : 0);
@@ -292,7 +292,7 @@ function hairStyleOf(st: string): { g: string; vol: number; flags: string } {
 }
 export const hairShell = hairStyleOf;
 
-function hairSegs(pl: Plan, sp: GGSpec, P: Props, pivots: Partial<Record<SecBone, number[]>>) {
+function hairSegs(pl: Plan, sp: GGSpec, P: Props, pivots: BodyPlan['pivots']) {
   const hu = P.hu, D = sp.dress;
   const { g: st0, vol: v0, flags } = hairStyleOf(sp.hair.style);
   let st = st0;
@@ -429,7 +429,7 @@ function hairSegs(pl: Plan, sp: GGSpec, P: Props, pivots: Partial<Record<SecBone
 }
 
 // ================================================================ accessories and garment shells (acc.js)
-function accSegs(pl: Plan, sp: GGSpec, P: Props, pivots: Partial<Record<SecBone, number[]>>, tTorso: number) {
+function accSegs(pl: Plan, sp: GGSpec, P: Props, pivots: BodyPlan['pivots'], tTorso: number) {
   const D = sp.dress, h = P.H, H = P.H, hu = P.hu;
   const add = (part: string, bone: BoneKey, reg: RegKey, y0: number, y1: number, b: Ring, t: Ring | null, o: O = {}) => pl.add(part, bone, 'acc', reg, y0, y1, b, t, o);
   const hz = D.suit === 'hazmat';
@@ -462,8 +462,10 @@ function accSegs(pl: Plan, sp: GGSpec, P: Props, pivots: Partial<Record<SecBone,
     const y0 = P.waistY - (hiking ? 0.09 : 0.05) * H, y1 = P.shoulderY + (hiking ? 0.03 : -0.01) * H;
     const zb = -P.chestZ - tTorso - 0.004, d = 0.075 * sz + 0.01, w = 0.14 * Math.sqrt(sz);
     pivots.pack = [0, y1 - 0.02 * H, zb - 0.005];
-    add('backpack', 'pack', 'PACK', y0, y1, [0, zb - d, w, d], [0, zb - d + 0.01, w * 0.95, d * 0.9], { ch: 0.35 });
-    add('packPocket', 'pack', 'PACK', y0 + 0.01, y0 + (y1 - y0) * 0.5, [0, zb - 2 * d - 0.02, w * 0.7, 0.03], [0, zb - 2 * d - 0.01, w * 0.68, 0.025], { ch: 0.4 });
+    // (the field pack is its own Blender model: ../wornPack.ts)
+    if (D.back.kind === 'field') pivots.packAt = [y0 - 0.02 * H, y1 + 0.045 * H, zb];
+    else add('backpack', 'pack', 'PACK', y0, y1, [0, zb - d, w, d], [0, zb - d + 0.01, w * 0.95, d * 0.9], { ch: 0.35 });
+    if (D.back.kind !== 'field') add('packPocket', 'pack', 'PACK', y0 + 0.01, y0 + (y1 - y0) * 0.5, [0, zb - 2 * d - 0.02, w * 0.7, 0.03], [0, zb - 2 * d - 0.01, w * 0.68, 0.025], { ch: 0.4 });
     if (hiking) add('bedroll', 'pack', 'PACK', y1 - 0.005, y1 + 0.075, [0, zb - d, w * 1.15, 0.04], null, { ch: 0.45 });
   }
   // --- scarf / gas mask / face mask

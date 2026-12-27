@@ -77,7 +77,8 @@
   the model is good now"). **Then it is painted with texture** (texpass.py; the user, same day, on flat clean
   steel and a pale grey pack: "make the ui textured pixel art, the salt white back looks so ass"): gunmetal in nine tones with a dithered grain, a pressed
   seam, dirt run down from the bolts, small torn rust chips, a ribbed dark mat in the bays, like the hotbar's metal; canvas dark with a weave. Never flat
-  vector grey, never pale or white. The same pack is what the unit wears on its back. Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
+  vector grey, never pale or white. The same pack, cut to low poly, is what the unit wears on its
+  back (tools/blender/item_iron_cube.py, src/entities/wornPack.ts): a plain pale box on its back was the "salt white" thing. Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in

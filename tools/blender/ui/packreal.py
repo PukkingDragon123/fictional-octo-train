@@ -1,6 +1,6 @@
 """
 THE UNIT'S FIELD PACK from a real, finished model, dyed the Institute's slate; ./packui_pack.py draws it (stylepass.py).
-  SRC=<model.glb> NAME=pack YAW=-0.79,-0.4,-0.01,0.38 OUT=<dir> python packreal.py ; OUT=<dir> python3 packui_pack.py
+  SRC=../src/field_pack.glb NAME=pack YAW=-0.79,-0.4,-0.01,0.38 OUT=<dir> python packreal.py ; OUT=<dir> python3 packui_pack.py
 """
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); N_ = int(os.environ.get('SIZE', 92)); WH = (N_, N_); YAWS = [float(q) for q in os.environ.get('YAW', '-0.4').split(',')]; NAME = os.environ.get('NAME', 'pack')
