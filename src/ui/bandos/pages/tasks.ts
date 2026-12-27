@@ -17,7 +17,7 @@ export function goals(): Goal[] {
   const seen = new Set<string>(); for (const c of [...claimable(), ...activeQuests()]) { if (seen.has(c.id) || c.kind !== 'quest') continue; seen.add(c.id); const p = progressOf(c.id); out.push({ id: 'c' + c.id, icon: deedIcon(c.deed), title: c.title, done: Math.min(1, p.n / Math.max(1, p.goal)), ready: p.done, offer: false, cell: c }); }
   return out;
 }
-const LW = 188, H = VIEW.h - 2, RX = LW + 8, RW = VIEW.w - RX, ROWS = 7, RH = 34;
+const LW = 216, H = VIEW.h - 2, RX = LW + 8, RW = VIEW.w - RX, ROWS = 7, RH = 34;
 export function tasksPage(): WatchPage {
   let sel = '', top = 0, list: Goal[] = [], t = 1;
   const pick = (d: number) => { const i = Math.max(0, Math.min(list.length - 1, list.findIndex((v) => v.id === sel) + d)); if (list[i] && list[i].id !== sel) { sel = list[i].id; snd('notch'); } top = Math.max(0, Math.min(Math.max(0, list.length - ROWS), i < top ? i : i >= top + ROWS ? i - ROWS + 1 : top)); };
@@ -29,7 +29,7 @@ export function tasksPage(): WatchPage {
       d.sheet(0, 0, LW - 14, H); d.scroll(LW - 14, 0, H, top, ROWS, list.length, (n) => { top = Math.max(0, Math.min(Math.max(0, list.length - ROWS), top + n)); });
       list.slice(top, top + ROWS).forEach((v, i) => {
         const y = 3 + i * RH, on = v.id === sel, r = d.row(v.id, 2, y, LW - 18, RH, on, () => { sel = v.id; }); if (!on) p.box(4, y + RH - 1, LW - 22, 1, W.rule); d.pic(v.icon, 18, y + 16, 20, { spin: on }); p.text(v.title, 33, y - 1, r.ink, { max: LW - 54 });
-        if (v.offer || v.ready) p.text(v.offer ? 'New offer' : 'Done. Collect it', 33, y + 14, on ? '#ffe08a' : v.ready ? '#1c6a34' : '#9a3c10'); else d.meter(33, y + 18, 104, 11, v.done, '#3fae66', '#a4ffbe');
+        if (v.offer || v.ready) p.text(v.offer ? 'New offer' : 'Done. Collect it', 33, y + 14, on ? '#ffe08a' : v.ready ? '#1c6a34' : '#9a3c10'); else d.meter(33, y + 18, LW - 86, 11, v.done, '#3fae66', '#a4ffbe');
         if (!v.offer && !v.ready) p.text(Math.round(v.done * 100) + '%', LW - 19, y + 14, on ? r.ink : W.dim, { align: 'r' });
       });
       const v = list.find((x) => x.id === sel); if (!v) { p.text('Nothing to do yet', RX + 8, 20, W.dim); return; }

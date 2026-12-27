@@ -1,8 +1,8 @@
 """
 THE UI'S ICONS ARE THE GAME'S THINGS. Wherever an item exists it is that item's own model (public/models/bl); what is no item
 (a siren, a wound, a form) is modelled in ./iconset*.py or here. All of them are lit like the crafted items and go through
-the same finish (./itempass.py), so an icon in a window and the thing in the pack are one drawing. Rows as src/ui/kit/icons.ts
-reads them: i<size>.png, a row per icon, the four steps of its sway.
+the same finish (./stylepass.py: flat tones, clean edges, one dark line). This renders the paint without its light, the way each
+sample faces and what it belongs to, for the four steps of its sway; ./itemicons_pack.py draws the sheets from that.
   python itemicons.py            everything ($SHARD=0/2 renders half, $TEST=<dir> a test sheet, $ONLY=a,b just those)
 """
 import sys, os, random
@@ -13,20 +13,22 @@ import platekit as pk, blkit as B
 from itempass import *
 from iconset import I, ROOT_
 from iconset3 import REAL
+from iconset4 import NEW
 from PIL import Image
+from mathutils import Matrix
 SIZES = (16, 20, 32, 48, 72); TABS = ['speaker', 'crt', 'camera', 'switches', 'reel', 'skull', 'keycap', 'moon']; SWAY = (15, 0, 1, 2); R = 288; BL = os.path.join(ROOT_, 'public', 'models', 'bl'); TEST = os.environ.get('TEST'); ONLY = [x for x in os.environ.get('ONLY', '').split(',') if x]; TMP = os.environ.get('OUT', '/tmp/itemicons'); os.makedirs(TMP, exist_ok=True)
 # icon -> the item it is; (yaw, tilt towards the eye, roll) where the thing shows itself better turned
-ITEM = dict(wrench='wrench', lamp='lantern', jar='specimen_jar', bolt='fuse', clock='timer', crate='kit_crate', spool='thread', medkit='first_aid_kit', pot='soup_pot', pail='bucket', mug='mug', pills='painkillers', cage='trap_box_item', camp='tarp', gear='multimeter', lattice='relay_board',
+ITEM = dict(wrench='wrench', lamp='lantern', jar='specimen_jar', bolt='fuse', crate='kit_crate', spool='thread', medkit='first_aid_kit', pot='soup_pot', pail='bucket', mug='mug', pills='painkillers', cage='trap_box_item', camp='tarp', gear='multimeter', lattice='relay_board',
   pack='backpack_crafted', camera='camera_polaroid', hammer='hammer', tin='canned_beans', bottle='water_bottle', drop='water_pouch', cold='cold_pack', bandage='bandage', moon='candle', shard='glass_shard', splint='splint', knife='knife_hunting', saw='saw', needle='suture_needle', food='beans_open', water='canteen',
-  sleep='sleeping_bag_item', razor='box_cutter', dagger='shiv', cloud='umbrella', ale='whiskey', crystal='wallpaper_ear', weight='feed_sack', club='spiked_club', sun='!set_burner', flag='!traffic_cone', bell='whistle', laurel='wrist_monitor', hourglass='cigarettes', wilt='dandelion', bin='!trash_can', notes='sticky_notes', tools='toolbox_item', bed='!sink_bathroom', photo='binoculars')
+  sleep='sleeping_bag_item', dagger='shiv', cloud='umbrella', ale='whiskey', crystal='wallpaper_ear', weight='feed_sack', club='spiked_club', sun='!set_burner', flag='!traffic_cone', bell='whistle', laurel='wrist_monitor', hourglass='cigarettes', wilt='dandelion', bin='!trash_can', notes='sticky_notes', tools='toolbox_item', bed='!sink_bathroom', photo='binoculars')
 del ITEM['bed'], ITEM['photo']; SAME = dict(back='door'); RIG = ['crouch', 'crawl', 'vault', 'lift', 'putdown', 'push', 'toss']; POSES = os.environ.get('POSES', '/tmp/iconposes')
-ALL = [n for n in json.load(open(os.path.join(ROOT_, 'public', 'art', 'icons', 'icons.json')))['names']]; ALL += [n for n in ('bin', 'notes', 'tools') if n not in ALL]
+ALL = [n for n in json.load(open(os.path.join(ROOT_, 'public', 'art', 'icons', 'icons.json')))['names']]; ALL += [n for n in ('bin', 'notes', 'tools', 'pstatus', 'pmap', 'ptasks', 'pmail', 'psettings') if n not in ALL]
 
 # ------------------------------------------------------------------------------------------------ the light the items are drawn in
 sc = bpy.context.scene; pk.studio(int(os.environ.get('SPP', 10)), key=0, fill=0); [bpy.data.objects.remove(o, do_unlink=True) for o in list(bpy.data.objects) if o.type == 'LIGHT']
-bg = sc.world.node_tree; [bg.links.remove(l) for l in list(bg.nodes['Background'].inputs[0].links)]; bg.nodes['Background'].inputs[0].default_value = (0.78, 0.80, 0.90, 1); bg.nodes['Background'].inputs[1].default_value = 0.70
+bg = sc.world.node_tree; [bg.links.remove(l) for k in (0, 1) for l in list(bg.nodes['Background'].inputs[k].links)]; bg.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); bg.nodes['Background'].inputs[1].default_value = 1.0
 def sun(d, e, c, ang): l = bpy.data.lights.new('s', 'SUN'); l.energy = e; l.color = c; l.angle = ang; o = link(bpy.data.objects.new('s', l)); o.rotation_euler = V(*d).to_track_quat('Z', 'Y').to_euler()
-sun((-2.2, 3.6, 2.6), 3.4, (1.0, 0.92, 0.80), 0.12); sun((3, 1.2, 1.5), 0.8, (0.55, 0.66, 1.0), 0.6); sun((1.5, 2.5, -3.5), 1.6, (1, 1, 1), 0.3)
+# (plain white from everywhere: the paint itself and the dark of its folds; the light is drawn by stylepass.py)
 cam = link(bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.clip_end = 3000; r_ = sc.render; r_.resolution_x = r_.resolution_y = R; r_.resolution_percentage = 100
 
 # ------------------------------------------------------------------------------------------------ what is no item: the wounds, on an arm in its torn sleeve
@@ -72,6 +74,10 @@ def claw():
 def gash():
     e = lambda u, v: np.sqrt(((u - 0.12) / 0.52) ** 2 + ((v - 0.08 - 0.18 * u) / 0.34) ** 2)
     return limb(lambda u, v, c, g: mix_(mix_(mix_(mix_(runs(u, v, c, 0.12, 2, 6, 0.045), 0xa84a3c, e(u, v) < 1.35), FAT, e(u, v) < 1.08), RAW, e(u, v) < 0.88), DRK, (e(u, v) < 0.5) | ((e(u, v) < 0.86) & (np.sin(g[:, 0] * 1.3) > 0.75))), lambda u, v, g: -4.2 * sm(1.0, 0.2, e(u, v)) + 1.4 * sm(1.4, 1.1, e(u, v)) * sm(0.9, 1.05, e(u, v)))
+@wound
+def razor():  # one clean cut, long and open in the middle
+    e = lambda u, v: np.where(np.abs(u - 0.1) < 0.74, np.abs(v - 0.02 - 0.42 * u) / (0.03 + 0.17 * np.clip(1 - ((u - 0.1) / 0.74) ** 2, 0, 1)), 9.0)
+    return limb(lambda u, v, c, g: mix_(mix_(mix_(runs(u, v, c, 0.14, 6, 5, 0.05), 0xa84a3c, e(u, v) < 1.9), RED, e(u, v) < 1.25), DRK, e(u, v) < 0.6), lambda u, v, g: 1.5 * sm(2.2, 1.4, e(u, v)) - 4.0 * sm(1.1, 0.2, e(u, v)))
 @wound
 def teeth():  # two rows of a jaw that is not quite the right shape
     P = [(0.10 + 0.56 * math.cos(a), sg * (0.20 + 0.44 * math.sin(a))) for sg in (-1, 1) for a in np.linspace(0.12, math.pi - 0.12, 6)]; ln = lambda u, v: np.minimum.reduce([np.hypot(u - x, v - y) for x, y in P]); q = lambda u, v: np.hypot((u - 0.10) / 0.78, v / 0.78)
@@ -149,27 +155,33 @@ def fit(q, s):
     ss = max(4, 288 // s); at = ((np.arange(s * ss) + 0.5) * R / (s * ss)).astype(int); return q[at][:, at]
 FLAT = {'back', 'play', 'coin', 'credit', 'map', 'letter', 'clipboard'}
 POSE = json.load(open(os.path.join(HERE, 'itemicons.json'))) if os.path.exists(os.path.join(HERE, 'itemicons.json')) else {}
+# the long thin things, thickened so many units (of 60) along their own skin: a drawn hammer has a handle one can hold
+THIN = dict(hammer=2.6, wrench=1.0, knife=2.0, dagger=1.6, club=1.0, needle=1.2, saw=1.5, cloud=1.4, bell=1.6, thermo=1.2, splint=1.0, hourglass=0.0, spool=0.0)
+def swell(obs, d):
+    if d <= 0: return
+    for o in obs:
+        g = get_co(o); me = o.data; me.update(); nv = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('normal', nv); nv = nv.reshape(-1, 3); _, ix = np.unique(np.round(g, 3), axis=0, return_inverse=True); ix = ix.ravel(); q = np.zeros((ix.max() + 1, 3)); np.add.at(q, ix, nv); q /= np.maximum(1e-6, np.linalg.norm(q, axis=1, keepdims=True)); set_co(o, g + q[ix] * d)
+def lay(x, y):
+    """a long thing lies along the diagonal: how far to turn the picture, and its middle and half width then"""
+    p = np.stack([x, y]); q = p - p.mean(1, keepdims=True); w, v = np.linalg.eigh(np.cov(q)); d = 0.0
+    if w[0] < w[1] * 0.16: a = (math.atan2(v[1, 1], v[0, 1]) + math.pi / 2) % math.pi - math.pi / 2; d = (math.pi / 4 if a >= 0 else -math.pi / 4) - a
+    c, s = math.cos(d), math.sin(d); X, Y = x * c - y * s, x * s + y * c; mx, my = (X.max() + X.min()) / 2, (Y.max() + Y.min()) / 2; return d, mx * c + my * s, -mx * s + my * c, max(np.ptp(X), np.ptp(Y)) / 2
 def draw(n):
     global R; R = 432 if n in TABS else 288; r_.resolution_x = r_.resolution_y = R
-    if n in RIG: return ink(n, posed(n), 1.10, 1.12, 0.34)
+    if n in RIG: return ink(n, posed(n))
     keep = set(bpy.data.objects); it = n in ITEM; obs = W[n]() if n in W else item(ITEM[n]) if it else tame([o for o in I[SAME.get(n, n)]() if o is not None]); bpy.context.view_layer.update()
-    yaw, el, roll = POSE.get(n, [-0.12, 0.30, 0.0] if n in W else [-0.55, 0.62, 0.0] if it else [-0.42 * (0.35 if n in FLAT else 1), 0.42, 0.0]); g = np.concatenate([get_co(o) for o in obs]); c = (g.min(0) + g.max(0)) / 2; k = 60 / np.abs(g - c).max(); piv = link(bpy.data.objects.new('piv', None)); q0 = M(RZ(roll))
-    for o in obs: xform(o, M(q0, np.diag([k, k, k, 1.0]), T(*(-c)))); o.parent = piv; o.pass_index = pk.nid() % 4000
-    g = np.concatenate([get_co(o) for o in obs]); a = yaw; x = g[:, 0] * math.cos(a) + g[:, 2] * math.sin(a); z = -g[:, 0] * math.sin(a) + g[:, 2] * math.cos(a); y = g[:, 1] * math.cos(el) - z * math.sin(el); mx, my = (x.max() + x.min()) / 2, (y.max() + y.min()) / 2; wide = max(x.max() - x.min(), y.max() - y.min()) / 2
-    cam.data.ortho_scale = wide * 2.06; cam.rotation_euler = (math.pi / 2 - el, 0, 0); cam.location = V(mx, math.sin(el) * 1200 + my * math.cos(el), math.cos(el) * 1200 - my * math.sin(el)); sc.render.pixel_aspect_x = sc.render.pixel_aspect_y = 1; F = []
+    yaw, el, roll = POSE.get(n, [-0.12, 0.30, 0.0] if n in W else [-0.55, 0.62, 0.0] if it else [-0.42, 0.34, 0.0] if n in NEW else [-0.42 * (0.35 if n in FLAT else 1), 0.42, 0.0]); g = np.concatenate([get_co(o) for o in obs]); c = (g.min(0) + g.max(0)) / 2; k = 60 / np.abs(g - c).max(); z_ = np.sort(np.ptp(g, axis=0)); fat = np.where(np.ptp(g, axis=0) >= z_[2], 1.0, np.clip(0.34 * z_[2] / z_[1], 1.0, 2.0)) if it else np.ones(3); swell(obs, THIN.get(n, 0) / k); piv = link(bpy.data.objects.new('piv', None)); q0 = M(RZ(roll))
+    for o in obs: xform(o, M(q0, np.diag([*(k * fat), 1.0]), T(*(-c)))); o.parent = piv; o.pass_index = pk.nid() % 4000
+    g = np.concatenate([get_co(o) for o in obs]); a = yaw; x = g[:, 0] * math.cos(a) + g[:, 2] * math.sin(a); z = -g[:, 0] * math.sin(a) + g[:, 2] * math.cos(a); y = g[:, 1] * math.cos(el) - z * math.sin(el); dg, mx, my, wide = lay(x, y) if n not in W else (0.0, (x.max() + x.min()) / 2, (y.max() + y.min()) / 2, max(np.ptp(x), np.ptp(y)) / 2)
+    cam.data.ortho_scale = wide * 2.06; cam.rotation_euler = (Matrix.Rotation(math.pi / 2 - el, 3, 'X') @ Matrix.Rotation(-dg, 3, 'Z')).to_euler(); cam.location = V(mx, math.sin(el) * 1200 + my * math.cos(el), math.cos(el) * 1200 - my * math.sin(el)); sc.render.pixel_aspect_x = sc.render.pixel_aspect_y = 1; F = []
     for f in (0,) if TEST else SWAY: piv.rotation_euler = (0, 0, yaw + (f if f < 8 else f - 16) / 16 * math.tau); vl.update(); F.append(three())
     [bpy.data.objects.remove(o, do_unlink=True) for o in list(bpy.data.objects) if o not in keep]; return ink(n, F)
-def ink(n, F, con=1.16, sat=1.24, mid=0.42):
-    out = {}
-    for s in SIZES + ((108,) if n in TABS else ()):
-        P = [list(reduce(fit(a, s), fit(nr, s), fit(ix, s), s, s)) for a, nr, ix in F]
-        for p in P: p[0] = punch(p[0], con, sat if s < 40 else sat - 0.06, mid); p[4] = p[4] * 300 / 100
-        P = [[np.pad(q, [(2, 2), (2, 2)] + [(0, 0)] * (q.ndim - 2), constant_values=-1 if j == 2 else 0) for j, q in enumerate(p)] for p in P]; cs = palettes([(p[0], p[2]) for p in P], per=1.0 if s > 30 else 0.8, lo=3 if s < 30 else 4, hi=10 if s < 40 else 14)
-        out[s] = np.concatenate([finish(*p, cs, crease=0.30 if s < 30 else 0.42, dith=0.0 if s < 40 else 0.2, lip=0.16 if s < 30 else 0.22) for p in P], 1)
-    return out
+def ink(n, F):
+    """kept as rendered; ./itemicons_pack.py draws it (stylepass.py)"""
+    raw = os.path.join(TMP, 'raw'); os.makedirs(raw, exist_ok=True); np.savez_compressed(f'{raw}/{n}.npz', lit=n in RIG, f=np.stack([np.stack([q.astype(np.uint8) for q in p]) for p in F]))
 if __name__ == '__main__':
-    i_, n_ = map(int, os.environ.get('SHARD', '0/1').split('/')); names = (ONLY or ALL)[i_::n_]; rows = {}
+    i_, n_ = map(int, os.environ.get('SHARD', '0/1').split('/')); names = (ONLY or ALL)[i_::n_]; done = 0
     for n in names:
-        try: rows[n] = draw(n)
+        try: draw(n); done += 1
         except Exception as e: print('[icons] FAILED', n, repr(e)[:200], flush=True)
-    np.savez_compressed(f'{TMP}/shard{i_}.npz', **{f'{n}|{s}': (q * 255).round().astype(np.uint8) for n, r in rows.items() for s, q in r.items()}); print('[icons] shard', i_, len(rows), 'of', len(names), flush=True)
+    print('[icons] shard', i_, done, 'of', len(names), flush=True)

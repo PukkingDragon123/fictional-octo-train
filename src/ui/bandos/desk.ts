@@ -65,7 +65,7 @@ export class Desk {
     p.c.drawImage(this.wall ??= paper(p.w, p.h), 0, 0);
     PAGES.forEach((q, i) => {
       const y = 4 + i * 55, a = g.zone('go' + q.key, 1, y, 60, 53, () => this.os.go(q.key), { snd: '' }), on = i === at, no = !can(q.key); if (on) { p.c.globalAlpha = 0.5; p.box(13, y, 36, 36, '#d8ffd8'); p.c.globalAlpha = 1; for (let k = 0; k < 36; k += 2) { p.dot(13 + k, y, '#fff'); p.dot(13 + k, y + 35, '#fff'); p.dot(13, y + k, '#fff'); p.dot(48, y + k, '#fff'); } }
-      this.pic(q.icon, 31, y + 18 + (a.hit > 0.05 ? 1 : 0), 32, { spin: a.up > 0.4, up: a.up, dim: no }); const tw = textW(g, q.name); if (on || a.up > 0.4) p.box(31 - tw / 2 - 2, y + 37, tw + 4, 15, on ? W.pick : '#2c4a30'); p.text(q.name, 31, y + 34, '#f4ffe8', { align: 'c', shade: on ? null : '#0c1a10' });
+      this.pic(q.icon, 31, y + 18 + (a.hit > 0.05 ? 1 : 0), 32, { spin: a.up > 0.4, up: a.up, dim: no }); const tw = textW(g, q.name); if (on || a.up > 0.4) p.box(30 - Math.ceil(tw / 2) - 2, y + 37, tw + 4, 15, on ? W.pick : '#2c4a30'); p.text(q.name, 30, y + 34, '#f4ffe8', { align: 'c', shade: on ? null : '#0c1a10' });
       if (q.key === 'mail' && mailNew() && !on && Math.sin(g.t * 6) > -0.3) { p.box(42, y + 2, 9, 9, W.dk); p.box(43, y + 3, 7, 7, PH.red); }
     });
     // the window, its bar, the box that shuts it
@@ -86,7 +86,7 @@ export class Desk {
     if (g.x >= 0) arrow(g);
   }
   private start(y: number) {
-    const g = this.g, p = g.p, L: [string, string, () => void][] = [['pack', 'Backpack', () => this.os.pack()], ['medkit', 'Health check', () => this.os.check()], ['map', 'Survey map', () => this.os.big()], ['door', 'Put away', () => this.os.close()]], h = L.length * 26 + 6, Y = y - h + 2;
+    const g = this.g, p = g.p, L: [string, string, () => void][] = [['pack', 'Backpack', () => this.os.pack()], ['medkit', 'Health check', () => this.os.check()], ['pmap', 'Survey map', () => this.os.big()], ['door', 'Put away', () => this.os.close()]], h = L.length * 26 + 6, Y = y - h + 2;
     g.zone('off', 0, 0, p.w, p.h - BAR, () => { this.menu = false; }, { snd: '' }); this.slab(3, Y, 164, h); for (let i = 0; i < h - 6; i++) p.box(6, Y + 3 + i, 20, 1, `rgb(${12 + Math.round(i / h * 40)},${44 + Math.round(i / h * 70)},${28 + Math.round(i / h * 40)})`);
     L.forEach(([ic, name, fn], i) => { const Yi = Y + 3 + i * 26, a = g.zone('s' + i, 28, Yi, 136, 26, () => { this.menu = false; fn(); }, { snd: 'press' }), on = a.up > 0.35; if (on) p.box(28, Yi, 136, 26, W.pick); this.pic(ic, 42, Yi + 13, 20, { spin: on }); p.text(name, 58, Yi + 3, on ? W.pickInk : W.ink); });
   }

@@ -14,7 +14,7 @@ interface Ail { key: string; name: string; level: number; good: boolean }
 const vitals = () => { const b = G.local?.body as unknown as Record<string, number> | undefined, v = G.hudBody as unknown as { vit?: { sanityShown?: number } } | undefined; return b ? { heart: Math.max(0, b.health ?? 100), mind: Math.max(0, v?.vit?.sanityShown ?? b.lucidity ?? 100), food: 100 - (b.hunger ?? 0), water: 100 - (b.thirst ?? 0), rest: 100 - (b.fatigue ?? 0), panic: b.panic ?? 0 } : null; };
 export const clockText = () => { const h = G.clock?.hours ?? 0; return { day: Math.floor(h / 24) + 1, time: `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}` }; };
 /** what made each wound, as an object */
-const CAUSE: Record<string, string> = { bruise: 'bruise', scratch: 'claw', laceration: 'razor', deep: 'dagger', bite: 'teeth', burn: 'fire', fracture: 'fracture', glass: 'shard', bullet: 'bullet', amputation: 'saw' };
+const CAUSE: Record<string, string> = { bruise: 'bruise', scratch: 'claw', laceration: 'razor', deep: 'gash', bite: 'teeth', burn: 'fire', fracture: 'fracture', glass: 'shard', bullet: 'bullet', amputation: 'saw' };
 /** told already by the five readings, the pulse and the marks */
 const READ = new Set(['bleeding', 'injured', 'hunger', 'thirst', 'fatigue', 'panic', 'lucidity']);
 /** the readings: object, name, and the colour each burns in (lit, its top edge) */

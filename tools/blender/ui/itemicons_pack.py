@@ -1,9 +1,20 @@
-"""the shards of itemicons.py -> public/art/icons: i<size>.png, g<size>.png (the same thing as light, for the hologram and the
-tubes), t108.png (the settings cabinet's tabs), icons.json.   OUT=<the shards> python itemicons_pack.py"""
+"""the renders of itemicons.py, drawn by stylepass.py -> public/art/icons: i<size>.png, g<size>.png (the same thing as light, for the hologram and the
+tubes), t108.png (the settings cabinet's tabs), icons.json.   OUT=<the same OUT> python itemicons_pack.py"""
 import os, sys, json, glob, numpy as np
 from PIL import Image
-OUT, A = os.environ['OUT'], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'public', 'art', 'icons'); J = json.load(open(os.path.join(A, 'icons.json'))); C = {}
-for f in sorted(glob.glob(OUT + '/shard*.npz')): z = np.load(f); C.update({k: z[k] for k in z.files})
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stylepass import prep, style
+OUT, A = os.environ['OUT'], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'public', 'art', 'icons'); J = json.load(open(os.path.join(A, 'icons.json'))); C = {}; SIZES = (16, 20, 32, 48, 72)
+VIVID = dict(heart=1.7, lungs=1.25, brain=1.6)
+def one(f):
+    """a render (raw/<name>.npz of itemicons.py) drawn at every size; kept in drawn/ until the render or the finish is newer"""
+    n = os.path.basename(f)[:-4]; g = f'{OUT}/drawn/{n}.npz'; pen = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stylepass.py')
+    if not (os.path.exists(g) and os.path.getmtime(g) > max(os.path.getmtime(f), os.path.getmtime(pen))):
+        z = np.load(f); p = prep(z['f'], bool(z['lit']), sat=VIVID.get(n, 1.0)); np.savez_compressed(g, **{str(s): (style(p, s) * 255).round().astype(np.uint8) for s in SIZES + ((108,) if n in J['big'] else ())})
+    z = np.load(g); return {f'{n}|{s}': z[s] for s in z.files}
+from multiprocessing import Pool
+os.makedirs(OUT + '/drawn', exist_ok=True)
+with Pool(int(os.environ.get('JOBS', 4))) as p: [C.update(q) for q in p.imap(one, sorted(glob.glob(OUT + '/raw/*.npz')))]
 NAMES = J['names'] + sorted({k.split('|')[0] for k in C} - set(J['names'])); NAMES = [n for n in NAMES if n + '|32' in C]; NEAR = [1, 2, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0]  # frame 0..15 of the turn -> the step rendered (-1, 0, 1, 2)
 def row(n, s): a = C[f'{n}|{s}']; w = s + 4; return np.concatenate([a[:, NEAR[f] * w:(NEAR[f] + 1) * w] for f in range(16)], 1)
 def light(a):
