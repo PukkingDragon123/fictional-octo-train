@@ -4,13 +4,13 @@
 // (PixelRenderer.overlaySheet); the line is found in the pass's depth when it is laid over the world.
 export const SHEET = { uSheet: { value: 0 } };
 /** in a Lambert fragment shader, in place of envmap_fragment: `outgoingLight` in steps. `sheen` is a float expression */
-export const sheetLight = (sheen: string, on = 'uSheet > 0.5', /** light over this counts for a quarter: what is held right under a lamp keeps its colour */ cap = '99.0') => /* glsl */`
+export const sheetLight = (sheen: string, on = 'uSheet > 0.5', /** light tops out a little over this: what is held right under a lamp keeps its colour */ cap = '99.0') => /* glsl */`
 #include <envmap_fragment>
 if (${on}) {
   vec3 sAl = max(diffuseColor.rgb, vec3(0.004));
   vec3 sLi = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / sAl;
   float sL = max(max(sLi.r, sLi.g), max(sLi.b, 1e-4));
-  float sC = sL > ${cap} ? ${cap} + (sL - ${cap}) * 0.25 : sL; sLi *= sC / sL; sL = sC;
+  float sC = sL > ${cap} ? ${cap} + 0.3 * (1.0 - exp(${cap} - sL)) : sL; sLi *= sC / sL; sL = sC;
   ivec2 sIp = ivec2(mod(gl_FragCoord.xy, 2.0));
   float sD = (float(int[4](0, 2, 3, 1)[sIp.y * 2 + sIp.x]) + 0.5) / 4.0 - 0.5;
   float sQ = floor(sqrt(sL) * 7.0 + 0.5 + sD * 0.42) / 7.0;

@@ -231,7 +231,8 @@ const GLOSS_GLSL = /* glsl */`
     }
     add += tubes * (pvc * 1.0 + rub * 0.7 + glass * 0.55) * (0.6 + 0.4 * F);
   }
-  totalEmissiveRadiance += add;
+  // (close up a whole flat face would mirror at once and go white: there the stepped light has its own shine)
+  totalEmissiveRadiance += add * (uSheet > 0.5 ? 0.12 : 1.0);
 }
 #endif
 `;

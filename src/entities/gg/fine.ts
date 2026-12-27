@@ -20,10 +20,10 @@ export function fineArm(c: Ctx, o: Float32Array, wristY: number, elbowY: number)
   // one even coat: the suit, its silver tape and its rubber each in one tone, whatever the world's paint has worn into them (blood stays)
   const hi = Math.max(o[0], o[1], o[2]), lo = Math.min(o[0], o[1], o[2]), red = o[0] > o[1] * 1.9, to = red ? 0 : hi < 105 ? 48 : hi - lo < hi * 0.24 ? 172 : o[0] > 140 && o[1] > o[2] * 1.4 ? 204 : 0, tape = to === 172 || to === 48;
   if (to) for (let i = 0; i < 3; i++) o[i] *= to / Math.max(1, hi);
-  if (tape) v = 0;
+  if (tape) v = 0; else if (to && v > -2.5 && v < 2.5) v = Math.abs(r) < w * 0.3 && g > 0.56 ? -1 : c.nz > 0.3 ? 0.3 : c.nz < -0.3 ? -0.2 : 0; // (the seam stays, and a few thin creases)
   // a glove's rubber is black in the world: here it is lifted till its form shows
   if (o[0] + o[1] + o[2] < 170) { o[0] = o[0] * 0.8 + 44; o[1] = o[1] * 0.8 + 51; o[2] = o[2] * 0.8 + 56; }
   const step = Math.max(-3, Math.min(3, Math.round(v + d * 0.22))), k = [0.42, 0.6, 0.79, 1, 1.08, 1.15, 1.22][step + 3], up = Math.max(0, step) * 0.05;
   for (let i = 0; i < 3; i++) o[i] = Math.min(255, (o[i] * k) * (1 - up) + [255, 246, 210][i] * up);
-  const soil = low * 0.25 + (fold ? 0.12 : 0); if (soil > 0.33 + d * 0.06) { o[0] = o[0] * 0.66 + 20; o[1] = o[1] * 0.62 + 13; o[2] = o[2] * 0.62 + 8; }
+  const soil = low * 0.25 + (fold ? 0.12 : 0); if (!to && soil > 0.33 + d * 0.06) { o[0] = o[0] * 0.66 + 20; o[1] = o[1] * 0.62 + 13; o[2] = o[2] * 0.62 + 8; }
 }
