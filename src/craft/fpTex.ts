@@ -116,18 +116,13 @@ function metal(p: PixelCanvas, r: Rng, o: { base: number; spread?: number; brush
     if (r.chance(0.5)) for (let k = 0; k < r.int(3, 10); k++) p.blend(cx, cy + rr + k, 0x6a3214, 0.4 * (1 - k / 10));
   }
 }
-function enamel(p: PixelCanvas, r: Rng, color: number, seed: number, chips = 14) {
-  const ramp = makeRamp(color, 6, { hueShift: 0.03, spread: 0.32 });
-  p.each((x, y) => p.set(x, y, rampAt(p, ramp, x, y, 0.55 + (fbm(p, x, y, 3, seed, 3) - 0.5) * 0.24 + (hashf(x, y, seed) - 0.5) * 0.1)));
-  p.grime(scaleHex(color, 0.55), 0.5, 3, seed + 2, 0.52);
-  // chips knock the enamel off to black iron, a rust ring round the scar, a lit lip on the far edge
-  for (let i = 0; i < chips; i++) {
-    const cx = r.float(0, p.w), cy = r.float(0, p.h), rr = r.float(1, 3.6);
-    blob(p, cx, cy, rr, i * 13 + seed, (x, y, d) => p.set(x, y, d < 0.55 ? 0x1e1c1a : d < 0.85 ? 0x5a2c14 : ramp[0]));
-    p.blend(cx - rr * 0.6, cy - rr - 1, ramp[5], 0.7);
-  }
-  scratch(p, r, ramp[5], 10, 7, -1, 0.35);
-  scratch(p, r, 0x2a2420, 6, 5, -1, 0.35);
+function enamel(p: PixelCanvas, r: Rng, base: number, seed: number, chips = 14) {
+  // one clean coat (never patches of another shade, which read as camouflage), a grain of a few single pixels, pinhead chips, hairlines
+  const ramp = makeRamp(base, 6, { hueShift: 0.02, spread: 0.24 });
+  p.each((x, y) => p.set(x, y, hashf(x, y, seed) > 0.965 ? ramp[2] : ramp[3]));
+  for (let i = 0; i < chips * 0.5; i++) { const x = r.int(0, p.w - 1), y = r.int(0, p.h - 1); p.blend(x, y, ramp[0], 0.8); if (i & 1) p.blend(x + 1, y, ramp[1], 0.6); p.blend(x, y - 1, ramp[5], 0.6); }
+  scratch(p, r, ramp[5], 8, 7, -1, 0.3);
+  scratch(p, r, ramp[1], 4, 6, -1, 0.3);
 }
 
 // ---------------------------------------------------------------- cloth

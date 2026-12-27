@@ -24,6 +24,8 @@ export interface PostUniforms {
   tB1: { value: THREE.Texture }; tB2: { value: THREE.Texture }; tB3: { value: THREE.Texture }; uBloom: { value: number };
   /** unsharp mask strength (0 = off) */
   uSharp: { value: number };
+  /** the painted finish: grain and photo noise gathered into clean strokes, light in soft steps (0 off) */
+  uPaint: { value: number };
   /** 0..1: how much of the tone curve keeps the hue and saturation (the rest is ACES) */
   uKeepSat: { value: number };
   /** depth haze: rgb colour, a = strength at uFar * 0.25 */
@@ -154,7 +156,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
     uSide: { value: new THREE.Vector4(1, 0, 0, 0.4) }, uLift: { value: new THREE.Vector3(0.86, 0.96, 1.14) }, uGain: { value: new THREE.Vector3(1.08, 1.0, 0.86) },
     uSat: { value: 0.9 }, uContrast: { value: 1.08 }, uFloor: { value: 0 }, uVig: { value: 0.9 }, uGrain: { value: 0.01 }, uLensOn: { value: 0 }, uLevels: { value: 255 },
     tB1: { value: BLACK }, tB2: { value: BLACK }, tB3: { value: BLACK }, uBloom: { value: 0 },
-    uSharp: { value: 0.08 }, uKeepSat: { value: 0.45 }, uHaze: { value: new THREE.Vector4(0.42, 0.5, 0.62, 0.0) }, uHalation: { value: 0.35 },
+    uSharp: { value: 0.08 }, uPaint: { value: 0 }, uKeepSat: { value: 0.45 }, uHaze: { value: new THREE.Vector4(0.42, 0.5, 0.62, 0.0) }, uHalation: { value: 0.35 },
     uAO: { value: 0 }, uAORad: { value: 0.32 }, uFocal: { value: 300 }, uScatter: { value: 0 },
     uCA: { value: 0 }, uRush: { value: new THREE.Vector3(0.5, 0.5, 0) }, tFill: { value: BLACK }, uBounce: { value: 0 },
     uShaft: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uShaftCol: { value: new THREE.Vector3(1, 0.96, 0.9) }, uAA: { value: 0 }, uLinOut: { value: 0 },
@@ -166,7 +168,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
       uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tLens; uniform sampler2D tB1, tB2, tB3; uniform float uBloom;
       uniform vec2 uRes; uniform float uNear, uFar, uTime, uFlash, uRed, uExposure, uOutline, uSat, uContrast, uVig, uGrain, uLensOn, uLevels, uFloor;
       uniform vec4 uSide; uniform vec3 uLift, uGain;
-      uniform float uSharp, uKeepSat, uHalation; uniform vec4 uHaze;
+      uniform float uPaint, uSharp, uKeepSat, uHalation; uniform vec4 uHaze;
       uniform float uAO, uAORad, uFocal, uScatter, uCA, uBounce, uAA, uLinOut; uniform vec3 uRush; uniform sampler2D tFill; uniform vec4 uShaft[3]; uniform vec3 uShaftCol;
       varying vec2 vUv;
       float linD(vec2 uv) { float z = texture2D(tDepth, uv).x; if (z >= 1.0) return uFar * 4.0; float n = z * 2.0 - 1.0; return (2.0 * uNear * uFar) / (uFar + uNear - n * (uFar - uNear)); }
@@ -175,9 +177,20 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+      // one brush stroke: of the four squares touching this pixel, the calmest one's colour. Edges stay sharp, texture noise goes
+      vec3 stroke(vec2 uv, vec2 px) {
+        vec3 best = vec3(0.0); float low = 1e9;
+        for (int q = 0; q < 4; q++) {
+          vec2 dir = vec2((q & 1) == 0 ? -1.0 : 1.0, q < 2 ? -1.0 : 1.0); vec3 m = vec3(0.0); float s1 = 0.0, s2 = 0.0;
+          for (int i = 0; i < 9; i++) { vec3 t = texture2D(tColor, uv + dir * vec2(float(i % 3), float(i / 3)) * px).rgb; float l = dot(t, vec3(0.299, 0.587, 0.114)); l = l / (l + 0.25); m += t; s1 += l; s2 += l * l; }
+          float va = s2 / 9.0 - s1 * s1 / 81.0; if (va < low) { low = va; best = m / 9.0; }
+        }
+        return best;
+      }
       void main() {
         vec2 px = 1.0 / uRes;
         vec3 c = texture2D(tColor, vUv).rgb;
+        if (uPaint > 0.0) c = mix(c, stroke(vUv, px), uPaint);
         // the lens: red and blue drift apart toward the corners (a pixel or two, never at the centre)
         if (uCA > 0.0) { vec2 ca = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * 4.0 * uCA * px; c.r = texture2D(tColor, vUv + ca).r; c.b = texture2D(tColor, vUv - ca).b; }
         if (uRush.z > 0.0) { vec2 v = (uRush.xy - vUv) * uRush.z; float j = hash(vUv * uRes) * 0.125; for (int i = 1; i < 8; i++) c += texture2D(tColor, vUv + v * (float(i) / 8.0 + j)).rgb; c *= 0.125; }
@@ -265,6 +278,7 @@ export function makePost(): { scene: THREE.Scene; cam: THREE.OrthographicCamera;
         vec2 q = vUv - 0.5;
         c *= clamp(1.0 - dot(q, q) * uVig, 0.0, 1.0);
         c = toSRGB(c);
+        if (uPaint > 0.0) { float y = max(dot(c, vec3(0.299, 0.587, 0.114)), 1e-3), k = y * 11.0, st = (floor(k) + smoothstep(0.32, 0.68, fract(k))) / 11.0; c *= mix(1.0, st / y, uPaint * 0.7 * smoothstep(0.03, 0.12, y)); }
         if (uLensOn > 0.5) { vec4 lb = texture2D(tLens, vUv); c = mix(c, lb.rgb, lb.a); }
         c = mix(c, vec3(1.0, 0.97, 0.92), clamp(uFlash, 0.0, 1.0));
         c = mix(c, c * vec3(1.5, 0.3, 0.25) + vec3(0.1, 0.0, 0.0), clamp(uRed, 0.0, 1.0) * 0.45);

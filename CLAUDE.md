@@ -54,6 +54,8 @@
   "Realistic lighting" means a lamp that makes a warm pool, soft fall-off and shadows WITHIN that style, never a photo look, never
   photographed textures shown raw, never native-resolution smooth 3D. This rule beats every other line here. Before showing anything:
   put its screenshot next to one of the level (docs/style/game.png) and ask whether it is one game. Polish what exists; do not replace it.
+  And not over-pixelated either (the user, same day: "don't pixelate that much, just make sure everything is good and stylized"): the level's own fine
+  pixel size, clean painted tones, a firm dark line. The menu hall uses `drawn` in its Grade (src/ui/menus/scene/post.ts, uPaint).
 - **Crafting tables** (docs/style/ui-workbench.png): the painted benches (tools/blender/ui/cr_*.py) through the close-up pixel pass, a
   cool key and a warm desk lamp; no backpack; knit and leather gloves and the plain yellow sleeve (tools/blender/hand, src/fp/handSkin.ts).
   Metal is one clean tone with worn edges (tools/blender/ui/unblotch.py), never patches.

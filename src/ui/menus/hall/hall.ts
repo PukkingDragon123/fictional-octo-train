@@ -26,7 +26,7 @@ interface Unit { g: THREE.Group; u: FloorU; under: THREE.Group; reels: { m: THRE
 
 export class Hall implements StageRoom {
   readonly id = 'hall'; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(50, 16 / 9, .08, 46); hots: Hot[] = [];
-  grade: Grade = { own: true, pixel: true, exposure: 1.2, lift: [.95, .98, 1.04], gain: [1.03, 1, .96], contrast: 1.05, sat: 1.08, vig: .5, haze: .18, hazeColor: 0x8d9698, ao: .7, aoRad: .32, scatter: .12, bounce: .10, shafts: [new THREE.Vector3(GLASS.x, GLASS.y, GLASS.z)], shaftK: .22, shaftColor: 0xffe9b8 };
+  grade: Grade = { own: true, drawn: true, exposure: 1.2, lift: [.95, .98, 1.04], gain: [1.03, 1, .96], contrast: 1.05, sat: 1.16, vig: .5, haze: .18, hazeColor: 0x8d9698, ao: .7, aoRad: .32, scatter: .12, bounce: .10, shafts: [new THREE.Vector3(GLASS.x, GLASS.y, GLASS.z)], shaftK: .22, shaftColor: 0xffe9b8 };
   readonly glass: Glass; readonly feed: Feed; readonly calder = new Calder(); private units: Unit[] = []; private dust: THREE.Points;
   /** metres gone down, and how it moves */
   down = 0; private vel = 0; private idle = 0; private mode: 'rest' | 'sink' | 'home' = 'rest'; private went = false;

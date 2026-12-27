@@ -85,47 +85,46 @@ function sew(): SetUp {
 }
 
 function med(): SetUp {
-  const d = new Dress(); const en = d.s('enamelTop', 1.5); en.jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xb0bac8, 0.001, 3); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
-  frame(d, 'stainless', 0xffffff, 'tile', 0x6fb8a8, 4); pegs(d, 'chrome', 0.08, 0.215);
-  d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); d.tool('set_burner', [], 0.0, 0, -0.16, 0.5, 1.25, 0.22); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.2, 0.2, 'glow');
+  const d = new Dress(), rack = { x: 0.08, y: 0.425, dy: 0.215, dx: 0.2, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.175 }; d.s('enamelCream', 2, { color: 0xffffff, metal: 0.1, rough: 0.8 }).jbox(0, -0.05, 0, 2.7, 0.05, 0.74, 0xa9b4b8, 0.001, 3); d.craft('cr_wood_top', ['floor']); d.s('stainless', 4).box(0, -0.055, 0.374, 2.7, 0.06, 0.012, 0xffffff, 0.003);
+  d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'lamp', 'glow']); hooks(d, rack, -0.385);
+  d.tool('set_bottles', [], -0.86, 0.02, -0.3, 0.12, 1.3); d.tool('set_burner', [], 0.0, 0, -0.16, 0.5, 1.25, 0.22); d.tool('set_mortar', ['bowl', 'pestle'], -0.42, 0, 0.06, 0, 1.5, 0.26); d.tool('set_tray', [], 0.6, 0, 0.12, 0.12, 1.25, 0.42);
   d.part.pestle.position.set(0.02, 0.02, 0); d.part.pestle.rotation.z = -0.5;
   d.item('scalpel', 0.52, 0.026, 0.1, 0.15, 1.2); d.item('syringe', 0.62, 0.026, 0.15, 0.15, 1.5); d.item('bandage', 0.72, 0.026, 0.09, 0.08, 0.4); d.item('disinfectant', -0.72, 0, 0.16, 0.15, 0.3); d.item('painkillers', -0.94, 0, 0.18, 0.1, -0.4);
   // a rack of tubes in five colours
   const w = d.s('plank', 6), g = d.s('chrome', 6, { transparent: true, opacity: 0.35, metal: 0 }); w.box(0.62, 0.0, -0.2, 0.36, 0.016, 0.08, 0xe8c898, 0.004); w.box(0.62, 0.07, -0.2, 0.36, 0.014, 0.08, 0xe8c898, 0.004); for (const x of [0.45, 0.79]) w.box(x, 0, -0.2, 0.016, 0.08, 0.08, 0xd8b888, 0.004);
-  const liq = d.s('felt', 4, { glow: 0 }); [0xe84a5a, 0x40b8e8, 0x80d850, 0xf0c030, 0xb060e0, 0xf08030].forEach((c, i) => { const x = 0.485 + i * 0.054; g.cyl(x, 0.01, -0.2, 0.017, 0.15, 0xe8f8ff, 8); liq.cyl(x, 0.012, -0.2, 0.0135, 0.06 + (i * 37 % 5) * 0.011, c, 8); });
+  const liq = d.s('felt', 4, { glow: 0 }); [0x8a3a34, 0x4a6a7a, 0x6a7448, 0xa8853a, 0x5c4a62, 0x96603a].forEach((c, i) => { const x = 0.485 + i * 0.054; g.cyl(x, 0.01, -0.2, 0.017, 0.15, 0xe8f8ff, 8); liq.cyl(x, 0.012, -0.2, 0.0135, 0.06 + (i * 37 % 5) * 0.011, c, 8); });
   // a red cross tin, gauze rolls, cotton in a jar
   const re = d.s('enamelRed', 5), cr = d.s('enamelCream', 5); cr.jbox(-1.02, 0, -0.04, 0.2, 0.1, 0.14, 0xffffff, 0.002, 6); re.box(-1.02, 0.03, 0.033, 0.06, 0.018, 0.004, 0xff6a5a, 0.001); re.box(-1.02, 0.009, 0.033, 0.018, 0.06, 0.004, 0xff6a5a, 0.001);
   const rg = d.s('rag', 6); for (let i = 0; i < 4; i++) { rg.cyl(0.9 + (i % 2) * 0.07, i > 1 ? 0.056 : 0, 0.02 + (i > 1 ? 0.0 : (i % 2) * 0.03), 0.032, 0.055, 0xffffff, 10); }
   // the flame
   const fl = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.012, 0.012], [0.014, 0.026], [0.006, 0.058], [0, 0.072]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0x58b8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   const fi = new THREE.Mesh(new Shape(4).lathe(0, 0, 0, [[0, 0], [0.006, 0.008], [0.007, 0.018], [0, 0.04]], 0xffffff, 6).build(), new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: 0.95, depthWrite: false })); const f = new THREE.Group(); f.add(fl, fi); f.position.set(0.03, 0.118, 0.02); d.part.set_burner.add(f); d.part.flame = f; f.userData.noInk = fl.userData.noInk = fi.userData.noInk = true;
-  return d.done('med', { rack: { x: 0.08, y: 0.415, dy: 0.2, dx: 0.215, z: -0.29, nx: 5, ny: 2 }, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(0.66, 0.66, 0.05), V(-0.05, 0, 0.05), 0xf2f8ff, 4.6], [V(-0.8, 0.8, 0.3), V(-0.2, 0, -0.1), 0xffe6c8, 3.4]] });
+  return d.done('med', { sheet: true, rack, at: { grind: V(-0.42, 0.06, 0.06), pour: V(0.02, 0.0, 0.1), stir: V(0.02, 0.0, 0.1), wrap: V(0.05, 0.03, 0.12), cut: V(0.05, 0.004, 0.1) }, tick: (t) => { f.scale.set(1 + Math.sin(t * 31) * 0.08, 1 + Math.sin(t * 23) * 0.14 + Math.sin(t * 57) * 0.06, 1); }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xf2f4ff, 2.5], [V(0.7, 0.56, 0.04), V(0.12, 0, 0.06), 0xffcf8a, 4.4]] });
 }
 
 function elec(): SetUp {
-  const d = new Dress(); board(d, 'masonite', [0xe8c89a, 0xdcb888], 3); frame(d, 'galv', 0xd8e0e8, 'pegboard', 0xb8c8d0); pegs(d, 'chrome', -0.085, 0.208);
-  const mat = d.s('felt', 4, { color: 0x3aa878 }); mat.jbox(0, 0, 0.08, 1.0, 0.006, 0.44, 0xffffff, 0.001, 2); const ln = d.s('enamelCream', 4); for (let i = -9; i <= 9; i++) ln.box(i * 0.05, 0.0062, 0.08, 0.0012, 0.0006, 0.42, 0xd8fff0, 0.0002); for (let i = -4; i <= 4; i++) ln.box(0, 0.0062, 0.08 + i * 0.05, 0.96, 0.0006, 0.0012, 0xd8fff0, 0.0002);
-  d.tool('set_bins', [], -0.92, 0.045, -0.3, 0.12, 1.15); d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); d.tool('set_lens', ['head'], 0.57, 0, -0.21, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
+  const d = new Dress(), rack = { x: -0.03, y: 0.425, dy: 0.215, dx: 0.205, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.18 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_wood', ['wall', 'back', 'shelf', 'jars', 'drawers']); hooks(d, rack, -0.385);
+  const mat = d.s('enamelCream', 1.2, { color: 0x4c6a5c, metal: 0, rough: 0.95 }); mat.jbox(0, 0, 0.08, 1.0, 0.006, 0.44, 0xffffff, 0.001, 2); const ln = d.s('enamelCream', 4); for (let i = -9; i <= 9; i++) ln.box(i * 0.05, 0.0062, 0.08, 0.0012, 0.0006, 0.42, 0x9db0a4, 0.0002); for (let i = -4; i <= 4; i++) ln.box(0, 0.0062, 0.08 + i * 0.05, 0.96, 0.0006, 0.0012, 0x9db0a4, 0.0002);
+  d.tool('set_scope', [], 0.86, 0, -0.2, -0.35, 1.45, 0.4, 'screen'); d.tool('set_solder', ['iron'], -0.62, 0, -0.06, 0.25, 1.4, 0.3); d.tool('set_lens', ['head'], 0.57, 0, -0.21, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06);
   d.part.iron.position.set(0.105, 0.05, 0.03); d.part.iron.rotation.z = -0.35;
   d.item('screwdriver', 0.66, 0, 0.17, 0.17, 1.2); d.item('pliers', 0.8, 0, 0.1, 0.16, -0.3); d.item('multimeter', -0.92, 0, 0.12, 0.17, 0.35); d.item('duct_tape', 0.96, 0, 0.18, 0.1, 0.2);
   // coils of coloured wire on the board, resistors and valves spilled over the mat's corner, a circuit board
-  const wr = d.s('rubber', 8, { color: 0xffffff }); [0xe04838, 0x3a90e0, 0xf0c030, 0x40b060].forEach((c, i) => { for (let k = 0; k < 3; k++) wr.ring(0.68 + (i % 2) * 0.13, 0.5 - Math.floor(i / 2) * 0.14, -0.36 + k * 0.007, 0.045 - k * 0.003, 0.0055, c, 12); });
+  const wr = d.s('rubber', 8, { color: 0xffffff }); [0x9c4034, 0x3f5f80, 0xb08c3a, 0x4d6b48].forEach((c, i) => { for (let k = 0; k < 3; k++) wr.ring(0.68 + (i % 2) * 0.13, 0.5 - Math.floor(i / 2) * 0.14, -0.36 + k * 0.007, 0.045 - k * 0.003, 0.0055, c, 12); });
   const cer = d.s('enamelCream', 6), st = d.s('chrome', 6); for (let i = 0; i < 9; i++) { const x = -0.4 + (i % 4) * 0.045, z = 0.23 + Math.floor(i / 4) * 0.03, a = i * 1.3; cer.capsule(x, 0.012, z, 0.006, 0.026, [0xe8c890, 0x70b8e0, 0xd86a4a][i % 3], [Math.PI / 2, 0, a]); st.rod([x - Math.sin(a) * 0.024, 0.011, z - Math.cos(a) * 0.024], [x + Math.sin(a) * 0.024, 0.011, z + Math.cos(a) * 0.024], 0.0014, 0xffffff, 4); }
   d.tool('set_tray', [], 0.6, 0, 0.0, 0.2, 0.7, 0.2);
   const scr = d.part.set_scope_glow;
-  return d.done('elec', { rack: { x: -0.085, y: 0.415, dy: 0.2, dx: 0.208, z: -0.29, nx: 5, ny: 2 }, at: { solder: V(0, 0.02, 0.09), screw: V(0, 0.03, 0.09), pry: V(0, 0.03, 0.09) }, tick: (t) => { if (scr) scr.visible = Math.sin(t * 40) > -0.96; }, lamp: [[V(0.42, 0.62, 0.06), V(0, 0, 0.08), 0xf4f6ff, 10], [V(-0.9, 0.8, 0.3), V(-0.3, 0, -0.1), 0xffd8a0, 6]] });
+  return d.done('elec', { sheet: true, rack, at: { solder: V(0, 0.02, 0.09), screw: V(0, 0.03, 0.09), pry: V(0, 0.03, 0.09) }, tick: (t) => { if (scr) scr.visible = Math.sin(t * 40) > -0.96; }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xf2f4ff, 2.5], [V(0.7, 0.56, 0.04), V(0.12, 0, 0.06), 0xffcf8a, 4.4]] });
 }
 
 function research(): SetUp {
-  const d = new Dress(); board(d, 'handle', [0xf0c898, 0xe8bc8a, 0xdcae7c], 3); frame(d, 'plank', 0xc89868, 'burlap', 0xe8c898, 4);
-  const bl0 = d.s('felt', 4, { color: 0x4a9a68 }); bl0.jbox(0, 0, 0.09, 0.9, 0.006, 0.44, 0xffffff, 0.001, 2); const le = d.s('leather', 5); for (const x of [-0.45, 0.45]) le.box(x, 0, 0.09, 0.05, 0.009, 0.45, 0xb87848, 0.002);
-  d.tool('set_lens', ['head'], 0.47, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_lamp', [], 0.98, 0, -0.2, 2.8, 1.25, 0.2, 'glow'); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15);
-  d.item('notebook', -0.72, 0, 0.17, 0.24, 0.12); d.item('pencil', -0.55, 0, 0.2, 0.15, 0.5); d.item('tape_measure', 0.6, 0, -0.12, 0.09, 0.5); d.item('coffee_brewed', -0.98, 0, 0.1, 0.12, 0.3); d.item('specimen_jar', 0.62, 0, -0.28, 0.17, 0.3); d.item('glow_jar', 0.74, 0, -0.29, 0.15, 0.1);
+  const d = new Dress(), rack = { x: -0.12, y: 0.425, dy: 0.215, dx: 0.18, z: -0.27, nx: 5, ny: 2, tone: 1, box: 0.16 }; d.craft('cr_wood_top', ['top', 'side', 'edge', 'floor']); d.craft('cr_sew', ['wall', 'back']); d.craft('cr_wood', ['lamp', 'glow'], 0.06); hooks(d, rack, -0.386);
+  const bl0 = d.s('enamelCream', 1.2, { color: 0x55694f, metal: 0, rough: 0.95 }); bl0.jbox(0, 0, 0.09, 0.9, 0.006, 0.44, 0xffffff, 0.001, 2); const le = d.s('leather', 5); for (const x of [-0.45, 0.45]) le.box(x, 0, 0.09, 0.05, 0.009, 0.45, 0xb87848, 0.002);
+  d.tool('set_lens', ['head'], 0.47, 0, -0.24, -0.4, 1.35, 0.24, 'glow'); d.part.head.position.set(0.1, 0.31, 0.06); d.part.set_lens_glow.position.set(0.1, 0.31, 0.06); d.tool('set_micro', [], -0.66, 0, -0.12, 0.5, 1.6, 0.24); d.tool('set_tray', [], 0.72, 0, 0.12, -0.1, 1.35, 0.46); d.tool('set_bottles', [], -1.0, 0.02, -0.3, 0.15, 1.15);
+  d.item('notebook', -0.72, 0, 0.17, 0.24, 0.12); d.item('pencil', -0.55, 0, 0.2, 0.15, 0.5); d.item('tape_measure', 0.6, 0, -0.12, 0.09, 0.5); d.item('coffee_brewed', -0.98, 0, 0.1, 0.12, 0.3); d.item('specimen_jar', 0.62, 0, -0.28, 0.17, 0.3, true).position.y = 0.085; d.item('glow_jar', 0.75, 0, -0.29, 0.15, 0.1, true).position.y = 0.075;
   // the board behind: notes, drawings, red string between pins
   const pa = d.s('cardboard', 5, { color: 0xffffff }), pin = d.s('enamelRed', 6), tw = d.s('enamelRed', 9), pn = d.s('rubber', 5); const P: [number, number, number, number][] = [[0.72, 0.42, 0.13, 0.16], [0.92, 0.3, 0.15, 0.11], [1.04, 0.5, 0.11, 0.13], [0.72, 0.2, 0.12, 0.1]];
   P.forEach(([x, y, w, h], i) => { pa.jbox(x, y - h / 2, -0.372, w, h, 0.003, [0xfff4d8, 0xe0ecff, 0xfff0c8, 0xf4e8d0][i], 0.0015, i + 3, [0, 0, (i - 1.5) * 0.04]); for (let k = 0; k < 5; k++) pn.box(x - 0.01, y + h / 2 - 0.035 - k * 0.02, -0.3695, w * (0.7 - (k * 37 % 3) * 0.14), 0.004, 0.001, 0x3a4a6a, 0.0002); pin.dome(x, y + h / 2 - 0.012, -0.367, 0.009, 0xffffff, [0, 0, 0]); if (i) tw.rod([P[i - 1][0], P[i - 1][1] + P[i - 1][3] / 2 - 0.012, -0.363], [x, y + h / 2 - 0.012, -0.363], 0.002, 0xffffff, 4); });
-  pegs(d, 'brass', -0.09, 0.18, 5);
-  return d.done('research', { rack: { x: -0.09, y: 0.415, dy: 0.2, dx: 0.18, z: -0.29, nx: 5, ny: 2, tone: 0.68 }, at: { pry: V(0, 0.05, 0.09) }, lamp: [[V(0.66, 0.66, 0.05), V(0, 0, 0.06), 0xffd898, 10.5], [V(-0.8, 0.8, 0.3), V(-0.3, 0, -0.1), 0xe8f0ff, 5.5]] });
+  return d.done('research', { sheet: true, rack, at: { pry: V(0, 0.05, 0.09) }, lamp: [[V(-0.62, 1.05, 0.72), V(0.02, 0.06, 0.02), 0xf2f4ff, 2.5], [V(0.7, 0.56, 0.04), V(0.12, 0, 0.06), 0xffcf8a, 4.4]] });
 }
 
 /** the mat: a canvas roll unrolled on the carpet, loops and pockets sewn along its far half */
