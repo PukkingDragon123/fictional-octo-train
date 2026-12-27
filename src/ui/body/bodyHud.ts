@@ -29,7 +29,7 @@ import { shake } from '../../gfx/juice';
 import { fontsReady } from '../../gfx/crt';
 import { itemDef } from '../../items/item';
 import { EatFp } from './eatFp';
-import { healthView, readyExam } from './health3d';
+import { healthPanel } from './healthPanel';
 
 type Kind = 'bag' | 'lung' | 'jar' | 'brain' | 'console' | 'moodle' | 'pack';
 interface Hover { kind: Kind | null; part: BarPart | null; key: string }
@@ -111,7 +111,7 @@ export class BodyHud {
     bus.on('vomit', (p: Player) => { if (p?.isLocal) { this.bars.kick(5, -14); this.vit.scare(0.4); } });
     bus.on('panicAttack', (p: Player) => { if (!p || p.isLocal) this.vit.scare(1); });
 
-    setTimeout(() => { readyExam().catch(() => { /* tried again when it is opened */ }); }, 15000);
+    healthPanel();
     G.addSystem({ name: 'hudBody', update: (dt) => this.update(dt) });
     (G as any).hudBody = this;
   }
@@ -344,7 +344,7 @@ export class BodyHud {
     this.down = null;
     e.preventDefault(); e.stopPropagation();
     if (e.pointerType === 'touch') this.setOver(false);
-    if (d.check && e.type === 'pointerup') healthView().toggle(true);
+    if (d.check && e.type === 'pointerup') healthPanel().toggle();
   }
   // =================================================================== free-floating type (no box), over the bars
   private setSay(html: string) {

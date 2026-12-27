@@ -16,7 +16,7 @@
 //
 // The hands also get a status of their own on the body console's moodle tray
 // ('hands': sore, split knuckles, broken), and the health check
-// (src/ui/body/health3d.ts) shows each of these on the unit's own body.
+// (src/ui/body/healthPanel.ts) shows each of these on the unit's own body.
 import { G } from '../game/G';
 import { bus } from '../core/events';
 import type { Player } from '../entities/player';

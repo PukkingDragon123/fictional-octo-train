@@ -18,7 +18,9 @@ export type Action =
   | 'scan' | 'command'
   // round 19 movement: C = crouch (sprinting: slide), Ctrl = crawl (down flat / up again), Space = vault / jump.
   // The old C dodge roll is gone ('roll' stays as an unbound name so old saves and props still type-check)
-  | 'roll' | 'crawl' | 'jump';
+  | 'roll' | 'crawl' | 'jump'
+  // the health window
+  | 'health';
 
 /**
  * One key per action, no key on two actions (round 19 audit). Rarely used things sit on odd keys:
@@ -39,7 +41,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   hold: [], primary: [],
   toolDraw: ['Backquote', 'KeyY'],
   scan: ['KeyQ'], command: ['KeyK'],
-  roll: [],
+  roll: [], health: ['Semicolon'],
 };
 /** bump when the defaults move: saved bindings older than round 19 (which moved most keys) are dropped, later ones are migrated */
 export const BINDINGS_VERSION = 43;
@@ -89,7 +91,7 @@ export const REBINDABLE: [Action, string][] = [
   ['up', 'walk up'], ['down', 'walk down'], ['left', 'walk left'], ['right', 'walk right'], ['run', 'sprint'], ['sneak', 'crouch'], ['crawl', 'crawl'], ['jump', 'vault · hop'],
   ['interact', 'use'], ['grab', 'carry · grip'], ['rotate', 'turn'], ['shove', 'shove · throw'], ['toolDraw', 'draw tool'],
   ['hot1', 'hotbar 1'], ['hot2', 'hotbar 2'], ['hot3', 'hotbar 3'], ['hot4', 'hotbar 4'], ['hot5', 'hotbar 5'],
-  ['inventory', 'backpack'], ['build', 'build'], ['craft', 'craft'], ['flashlight', 'suit lamp'], ['scan', 'scan'], ['breathe', 'lung pump'], ['command', 'order thralls'],
+  ['inventory', 'backpack'], ['health', 'health'], ['build', 'build'], ['craft', 'craft'], ['flashlight', 'suit lamp'], ['scan', 'scan'], ['breathe', 'lung pump'], ['command', 'order thralls'],
   ['camLeft', 'camera left'], ['camRight', 'camera right'], ['whistle', 'whistle'], ['emote', 'emotes'], ['talk', 'talk'], ['chat', 'chat'], ['walkToggle', 'walk toggle'], ['pause', 'pause'],
 ];
 /** the saved bindings (defaults for anything missing), for screens that run without a game (the title) */

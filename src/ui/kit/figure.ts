@@ -20,7 +20,8 @@ const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v
 type Unit = NonNullable<typeof G.local>;
 export class Figure {
   readonly cv = document.createElement('canvas'); ready = false; yaw = 0; mid = 1.2; sores: Sore[] = []; private rig: HumanRig | null = null; private scene = new THREE.Scene(); private cam: THREE.PerspectiveCamera; private rt: THREE.WebGLRenderTarget; private buf: Uint16Array; private acc = 1; private t = 0; private key = ''; private who = ''; private busy = false; private c: CanvasRenderingContext2D; private v = new THREE.Vector3(); private gone = false;
-  constructor(readonly w: number, readonly h: number, readonly span = 1.88) {
+  /** `outfit`: something other than what it has on; `plain`: no bar of light runs down it */
+  constructor(readonly w: number, readonly h: number, readonly span = 1.88, private o: { outfit?: (u: Unit) => Outfit; plain?: boolean } = {}) {
     this.cv.width = w; this.cv.height = h; this.c = this.cv.getContext('2d', { willReadFrequently: true })!; this.cam = new THREE.PerspectiveCamera(FOV, w / h, 0.1, 30); this.rt = new THREE.WebGLRenderTarget(w * SS, h * SS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.buf = new Uint16Array(w * h * SS * SS * 4);
     const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); this.scene.add(l); }; this.scene.add(new THREE.HemisphereLight(0xdfeaf6, 0x3a3634, 0.62)); sun(0xfff2e0, 3.3, -2.3, 1.7, 1.5); sun(0xa8ccff, 0.42, 2.0, 0.3, 1.3); sun(0xe6f6ff, 2.6, 1.3, 1.2, -2.2); sun(0xe6f6ff, 1.6, -1.8, 0.8, -1.6);
   }
@@ -31,7 +32,7 @@ export class Figure {
   private make(u: Unit): HumanRig {
     const who = JSON.stringify(u.app); if (this.rig && who !== this.who) { this.scene.remove(this.rig.root); this.rig.dispose(); this.rig = null; this.key = ''; }
     if (!this.rig) { this.who = who; this.rig = new HumanRig(u.app, worldMaterial({ noVis: true, noFog: true, noGrid: true }), { secondary: true }); this.scene.add(this.rig.root); }
-    const o = (u.rig as HumanRig).outfit as Outfit, k = JSON.stringify(o); if (k !== this.key) { this.key = k; this.rig.setOutfit(o); } return this.rig;
+    const o = this.o.outfit?.(u) ?? ((u.rig as HumanRig).outfit as Outfit), k = JSON.stringify(o); if (k !== this.key) { this.key = k; this.rig.setOutfit(o); } return this.rig;
   }
   private pose(rig: HumanRig, u: Unit, dt: number) {
     const I = (u as unknown as { animIn?: AnimInput }).animIn; rig.root.position.set(0, 0, 0); rig.root.rotation.y = this.yaw;
@@ -53,7 +54,7 @@ export class Figure {
     const { w, h, buf } = this, im = this.c.createImageData(w, h), d = im.data, on = new Uint8Array(w * h), W = w * SS, L = new Float32Array(w * h * 3);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let R = 0, g = 0, b = 0, a = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = (((h - 1 - y) * SS + j) * W + x * SS + i) * 4; if (HALF[buf[k + 3]] < 0.5) continue; R += HALF[buf[k]]; g += HALF[buf[k + 1]]; b += HALF[buf[k + 2]]; a++; } if (a < (SS * SS) / 2) continue; const o = y * w + x; on[o] = 1; L[o * 3] = LUT[Math.min(4095, (R / a) * 1365 | 0)]; L[o * 3 + 1] = LUT[Math.min(4095, (g / a) * 1365 | 0)]; L[o * 3 + 2] = LUT[Math.min(4095, (b / a) * 1365 | 0)]; }
     // what is hurt burns on the body, and the bar of light is somewhere on its way down
-    const px = h / this.span, T = this.t, sore = this.sores.map((q) => { const at = this.spot.get(q.part); return at ? { x: at[0], y: at[1], r: px * (0.055 + 0.05 * q.k) * (q.hot ? 1.25 : 1), k: (q.hot ? 1.15 : 0.85) * (q.wet ? 0.8 + 0.2 * Math.sin(T * 7) : 0.9), c: q.bad ? [150, 235, 60] : q.wet ? [255, 40, 24] : [255, 120, 40] } : null; }).filter((q) => !!q), bar = ((T * 0.33) % 1.5) * h * 1.1 - 8;
+    const px = h / this.span, T = this.t, sore = this.sores.map((q) => { const at = this.spot.get(q.part); return at ? { x: at[0], y: at[1], r: px * (0.055 + 0.05 * q.k) * (q.hot ? 1.25 : 1), k: (q.hot ? 1.15 : 0.85) * (q.wet ? 0.8 + 0.2 * Math.sin(T * 7) : 0.9), c: q.bad ? [150, 235, 60] : q.wet ? [255, 40, 24] : [255, 120, 40] } : null; }).filter((q) => !!q), bar = this.o.plain ? -99 : ((T * 0.33) % 1.5) * h * 1.1 - 8;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const o = y * w + x, p = o * 4; if (!on[o]) { if ((x && on[o - 1]) || (x < w - 1 && on[o + 1]) || (y && on[o - w]) || (y < h - 1 && on[o + w])) { d[p] = 8; d[p + 1] = 10; d[p + 2] = 7; d[p + 3] = 255; } continue; }
       // a crisper picture: detail up against its neighbours, a few steps of tone

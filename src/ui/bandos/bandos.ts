@@ -20,7 +20,7 @@ import { WatchBody, PW, PH, TILT, type Part } from './body3d';
 import { Glass, type WatchHost, type WatchPage } from './glass';
 import { Desk } from './desk';
 import { VIEW, phosphor } from './look';
-import { healthView } from '../body/health3d';
+import { healthPanel } from '../body/healthPanel';
 import { PAGES, type PageKey } from './faces';
 import { appInstalled, hookAppInstalls } from './installed';
 import { hookMail, mailNew } from './mail';
@@ -63,7 +63,7 @@ export class BandOS implements WatchHost {
       await Promise.all([warmIcons(), document.fonts?.load?.('16px Alagard').catch(() => null)]);
       const b = new WatchBody(PAGES.map((p) => p.icon)); await b.ready; b.root.scale.setScalar(SIZE); this.g = new Glass(b.page); phosphor(this.amber);
       const map = () => { this.hide(true); (G as unknown as { surveyMap?: { toggle(on: boolean): void } }).surveyMap?.toggle(true); };
-      this.desk = new Desk(this.g, { go: (k) => this.go(k), close: () => this.hide(), big: map, pack: () => { this.hide(true); (G.hudBody as unknown as { openPack?(): void })?.openPack?.(); }, check: () => { this.hide(true); healthView().toggle(true); } });
+      this.desk = new Desk(this.g, { go: (k) => this.go(k), close: () => this.hide(), big: map, pack: () => { this.hide(true); (G.hudBody as unknown as { openPack?(): void })?.openPack?.(); }, check: () => { this.hide(true); setTimeout(() => healthPanel().show(), 260); } });
       this.pages = { status: statusPage(), map: mapPage(map), tasks: tasksPage(), mail: mailPage(), settings: settingsPage(this, (p) => void this.bench(p)) };
       const g = (this.g3 = fpGroup('watch')); g.add(b.root); this.armR = makeArm(1, 0.72); this.armR.want = 'point'; g.add(this.armR.root);
       const sun = (c: number, k: number, x: number, y: number, z: number) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); l.target.position.set(0, -0.15, -0.35); this.lights.push(l); g.add(l, l.target); return l; };

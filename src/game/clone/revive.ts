@@ -97,7 +97,7 @@ class ReviveScene {
     sc.add(this.spill);
     this.spillL = new THREE.PointLight(0x60ff90, 0, 2.6, 1.6);
     sc.add(this.spillL);
-    // ---- light: the exam bay's rig (src/ui/body/health3d.ts) scaled to a room: a bright sky/bounce, a warm key and a cool
+    // ---- light: an exam bay's: a bright sky/bounce, a warm key and a cool
     // fill and a green rim off the tiles, then the two pendant lamps throwing warm pools on the floor, the vat's own glow
     // lighting the body from below and behind, and a reflected room for glints on the tiles, metal and glass
     sc.add(new THREE.HemisphereLight(0xf4f6f8, 0x6a6e66, 0.55));
