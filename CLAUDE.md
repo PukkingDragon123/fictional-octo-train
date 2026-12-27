@@ -72,8 +72,9 @@
   "no have more 2d ui, 2d pixel art detailed stylized"): grey steel cabinets with bolted octagonal sockets, black bays and brass ends, out of the organ
   machine's own kit (tools/blender/ui/packui.py). Never a tile grid, never a first-person bag, never olive green panels.
 - **Never model a backpack, or any soft or complex thing, from boxes and tubes.** Four in a row were rejected ("ass", "ugly ass style"). Take a real finished
-  model with a free licence (CC0 or CC BY, credited in CREDITS.md and src/ui/menus/credits.ts), dye it, and draw it through the item finish
-  (tools/blender/ui/packreal.py). Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
+  model with a free licence (CC0 or CC BY, credited in CREDITS.md and src/ui/menus/credits.ts), dye it, render its bare paint with no light
+  (tools/blender/ui/packreal.py) and let the icons' drawn finish (stylepass.py) light it: flat tones, crisp pixels, one dark line ("make it more pixel art,
+  the model is good now"). Steel panels the same way: one flat coat, truly flat faces, a few chips on the rims. Hand painted pictures (a glove, a rucksack) were rejected too. For a new icon, look first among what already passed.
 - **No stock icons** (the brass compass, gold $ coin, skull, snowflake, crystal, arrows on a treasure box: "that dont fit the
   game"). docs/style/icons.md has the test and what each one becomes. Every new icon passes that test first.
 - **Every 3D scene is lit like the control hall** (src/ui/menus/hall, the menu the standard is taken from): light worked out in
